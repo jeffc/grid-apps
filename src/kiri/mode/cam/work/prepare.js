@@ -573,6 +573,10 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
         let pointA = point.a;
         let rate = feed * factor;
 
+        // capture initial printPoint and nextIsMove before any op-change moves or flag consumption
+        let startPrintPoint = printPoint;
+        let wasNextIsMove = nextIsMove;
+
         // on operation changes:
         // 1. move to safe z of current point preserving angle
         // 2. move to safe z of new point preserving old angle
@@ -583,6 +587,9 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
             layerPush(point.clone().setZ(zSafe), 0, feedRate, tool);
             newLayer();
             nextIsNewOp = false;
+            // After retracting and moving at zSafe to the new op's start,
+            // travel bounds from the previous operation are no longer relevant.
+            lastTravelBounds = undefined;
         }
 
         // consume forced next move flag and convert to move
@@ -653,6 +660,9 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
         if (isMove && deltaZ < 0 && printPoint.z > stockZ && point.z < stockZ) {
             if (debug) console.log('detected plunge cut as rapid move', printPoint.z, point.z);
             layerPush(point.clone().setZ(zSafe), 0, 0, tool);
+            // This branch bypasses the normal bounds-check block, so clear any
+            // hanging lastTravelBounds now rather than letting it leak into the next move.
+            lastTravelBounds = undefined;
             // change to cutting move for remainder of plunge
             newLayer();
         } else
@@ -738,6 +748,13 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
         }
 
         if (moveOnly) {
+            // If moveOnly neither converted this transition into a cutting move (emit !== 0)
+            // nor repositioned printPoint (via upAndOver, Z-hop, or op-change move), restore
+            // nextIsMove so the caller's subsequent emit=1 call does not silently turn an
+            // unhandled travel move into a G1 cut.
+            if (wasNextIsMove && emit === 0 && printPoint === startPrintPoint && (deltaXY > 0 || absDeltaZ > 0)) {
+                nextIsMove = wasNextIsMove;
+            }
             return;
         }
 
@@ -942,6 +959,12 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
 
             // perform "up and over" and get a new printPoint without "emit"
             camOut(point0, 0, { moveOnly: true });
+            // Preserve travelBounds/lastTravelBounds across ease-down's temporary
+            // contouring toggle: setContouring(true) calls setTravelBoundary() with
+            // no args, which otherwise clears travelBounds for subsequent polygons on
+            // this slice and wipes lastTravelBounds on the next slice transition.
+            let savedTravelBounds = travelBounds;
+            let savedLastTravelBounds = lastTravelBounds;
             setContouring(true);
 
             // poly points are in untranslated widget space
@@ -987,8 +1010,10 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
                 }
             }
 
-            // resume normal emit rules
+            // resume normal emit rules and restore travel bounds
             setContouring(false);
+            travelBounds = savedTravelBounds;
+            lastTravelBounds = savedLastTravelBounds;
         }
 
         let lastOut;
@@ -1150,6 +1175,9 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
         }
         contouring = false;
         lasering = false;
+        // Ensure travel boundaries from the prior operation never leak across op transitions
+        travelBounds = undefined;
+        lastTravelBounds = undefined;
         let cop = currentOp = op.op;
         isIndex = cop.type === 'index';
         isLathe = cop.type === 'lathe';
