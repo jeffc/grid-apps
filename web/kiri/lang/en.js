@@ -606,7 +606,15 @@ self.lang['en-us'] = {
     // CNC TRACE
     cu_menu:        "trace",
     cu_type_s:      "type",
-    cu_type_l:      ["clear = clear a closed-line pocket","follow = tool tip follows line","with offset option when closed"],
+    cu_type_l:      ["clear = clear a closed-line pocket","follow = tool tip follows line","fillet = mill perpendicular passes across a fillet profile"],
+    cu_flen_s:      "max dist",
+    cu_flen_l:      ["maximum perpendicular distance from trace to follow fillet surface"],
+    cu_fang_max_s:  "max angle",
+    cu_fang_max_l:  ["maximum surface slope angle cutoff in degrees"],
+    cu_fang_min_s:  "min angle",
+    cu_fang_min_l:  ["minimum surface slope angle cutoff in degrees"],
+    cu_falt_s:      "alternating",
+    cu_falt_l:      ["alternate cut direction between adjacent fillet passes"],
 
     // CNC POCKET
     cp_xpnd_s:      "expand",
