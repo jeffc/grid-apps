@@ -13,6 +13,7 @@ import { base, util as base_util } from "../../../../geo/base.js";
 import { tip2tipJoin } from '../../../../geo/paths.js';
 import { CAM } from './init-work.js';
 import { DropCutter, generateFilletPaths } from './fillet.js';
+import { spiralizeLoops } from './spiral.js';
 
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
@@ -441,7 +442,7 @@ class OpArea extends CamOp {
                  * - clipToBottomProfile: Constrains upper Z slices to the bottom pocket footprint (set by OpPocket).
                  * - ignore: Bypasses shadow wall obstacle subtraction, cutting through interior model walls.
                  * - omitthru: Filters thru-hole shadows so tool motion ignores thru-holes and cuts continuously.
-                 * - clearing: 'pocket' for concentric stepover offsets; 'linear' for parallel scanline clearing.
+                 * - clearing: 'pocket' for concentric stepover offsets; 'linear' for parallel scanline clearing; 'spiral' for continuous spiralized offsets.
                  * - walls: Restricts output to boundary perimeter passes without inward stepover fill.
                  */
                 let zMov = flatOff ?? 0;
@@ -558,6 +559,40 @@ class OpArea extends CamOp {
                             fill.forEach(poly => poly.linearClearRoute = linearClearRoute);
                             alignPerimeterToFill(perimeter, fill);
                             outs.push(...fill);
+                        }
+                    } else if (op.clearing === 'spiral') {
+                        // The clip polygon is already the outermost safe tool-center boundary at targetZ.
+                        let finish_cut = op.finish_cut ?? 0;
+                        let stepCount = op.steps ?? 999;
+                        if (finish_cut !== 0) {
+                            // Keep outer finish pass separate so bulk interior rings spiralize cleanly
+                            let finishLoops = clip.map(p => p.clone(true));
+                            POLY.setZ(finishLoops, targetZ);
+                            let innerLoops = [];
+                            if (finishLoops.length && !op.walls) {
+                                POLY.offset(finishLoops, [ -finish_cut, -toolOver ], {
+                                    count: stepCount, outs: innerLoops, flat: true, z: targetZ, ...offopt
+                                });
+                            }
+                            let spiralInner = spiralizeLoops(innerLoops, {
+                                climb: direction === 'climb',
+                                stepOver: toolOver,
+                                boundary: clip
+                            });
+                            outs.push(...spiralInner, ...finishLoops);
+                        } else {
+                            let rawLoops = clip.map(p => p.clone(true));
+                            POLY.setZ(rawLoops, targetZ);
+                            if (!op.walls && clip.length) {
+                                POLY.offset(clip, [ -toolOver ], {
+                                    count: stepCount, outs: rawLoops, flat: true, z: targetZ, ...offopt
+                                });
+                            }
+                            outs.push(...spiralizeLoops(rawLoops, {
+                                climb: direction === 'climb',
+                                stepOver: toolOver,
+                                boundary: clip
+                            }));
                         }
                     } else {
                         // The clip polygon represents the outermost safe tool-center boundary.
@@ -855,7 +890,24 @@ class OpArea extends CamOp {
                     });
                     paths.forEach(poly => poly.isClosed() && poly.push(poly.first()));
                     POLY.setWinding(paths.filter(p => p.isClosed()), direction === 'climb');
+                } else
+                if (sr_type === 'spiral') {
+                    // progressive inset chained into safe continuous outward spiral passes
+                    let offsetLoops = [];
+                    POLY.offset([ area ], [ -toolDiam / 2, -toolOver ], {
+                        count: 999, outs: offsetLoops, flat: true, z: 0, minArea: 0
+                    });
+                    paths = spiralizeLoops(offsetLoops, {
+                        climb: direction === 'climb',
+                        stepOver: toolOver,
+                        boundary: [ area ],
+                        closeAsOpen: true
+                    });
                 }
+
+                // Retain per-revolution sample counts so spiral preview slices can split cleanly
+                // while emitted G-code remains a single continuous spiral path.
+                let resampleNs = paths.map(poly => poly.resampleN);
 
                 // retain the selected boundary for safe travel routing
                 let coastPaths = POLY.flatten([ area ]).map(poly => {
@@ -915,17 +967,38 @@ class OpArea extends CamOp {
                 let slopeMax = sr_slope_max ?? 90;
                 output.paths = filterSlopePaths(output.paths, slopeMin, slopeMax, toolDiam/2, zFloor);
 
+                let canSplitPreview = output.paths.length === resampleNs.length;
                 // convert terrain raster output back to open polylines
                 // todo: add leave_z support
-                for (let path of output.paths) {
-                    path = newPolygon().fromArray([1, ...path]);
+                for (let pathIdx = 0; pathIdx < output.paths.length; pathIdx++) {
+                    let rawPath = output.paths[pathIdx];
+                    let path = newPolygon().fromArray([1, ...rawPath]);
                     if (op.refine) path.refine(op.refine);
                     surface.push(path);
-                    let slice = newLayer();
-                    slice.camLines = [ path ];
-                    slice.output()
-                        .setLayer(rename ?? "linear", { line: color }, false)
-                        .addPolys([ path ]);
+
+                    let chunkSize = canSplitPreview ? resampleNs[pathIdx] : 0;
+                    if (chunkSize && rawPath.length / 3 > chunkSize) {
+                        // Split spiral preview into per-revolution slices while keeping `surface` continuous
+                        let ptCount = rawPath.length / 3;
+                        for (let i = 0; i < ptCount; i += chunkSize) {
+                            let startIdx = Math.max(0, i - 1);
+                            let endIdx = Math.min(ptCount, i + chunkSize);
+                            if (endIdx - startIdx < 2) continue;
+                            let previewPoly = newPolygon().fromArray([1, ...rawPath.subarray(startIdx * 3, endIdx * 3)]);
+                            if (op.refine) previewPoly.refine(op.refine);
+                            let slice = newLayer();
+                            slice.camLines = [ previewPoly ];
+                            slice.output()
+                                .setLayer(rename ?? "spiral", { line: color }, false)
+                                .addPolys([ previewPoly ]);
+                        }
+                    } else {
+                        let slice = newLayer();
+                        slice.camLines = [ path ];
+                        slice.output()
+                            .setLayer(rename ?? (sr_type === 'spiral' ? "spiral" : "linear"), { line: color }, false)
+                            .addPolys([ path ]);
+                    }
                 }
 
                 // output this surface
@@ -953,8 +1026,8 @@ class OpArea extends CamOp {
 
     prepare(ops, progress) {
         let { op, state, areas, surfaces, fillets, toolOver } = this;
-        let { newLayer, pocket, polyEmit, printPoint, tip2tipEmit } = ops;
-        let { setContouring, setNextIsMove, setTolerance } = ops;
+        let { newLayer, pocket, polyEmit, poly2polyEmit, printPoint, tip2tipEmit } = ops;
+        let { camOut, getLastPoint, setContouring, setNextIsMove, setTolerance, setTravelBoundary } = ops;
         let { process } = state.settings;
 
         // process fillet paths with explicit safe retracts between disconnected chains
@@ -1018,14 +1091,40 @@ class OpArea extends CamOp {
             if (min.area) {
                 min.area.used = true;
                 printPoint = min.point;
-                pocket({
-                    cutdir: op.ov_conv,
-                    depthFirst: process.camDepthFirst,
-                    easeDown: op.down && process.easeDown ? op.down : 0,
-                    outline: op.drape || op.mode === 'trace',
-                    progress: (n,m) => progress(n/m, "area"),
-                    slices: min.area.filter(slice => slice.camLines)
-                });
+                let areaSlices = min.area.filter(slice => slice.camLines);
+                if (op.clearing === 'spiral') {
+                    // Emit spiral clearing slices directly with explicit widget-space safe retracts
+                    // between Z passes and disconnected spirals without modifying prepare.js.
+                    let safeZWidget = Math.max(state.workarea.top_stock, state.workarea.top_z) + process.camZClearance;
+                    for (let sliceIdx = 0; sliceIdx < areaSlices.length; sliceIdx++) {
+                        let slice = areaSlices[sliceIdx];
+                        if (sliceIdx > 0) {
+                            camOut(getLastPoint().setZ(safeZWidget), 0);
+                            newLayer();
+                        }
+                        if (slice.tool_shadow) {
+                            setTravelBoundary(slice.tool_shadow.clone(true));
+                        }
+                        let curPt = sliceIdx === 0 ? printPoint : getLastPoint();
+                        poly2polyEmit(slice.camLines, curPt, (poly, index, count) => {
+                            if (count > 1) {
+                                camOut(getLastPoint().setZ(safeZWidget), 0);
+                                newLayer();
+                            }
+                            return polyEmit(poly, index, true);
+                        }, { swapdir: false });
+                        newLayer();
+                    }
+                } else {
+                    pocket({
+                        cutdir: op.ov_conv,
+                        depthFirst: process.camDepthFirst,
+                        easeDown: op.down && process.easeDown ? op.down : 0,
+                        outline: op.drape || op.mode === 'trace',
+                        progress: (n,m) => progress(n/m, "area"),
+                        slices: areaSlices
+                    });
+                }
             } else {
                 break;
             }
