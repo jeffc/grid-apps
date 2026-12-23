@@ -14,6 +14,7 @@ import { tip2tipJoin } from '../../../../geo/paths.js';
 import { CAM } from './init-work.js';
 import { DropCutter, generateFilletPaths } from './fillet.js';
 import { spiralizeLoops } from './spiral.js';
+import { prunePolysInHoles } from './contour-holes.js';
 
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
@@ -974,30 +975,38 @@ class OpArea extends CamOp {
                     let rawPath = output.paths[pathIdx];
                     let path = newPolygon().fromArray([1, ...rawPath]);
                     if (op.refine) path.refine(op.refine);
-                    surface.push(path);
-
+                    // When 'omit through' is active on surfacing, drop points inside through-holes
+                    // and split paths whenever bridging would cross or graze solid material.
+                    let pathsToEmit = (op.omitthru && thruHoles?.length)
+                        ? prunePolysInHoles([ path ], thruHoles, toolDiam / 2)
+                        : [ path ];
                     let chunkSize = canSplitPreview ? resampleNs[pathIdx] : 0;
-                    if (chunkSize && rawPath.length / 3 > chunkSize) {
-                        // Split spiral preview into per-revolution slices while keeping `surface` continuous
-                        let ptCount = rawPath.length / 3;
-                        for (let i = 0; i < ptCount; i += chunkSize) {
-                            let startIdx = Math.max(0, i - 1);
-                            let endIdx = Math.min(ptCount, i + chunkSize);
-                            if (endIdx - startIdx < 2) continue;
-                            let previewPoly = newPolygon().fromArray([1, ...rawPath.subarray(startIdx * 3, endIdx * 3)]);
-                            if (op.refine) previewPoly.refine(op.refine);
+                    let layerName = rename ?? (sr_type === 'spiral' ? "spiral" : "linear");
+
+                    for (let emitted of pathsToEmit) {
+                        if (emitted.points.length < 2) continue;
+                        surface.push(emitted);
+                        let pts = emitted.points;
+                        if (chunkSize && pts.length > chunkSize) {
+                            // Split spiral preview into per-revolution slices while keeping `surface` continuous
+                            for (let i = 0; i < pts.length; i += chunkSize) {
+                                let startIdx = Math.max(0, i - 1);
+                                let endIdx = Math.min(pts.length, i + chunkSize);
+                                if (endIdx - startIdx < 2) continue;
+                                let previewPoly = newPolygon(pts.slice(startIdx, endIdx)).setOpen();
+                                let slice = newLayer();
+                                slice.camLines = [ previewPoly ];
+                                slice.output()
+                                    .setLayer(layerName, { line: color }, false)
+                                    .addPolys([ previewPoly ]);
+                            }
+                        } else {
                             let slice = newLayer();
-                            slice.camLines = [ previewPoly ];
+                            slice.camLines = [ emitted ];
                             slice.output()
-                                .setLayer(rename ?? "spiral", { line: color }, false)
-                                .addPolys([ previewPoly ]);
+                                .setLayer(layerName, { line: color }, false)
+                                .addPolys([ emitted ]);
                         }
-                    } else {
-                        let slice = newLayer();
-                        slice.camLines = [ path ];
-                        slice.output()
-                            .setLayer(rename ?? (sr_type === 'spiral' ? "spiral" : "linear"), { line: color }, false)
-                            .addPolys([ path ]);
                     }
                 }
 
