@@ -12,6 +12,7 @@ import { polygons as POLY } from '../../../../geo/polygons.js';
 import { base, util as base_util } from "../../../../geo/base.js";
 import { tip2tipJoin } from '../../../../geo/paths.js';
 import { CAM } from './init-work.js';
+import { DropCutter, generateFilletPaths } from './fillet.js';
 
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
@@ -45,7 +46,7 @@ class OpArea extends CamOp {
           limitPart,
           // limitPocket: when true, restricts tool motion to stay within selected pocket bounds
           limitPocket,
-          // mode: clearing mode ('clear', 'trace', or 'surface')
+          // mode: clearing mode ('clear', 'trace', 'fillet', or 'surface')
           mode,
           // outline: when true, ignores interior voids and processes perimeter outline only
           outline,
@@ -78,11 +79,12 @@ class OpArea extends CamOp {
         let roundSharps = settings.process.camRoundCorners;
 
         // get these once and re-use for each area
-        let vertices = mode === 'surface' ?
+        let vertices = (mode === 'surface' || mode === 'fillet') ?
             widget.getGeoVertices({ unroll: true, translate: true }) :
             undefined;
 
-        if (vertices && tabs?.length) {
+        // Only append tab tops for surface terrain; fillet mode handles tabs directly via queryWithTabs.
+        if (mode === 'surface' && vertices && tabs?.length) {
             // Include tab tops in terrain so tool collision protects the full footprint.
             let tabVertices = [];
             for (let tab of tabs) {
@@ -107,6 +109,7 @@ class OpArea extends CamOp {
         let polys = [];
         let stack = [];
         let surfaces = this.surfaces = [];
+        let fillets = this.fillets = [];
         let areas = this.areas = [ stack ];
         let aminz = Infinity;
 
@@ -313,7 +316,31 @@ class OpArea extends CamOp {
         }
 
         // filter out invalid polys
-        polys = polys.filter(p => p && p.length >= (p.isOpen() && mode === 'trace' ? 2 : 3));
+        polys = polys.filter(p => p && p.length >= (p.isOpen() && (mode === 'trace' || mode === 'fillet') ? 2 : 3));
+
+        // Pre-build a single shared DropCutter across all selected fillet trace bounds
+        let filletDropCutter;
+        if (mode === 'fillet' && polys.length) {
+            let roi = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+            for (let tracePoly of polys) {
+                let traceBounds = tracePoly.getBounds3D();
+                roi.minX = Math.min(roi.minX, traceBounds.min.x);
+                roi.maxX = Math.max(roi.maxX, traceBounds.max.x);
+                roi.minY = Math.min(roi.minY, traceBounds.min.y);
+                roi.maxY = Math.max(roi.maxY, traceBounds.max.y);
+            }
+            let roiPadding = (op.fillet_len ?? 5) + Math.max(toolDiam, areaTool.shaftDiameter()) / 2;
+            roi.minX -= roiPadding;
+            roi.maxX += roiPadding;
+            roi.minY -= roiPadding;
+            roi.maxY += roiPadding;
+            filletDropCutter = new DropCutter({
+                vertices,
+                tool: areaTool,
+                zBottom,
+                roi
+            });
+        }
 
         // process each area separately
         let proc = 0;
@@ -747,6 +774,45 @@ class OpArea extends CamOp {
                     break;
                 }
             } else
+            if (mode === 'fillet') {
+                let {
+                    fillet_len = 5,
+                    fillet_ang = 85,
+                    fillet_min_ang = 5,
+                    fillet_alt = true,
+                    tolerance
+                } = op;
+                let stepDist = toolOver > 0 ? toolOver : Math.max(0.05, toolDiam * 0.1);
+                let filletPolys = generateFilletPaths({
+                    area,
+                    vertices,
+                    tool: areaTool,
+                    stepDist,
+                    filletLen: fillet_len,
+                    maxAngle: fillet_ang,
+                    minAngle: fillet_min_ang,
+                    alternating: fillet_alt,
+                    direction,
+                    zTop,
+                    zBottom,
+                    tabs,
+                    tolerance,
+                    dropCutter: filletDropCutter,
+                    onProgress: progressFraction => progress(proc + pinc * progressFraction, 'fillet')
+                });
+
+                if (filletPolys.length) {
+                    let slice = newLayer(zTop);
+                    slice.camLines = filletPolys;
+                    slice.output()
+                        .setLayer(rename ?? "fillet", { line: color }, false)
+                        .addPolys(filletPolys);
+                    fillets.push(filletPolys);
+                }
+
+                proc += pinc;
+                progress(proc, 'fillet');
+            } else
             if (mode === 'surface') {
                 let { sr_type, sr_angle, sr_alter, sr_slope_min, sr_slope_max, tolerance } = op;
 
@@ -886,10 +952,28 @@ class OpArea extends CamOp {
     }
 
     prepare(ops, progress) {
-        let { op, state, areas, surfaces, toolOver } = this;
+        let { op, state, areas, surfaces, fillets, toolOver } = this;
         let { newLayer, pocket, polyEmit, printPoint, tip2tipEmit } = ops;
-        let { setContouring, setNextIsMove } = ops;
+        let { setContouring, setNextIsMove, setTolerance } = ops;
         let { process } = state.settings;
+
+        // process fillet paths with explicit safe retracts between disconnected chains
+        if (fillets.length) {
+            let totalPolys = fillets.reduce((count, filletGroup) => count + filletGroup.length, 0) || 1;
+            let donePolys = 0;
+            setContouring(true, toolOver * 2);
+            setTolerance(op.tolerance || 0.005);
+            for (let filletGroup of fillets) {
+                for (let filletPoly of filletGroup) {
+                    setNextIsMove(true);
+                    printPoint = polyEmit(filletPoly);
+                    newLayer();
+                    progress(++donePolys / totalPolys, "fillet");
+                }
+            }
+            setContouring(false);
+            return;
+        }
 
         // process surface paths
         if (surfaces.length) {

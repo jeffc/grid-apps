@@ -75,7 +75,8 @@ const LISTS = {
     ],
     trace: [
         { name: "follow" },
-        { name: "clear" }
+        { name: "clear" },
+        { name: "fillet" }
     ],
     traceoff: [
         { name: "none" },
