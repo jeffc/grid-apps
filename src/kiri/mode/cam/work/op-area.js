@@ -273,11 +273,13 @@ class OpArea extends CamOp {
                     .add(vert[i++], vert[i++], aminz = Math.min(aminz, vert[i++]))
                 );
             }
-            // remove invalid edges (eg. when vertical walls are the only selection)
-            fpoly = fpoly.filter(p => p.area() > 0.001);
+            // Reject only degenerate zero-area triangles (e.g. vertical wall slivers) before unioning
+            // so tiny valid corner facets stay intact to bridge adjacent faces; prune sub-0.001 mm^2
+            // residuals afterwards once merged.
+            fpoly = fpoly.filter(facePoly => facePoly.area() > 1e-6);
 
             // add in unioned surface areas
-            polys.push(...POLY.setZ(POLY.union(fpoly, 0.00001, true), aminz));
+            polys.push(...POLY.setZ(POLY.union(fpoly, 0.001, true), aminz));
         }
 
         // use part shadow instead of areas or surfaces
