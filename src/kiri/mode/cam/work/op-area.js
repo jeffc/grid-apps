@@ -487,14 +487,15 @@ class OpArea extends CamOp {
                     let slice = newLayer(z);
                     let layers = slice.output();
                     let shadow = await shadowAt(z + 0.01);
+                    // Filter omitted thru-holes from shadow for roughing/outline backward compatibility
+                    if (op.omitthru) {
+                        shadow = omitMatching(shadow, thruHoles);
+                    }
+                    // Compute travel boundary that triggers up-and-over retract moves
                     let tool_shadow = [
                         ...POLY.offset(shadow, [  ts_off ], { count: 1, z, ...offopt }),
                         ...POLY.offset(shadow, [ -ts_off ], { count: 1, z, ...offopt }),
                     ];
-                    // for roughing/outline backward compatability
-                    if (op.omitthru) {
-                        shadow = omitMatching(shadow, thruHoles);
-                    }
                     let outs = [];
                     let targetZ = z - zMov;
 
