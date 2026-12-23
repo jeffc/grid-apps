@@ -49,9 +49,11 @@ class Point {
      * @returns {{X: number, Y: number}} Clipper point object
      */
     toClipper() {
+        // Use Math.round rather than `| 0` so IEEE-754 float round-trips from
+        // Clipper integers don't truncate down by 1 unit and break shared-edge unions
         return {
-            X: (this.x * config.clipper) | 0,
-            Y: (this.y * config.clipper) | 0
+            X: Math.round(this.x * config.clipper),
+            Y: Math.round(this.y * config.clipper)
         };
     }
 

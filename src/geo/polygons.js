@@ -752,8 +752,8 @@ export function offset(polys, dist, opts = {}) {
             if (simple) poly = SimplifyPolygons(poly, fill);
             coff.AddPaths(poly, join, type);
         }
-        // perform offset
-        coff.Execute(tree, (offs * config.clipper) | 0);
+        // perform offset (round to nearest Clipper integer to avoid truncation bias)
+        coff.Execute(tree, Math.round(offs * config.clipper));
         // convert back from clipper output format
         polys = fromClipperTree(tree, zed, null, null, mina);
     }
