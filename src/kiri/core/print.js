@@ -212,7 +212,8 @@ class Print {
             if (arc) {
                 arcInfo = arc;
                 if (first && onfirst) onfirst(point, output);
-                let out = scope.addOutput(output, point, shellMult, moveSpeed, tool);
+                // Do not extrude on the initial travel move when a polygon begins on an arc vertex.
+                let out = scope.addOutput(output, point, first ? 0 : shellMult, first ? moveSpeed : printSpeed, tool);
                 if (first && onfirstout) onfirstout(out);
                 // arc center is relative to first point
                 arcInfo.center.move({ x: -point.x, y: -point.y, z: 0 });
@@ -224,12 +225,12 @@ class Print {
                 arcDist += last.distTo2D(point);
                 if (--arcInfo.skip === 0) {
                     arcInfo.distance = arcDist;
-                    scope.addOutput(output, point, shellMult, moveSpeed, tool, arcInfo);
+                    scope.addOutput(output, point, shellMult, printSpeed, tool, arcInfo);
                     arcInfo = undefined;
                     arcDist = 0;
                 } else {
                     // non-emit arc points get -1 for rendering
-                    scope.addOutput(output, point, -1, moveSpeed, tool);
+                    scope.addOutput(output, point, -1, printSpeed, tool);
                 }
                 last = point;
                 continue;
