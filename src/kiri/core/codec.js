@@ -19,10 +19,14 @@ const TYPE = {
 };
 
 function toCodable(object) {
+    // Return null and undefined directly before switch/Object.entries
+    if (object === null || object === undefined) {
+        return object;
+    }
     switch (typeof object) {
         case 'function':
             return undefined;
-        // case 'boolean':
+        case 'boolean':
         case 'string':
         case 'number':
             return object;
@@ -38,6 +42,10 @@ function toCodable(object) {
             case 'function':
                 break;
             case 'object':
+                if (val === null) {
+                    o[key] = null;
+                    break;
+                }
                 if (Array.isArray(val)) {
                     val = val.map(v => toCodable(v));
                 } else {
