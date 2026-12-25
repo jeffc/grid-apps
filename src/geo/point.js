@@ -37,11 +37,12 @@ class Point {
         if (this._key) {
             return this._key;
         }
+        // Delimit quantized axes so distinct coordinates cannot collide across digit boundaries
         return this._key = [
             ((this.x * 100000) | 0),
             ((this.y * 100000) | 0),
             ((this.z * 100000) | 0)
-        ].join('');
+        ].join(',');
     }
 
     /**
