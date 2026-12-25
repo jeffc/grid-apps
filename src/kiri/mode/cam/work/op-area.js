@@ -137,7 +137,11 @@ class OpArea extends CamOp {
 
         // use part shadow instead of areas or surfaces
         if (op.shadow) {
-            polys.push(...shadowBase.clone(true));
+            let cloned = shadowBase.clone(true);
+            for (let poly of cloned) {
+                aminz = Math.min(aminz, poly.minZ());
+            }
+            polys.push(...cloned);
         }
 
         // smoothing for jaggies usually caused by vertical walls
@@ -145,7 +149,10 @@ class OpArea extends CamOp {
             let open = polys.filter(p => p.isOpen());
             let closed = polys.filter(p => p.isClosed())
                 .map(poly => POLY.offset(POLY.offset([ poly ], smoothVal), -smoothVal)).flat();
-            POLY.setZ(closed, aminz);
+            // Avoid stamping Infinity onto closed shadow polygons when no valid Z was found.
+            if (Number.isFinite(aminz)) {
+                POLY.setZ(closed, aminz);
+            }
             polys = [ ...open, ...closed ];
         }
 
