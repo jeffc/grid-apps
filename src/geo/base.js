@@ -275,7 +275,8 @@ function round(v, zeros) {
         return v;
     }
     const prec = zeros !== undefined ? zeros : round_decimal_precision;
-    if (prec === 0) return v | 0;
+    // Use Math.round instead of `| 0` to avoid truncation and 32-bit signed overflow
+    if (prec === 0) return Math.round(v);
     let pow = Math.pow(10, prec);
     return Math.round(v * pow) / pow;
 }
