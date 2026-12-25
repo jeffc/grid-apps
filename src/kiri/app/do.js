@@ -129,6 +129,22 @@ event.on('selection.rotate', (rec) => {
     if (!(x || y || z)) {
         return;
     }
+    if (x && x.isQuaternion) {
+        // Clone so later mutations cannot alter the saved undo/redo records
+        pushActions({
+            redo: {
+                type,
+                widgets,
+                x: x.clone()
+            },
+            undo: {
+                type,
+                widgets,
+                x: x.clone().invert()
+            }
+        });
+        return;
+    }
     pushActions({
         redo: {
             type,
