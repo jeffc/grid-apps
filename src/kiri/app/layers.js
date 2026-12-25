@@ -290,7 +290,8 @@ export class Layers {
                 // rewrite last color count if color or opacity have changed
                 const pc = cur.cface[cur.cface.length - 1];
                 if (pc.face !== color.face || pc.opacity !== color.opacity) {
-                    pc.count = faceidx;
+                    // BufferGeometry.addGroup expects vertex count (length), not cumulative end index
+                    pc.count = faceidx - pc.start;
                     cur.cface.push(Object.assign({ start: faceidx, count: Infinity }, color));
                 }
             }
@@ -341,16 +342,17 @@ export class Layers {
                 feces.set(one.faces);
                 feces.set(faces, one.faces.length);
                 one.faces = feces;
-                // allow changing colors
-                if (opts.color) {
+                // allow changing colors; close back to cur.color when an uncolored poly follows
+                const pathColor = opts.color || cur.color;
+                if (opts.color || cur.cpath) {
                     if (!cur.cpath) {
-                        cur.cpath = [ Object.assign({ start: 0, count: indln - 1 }, cur.color) ];
+                        cur.cpath = [ Object.assign({ start: 0, count: Infinity }, cur.color) ];
                     }
                     // rewrite last color count if color or opacity have changed
                     const pc = cur.cpath[cur.cpath.length - 1];
-                    if (pc.face !== opts.color.face || pc.opacity !== opts.color.opacity) {
-                        pc.count = indln;
-                        cur.cpath.push(Object.assign({ start: indln, count: Infinity }, opts.color));
+                    if (pc.face !== pathColor.face || pc.opacity !== pathColor.opacity) {
+                        pc.count = indln - pc.start;
+                        cur.cpath.push(Object.assign({ start: indln, count: Infinity }, pathColor));
                     }
                 }
                 if (normals) {

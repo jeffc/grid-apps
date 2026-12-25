@@ -450,17 +450,24 @@ export class Stack {
                 }
                 if (last !== pk) {
                     if (grp.length) {
-                        // rewrite counts for last group
+                        // BufferGeometry.addGroup expects vertex count (length), not cumulative end index
                         const prev = grp[grp.length - 1]
-                        prev[1] = vl;
+                        prev[1] = vl - prev[0];
                     }
                     grp.push([vl, Infinity, cc.idx]);
                     last = pk;
                 }
             }
             // for now, line segments inherit the last color
-            for (let i=0, il=lines.length; i<il; i += 3) {
-                vert.push(lines[i], lines[i+1], lines[i+2]);
+            // Layers.addLine() pushes Point objects; also preserve flat numeric triples
+            for (let i=0, il=lines.length; i<il; i++) {
+                const entry = lines[i];
+                if (entry && typeof entry === 'object') {
+                    vert.push(entry.x, entry.y, entry.z);
+                } else {
+                    vert.push(entry, lines[i+1], lines[i+2]);
+                    i += 2;
+                }
             }
             // ensure at least one group using the default color settings
             if (grp.length === 0) {
