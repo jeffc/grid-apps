@@ -272,7 +272,8 @@ function writeHeader(writer, params) {
     writer.writeF32(process.slaPeelDist);
     writer.writeF32(process.slaPeelLiftRate);
     writer.writeF32(process.slaPeelDropRate);
-    writer.writeF32(volume);
+    // Convert accumulated volume from mm^3 to mL
+    writer.writeF32(volume / 1000);
     writer.writeU32(process.slaAntiAlias || 1);
     writer.writeU32(width);
     writer.writeU32(height);

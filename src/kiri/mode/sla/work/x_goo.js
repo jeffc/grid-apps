@@ -153,7 +153,8 @@ function writeHeader(writer, params) {
     writer.writeU16(meta.lightPWM);
     writer.writeU8(0);
     writer.writeU32(estimatePrintTime(device, process, layers.length));
-    writer.writeF32(round(volume));
+    // Convert accumulated volume from mm^3 to mL while retaining sub-mL precision
+    writer.writeF32(round(volume / 1000));
     writer.writeF32(0);
     writer.writeF32(0);
     writer.writeString("$", 8);
