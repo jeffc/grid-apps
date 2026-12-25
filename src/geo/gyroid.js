@@ -21,7 +21,8 @@ export function slice(off, res, val) {
     lastVal = val;
     lastRes = res;
     lastSlice = now;
-    let rez = parseInt(res || 200);
+    // Round so floating-point products like (1 - 0.8) * 500 = 99.99999999999997 map to 100.
+    let rez = Math.round(res || 200);
     let inc = PI2 / rez;
     let z = PI2 * off;
     let key = (z % PI2).round(3);
@@ -35,12 +36,15 @@ export function slice(off, res, val) {
     let points = 0;
     let points_lr = 0;
     let points_td = 0;
-    for (let x=0; x<PI2; x += inc) {
+    // Loop over integer indices so floating-point drift never appends a duplicate seam row/column.
+    for (let xi = 0; xi < rez; xi++) {
+        let x = xi * inc;
         let vrow = []; // raw values row
         let erow = []; // edge values row
         edge.push(erow);
         vals.push(vrow);
-        for (let y=0; y<PI2; y += inc) {
+        for (let yi = 0; yi < rez; yi++) {
+            let y = yi * inc;
             erow.push(0);
             vrow.push(
                 Math.sin(x) * Math.cos(y) +
@@ -154,9 +158,10 @@ export function slice(off, res, val) {
         } while (added);
     } while (cleared < sparse.length);
 
+    // Normalized coordinates live in [0, 1), so one grid cell is 1 / rez (not radian inc).
     let psimple = polys
         .map(poly => filter(poly, 0))
-        .map(poly => filter(poly, inc));
+        .map(poly => filter(poly, 1 / rez));
 
     let slice = {edge, points, dir, polys: psimple};
     cache[key] = slice;
@@ -171,8 +176,9 @@ export function filter(poly, inc) {
     let nupoly = [ poly[0] ];
     let e1 = poly[1];
     let e2 = null;
-    let last = poly.length - 2;
-    for (let i=1; i<poly.length; i++) {
+    let last = poly.length - 1;
+    // Start at index 2 so poly[1] is never compared to itself, and emit the final vertex once.
+    for (let i = 2; i < poly.length; i++) {
         let el = poly[i];
         let drop = inc ?
             (distTo(e1, el) <= inc) :
@@ -185,6 +191,9 @@ export function filter(poly, inc) {
         }
         if (e2) {
             nupoly.push({x:(e1.x + e2.x)/2, y:(e1.y + e2.y)/2});
+            if (i === last && !drop) {
+                nupoly.push(el);
+            }
             e2 = null;
         } else {
             nupoly.push(e1);
