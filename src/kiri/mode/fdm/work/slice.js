@@ -396,7 +396,7 @@ export function sliceOne(settings, widget, onupdate, ondone) {
             // adaptive slice height
             // first slice/height is fixed from base
             zHeights.push(zIncFirst);
-            zIndexes.push(zIncFirst);
+            zIndexes.push(zIncFirst.round(3));
             // console.log({zIncFirst, zOrdered})
             while (zPos < zMax && zOI < zOrdered.length) {
                 nextZ = zOrdered[zOI++];
@@ -410,22 +410,18 @@ export function sliceOne(settings, widget, onupdate, ondone) {
                     continue;
                 }
                 zDivMin = Math.floor(zDelta / zIncMin);
-                zDivMax = Math.floor(zDelta / zInc);
-                if (zDivMax && zDivMax <= zDivMin) {
-                    if (zDelta % zInc > CONSTANTS.ADAPTIVE_SLICE_TOLERANCE) zDivMax++;
-                    zStep = zDelta / zDivMax;
-                    // console.log(`--- zDivMax <= zDivMin ---`, zStep, zDelta % zInc)
-                } else {
-                    zStep = zDelta;
-                }
-                // console.log({nextZ, zPos, zDelta, zStep, zDivMin, zDivMax})
-                while (zPos < nextZ) {
+                // subtract tolerance before ceil so IEEE-754 modulo drift does not add an extra slice
+                zDivMax = Math.ceil((zDelta - CONSTANTS.ADAPTIVE_SLICE_TOLERANCE) / zInc);
+                // clamp step count against zDivMin so adaptive layers never shrink below zIncMin
+                let zCount = Math.max(1, Math.min(zDivMax, zDivMin));
+                zStep = zDelta / zCount;
+                for (let i = 0; i < zCount; i++) {
+                    // round to 3 decimals to match slicer.js bucket alignment and pin final step to nextZ
+                    let sliceZ = (i === zCount - 1 ? nextZ : zPos + zStep * (i + 1)).round(3);
                     zHeights.push(zStep);
-                    zIndexes.push(zPos + zStep);
-                    zPos += zStep;
-                    // console.log({D: zPos - lzp, zPos})
-                    // lzp = zPos;
+                    zIndexes.push(sliceZ);
                 }
+                zPos = nextZ;
             }
             // console.log({zIndexes, zHeights});
         } else {
