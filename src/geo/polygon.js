@@ -1470,7 +1470,7 @@ export class Polygon {
         clip.AddPaths(sp2, PathClip, true);
 
         if (clip.Execute(ClipDiff, tree, FillEvenOdd, FillEvenOdd)) {
-            poly = POLY.fromClipperTree(tree, poly.getZ());
+            poly = POLY.fromClipperTree(tree, this.getZ());
             poly.forEach(p => p.fillang = fillang);
             return poly;
         } else {
@@ -1493,7 +1493,7 @@ export class Polygon {
         clip.AddPaths(sp2, PathClip, true);
 
         if (clip.Execute(ClipXOR, tree, FillNonZero, FillNonZero)) {
-            poly = POLY.fromClipperTree(tree, poly.getZ());
+            poly = POLY.fromClipperTree(tree, this.getZ());
             poly.forEach(p => p.fillang = fillang);
             return poly;
         } else {
@@ -1578,7 +1578,8 @@ export class Polygon {
     intersect(poly, min) {
         if (!this.overlaps(poly)) return null;
 
-        if (this.isInside(poly)) {
+        // Skip the isInside shortcut when poly has holes that could cut out this polygon
+        if (!(poly.inner && poly.inner.length) && this.isInside(poly)) {
             return [this];
         }
 
@@ -1591,9 +1592,10 @@ export class Polygon {
         clip.AddPaths(sp1, PathSubject, true);
         clip.AddPaths(sp2, PathClip, true);
 
-        if (clip.Execute(ClipIntersect, tree, FillNonZero, FillNonZero)) {
+        // Use FillEvenOdd (matching diff/mask/union) so inner holes work regardless of ring winding
+        if (clip.Execute(ClipIntersect, tree, FillEvenOdd, FillEvenOdd)) {
             let inter = POLY
-                .fromClipperTreeUnion(tree, poly.getZ(), minarea)
+                .fromClipperTreeUnion(tree, this.getZ(), minarea)
                 // .filter(p => p.isEquivalent(this) || p.isInside(this))
                 .filter(p => p.isInside(this));
             return inter;
@@ -1663,7 +1665,7 @@ export class Polygon {
         clip.AddPaths(sp2, PathClip, true);
 
         if (clip.Execute(ClipUnion, tree, FillEvenOdd, FillEvenOdd)) {
-            let union = POLY.fromClipperTreeUnion(tree, poly.getZ(), min ?? 0);
+            let union = POLY.fromClipperTreeUnion(tree, this.getZ(), min ?? 0);
             let length = union.length;
             if (all) {
                 return length === 2 ? null : union;
