@@ -84,7 +84,8 @@ class OpLevel extends CamOp {
                     poly.reverse();
                 }
                 poly.forEachPoint((point, pidx) => {
-                    camOut(point.clone(), true, stepOver);
+                    // Rapid to the start of each scanline and pass stepOver as { shortCut } option
+                    camOut(point.clone(), pidx > 0 ? 1 : 0, { shortCut: stepOver });
                 }, false);
             });
             newLayer();
