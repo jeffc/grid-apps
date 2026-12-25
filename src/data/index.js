@@ -9,7 +9,7 @@ export const data = {
     }
 };
 
-let IDB, IRR, local = null;
+let IDB, IRR;
 
 try {
     IDB = self.indexedDB || self.mozIndexedDB || self.webkitIndexedDB || self.msIndexedDB;
@@ -31,6 +31,7 @@ function IDBStore(dbname, options = {}) {
     this.queue = [];
     this.idle = [];
     this.initCalled = false;
+    this.fallback = null;
     this.created = {};
 }
 
@@ -72,7 +73,15 @@ SP.promise = function(store) {
                     }
                 };
             } else {
-                resolve();
+                // Wrap the caller's callback so the promise waits for the end sentinel
+                const userCollect = collect;
+                collect = (key, value) => {
+                    if (key === null) {
+                        resolve();
+                    } else {
+                        userCollect(key, value);
+                    }
+                };
             }
             db.iterate(collect, lower, upper, true, store);
         }),
@@ -91,7 +100,7 @@ SP.promise = function(store) {
 
         // wait for all outstanding transactions to complete
         wait: () => new Promise(function(resolve, reject) {
-            db.onIdle(promise);
+            db.onIdle(resolve);
         }),
 
         use: (store) => {
@@ -103,8 +112,10 @@ SP.promise = function(store) {
 }
 
 SP.keys = function(callback, lower, upper, store = this.current) {
-    if (!this.db) {
+    if (!this.db && !this.fallback) {
         this.init();
+    }
+    if (!this.db && !this.fallback) {
         return this.queue.push(["keys", callback, lower, upper, store]);
     }
     let out = [];
@@ -118,8 +129,26 @@ SP.keys = function(callback, lower, upper, store = this.current) {
 };
 
 SP.iterate = function(callback, lower, upper, nullterm, store = this.current) {
-    if (!this.db) {
+    if (!this.db && !this.fallback) {
         this.init();
+    }
+    if (this.fallback) {
+        let bucket = this.fallback.get(store);
+        if (bucket) {
+            // Sort keys ascending to approximate IndexedDB cursor ordering
+            let keys = [...bucket.keys()].sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+            for (let key of keys) {
+                if (lower !== undefined && lower !== null && key < lower) continue;
+                if (upper !== undefined && upper !== null && key > upper) continue;
+                callback(key, bucket.get(key));
+            }
+        }
+        if (nullterm) {
+            callback(null);
+        }
+        return;
+    }
+    if (!this.db) {
         return this.queue.push(["iterate", callback, lower, upper, nullterm, store]);
     }
     let range = lower && upper ? IRR.bound(lower,upper) :
@@ -154,13 +183,18 @@ SP.use = function(store) {
 SP.init = function(options = {}) {
     if (this.initCalled) return;
 
+    // Mark init started before opening IDB so sync-throw fallbacks cannot recurse
+    this.initCalled = true;
+
     let storage = this,
         name = this.name,
         request = null;
 
     function fallback() {
         console.log(`IndexedDB disabled: unable to initialize '${name}'`);
-        local = {};
+        // Isolate fallback data per IDBStore instance and per object store
+        storage.fallback = new Map();
+        storage.current = storage.current || storage.stores[0];
         storage.runQueue();
     }
 
@@ -204,18 +238,19 @@ SP.init = function(options = {}) {
         };
     } catch (e) {
         fallback();
-        return;
+        return this;
     }
 
-    this.initCalled = true;
     return this;
 };
 
 SP.runQueue = function() {
     if (this.queue.length > 0) {
-        let i = 0, q = this.queue, e;
-        while (i < q.length) {
-            e = q[i++];
+        // Drain a snapshot so entries that re-queue during replay cannot loop forever
+        let q = this.queue;
+        this.queue = [];
+        for (let i = 0; i < q.length; i++) {
+            let e = q[i];
             // console.log('runQ', i, ...e);
             switch (e.shift()) {
                 case 'iterate': this.iterate(...e); break;
@@ -226,21 +261,31 @@ SP.runQueue = function() {
                 case 'clear': this.clear(...e);
             }
         }
-        this.queue = [];
     }
     while (this.idle.length) {
         this.idle.shift()();
     }
 };
 
+SP.getFallbackStore = function(store = this.current) {
+    let bucket = this.fallback.get(store);
+    if (!bucket) {
+        bucket = new Map();
+        this.fallback.set(store, bucket);
+    }
+    return bucket;
+};
+
 SP.put = function(key, value, callback, store = this.current) {
-    if (local) {
-        local[key] = value;
+    if (!this.db && !this.fallback) {
+        this.init();
+    }
+    if (this.fallback) {
+        this.getFallbackStore(store).set(key, value);
         if (callback) callback(true);
         return;
     }
     if (!this.db) {
-        this.init();
         return this.queue.push(['put', key, value, callback, store]);
     }
     try {
@@ -262,12 +307,15 @@ SP.put = function(key, value, callback, store = this.current) {
 };
 
 SP.get = function(key, callback, store = this.current) {
-    if (local) {
-        if (callback) callback(local[key]);
+    if (!this.db && !this.fallback) {
+        this.init();
+    }
+    if (this.fallback) {
+        let bucket = this.fallback.get(store);
+        if (callback) callback(bucket ? bucket.get(key) : undefined);
         return;
     }
     if (!this.db) {
-        this.init();
         return this.queue.push(['get', key, callback, store]);
     }
     try {
@@ -289,13 +337,16 @@ SP.get = function(key, callback, store = this.current) {
 };
 
 SP.remove = function(key, callback, store = this.current) {
-    if (local) {
-        delete local[key];
+    if (!this.db && !this.fallback) {
+        this.init();
+    }
+    if (this.fallback) {
+        let bucket = this.fallback.get(store);
+        if (bucket) bucket.delete(key);
         if (callback) callback(true);
         return;
     }
     if (!this.db) {
-        this.init();
         return this.queue.push(['remove', key, callback, store]);
     }
     try {
@@ -313,9 +364,16 @@ SP.remove = function(key, callback, store = this.current) {
 };
 
 SP.clear = function(key, store = this.current) {
-    if (!this.db) {
+    if (!this.db && !this.fallback) {
         this.init();
-        return this.queue.push(['clear', store]);
+    }
+    if (this.fallback) {
+        let bucket = this.fallback.get(store);
+        if (bucket) bucket.clear();
+        return;
+    }
+    if (!this.db) {
+        return this.queue.push(['clear', key, store]);
     }
     this.db
         .transaction(store, "readwrite")
