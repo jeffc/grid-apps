@@ -122,7 +122,6 @@
     const effSel = document.getElementById('filter-eff');
     const implSel = document.getElementById('filter-impl');
     const prSel = document.getElementById('filter-pr');
-    const mediaSel = document.getElementById('filter-media');
     const priorSel = document.getElementById('filter-prior');
     const resetBtn = document.getElementById('filter-reset');
     const countEl = document.getElementById('match-count');
@@ -145,7 +144,6 @@
     if (params.get('eff')) effSel.value = params.get('eff');
     if (params.get('impl') && implSel) implSel.value = params.get('impl');
     if (params.get('pr')) prSel.value = params.get('pr');
-    if (params.get('media')) mediaSel.value = params.get('media');
     if (params.get('prior')) priorSel.value = params.get('prior');
     if (params.get('preset')) activePreset = params.get('preset');
 
@@ -157,7 +155,6 @@
       if (effSel.value) next.set('eff', effSel.value);
       if (implSel && implSel.value) next.set('impl', implSel.value);
       if (prSel.value) next.set('pr', prSel.value);
-      if (mediaSel.value) next.set('media', mediaSel.value);
       if (priorSel.value) next.set('prior', priorSel.value);
       if (activePreset && activePreset !== 'all') next.set('preset', activePreset);
       const qs = next.toString();
@@ -172,7 +169,6 @@
       effSel.value = '';
       if (implSel) implSel.value = '';
       prSel.value = '';
-      mediaSel.value = '';
       priorSel.value = '';
       if (preset === 'critical') {
         sevSel.value = 'Critical';
@@ -183,8 +179,6 @@
         if (implSel) implSel.value = 'implemented';
       } else if (preset === 'has-pr') {
         prSel.value = 'any';
-      } else if (preset === 'gifs') {
-        mediaSel.value = 'gif';
       } else if (preset === 'prior') {
         priorSel.value = 'any';
       }
@@ -197,7 +191,6 @@
       if (sevSel.value && bug.severity !== sevSel.value) return false;
       if (effSel.value && bug.effort !== effSel.value) return false;
       if (implSel && implSel.value && bug.impl_status !== implSel.value) return false;
-      if (mediaSel.value && bug.media_type !== mediaSel.value) return false;
 
       if (prSel.value === 'any' && bug.pr_bucket === 'None') return false;
       if (prSel.value === 'open' && !(bug.pr_bucket === 'None' || bug.pr_bucket === 'Partial')) return false;
@@ -230,8 +223,6 @@
         } else if (sortKey === 'category') {
           cmp = a.category.localeCompare(b.category);
           if (cmp === 0) cmp = (sevRank[a.severity] ?? 9) - (sevRank[b.severity] ?? 9);
-        } else if (sortKey === 'media') {
-          cmp = a.media_type.localeCompare(b.media_type);
         } else if (sortKey === 'branch') {
           cmp = (implRank[a.impl_status] ?? 9) - (implRank[b.impl_status] ?? 9);
           if (cmp === 0) cmp = (a.mass_fix_branch || a.pr_id || '').localeCompare(b.mass_fix_branch || b.pr_id || '');
@@ -244,12 +235,9 @@
       countEl.textContent = `Showing ${filtered.length} of ${bugs.length} issues`;
 
       if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No bugs match the current filters. Try clearing search or clicking Reset.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No bugs match the current filters. Try clearing search or clicking Reset.</td></tr>';
       } else {
         const rows = filtered.map((bug) => {
-          const mediaBadge = bug.media_type === 'gif'
-            ? '<span class="badge badge-gif">GIF</span>'
-            : '<span class="badge badge-png">PNG</span>';
           const prBadge = bug.pr_bucket === 'None'
             ? '<span class="badge badge-neutral">None</span>'
             : `<span class="badge badge-pr-${escapeHtml(bug.pr_bucket)}">${escapeHtml(bug.pr_label)}</span>`;
@@ -276,7 +264,6 @@
             <td><span class="badge sev-${escapeHtml(bug.severity)}">${escapeHtml(bug.severity)}</span></td>
             <td>${escapeHtml(bug.effort)}</td>
             <td>${branchCell}</td>
-            <td>${mediaBadge}</td>
             <td>${prBadge} ${priorBadge}</td>
           </tr>`;
         });
@@ -296,7 +283,7 @@
       });
     });
 
-    [catSel, sevSel, effSel, implSel, prSel, mediaSel, priorSel].filter(Boolean).forEach((sel) => {
+    [catSel, sevSel, effSel, implSel, prSel, priorSel].filter(Boolean).forEach((sel) => {
       sel.addEventListener('change', () => {
         activePreset = 'custom';
         presetButtons.forEach((btn) => btn.classList.remove('active'));
@@ -333,7 +320,7 @@
     });
 
     // Honor initial preset if supplied via URL query string (without clobbering explicit selects).
-    if (params.get('preset') && !params.get('cat') && !params.get('sev') && !params.get('eff') && !params.get('impl') && !params.get('pr') && !params.get('media') && !params.get('prior')) {
+    if (params.get('preset') && !params.get('cat') && !params.get('sev') && !params.get('eff') && !params.get('impl') && !params.get('pr') && !params.get('prior')) {
       applyPreset(params.get('preset'));
     } else {
       presetButtons.forEach((btn) => btn.classList.toggle('active', btn.dataset.preset === activePreset));
@@ -511,7 +498,6 @@
     const catSel = document.getElementById('br-cat');
     const prioSel = document.getElementById('br-prio');
     const sizeSel = document.getElementById('br-size');
-    const mediaSel = document.getElementById('br-media');
     const resetBtn = document.getElementById('br-reset');
     const countEl = document.getElementById('br-match-count');
     const emptyEl = document.getElementById('br-empty-state');
@@ -522,7 +508,6 @@
     if (params.get('cat')) catSel.value = params.get('cat');
     if (params.get('prio')) prioSel.value = params.get('prio');
     if (params.get('size')) sizeSel.value = params.get('size');
-    if (params.get('media')) mediaSel.value = params.get('media');
 
     function syncUrl() {
       const next = new URLSearchParams();
@@ -530,7 +515,6 @@
       if (catSel.value) next.set('cat', catSel.value);
       if (prioSel.value) next.set('prio', prioSel.value);
       if (sizeSel.value) next.set('size', sizeSel.value);
-      if (mediaSel.value) next.set('media', mediaSel.value);
       const qs = next.toString();
       try { window.history.replaceState(null, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname); } catch (_) {}
     }
@@ -544,7 +528,6 @@
         if (catSel.value && card.dataset.category !== catSel.value) visible = false;
         if (prioSel.value && card.dataset.priority !== prioSel.value) visible = false;
         if (sizeSel.value && card.dataset.size !== sizeSel.value) visible = false;
-        if (mediaSel.value === 'gif' && card.dataset.gif !== '1') visible = false;
         if (visible && terms.length > 0) {
           const hay = card.dataset.search || '';
           for (const term of terms) {
@@ -559,14 +542,13 @@
       syncUrl();
     }
 
-    [catSel, prioSel, sizeSel, mediaSel].forEach((sel) => sel.addEventListener('change', render));
+    [catSel, prioSel, sizeSel].forEach((sel) => sel.addEventListener('change', render));
     qInput.addEventListener('input', render);
     resetBtn.addEventListener('click', () => {
       qInput.value = '';
       catSel.value = '';
       prioSel.value = '';
       sizeSel.value = '';
-      mediaSel.value = '';
       render();
     });
     document.addEventListener('keydown', (event) => {
