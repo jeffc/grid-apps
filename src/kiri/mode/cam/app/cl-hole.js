@@ -40,7 +40,13 @@ export async function selectHoles(individual) {
      * @returns {Mesh} the created mesh
      */
     function createHoleMesh(widget,drills){
-        if(widget.holeMesh) widget.holeMesh.dispose()
+        if (widget.holeMesh) {
+            widget.mesh.remove(widget.holeMesh);
+            if (widget.adds) {
+                widget.adds.remove(widget.holeMesh);
+            }
+            widget.holeMesh.dispose();
+        }
         widget.holeMesh = new THREE.InstancedMesh(holeGeo, holeMaterial,drills.length);
         let baseMx = new THREE.Matrix4()
 
@@ -99,7 +105,11 @@ export async function selectHoles(individual) {
                 centers = centers ?? [];
                 // list of all hole centers and if they are selected
                 api.widgets.for(widget => {
-                    const { holes } = centers.find(center => center.id == widget.id);
+                    const match = centers.find(center => center.id == widget.id);
+                    if (!match) {
+                        return;
+                    }
+                    const { holes } = match;
                     // console.log(holes)
                     createHoleMesh(widget, holes);
                     //add hole data to record
@@ -112,6 +122,7 @@ export async function selectHoles(individual) {
             api.hide.alert(alert);
             api.hide.alert(alert2);
             api.show.alert("no drill holes found");
+            selectHolesDone();
             return;
         }
     }
@@ -150,20 +161,28 @@ export function selectHoleToggle(id,mesh) {
 }
 
 /**
- * Clears the recorded holes in the widget (widget.drills array)
- * and also clears the widget.adds array.
- * @param {Object} widget - the widget with the drills array to clear
+ * Clears the recorded holes for a widget and removes only its hole overlay mesh
+ * so tabs and trace overlays stored in widget.adds remain intact.
+ * @param {Object} widget - the widget with the drills record to clear
  */
 export function clearHolesRec(widget) {
-    if (widget.adds) {
-        widget.adds.length = 0 //clear adds array
-        if (env.poppedRec?.drills) delete env.poppedRec.drills[widget.id]
+    if (widget.holeMesh) {
+        widget.holeMesh.visible = false;
+        widget.mesh.remove(widget.holeMesh);
+        if (widget.adds) {
+            widget.adds.remove(widget.holeMesh);
+        }
+        widget.holeMesh.dispose();
+        widget.holeMesh = null;
+    }
+    if (env.poppedRec?.drills) {
+        delete env.poppedRec.drills[widget.id];
     }
 }
 
 /**
  * Cleanup function for selectHoles.
- * Removes all adds from the scene, hides the alert, and resets the opacity of the widgets.
+ * Removes only hole overlay meshes from the scene, hides the alert, and resets the opacity of the widgets.
  * Also resets the hover features and the editing class on the holeSelOn html element.
  */
 export function selectHolesDone() {
@@ -179,9 +198,12 @@ export function selectHolesDone() {
     api.feature.hoverAdds = false;
 
     api.widgets.for(widget => {
-        for (let add of widget.adds) {
-            add.visible = false
-            widget.mesh.remove(add);
+        if (widget.holeMesh) {
+            widget.holeMesh.visible = false;
+            widget.mesh.remove(widget.holeMesh);
+            if (widget.adds) {
+                widget.adds.remove(widget.holeMesh);
+            }
         }
     });
 }

@@ -97,10 +97,17 @@ export function originSelectDone() {
     api.feature.hover = false;
     api.feature.hoverAdds = false;
     api.widgets.for(widget => {
-        for (let box of widget.adds) {
-            world.remove(box);
+        if (!widget.adds) {
+            return;
         }
-        widget.adds.length = 0;
+        // Remove only origin markers so tab, hole, and trace meshes in widget.adds survive
+        widget.adds = widget.adds.filter(box => {
+            if (box._origin) {
+                world.remove(box);
+                return false;
+            }
+            return true;
+        });
     });
     clearboxes();
     originSelectOn = false;
