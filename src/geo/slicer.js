@@ -141,7 +141,8 @@ export async function slice(points, options = {}) {
     let bucketCount = options.bucket !== false ?
         Math.min(bucketMax, Math.max(bucketMin, Math.floor(zSpan / zSpanAvg))) : 1;
 
-    zScale = 1 / (zMax / bucketCount);
+    // Normalize bucket scaling across zMin..zMax so negative-Z and zMax <= 0 meshes slice properly
+    zScale = zSpan > 0 ? bucketCount / zSpan : 0;
 
     if (debug) {
         console.log({
@@ -153,7 +154,8 @@ export async function slice(points, options = {}) {
 
     /** short-circuit for microscopic and invalid objects */
     if (zSpan == 0 || zSum == 0 || points.length == 0) {
-        return {};
+        // Match normal return shape so SLA/FDM/Laser callers can safely read output.slices
+        return { slices: [], points, zMin, zMax, zIndexes, zFlat };
     }
 
     // create empty buckets
@@ -168,12 +170,12 @@ export async function slice(points, options = {}) {
             p1 = points[i++];
             p2 = points[i++];
             p3 = points[i++];
-            let zm = Math.max(0, Math.min(p1.z, p2.z, p3.z)),
+            let zm = Math.min(p1.z, p2.z, p3.z),
                 zM = Math.max(p1.z, p2.z, p3.z),
-                bm = Math.floor(zm * zScale),
-                bM = Math.min(Math.ceil(zM * zScale), bucketCount);
-            // add point to all buckets in range
-            for (j = bm; j < bM; j++) {
+                bm = Math.max(0, Math.min(Math.floor((zm - zMin) * zScale), bucketCount - 1)),
+                bM = Math.max(0, Math.min(Math.floor((zM - zMin) * zScale), bucketCount - 1));
+            // Inclusive upper bound ensures triangles ending on a bucket boundary enter that bucket
+            for (j = bm; j <= bM; j++) {
                 bucket = buckets[j].points;
                 bucket.push(p1);
                 bucket.push(p2);
@@ -197,7 +199,7 @@ export async function slice(points, options = {}) {
     for (let i = 0, l = zIndexes.length; i < l; i++) {
         let z = zIndexes[i],
             index = bucketCount <= 1 ? 0 :
-            Math.min(Math.floor(z * zScale), bucketCount - 1),
+            Math.max(0, Math.min(Math.floor((z - zMin) * zScale), bucketCount - 1)),
             bucket = buckets[index];
         if (bucket) {
             bucket.slices.push(z);
