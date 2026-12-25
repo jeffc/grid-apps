@@ -124,7 +124,8 @@ function updateSettings(opt = {}) {
 
     // range-specific values
     if (settings.mode === 'FDM' && api.view.is_slice()) {
-        let changes = {};
+        // use a separate map so we do not shadow the outer changes tracker
+        const rangeChanges = {};
         let values = process;
         const { lo: layer_lo, hi: layer_hi, max: layer_max } = api.slider.getRange();
         let range = { lo: layer_lo, hi: layer_hi };
@@ -134,9 +135,12 @@ function updateSettings(opt = {}) {
             add = true;
         }
         // collect changes to pass to range updates
-        updateSettingsFromFields(values, undefined, changes);
-        if (range) {
-            updateRange(range.lo, range.hi, changes, add);
+        updateSettingsFromFields(values, undefined, rangeChanges);
+        if (Object.keys(rangeChanges).length) {
+            Object.assign(changes, rangeChanges);
+            if (range) {
+                updateRange(range.lo, range.hi, rangeChanges, add);
+            }
         }
     } else {
         updateSettingsFromFields(process, undefined, changes);
