@@ -141,8 +141,8 @@ export class CXDLP {
 
     get_layer_lines(layer) {
         if (this.view) {
-            if (layer > this.layers.length) {
-                throw `layer out of range 0-${this.layers.length}`;
+            if (layer < 0 || layer >= this.layers.length) {
+                throw `layer out of range 0-${this.layers.length - 1}`;
             }
             let out = [];
             let rec = this.layers[layer];
@@ -188,10 +188,12 @@ export class CXDLP {
                 if (len !== array.byteLength) {
                     throw `invalid array length: ${array.byteLength} != ${len}`;
                 }
-                // ArrayBuffer
-                let read = new DataReader(array);
-                for (let i=0; i<array.byteLength; i++) {
-                    output.writeU8(read.readU8());
+                // Wrap ArrayBuffer or TypedArray view safely (respecting byteOffset/byteLength)
+                let bytes = ArrayBuffer.isView(array)
+                    ? new Uint8Array(array.buffer, array.byteOffset, array.byteLength)
+                    : new Uint8Array(array);
+                for (let i = 0; i < bytes.length; i++) {
+                    output.writeU8(bytes[i]);
                 }
             } else if (array.length) {
                 if (len !== array.length) {
@@ -430,6 +432,10 @@ CXDLP.render = function(params) {
                 }
             }
             lastv = v;
+        }
+        // Flush any active non-zero vertical run reaching the bottom edge (y = height - 1)
+        if (lastv) {
+            lines.push({ y_start, y_end: height, x_end: x, color: lastv });
         }
     }
     return { lines, area };
