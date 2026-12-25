@@ -1,0 +1,3328 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>PR #548 Reviewer Walkthrough — CAM Thread Milling</title>
+  <script>
+    (function () {
+      try {
+        const saved = localStorage.getItem('km_audit_theme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = (saved === 'dark' || saved === 'light') ? saved : (prefersDark ? 'dark' : 'light');
+      } catch (err) {}
+    })();
+  </script>
+  <link id="hljs-light" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0/styles/github.min.css">
+  <link id="hljs-dark" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0/styles/github-dark.min.css" disabled>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --surface-subtle: #f1f4f8;
+      --surface-code: #f6f8fa;
+      --gutter-bg: #eef1f5;
+      --text: #1f2328;
+      --text-muted: #59636e;
+      --border: #d1d9e0;
+      --border-soft: #e6ebf0;
+      --accent: #0969da;
+      --accent-soft: #ddf4ff;
+      --tip-bg: #eff8f1;
+      --tip-border: #1a7f37;
+      --tip-text: #116329;
+      --pass-bg: #dafbe1;
+      --pass-text: #116329;
+      --shadow: 0 1px 2px rgba(31, 35, 40, 0.06), 0 8px 24px rgba(31, 35, 40, 0.04);
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-subtle: #1c222b;
+      --surface-code: #0f141b;
+      --gutter-bg: #131922;
+      --text: #e6edf3;
+      --text-muted: #9198a1;
+      --border: #30363d;
+      --border-soft: #242b33;
+      --accent: #58a6ff;
+      --accent-soft: rgba(56, 139, 253, 0.16);
+      --tip-bg: rgba(46, 160, 67, 0.1);
+      --tip-border: #3fb950;
+      --tip-text: #7ee787;
+      --pass-bg: rgba(46, 160, 67, 0.2);
+      --pass-text: #7ee787;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      font-size: 14.5px;
+      line-height: 1.58;
+      color: var(--text);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.87em;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-soft);
+      border-radius: 4px;
+      padding: 0.1em 0.35em;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 20px;
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .topbar-title {
+      font-weight: 650;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sha-badge {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 11px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--surface);
+      color: var(--text);
+      font: 500 12.5px var(--sans);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--surface-subtle); text-decoration: none; }
+    .toc-toggle { display: none; }
+
+    .shell {
+      max-width: 1720px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 256px minmax(0, 1fr);
+      gap: 24px;
+      padding: 24px 24px 72px;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 74px;
+      max-height: calc(100vh - 94px);
+      overflow-y: auto;
+      padding: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+    }
+
+    .sidebar-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin: 0 0 10px 6px;
+    }
+
+    .toc-list, .toc-list ul { list-style: none; margin: 0; padding: 0; }
+    .toc-group + .toc-group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-soft); }
+    .toc-list a {
+      display: block;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: var(--text-muted);
+    }
+    .toc-list a.toc-section { font-weight: 600; color: var(--text); }
+    .toc-list ul { margin: 2px 0 0 10px; border-left: 1px solid var(--border-soft); padding-left: 6px; }
+    .toc-list a:hover { background: var(--surface-subtle); color: var(--text); text-decoration: none; }
+    .toc-list a.is-active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+    .content { min-width: 0; }
+
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 26px 28px;
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+    }
+    .hero h1 { margin: 0 0 14px; font-size: 28px; line-height: 1.2; letter-spacing: -0.02em; }
+    .hero-meta { display: grid; gap: 5px; margin-bottom: 14px; font-size: 13.5px; color: var(--text-muted); }
+
+    .hero-checks {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+    }
+    .hero-checks-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin: 0 0 8px;
+    }
+    .hero-checks-title code { text-transform: none; letter-spacing: 0; }
+    .hero-checks ul {
+      margin: 0;
+      padding-left: 18px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 5px 20px;
+      font-size: 13px;
+    }
+
+    .pass-pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--pass-bg);
+      color: var(--pass-text);
+      letter-spacing: 0.03em;
+    }
+    .hero-intro { margin: 0; color: var(--text); font-size: 14.5px; }
+
+    h2 { margin: 34px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); font-size: 21px; letter-spacing: -0.015em; }
+    h3 { margin: 24px 0 6px; font-size: 16.5px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+    h3 code { font-size: 0.92em; background: var(--surface); border-color: var(--border); }
+    .file-link { margin: 0 0 10px; font-size: 12.5px; }
+    .section-note { margin: 0 0 12px; color: var(--text-muted); max-width: 960px; }
+    .section-divider { border: 0; border-top: 1px solid var(--border-soft); margin: 28px 0; }
+
+    .mermaid-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      margin: 14px 0 24px;
+      overflow-x: auto;
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+    .mermaid-card pre.mermaid { margin: 0; background: transparent; font-family: var(--sans); }
+
+    .index-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      margin: 12px 0 18px;
+    }
+    .index-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .index-table th, .index-table td { padding: 10px 14px; border-bottom: 1px solid var(--border-soft); text-align: left; vertical-align: top; }
+    .index-table th { background: var(--surface-subtle); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+    .index-table tr:last-child td { border-bottom: 0; }
+
+    .callout.tip {
+      margin: 16px 0 22px;
+      padding: 14px 18px;
+      border-left: 4px solid var(--tip-border);
+      background: var(--tip-bg);
+      border-radius: 0 8px 8px 0;
+    }
+    .callout-title { font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--tip-text); margin-bottom: 4px; }
+    .callout p { margin: 0; font-size: 14px; }
+
+    .walkthrough-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: separate;
+      border-spacing: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      margin: 10px 0 20px;
+    }
+    .walkthrough-table thead th {
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border);
+      padding: 9px 14px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .walkthrough-table thead th:first-child { width: 58%; border-right: 1px solid var(--border-soft); }
+    .walkthrough-table thead th:last-child { width: 42%; }
+    .walkthrough-table tbody td { padding: 13px 14px; border-bottom: 1px solid var(--border-soft); vertical-align: top; min-width: 0; }
+    .walkthrough-table tbody tr:last-child td { border-bottom: 0; }
+    .walkthrough-table tbody td:first-child { border-right: 1px solid var(--border-soft); font-size: 12px; }
+    .walkthrough-table tbody td:first-child > div:first-child { margin-bottom: 6px; font-size: 12.5px; }
+    .walkthrough-table tbody td:first-child > a { font-family: var(--mono); font-size: 11.5px; color: var(--text-muted); }
+    .walkthrough-table tbody td:first-child > a:hover { color: var(--accent); }
+    .walkthrough-table tbody td:last-child { font-size: 14px; line-height: 1.6; color: var(--text); }
+    .walkthrough-table tbody td ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+
+    .code-wrap {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      background: var(--surface-code);
+      border: 1px solid var(--border-soft);
+      border-radius: 7px;
+      overflow: hidden;
+      margin: 0 0 7px;
+    }
+    .code-wrap pre.gutter, .code-wrap pre.code {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 12.2px;
+      line-height: 1.55;
+      padding: 10px 0;
+      white-space: pre;
+      tab-size: 4;
+    }
+    .code-wrap pre.gutter {
+      flex: 0 0 auto;
+      min-width: 36px;
+      padding: 10px;
+      text-align: right;
+      color: var(--text-muted);
+      background: var(--gutter-bg);
+      border-right: 1px solid var(--border-soft);
+      user-select: none;
+    }
+    .code-wrap pre.code { flex: 1 1 auto; min-width: 0; overflow-x: auto; padding: 10px 12px; background: transparent; }
+    .code-wrap pre.code code { display: block; padding: 0; margin: 0; border: 0; background: transparent !important; font-size: inherit; line-height: inherit; }
+
+    .copy-btn {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      padding: 3px 8px;
+      font: 600 11px var(--sans);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background: var(--surface);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .code-wrap:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
+    .copy-btn:hover { color: var(--text); background: var(--surface-subtle); }
+
+    .carousel, .figure-single {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin: 18px 0 24px;
+      box-shadow: var(--shadow);
+    }
+    .carousel-stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-code);
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      overflow: hidden;
+      min-height: 220px;
+    }
+    .carousel-zoom { border: 0; padding: 0; margin: 0; background: transparent; cursor: zoom-in; display: flex; align-items: center; justify-content: center; width: 100%; }
+    .carousel-main, .figure-single img { max-width: 100%; max-height: 540px; height: auto; display: block; margin: 0 auto; }
+    .figure-single { text-align: center; }
+    .figure-single figcaption, .carousel-caption { margin: 10px 0 0; font-size: 13px; color: var(--text-muted); text-align: center; }
+
+    .carousel-nav {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 2;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: color-mix(in srgb, var(--surface) 90%, transparent);
+      color: var(--text);
+      font-size: 24px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .carousel-nav:hover { background: var(--surface); }
+    .carousel-nav.prev { left: 10px; }
+    .carousel-nav.next { right: 10px; }
+
+    .carousel-count {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      font: 600 11.5px var(--mono);
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(13, 17, 23, 0.72);
+      color: #fff;
+    }
+
+    .carousel-thumbs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+    .carousel-thumb { padding: 2px; border: 2px solid var(--border-soft); border-radius: 6px; background: var(--surface-code); cursor: pointer; opacity: 0.72; transition: opacity 0.12s ease, border-color 0.12s ease; }
+    .carousel-thumb:hover { opacity: 1; }
+    .carousel-thumb.is-active { opacity: 1; border-color: var(--accent); }
+    .carousel-thumb img { display: block; height: 52px; width: auto; border-radius: 3px; }
+
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      background: rgba(8, 11, 16, 0.88);
+      backdrop-filter: blur(4px);
+    }
+    .lightbox.is-open { display: flex; }
+    .lightbox img { max-width: min(96vw, 1560px); max-height: 84vh; border-radius: 8px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55); }
+    .lightbox-caption { color: #e6edf3; font-size: 13.5px; text-align: center; }
+    .lightbox-close {
+      position: absolute;
+      top: 18px;
+      right: 22px;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(22, 27, 34, 0.85);
+      color: #fff;
+      font-size: 22px;
+      cursor: pointer;
+    }
+
+    footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--text-muted); text-align: center; }
+
+    @media (max-width: 1120px) {
+      .shell { grid-template-columns: minmax(0, 1fr); padding: 16px 14px 60px; }
+      .toc-toggle { display: inline-flex; }
+      .sidebar { display: none; position: fixed; top: 54px; left: 0; bottom: 0; width: 280px; max-height: none; border-radius: 0; z-index: 35; }
+      .sidebar.is-open { display: block; }
+    }
+
+    @media (max-width: 960px) {
+      .sha-badge { display: none; }
+      .walkthrough-table, .walkthrough-table thead, .walkthrough-table tbody, .walkthrough-table tr, .walkthrough-table td { display: block; width: 100%; }
+      .walkthrough-table thead { display: none; }
+      .walkthrough-table tbody td:first-child { border-right: 0; border-bottom: 1px dashed var(--border-soft); padding-bottom: 10px; }
+      .walkthrough-table tbody td:last-child { padding-top: 10px; }
+      .hero-checks ul { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <button type="button" class="btn toc-toggle" id="toc-toggle" aria-label="Toggle table of contents">Menu</button>
+      <a class="btn" href="../">&larr; All docs</a>
+      <span class="topbar-title">PR #548 Reviewer Walkthrough — CAM Thread Milling</span>
+      <span class="sha-badge">83297d3</span>
+    </div>
+    <div class="topbar-right">
+      <a class="btn" href="https://github.com/GridSpace/grid-apps/pull/548" target="_blank" rel="noopener noreferrer">Open PR #548</a>
+      <button type="button" class="btn" id="theme-toggle" aria-label="Toggle color theme">Theme</button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Table of contents">
+      <div class="sidebar-label">Contents</div>
+      <ul class="toc-list"><li class="toc-group"><a class="toc-section" href="#architecture-reading-order">Architecture &amp; Reading Order</a><ul><li><a href="#complete-46-file-review-index">Complete 46-File Review Index</a></li></ul></li><li class="toc-group"><a class="toc-section" href="#subsystem-1">Core Standards, Tool Type &amp; Plumbing</a><ul><li><a href="#src-kiri-mode-cam-core-threads-js-new-313-lines">threads.js</a></li><li><a href="#src-kiri-mode-cam-core-tool-js-235-lines-modified">tool.js</a></li><li><a href="#core-integration-files-6-small-diffs">Core Integration Files</a></li></ul></li><li class="toc-group"><a class="toc-section" href="#subsystem-2">CAM Slicing, Pathing, Prepare &amp; G-Code Export</a><ul><li><a href="#src-kiri-mode-cam-work-op-thread-js">op-thread.js</a></li><li><a href="#src-kiri-mode-cam-work-prepare-js">prepare.js</a></li><li><a href="#src-kiri-mode-cam-work-export-js">export.js</a></li><li><a href="#src-kiri-mode-cam-work-slice-js-86-4-lines-init-work-js-12-1-lines">slice.js &amp; init-work.js</a></li></ul></li><li class="toc-group"><a class="toc-section" href="#subsystem-3">Hybrid Local Manifold 2D/3D Animation</a><ul><li><a href="#src-kiri-mode-cam-work-anim-thread-js">anim-thread.js</a></li><li><a href="#src-kiri-mode-cam-work-anim-2d-js-178-12-lines-modified">work/anim-2d.js</a></li><li><a href="#src-kiri-mode-cam-app-anim-2d-js-87-15-lines-modified">app/anim-2d.js</a></li><li><a href="#src-kiri-mode-cam-work-anim-3d-js-46-6-lines-modified">anim-3d.js</a></li></ul></li><li class="toc-group"><a class="toc-section" href="#subsystem-4">Client UI, Tool Editor, Selection &amp; Localization</a><ul><li><a href="#src-kiri-mode-cam-app-cl-thread-js-new-246-lines">cl-thread.js</a></li><li><a href="#src-kiri-mode-cam-app-tools-js-142-7-lines-modified">tools.js</a></li><li><a href="#remaining-ui-localization-files-8-small-diffs">Remaining UI &amp; Localization Files</a></li></ul></li><li class="toc-group"><a class="toc-section" href="#subsystem-5">Test Suites &amp; .gitignore</a></li><li class="toc-group"><a class="toc-section" href="#subsystem-6">Documentation &amp; Media</a></li></ul>
+    </aside>
+
+    <main class="content">
+      <section class="hero">
+        <h1>PR #548 Reviewer Walkthrough — CAM Thread Milling</h1>
+        <div class="hero-meta"><div class="hero-meta-item"><strong>PR:</strong> <a href="https://github.com/GridSpace/grid-apps/pull/548" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps#548</a> (<code>feature/threading</code> → <code>rel-next</code>)</div><div class="hero-meta-item"><strong>Pinned Head SHA:</strong> <a href="https://github.com/jeffc/grid-apps/commit/83297d3d023cd43e00e9bd6311c90d9664f29bea" target="_blank" rel="noopener noreferrer"><code>83297d3d023cd43e00e9bd6311c90d9664f29bea</code></a> (merge-base <code>b5858e7e</code>)</div><div class="hero-meta-item"><strong>Diff Footprint:</strong> <code>46</code> files changed, <code>+7,760</code> / <code>-86</code> lines (no tracked binary test workspaces)</div></div>
+        <div class="hero-checks">
+          <div class="hero-checks-title">Verification Checks Passed at <code>83297d3</code></div>
+          <ul><li><code>npx prettier --check</code> on the 5 modified markdown/MDX docs: <span class="pass-pill">PASS</span></li><li><code>npm run pack-dev</code>: <span class="pass-pill">PASS</span> (<code>src/pack/*</code>, <code>web/boot/bundle-4.7.4.bin</code>)</li><li><code>node --test --experimental-vm-modules test/cam-thread-regressions.mjs</code>: <strong>41/41 PASS</strong></li><li><code>node --experimental-vm-modules test/cam-thread.mjs</code>: <span class="pass-pill">PASS</span> (unit + G-code + real <code>manifold-3d</code> WASM)</li><li><code>node --experimental-vm-modules test/fdm-belt-loop.mjs</code>: <span class="pass-pill">PASS</span> (8/8 <code>M808</code> cases)</li><li><code>node test/cam-thread-e2e.mjs</code> (ports <code>8765</code>/<code>9233</code>): <strong>14/14 PASS</strong>, <code>crossOriginIsolated: true</code>, <code>consoleErrors: []</code>, <code>pageErrors: []</code></li></ul>
+        </div>
+        <p class="hero-intro">Each table below puts the verbatim code on the left and the <strong>reason it's written that way</strong> on the right—focusing on machining constraints, controller quirks, and Kiri:Moto pipeline traps rather than repeating what the syntax says.</p>
+      </section>
+
+      <h2 id="architecture-reading-order">Architecture &amp; Reading Order</h2>
+
+<div class="mermaid-card" data-mermaid="flowchart LR
+    subgraph UI[&quot;Client UI &amp; Tool Editor (Main Thread)&quot;]
+        T[&quot;tools.js + init-menu.js&lt;br/&gt;input.js + selected.js&quot;]
+        O[&quot;cl-ops.js + init-ui.js&lt;br/&gt;index.html + en.js&quot;]
+        S[&quot;cl-thread.js + dispatch.js&lt;br/&gt;(select / match / clear)&quot;]
+    end
+
+    subgraph Core[&quot;Shared Core &amp; Standards&quot;]
+        TH[&quot;threads.js&lt;br/&gt;(presets, depth, kinematics)&quot;]
+        TL[&quot;tool.js&lt;br/&gt;(threadmill 2D profile/strip)&quot;]
+        CFG[&quot;consts.js + defaults.js&lt;br/&gt;ops.js + print.js + csg.js&quot;]
+    end
+
+    subgraph Worker[&quot;CAM Worker Pipeline&quot;]
+        SL[&quot;slice.js + init-work.js&lt;br/&gt;(cylinder_find_matching)&quot;]
+        OP[&quot;op-thread.js&lt;br/&gt;(OpThread.slice / prepare)&quot;]
+        PR[&quot;prepare.js&lt;br/&gt;(wmx/wmy/wmz, plunge guard,&lt;br/&gt;zero-output rollback)&quot;]
+        EX[&quot;export.js&lt;br/&gt;(helical G2/G3, G20, arc dist,&lt;br/&gt;SCALE/invert parity)&quot;]
+    end
+
+    subgraph Anim[&quot;Hybrid 3D Animation&quot;]
+        A2W[&quot;work/anim-2d.js&quot;]
+        AT[&quot;anim-thread.js&lt;br/&gt;(ThreadPatchManager)&quot;]
+        A2C[&quot;app/anim-2d.js&lt;br/&gt;(cutout + flatShading)&quot;]
+        A3W[&quot;work/anim-3d.js&lt;br/&gt;(revolved cutter)&quot;]
+    end
+
+    T --&gt; TL
+    O --&gt; S
+    S --&gt;|&quot;cam_cylinder_find / match&quot;| SL
+    SL --&gt; OP
+    TH --&gt; OP
+    TL --&gt; OP
+    CFG --&gt; OP
+    OP --&gt; PR
+    PR --&gt; EX
+    PR --&gt;|&quot;worker.js transfers&lt;br/&gt;helical &amp; thread metadata&quot;| A2W
+    A2W --&gt; AT
+    AT --&gt;|&quot;mesh_add / mesh_index_update cutout&lt;br/&gt;/ mesh_update&quot;| A2C
+    PR --&gt; A3W
+    TL --&gt; AT"><pre class="mermaid">flowchart LR
+    subgraph UI["Client UI &amp; Tool Editor (Main Thread)"]
+        T["tools.js + init-menu.js&lt;br/&gt;input.js + selected.js"]
+        O["cl-ops.js + init-ui.js&lt;br/&gt;index.html + en.js"]
+        S["cl-thread.js + dispatch.js&lt;br/&gt;(select / match / clear)"]
+    end
+
+    subgraph Core["Shared Core &amp; Standards"]
+        TH["threads.js&lt;br/&gt;(presets, depth, kinematics)"]
+        TL["tool.js&lt;br/&gt;(threadmill 2D profile/strip)"]
+        CFG["consts.js + defaults.js&lt;br/&gt;ops.js + print.js + csg.js"]
+    end
+
+    subgraph Worker["CAM Worker Pipeline"]
+        SL["slice.js + init-work.js&lt;br/&gt;(cylinder_find_matching)"]
+        OP["op-thread.js&lt;br/&gt;(OpThread.slice / prepare)"]
+        PR["prepare.js&lt;br/&gt;(wmx/wmy/wmz, plunge guard,&lt;br/&gt;zero-output rollback)"]
+        EX["export.js&lt;br/&gt;(helical G2/G3, G20, arc dist,&lt;br/&gt;SCALE/invert parity)"]
+    end
+
+    subgraph Anim["Hybrid 3D Animation"]
+        A2W["work/anim-2d.js"]
+        AT["anim-thread.js&lt;br/&gt;(ThreadPatchManager)"]
+        A2C["app/anim-2d.js&lt;br/&gt;(cutout + flatShading)"]
+        A3W["work/anim-3d.js&lt;br/&gt;(revolved cutter)"]
+    end
+
+    T --&gt; TL
+    O --&gt; S
+    S --&gt;|"cam_cylinder_find / match"| SL
+    SL --&gt; OP
+    TH --&gt; OP
+    TL --&gt; OP
+    CFG --&gt; OP
+    OP --&gt; PR
+    PR --&gt; EX
+    PR --&gt;|"worker.js transfers&lt;br/&gt;helical &amp; thread metadata"| A2W
+    A2W --&gt; AT
+    AT --&gt;|"mesh_add / mesh_index_update cutout&lt;br/&gt;/ mesh_update"| A2C
+    PR --&gt; A3W
+    TL --&gt; AT</pre></div>
+
+<h3 id="complete-46-file-review-index">Complete 46-File Review Index</h3>
+
+<div class="index-wrap"><table class="index-table"><thead><tr><th>#</th><th>Subsystem</th><th>Files</th><th>Role</th></tr></thead><tbody><tr><td>1</td><td><a href="#subsystem-1"><strong>Core Standards, Tool &amp; Plumbing</strong> (8)</a></td><td><code>threads.js</code>, <code>tool.js</code>, <code>consts.js</code>, <code>defaults.js</code>, <code>ops.js</code>, <code>print.js</code>, <code>worker.js</code>, <code>csg.js</code></td><td>Standards math, <code>threadmill</code> geometry, defaults/migration, op wiring, metadata transport, <code>CSG.ready</code></td></tr><tr><td>2</td><td><a href="#subsystem-2"><strong>CAM Pipeline &amp; Export</strong> (5)</a></td><td><code>op-thread.js</code>, <code>prepare.js</code>, <code>export.js</code>, <code>slice.js</code>, <code>init-work.js</code></td><td>Cylinder matching, toolpaths, crash guards, C¹ lead-ins, <code>G2</code>/<code>G3</code> helical export</td></tr><tr><td>3</td><td><a href="#subsystem-3"><strong>Hybrid 3D Animation</strong> (4)</a></td><td><code>anim-thread.js</code>, <code>work/anim-2d.js</code>, <code>app/anim-2d.js</code>, <code>work/anim-3d.js</code></td><td>Local Manifold CSG patches, swept helical lofts, through-hole clipping, non-SAB &amp; cutout sync, indexed cutter</td></tr><tr><td>4</td><td><a href="#subsystem-4"><strong>UI, Selection &amp; Localization</strong> (10)</a></td><td><code>cl-thread.js</code>, <code>cl-ops.js</code>, <code>dispatch.js</code>, <code>init-ui.js</code>, <code>init-menu.js</code>, <code>tools.js</code>, <code>input.js</code>, <code>selected.js</code>, <code>web/kiri/index.html</code>, <code>web/kiri/lang/en.js</code></td><td>Op popover, picking/matching, live SVG preview, tool cloning/clamping, strings</td></tr><tr><td>5</td><td><a href="#subsystem-5"><strong>Test Suites &amp; Ignore</strong> (4)</a></td><td><code>test/cam-thread.mjs</code>, <code>test/cam-thread-regressions.mjs</code>, <code>test/cam-thread-e2e.mjs</code>, <code>.gitignore</code></td><td>Unit + Manifold WASM, 41 regression tests, 14 live-Chrome WebGL E2E cases</td></tr><tr><td>6</td><td><a href="#subsystem-6"><strong>Docs &amp; Assets</strong> (15)</a></td><td><code>docs/refs/CAM_THREADING_REFERENCE.md</code>, <code>docs/kiri-moto/CAM/ops.mdx</code>, <code>tools.md</code>, <code>index.md</code>, <code>processOpts.mdx</code>, <code>docs/src/components/carousel.js</code>, 9 PNGs</td><td>User docs, technical reference, carousel entries, screenshots</td></tr></tbody></table></div>
+
+<aside class="callout tip"><div class="callout-title">Review tip</div><p><strong>Where to spend the most review time:</strong> <a href="#src-kiri-mode-cam-work-op-thread-js"><code>op-thread.js</code></a>, <a href="#src-kiri-mode-cam-core-threads-js"><code>threads.js</code></a>, <a href="#src-kiri-mode-cam-work-export-js"><code>export.js</code></a>, <a href="#src-kiri-mode-cam-work-prepare-js"><code>prepare.js</code></a>, and <a href="#src-kiri-mode-cam-work-anim-thread-js"><code>anim-thread.js</code></a> hold nearly all the part-wrecking risks (wrong diameter, wrong helix direction, rapid crashes, GRBL arc errors, and WASM memory leaks).</p></aside>
+
+<hr class="section-divider">
+
+<h2 id="subsystem-1">Subsystem 1 — Core Standards, Tool Type &amp; Plumbing</h2>
+
+<h3 id="src-kiri-mode-cam-core-threads-js-new-313-lines"><code>src/kiri/mode/cam/core/threads.js</code> (new, 313 lines)</h3>
+
+<p class="file-link"><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/threads.js" target="_blank" rel="noopener noreferrer">View full file on GitHub</a></p>
+
+<p class="section-note">Pure standards math and preset tables with no UI or worker dependencies. Every linear number leaving this module is in <strong>mm</strong>.</p>
+
+<table class="walkthrough-table">
+  <thead>
+    <tr>
+      <th width="56%" align="left">Code</th>
+      <th width="44%" align="left">Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">27
+28
+29
+30
+31
+32
+33
+34
+35</pre><pre class="code"><code class="language-js">export function computeTriangleHeight(pitch, angleDegrees = 60) {
+    if (!Number.isFinite(pitch) || pitch &lt;= 0) {
+        return 0;
+    }
+    const clampedAngle = Number.isFinite(angleDegrees) &amp;&amp; angleDegrees &gt; 0 &amp;&amp; angleDegrees &lt; 180
+        ? angleDegrees
+        : 60;
+    return (pitch / 2) / Math.tan((clampedAngle / 2) * DEGREES_TO_RADIANS);
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/threads.js#L27-L35" target="_blank" rel="noopener noreferrer">threads.js#L27–L35</a></td>
+      <td valign="top">If a user clears an input or types <code>0</code> or <code>180</code> degrees while editing a tool, <code>tan(angle / 2)</code> hits <code>0</code> or <code>Infinity</code> and poisons every diameter calculation with <code>NaN</code>. Clamping to <code>(0, 180)</code> and falling back to <code>60°</code> stops bad intermediate form values from blowing up the math.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">50
+51
+52
+53</pre><pre class="code"><code class="language-js">export function computeThreadRadialDepth(pitch, angleDegrees = 60, interior = true) {
+    const triangleHeight = computeTriangleHeight(pitch, angleDegrees);
+    return interior ? triangleHeight * (5 / 8) : triangleHeight * (3 / 4);
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/threads.js#L50-L53" target="_blank" rel="noopener noreferrer">threads.js#L50–L53</a></td>
+      <td valign="top">Most shop threadmills are universal cutters with a <code>P/8</code> flat tip instead of a sharp point. Cutting an external thread to the usual <code>5/8 H</code> leaves the groove too narrow and bolts bind. Going to <code>3/4 H</code> on external threads puts the ISO nominal pitch diameter <code>d2</code> right where a real nut expects it, while internal holes stay at <code>5/8 H</code> because their minor wall is already truncated by <code>H/4</code>.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">66
+67
+68
+69
+⋮
+94
+95
+96
+97
+98</pre><pre class="code"><code class="language-js">function makeMetricPreset(id, major, pitch, tapDrill) {
+    const angle = 60;
+    const minorInternal = Number((major - 2 * computeThreadRadialDepth(pitch, angle, true)).toFixed(4));
+    const minorExternal = Number((major - 2 * computeThreadRadialDepth(pitch, angle, false)).toFixed(4));
+...
+function makeUnifiedPreset(id, standard, majorInches, threadsPerInch, tapDrillInches) {
+    const angle = 60;
+    const major = Number((majorInches * MILLIMETERS_PER_INCH).toFixed(4));
+    const pitch = Number((MILLIMETERS_PER_INCH / threadsPerInch).toFixed(5));
+    const tapDrill = Number((tapDrillInches * MILLIMETERS_PER_INCH).toFixed(4));</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/threads.js#L66-L98" target="_blank" rel="noopener noreferrer">threads.js#L66–L69, L94–L98</a></td>
+      <td valign="top">Deriving both minor diameters straight from <code>computeThreadRadialDepth</code> means preset tables can't drift out of sync with Custom mode math. Unified pitch gets <code>5</code> decimals (not 4) because coarse TPI rounding errors compound over a deep 10-turn hole and shift the top and bottom threads out of gauge.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">118
+119
+120
+⋮
+139
+140
+⋮
+155
+156
+⋮
+170</pre><pre class="code"><code class="language-js">export const THREAD_PRESETS = {
+    metric: [
+        makeMetricPreset('M2x0.4',     2.0,  0.40,  1.6),
+...
+    unc: [
+        makeUnifiedPreset('#4-40',   'unc', 0.1120, 40, 0.0890),
+...
+    unf: [
+        makeUnifiedPreset('#4-48',   'unf', 0.1120, 48, 0.0935),
+...
+};</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/threads.js#L118-L170" target="_blank" rel="noopener noreferrer">threads.js#L118–L120, L139–L140, L155–L156, L170</a></td>
+      <td valign="top">Stores standard 75% engagement tap-drill sizes alongside each preset so both the diameter safety guard in <code>op-thread.js</code> and preset-based auto-matching in <code>cl-thread.js</code> know what size hole a user actually modeled in CAD.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">193
+194
+195
+196
+197
+198
+199
+200
+201
+202
+203
+⋮
+219
+220
+221</pre><pre class="code"><code class="language-js">export function getThreadSelectLists() {
+    return {
+        threadstd: [
+            { name: 'ISO metric', id: 'metric' },
+            { name: 'UNC',        id: 'unc' },
+            { name: 'UNF',        id: 'unf' },
+            { name: 'custom',     id: 'custom' },
+        ],
+        threadmetric: THREAD_PRESETS.metric.map(entry =&gt; ({ name: entry.name, id: entry.id })),
+        threadunc:    THREAD_PRESETS.unc.map(entry =&gt; ({ name: entry.name, id: entry.id })),
+        threadunf:    THREAD_PRESETS.unf.map(entry =&gt; ({ name: entry.name, id: entry.id })),
+...
+        ]
+    };
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/threads.js#L193-L221" target="_blank" rel="noopener noreferrer">threads.js#L193–L203, L219–L221</a></td>
+      <td valign="top">Keeps every dropdown list tied to the actual preset arrays instead of copying names into <code>consts.js</code>, so adding or fixing a preset updates the UI automatically with zero risk of dead dropdown IDs. (<code>getThreadPreset</code> at <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/threads.js#L179-L185" target="_blank" rel="noopener noreferrer">L179–L185</a> returns <code>null</code> instead of crashing if an old workspace references a removed preset.)</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">248
+249
+250
+251
+252
+253
+254
+255
+256
+257
+258
+259
+260</pre><pre class="code"><code class="language-js">export function computeThreadKinematics({ interior, hand = 'right', direction = 'climb' }) {
+    const isClimb = direction !== 'conventional';
+    const isRightHand = hand !== 'left';
+
+    // Internal climb = CCW (clockwise: false); external climb = CW (clockwise: true).
+    const clockwise = interior ? !isClimb : isClimb;
+
+    // Right-hand helix ascends (+Z, bottomUp: true) when orbiting CCW.
+    // Left-hand helix ascends (+Z, bottomUp: true) when orbiting CW.
+    const bottomUp = isRightHand ? !clockwise : clockwise;
+
+    return { clockwise, bottomUp };
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/threads.js#L248-L260" target="_blank" rel="noopener noreferrer">threads.js#L248–L260</a></td>
+      <td valign="top">Thread milling gets CW/CCW and top-down/bottom-up tangled easily, and getting one sign wrong turns a right-hand hole into a left-hand scrap part. Locking all 8 combinations into one two-line formula assumes an <code>M3</code> CW spindle viewed from <code>+Z</code>: climb-milling inside a hole runs CCW (which walks a RH thread up from the bottom), while climb-milling outside a boss runs CW (which walks a RH thread down from the top).</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">273
+274
+275
+276
+277
+278
+279
+280
+281
+282</pre><pre class="code"><code class="language-js">export function computePassFractions(passCount, stepMode = 'constant-area') {
+    const count = Math.max(1, Math.round(passCount || 1));
+    const fractions = [];
+    for (let i = 1; i &lt;= count; i++) {
+        const linearRatio = i / count;
+        const fraction = stepMode === 'equal' ? linearRatio : Math.sqrt(linearRatio);
+        fractions.push(i === count ? 1 : fraction);
+    }
+    return fractions;
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/threads.js#L273-L282" target="_blank" rel="noopener noreferrer">threads.js#L273–L282</a></td>
+      <td valign="top">A 60° V-tooth's engaged area grows with depth <em>squared</em>, not linearly. Equal radial steps barely touch metal on pass 1 and overload a fragile micro threadmill on the last pass. Using <code>sqrt(i / N)</code> keeps chip area roughly flat across passes. Forcing the last element to exact <code>1</code> avoids ending <code>0.0001 mm</code> short due to floating-point rounding.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">300
+301
+302
+303
+304
+305
+306
+307
+308
+309
+310
+311
+312
+313</pre><pre class="code"><code class="language-js">export function computeCenterlineFeed(feedRate, { interior, targetDiam, toolDiam }) {
+    if (!Number.isFinite(feedRate) || feedRate &lt;= 0) {
+        return feedRate;
+    }
+    if (!Number.isFinite(targetDiam) || targetDiam &lt;= 0 || !Number.isFinite(toolDiam) || toolDiam &lt;= 0) {
+        return feedRate;
+    }
+    if (interior) {
+        const ratio = Math.max(0.1, (targetDiam - toolDiam) / targetDiam);
+        return feedRate * ratio;
+    }
+    const ratio = Math.min(2.5, (targetDiam + toolDiam) / targetDiam);
+    return feedRate * ratio;
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/threads.js#L300-L313" target="_blank" rel="noopener noreferrer">threads.js#L300–L313</a></td>
+      <td valign="top">CNC controllers move the spindle <em>center</em> at <code>F</code>, not the tooth tips. Inside a Ø6 mm hole with a Ø4 mm cutter, the center orbits a tiny Ø2 mm circle—so without scaling down to <code>(D - d) / D</code>, the outer teeth slam into the wall at 3× the programmed feed and snap. On an external boss the opposite happens, so feed scales up to prevent rubbing. The <code>0.1</code> floor and <code>2.5</code> cap stop near-zero holes from stalling or tiny bosses from triggering absurd rapids.</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr class="section-divider">
+
+<h3 id="src-kiri-mode-cam-core-tool-js-235-lines-modified"><code>src/kiri/mode/cam/core/tool.js</code> (+235 lines, modified)</h3>
+
+<p class="file-link"><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/tool.js#L123-L355" target="_blank" rel="noopener noreferrer">View full file on GitHub</a></p>
+
+<p class="section-note">Adds threadmill geometry helpers on <code>Tool</code> so the Tool Editor SVG, <code>anim-thread.js</code> swept CSG, and <code>anim-3d.js</code> revolved cutter all share one exact tooth silhouette.</p>
+
+<table class="walkthrough-table">
+  <thead>
+    <tr>
+      <th width="56%" align="left">Code</th>
+      <th width="44%" align="left">Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">123
+124
+125
+⋮
+131
+132
+133
+134
+135
+136</pre><pre class="code"><code class="language-js">isThreadMill() {
+    return this.tool.type === "threadmill";
+}
+...
+neckDiameter() {
+    const fluteDiam = this.fluteDiameter();
+    const rawNeck = this.tool.neck_diam;
+    const scaledNeck = rawNeck &gt; 0 ? this.unitScale() * rawNeck : fluteDiam * 0.6;
+    return Math.max(0.05, Math.min(fluteDiam, scaledNeck));
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/tool.js#L123-L136" target="_blank" rel="noopener noreferrer">tool.js#L123–L125, L131–L136</a></td>
+      <td valign="top">Old or imported tools won't have <code>neck_diam</code> set, so defaulting to <code>0.6 * fluteDiam</code> keeps them usable instead of failing clearance checks. Clamping to <code>[0.05, fluteDiam]</code> stops a bad neck value from creating zero/negative tooth depth or inside-out 3D geometry. (<code>threadAngle</code>, <code>threadTeeth</code>, and <code>threadPitch</code> at <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/tool.js#L141-L161" target="_blank" rel="noopener noreferrer">L141–L161</a> apply the same unit-scaling and safe bounds.)</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">167
+168
+169
+170
+171
+172
+173
+174
+175
+176
+177
+⋮
+183
+184
+185
+⋮
+190
+191
+192</pre><pre class="code"><code class="language-js">effectiveThreadPitch(pitchOverride = 0) {
+    const fixedPitch = this.threadPitch();
+    if (fixedPitch &gt; 0) {
+        return fixedPitch;
+    }
+    if (Number.isFinite(pitchOverride) &amp;&amp; pitchOverride &gt; 0) {
+        return pitchOverride;
+    }
+    // Reasonable fallback for tool editor SVG preview when no op pitch is active.
+    return Math.max(0.25, this.fluteDiameter() * 0.25);
+}
+...
+threadCrestOffset(pitchOverride = 0) {
+    return 0.5 * this.effectiveThreadPitch(pitchOverride);
+}
+...
+threadCuttingLength(pitchOverride = 0) {
+    return this.threadTeeth() * this.effectiveThreadPitch(pitchOverride);
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/tool.js#L167-L192" target="_blank" rel="noopener noreferrer">tool.js#L167–L177, L183–L185, L190–L192</a></td>
+      <td valign="top">Single-point cutters have <code>thread_pitch = 0</code> because they can cut any pitch the op asks for—so rendering/simulation needs to borrow the active op's pitch instead of collapsing tooth height to zero. Putting <code>threadCrestOffset</code> at <code>0.5 * pitch</code> in one helper keeps the bottom tip convention identical across toolpaths, SVG previews, and Manifold cuts.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">213
+214
+215
+216
+217
+218
+219
+220
+221
+⋮
+238
+239
+240
+241
+242
+243
+244
+245
+246
+247
+248
+249
+250</pre><pre class="code"><code class="language-js">const crestFlat = pitch / 8;
+// Axial flank rise required to go all the way from neckRadius out to fluteRadius.
+const fullFlankZ = (fluteRadius - neckRadius) * tanHalfAngle;
+// Maximum axial flank rise available on each side of the crest inside one pitch slot.
+const maxFlankZ = Math.max(0.002, (pitch - crestFlat) / 2);
+// If pitch is too fine for the tooth to reach neckRadius, clamp flank height so
+// adjacent teeth meet cleanly at a root radius above the neck.
+const flankZ = Math.min(fullFlankZ, maxFlankZ);
+const rootRadius = Math.max(neckRadius, fluteRadius - flankZ / tanHalfAngle);
+...
+const crestOffset = this.threadCrestOffset(pitch);
+for (let i = 0; i &lt; toothCount; i++) {
+    const crestCenterZ = i * pitch + crestOffset;
+    const crestLowZ = crestCenterZ - crestFlat / 2;
+    const crestHighZ = crestCenterZ + crestFlat / 2;
+    const flankBottomZ = crestLowZ - flankZ;
+    const flankTopZ = crestHighZ + flankZ;
+
+    pushUnique(rootRadius, flankBottomZ);
+    pushUnique(fluteRadius, crestLowZ);
+    pushUnique(fluteRadius, crestHighZ);
+    pushUnique(rootRadius, flankTopZ);
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/tool.js#L213-L250" target="_blank" rel="noopener noreferrer">tool.js#L213–L221, L238–L250</a></td>
+      <td valign="top">On coarse teeth or thick necks, the V-flanks can't reach all the way down to <code>neckRadius</code> within one pitch slot without self-intersecting neighbors. Clamping <code>flankZ</code> and raising <code>rootRadius</code> keeps adjacent teeth from overlapping and creating broken non-manifold solids. Reusing <code>this.threadCrestOffset(pitch)</code> avoids subtle half-tooth Z drift when pitch changes.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">296
+297
+298
+299
+300
+301
+302
+303
+304</pre><pre class="code"><code class="language-js">generateThreadProfile2D(pitchOverride = 0) {
+    const contour = this._buildThreadOuterContour(pitchOverride);
+    const profile = [[0, 0]];
+    for (const pt of contour.points) {
+        profile.push([pt[0], pt[1]]);
+    }
+    profile.push([0, contour.totalHeight]);
+    return profile;
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/tool.js#L296-L304" target="_blank" rel="noopener noreferrer">tool.js#L296–L304</a></td>
+      <td valign="top"><code>Manifold.revolve()</code> requires a closed CCW polygon anchored on the spin axis (<code>r = 0</code>), and the Tool Editor SVG reads the same points directly. One source of truth means the preview silhouette never lies about the cutter shape used in animation.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">343
+344
+345
+346
+347
+348
+349
+350
+351
+352</pre><pre class="code"><code class="language-js">for (let i = 1; i &lt; strip.length; i++) {
+    if (strip[i][1] &lt;= strip[i - 1][1] + 1e-4) {
+        strip[i][1] = strip[i - 1][1] + 1e-4;
+    }
+}
+
+// Guarantee at least two vertices spanning a positive height.
+if (strip.length === 1) {
+    strip.push([strip[0][0], strip[0][1] + 0.1]);
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/tool.js#L343-L352" target="_blank" rel="noopener noreferrer">tool.js#L343–L352</a></td>
+      <td valign="top">Purely horizontal radial steps (like the root-to-neck shoulder) turn into zero-height folded triangles when lofted along a helix, which makes Manifold reject the mesh or flip normals. Nudging duplicate Z values up by <code>1e-4 mm</code> keeps every swept quad clean and non-degenerate. (Note at <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/tool.js#L430-L431" target="_blank" rel="noopener noreferrer">L430–L431</a> explains why legacy heightmap <code>generateProfile</code> deliberately leaves threadmills as flat cylinders: a 2.5D heightmap cannot represent undercut V-grooves anyway.)</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr class="section-divider">
+
+<h3 id="core-integration-files-6-small-diffs">Core Integration Files (6 small diffs)</h3>
+
+<table class="walkthrough-table">
+  <thead>
+    <tr>
+      <th width="56%" align="left">Code</th>
+      <th width="44%" align="left">Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top"><div><strong><code>src/kiri/app/consts.js</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">3
+⋮
+147
+148
+149
+150
+151
+152
+153
+154
+155
+156</pre><pre class="code"><code class="language-js">import { getThreadSelectLists } from '../mode/cam/core/threads.js';
+...
+    camtool: [
+        { name: "flat end",    id: "endmill" },
+        { name: "ball end",    id: "ballmill" },
+        { name: "taper tip",   id: "tapermill" },
+        { name: "taper ball",  id: "taperball" },
+        { name: "drill bit",   id: "drill" },
+        { name: "thread mill", id: "threadmill" },
+    ],
+    // Merge thread standard, preset, handedness, direction, and stepover lists.
+    ...getThreadSelectLists()</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/app/consts.js#L3-L156" target="_blank" rel="noopener noreferrer">consts.js#L3, L147–L156</a></td>
+      <td valign="top">Kiri:Moto's declarative UI popovers look up dropdown options by string key in global <code>LISTS</code>. Merging <code>getThreadSelectLists()</code> here keeps the lists defined in <code>threads.js</code> without duplicating them.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>src/kiri/app/conf/defaults.js</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">193
+194
+195
+196
+197
+198
+199
+200
+⋮
+214
+215
+216
+217
+218
+219
+220
+221</pre><pre class="code"><code class="language-js">if (Array.isArray(settings.tools)) {
+    if (!settings.tools.some(tool =&gt; tool?.type === 'threadmill')) {
+        const usedIds = new Set(settings.tools.map(tool =&gt; tool?.id));
+        const usedNumbers = new Set(settings.tools.map(tool =&gt; tool?.number));
+        let nextNumber = Math.max(0, ...settings.tools.map(tool =&gt; Number(tool?.number) || 0)) + 1;
+        let nextFallbackId = Math.max(1000, ...settings.tools.map(tool =&gt; Number(tool?.id) || 0)) + 1;
+        for (const templateTool of template.tools.filter(tool =&gt; tool?.type === 'threadmill')) {
+            const clonedTool = clone(templateTool);
+...
+    const firstThreadMill = settings.tools.find(tool =&gt; tool?.type === 'threadmill');
+    if (firstThreadMill &amp;&amp; settings.process &amp;&amp; 'camThreadTool' in settings.process) {
+        const hasValidThreadTool = settings.tools.some(tool =&gt; tool?.id === settings.process.camThreadTool);
+        if (!hasValidThreadTool) {
+            settings.process.camThreadTool = firstThreadMill.id;
+        }
+    }
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/app/conf/defaults.js#L193-L221" target="_blank" rel="noopener noreferrer">defaults.js#L193–L200, L214–L221</a> · <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/app/conf/defaults.js#L552-L575" target="_blank" rel="noopener noreferrer">L552–L575</a> · <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/app/conf/defaults.js#L978-L1009" target="_blank" rel="noopener noreferrer">L978–L1009</a></td>
+      <td valign="top">Existing users already have saved tool libraries in browser storage without any threadmill. Without this migration, adding a Thread op would default <code>camThreadTool</code> to missing ID <code>1007</code> and silently fall back to an endmill. Checking <code>usedIds</code> and <code>usedNumbers</code> prevents clobbering custom user tools that already took T8/T9 or ID 1007/1008. (L552–L575 add 24 <code>camThread*</code> defaults; L978–L1009 add sample metric T8 Ø4 mm and imperial T9 0.18 in single-point threadmills.)</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>src/kiri/mode/cam/core/ops.js</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">20
+⋮
+42</pre><pre class="code"><code class="language-js">import { OpThread } from '../work/op-thread.js';
+...
+    "thread":    OpThread,</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/core/ops.js#L20-L42" target="_blank" rel="noopener noreferrer">ops.js#L20, L42</a></td>
+      <td valign="top">Hooks <code>OpThread</code> into the CAM op dispatcher so saved workspaces and UI ops with <code>type: "thread"</code> run through the normal slice/prepare loop.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>src/kiri/core/print.js</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">54
+⋮
+787
+⋮
+795
+796
+797
+798
+799</pre><pre class="code"><code class="language-js">const { type, retract, center, arcPoints, clockwise, distance, helical, thread } = opts ?? {};
+...
+const { type, center, arcPoints, clockwise, distance, helical, thread } = (options ?? {});
+...
+this.arcPoints = arcPoints;
+this.clockwise = clockwise;
+this.distance = distance;
+this.helical = helical;
+this.thread = thread;</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/core/print.js#L54-L799" target="_blank" rel="noopener noreferrer">print.js#L54, L787, L795–L799</a> · <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/core/print.js#L787-L799" target="_blank" rel="noopener noreferrer">L787–L799</a></td>
+      <td valign="top"><code>Output</code> strips unknown option fields by default. Without saving <code>helical</code> and <code>thread</code> here, <code>export.js</code> wouldn't know a downward arc is allowed to stay <code>G2</code>/<code>G3</code>, and <code>anim-2d.js</code> would lose all thread geometry. Also fixes the pre-existing bug where <code>arcPoints</code> was destructured but never stored.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>src/kiri/run/worker.js</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">115
+116
+⋮
+130
+131</pre><pre class="code"><code class="language-js">helical: rec.helical,
+thread: rec.thread ? { ...rec.thread } : undefined,
+...
+helical: rec.helical,
+thread: rec.thread ? { ...rec.thread } : undefined,</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/run/worker.js#L115-L131" target="_blank" rel="noopener noreferrer">worker.js#L115–L116, L130–L131</a></td>
+      <td valign="top">Kiri:Moto serializes animation path records through explicit whitelists when handing work between threads. Leaving <code>helical</code> or <code>thread</code> out here would silently drop them in the live app even though single-process tests passed.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>src/geo/csg.js</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">119
+120
+121
+122
+123
+124
+125
+126
+127</pre><pre class="code"><code class="language-js">const ready = manifold({
+    locateFile() { return "../wasm/manifold.wasm" }
+}).then(inst =&gt; {
+        inst.setup();
+        Instance = inst;
+        CSG.Instance = () =&gt; { return Instance };
+        return inst;
+});
+CSG.ready = ready;</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/geo/csg.js#L119-L127" target="_blank" rel="noopener noreferrer">csg.js#L119–L127</a></td>
+      <td valign="top">In 2D animation mode, a user can hit Animate before Manifold's WASM file finishes loading. Exposing <code>CSG.ready</code> lets <code>work/anim-2d.js</code> <code>await</code> it only when a job actually contains a thread op—so ordinary 2D jobs don't block or fail on WASM startup.</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr class="section-divider">
+
+<h2 id="subsystem-2">Subsystem 2 — CAM Slicing, Pathing, Prepare &amp; G-Code Export</h2>
+
+<h3 id="src-kiri-mode-cam-work-op-thread-js"><code>src/kiri/mode/cam/work/op-thread.js</code> (new, 929 lines)</h3>
+
+<p class="file-link"><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js" target="_blank" rel="noopener noreferrer">View full file on GitHub</a></p>
+
+<p class="section-note">Validates selected cylinders against cutter geometry and presets, computes C¹ lead-ins and multi-form zones, emits slice previews, and generates <code>prepare()</code> output.</p>
+
+<table class="walkthrough-table">
+  <thead>
+    <tr>
+      <th width="56%" align="left">Code</th>
+      <th width="44%" align="left">Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">34
+35
+36
+37</pre><pre class="code"><code class="language-js">const MAX_ARC_SWEEP = Math.PI / 2;       // &lt;= 90° per G2/G3 command for universal controller compatibility
+const ARC_LINEAR_STEP = Math.PI / 24;    // 7.5° linearization step for preview and animation
+const CLEARANCE_MARGIN = 0.05;           // Minimum radial/diametral fit margin in mm
+const PITCH_MATCH_TOLERANCE = 0.01;      // Allowed multi-form tool pitch deviation in mm</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L34-L37" target="_blank" rel="noopener noreferrer">op-thread.js#L34–L37</a></td>
+      <td valign="top">Some controllers reject full-circle or &gt; 180° helical <code>G2</code>/<code>G3</code> commands or drift on arc radius checks. Capping each arc chunk at <code>90°</code> works across GRBL, Mach, LinuxCNC, and Carvera alike. <code>7.5°</code> gives smooth preview/animation samples, <code>0.05 mm</code> keeps cutters from rubbing raw holes, and <code>0.01 mm</code> catches metric/imperial mix-ups on multi-form tools (like using a 20 TPI cutter in an M6×1.0 hole).</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">48
+49
+50
+51
+52
+53
+54
+55
+56
+57
+58
+59
+60
+61
+62
+63
+64
+65
+66
+67
+⋮
+69
+70
+71
+72
+73
+74
+75</pre><pre class="code"><code class="language-js">export function resolveThreadSpec(op, interior, tool) {
+    const standard = op.standard || 'metric';
+    const angle = tool?.threadAngle?.() || 60;
+
+    if (standard !== 'custom') {
+        const presetId = standard === 'metric'
+            ? op.metricPreset
+            : standard === 'unc'
+                ? op.uncPreset
+                : op.unfPreset;
+        const preset = getThreadPreset(standard, presetId);
+        if (preset) {
+            return {
+                preset,
+                pitch: preset.pitch,
+                angle: preset.angle || angle,
+                radialDepth: computeThreadRadialDepth(preset.pitch, preset.angle || angle, interior)
+            };
+        }
+    }
+...
+    const pitch = Number(op.pitch || 0);
+    const customDepth = Number(op.radialDepth || 0);
+    const radialDepth = customDepth &gt; 0
+        ? customDepth
+        : computeThreadRadialDepth(pitch, angle, interior);
+
+    return { preset: null, pitch, angle, radialDepth };</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L48-L75" target="_blank" rel="noopener noreferrer">op-thread.js#L48–L67, L69–L75</a></td>
+      <td valign="top">Lets one operation mix internal holes and external bosses while still picking the right <code>5/8 H</code> vs <code>3/4 H</code> depth for each cylinder. In Custom mode, leaving <code>radialDepth</code> at <code>0</code> auto-computes the standard depth from the custom pitch and tool angle instead of cutting zero-depth air passes.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">105
+106
+107
+108
+109
+110
+111
+112
+113
+114
+115
+116</pre><pre class="code"><code class="language-js">const steps = Math.max(2, Math.ceil(Math.abs(deltaAngle) / stepRadians));
+const points = [];
+for (let i = 1; i &lt;= steps; i++) {
+    const frac = i / steps;
+    const angle = startAngle + deltaAngle * frac;
+    const z = zStart + (zEnd - zStart) * frac;
+    points.push(newPoint(
+        centerX + Math.cos(angle) * radius,
+        centerY + Math.sin(angle) * radius,
+        z
+    ));
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L105-L116" target="_blank" rel="noopener noreferrer">op-thread.js#L105–L116</a></td>
+      <td valign="top">Skips the start point (already emitted by the previous move) and lands on <code>i = steps</code> (<code>frac = 1</code>) so consecutive chunks don't leave duplicate zero-length points or rounding gaps between segments.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">203
+204
+⋮
+212
+213
+214
+215
+216
+217
+218
+219
+220
+221
+222
+223
+224
+225</pre><pre class="code"><code class="language-js">const signedSweep = arcEndAngle - arcStartAngle;
+const chunkCount = Math.max(1, Math.ceil(Math.abs(signedSweep) / MAX_ARC_SWEEP));
+...
+    const segStart = i === 1
+        ? exactStartPoint.clone()
+        : newPoint(
+            arcCenterX + Math.cos(currentAngle) * radius,
+            arcCenterY + Math.sin(currentAngle) * radius,
+            currentZ
+        );
+    const segEnd = i === chunkCount
+        ? exactEndPoint.clone()
+        : newPoint(
+            arcCenterX + Math.cos(nextAngle) * radius,
+            arcCenterY + Math.sin(nextAngle) * radius,
+            nextZ
+        );</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L203-L225" target="_blank" rel="noopener noreferrer">op-thread.js#L203–L204, L212–L225</a></td>
+      <td valign="top">Even the 180° lead-in and lead-out semicircles run through <code>appendSplitArcSegments</code> so <em>no</em> arc anywhere in the output exceeds 90°. Pinning <code>exactStartPoint</code> and <code>exactEndPoint</code> stops tiny <code>cos/sin</code> errors from making GRBL reject the arc with <code>error:33</code> (start/end radius mismatch).</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">273
+274
+275
+276
+⋮
+315
+316
+⋮
+321
+322</pre><pre class="code"><code class="language-js">const leadInClockwise = interior ? clockwise : !clockwise;
+const leadInDirSign = leadInClockwise ? -1 : 1;
+const leadInMidRadius = interior ? pathRadius / 2 : (pathRadius + clearRadius) / 2;
+const leadInRadius = interior ? pathRadius / 2 : (clearRadius - pathRadius) / 2;
+...
+const leadOutClockwise = interior ? clockwise : !clockwise;
+const leadOutDirSign = leadOutClockwise ? -1 : 1;
+...
+const leadOutStartAngle = interior ? endAngle : endAngle + Math.PI;
+const leadOutEndAngle = leadOutStartAngle + leadOutDirSign * Math.PI;</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L273-L322" target="_blank" rel="noopener noreferrer">op-thread.js#L273–L276, L315–L316, L321–L322</a></td>
+      <td valign="top">Plunging straight into the wall leaves a witness mark and shocks fragile teeth. Rolling in on a tangent semicircle (same winding as the helix inside a hole, opposite outside a boss) gives smooth tangent entry and exit with no corner stop.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">390
+391
+392
+393
+394
+395
+396
+397
+398
+399
+400
+401
+402
+403
+404
+405
+406
+407
+408
+409
+410
+411
+412
+413</pre><pre class="code"><code class="language-js">if (span &lt;= bandLength + 1e-4) {
+    // One revolution spans the entire thread depth; keep bottom tip &gt;= zFloor.
+    zoneBases.push(zFloor + (bottomUp ? leadZ : pitch + leadZ));
+} else {
+    const stepPitches = Math.max(1, teeth - 1);
+    const stepZ = stepPitches * pitch;
+    if (bottomUp) {
+        for (let z = zFloor + leadZ; z + pitch &lt;= zCeiling + 1e-4; z += stepZ) {
+            zoneBases.push(z);
+            if (z + bandLength &gt;= zCeiling - 1e-4) break;
+        }
+    } else {
+        // Anchor lowest top-down zone so its exit touches zFloor while remaining in exact
+        // integer-pitch phase, then step upward so Zone 0's top tooth engages zCeiling
+        // without cutting air above it.
+        const zMinStart = zFloor + pitch + leadZ;
+        const targetTopStart = zCeiling - (teeth - 1) * pitch;
+        const totalPitches = Math.max(0, Math.ceil((targetTopStart - zMinStart - 1e-4) / pitch));
+        const zTopStart = zMinStart + totalPitches * pitch;
+        for (let z = zTopStart; z &gt; zMinStart + 1e-4; z -= stepZ) {
+            zoneBases.push(z);
+        }
+        zoneBases.push(zMinStart);
+    }</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L390-L413" target="_blank" rel="noopener noreferrer">op-thread.js#L390–L413</a></td>
+      <td valign="top">With a multi-form cutter, tool zero is the <em>bottom</em> tooth, so the teeth span <code>[z, z + teeth * pitch]</code>. If you step zones arbitrarily, the second zone cross-threads and destroys the first. Stepping by <code>max(1, teeth - 1) * pitch</code> keeps a 1-tooth overlap for clean blending in exact integer-pitch phase. On top-down cuts, anchoring from <code>zMinStart</code> upward means the bottom exit stops at <code>zFloor</code> without crashing blind holes, while Zone 0's top tooth starts right at <code>zCeiling</code> instead of cutting air.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">458
+459
+460
+461
+⋮
+468
+469
+470
+471
+472
+473
+474</pre><pre class="code"><code class="language-js">if (!tool.isThreadMill() &amp;&amp; !op.allowAnyTool) {
+    warn(`selected tool "${tool.getName()}" is not a threadmill (enable "allow any tool" to override)`);
+    return;
+}
+...
+    const hasAnyWidgetSelection = Object.values(op.cylinders || {}).some(entry =&gt; {
+        const faces = entry?.faces ? entry.faces : entry;
+        return Array.isArray(faces) &amp;&amp; faces.length &gt; 0;
+    });
+    if (!hasAnyWidgetSelection) {
+        warn('no cylinders selected for threading');
+    }</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L458-L474" target="_blank" rel="noopener noreferrer">op-thread.js#L458–L461, L468–L474</a></td>
+      <td valign="top">Blocks running an endmill by accident unless the user explicitly ticks "allow any tool." Checking <em>all</em> widgets before warning about empty selections stops multi-part jobs from popping false alerts for the second widget when the user only threaded a hole on the first one.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">508
+509
+510
+511
+512
+513
+514
+515
+516
+517
+518</pre><pre class="code"><code class="language-js">if (tool.isThreadMill() &amp;&amp; Math.abs(tool.threadAngle() - spec.angle) &gt; 0.5) {
+    warn(`tool thread angle (${tool.threadAngle().toFixed(1)}°) mismatches thread angle (${spec.angle.toFixed(1)}°) on cylinder ${i + 1}`);
+}
+
+// Safety guard: multi-form cutters have fixed tooth spacing that must match thread pitch.
+if (tool.isThreadMill() &amp;&amp; toothCount &gt; 1 &amp;&amp; toolFixedPitch &gt; 0) {
+    if (Math.abs(toolFixedPitch - pitch) &gt; PITCH_MATCH_TOLERANCE) {
+        warn(`skipped cylinder ${i + 1}: multi-form tool pitch (${toolFixedPitch.toFixed(3)} mm) mismatches thread pitch (${pitch.toFixed(3)} mm)`);
+        continue;
+    }
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L508-L518" target="_blank" rel="noopener noreferrer">op-thread.js#L508–L518</a></td>
+      <td valign="top">Angle mismatch is only a warning because users sometimes deliberately cut a slightly different form (e.g., 55° vs 60° check or custom test), whereas running a multi-form tool with the wrong tooth spacing always shreds the thread, so it hard-skips.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">574
+575
+576
+577
+578
+579
+580
+581
+582
+583
+584
+585
+586
+587
+588
+589
+590
+591
+592
+593
+594
+⋮
+598
+599
+600
+601
+602
+603
+604</pre><pre class="code"><code class="language-js">if (preset) {
+    const diamTolerance = Math.max(0.5, pitch * 0.75);
+    if (interior) {
+        if (op.refDiam === 'major') {
+            if (Math.abs(wallDiam - preset.major) &gt; diamTolerance) {
+                warn(`skipped internal hole Ø${wallDiam.toFixed(2)} mm: does not match ${preset.name} major Ø${preset.major.toFixed(2)} mm`);
+                continue;
+            }
+        } else {
+            const minExpected = Math.min(preset.tapDrill, preset.minorInternal);
+            const maxExpected = Math.max(preset.tapDrill, preset.minorInternal);
+            if (wallDiam &lt; minExpected - diamTolerance || wallDiam &gt; maxExpected + diamTolerance) {
+                warn(`skipped internal hole Ø${wallDiam.toFixed(2)} mm: does not match ${preset.name} tap-drill Ø${preset.tapDrill.toFixed(2)} mm`);
+                continue;
+            }
+        }
+    } else if (Math.abs(wallDiam - preset.major) &gt; diamTolerance) {
+        warn(`skipped external boss Ø${wallDiam.toFixed(2)} mm: does not match ${preset.name} major Ø${preset.major.toFixed(2)} mm`);
+        continue;
+    }
+}
+...
+if (tool.isThreadMill()) {
+    const maxRadialToothDepth = toolRadius - tool.neckDiameter() / 2;
+    if (totalCutDepth &gt; maxRadialToothDepth + CLEARANCE_MARGIN) {
+        warn(`skipped cylinder ${i + 1}: radial cut depth (${totalCutDepth.toFixed(3)} mm) exceeds tool tooth-to-neck clearance (${maxRadialToothDepth.toFixed(3)} mm)`);
+        continue;
+    }
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L574-L604" target="_blank" rel="noopener noreferrer">op-thread.js#L574–L594, L598–L604</a></td>
+      <td valign="top">Three common shop crashes caught before G-code exists: (1) picking an M6 preset on an Ø8 mm hole or vice versa (tolerance scales with pitch so coarse threads modeled slightly loose still pass); (2) picking a cutter too big to clear the starting hole or implied minor (<a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L525-L568" target="_blank" rel="noopener noreferrer">L525–L568</a>); (3) asking a cutter to cut deeper than its tooth-to-neck relief allows, which rubs the non-cutting neck on the thread crests and snaps the tool.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">612
+613
+614
+615
+616
+617
+618
+619
+620
+621
+622
+623
+624
+625
+626
+627</pre><pre class="code"><code class="language-js">const effectiveBottomClear = thru &gt; 0 ? 0 : bottomClear;
+const rawFloor = zmin + effectiveBottomClear - thru;
+const clampedBaseFloor = (Number.isFinite(state.zBottom) &amp;&amp; state.zBottom &gt; 0)
+    ? Math.max(rawFloor, state.zBottom)
+    : rawFloor;
+const effectiveZTop = Number.isFinite(state.zTop)
+    ? state.zTop
+    : (state.isIndexed ? stock.z / 2 : stock.z);
+
+const zCeiling = (op.fromTop ? effectiveZTop : zmax) + topOffset;
+let zFloor;
+if (explicitDepth &gt; 0) {
+    zFloor = Math.max(clampedBaseFloor, zCeiling - explicitDepth);
+} else {
+    zFloor = clampedBaseFloor;
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L612-L627" target="_blank" rel="noopener noreferrer">op-thread.js#L612–L627</a></td>
+      <td valign="top">Default <code>bottomClear</code> is <code>0.5 mm</code> to keep blind holes safe, so setting <code>thru = 1.0</code> would otherwise only go <code>0.5 mm</code> past the bottom instead of <code>1.0 mm</code>—zeroing <code>bottomClear</code> when <code>thru &gt; 0</code> matches what users expect. Respecting <code>state.zBottom</code> stops the cutter from plowing into spoilboards or vises, and indexed mode centers stock at <code>z = 0</code> so top falls back to <code>stock.z / 2</code> instead of <code>stock.z</code>. (Reaches over <code>fluteLength()</code> warn without blocking at <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L635-L638" target="_blank" rel="noopener noreferrer">L635–L638</a>.)</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">649
+650
+651
+⋮
+656
+657
+658
+659
+⋮
+671
+672
+673
+674
+675
+676
+677
+678
+679
+680</pre><pre class="code"><code class="language-js">const indexedAngle = (state.isIndexed &amp;&amp; Number.isFinite(state.axisIndex))
+    ? -state.axisIndex
+    : undefined;
+...
+const computeLeadZ = (pathRadius) =&gt; {
+    const leadRadius = interior ? pathRadius / 2 : (clearRadius - pathRadius) / 2;
+    return (leadRadius / (2 * pathRadius)) * pitch;
+};
+...
+const baseZones = toothCount &gt; 1
+    ? computeAxialZones({
+        zFloor,
+        zCeiling,
+        pitch,
+        teeth: toothCount,
+        bottomUp,
+        dzLead: finalPassDzLead
+    })
+    : [null];</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L649-L680" target="_blank" rel="noopener noreferrer">op-thread.js#L649–L651, L656–L659, L671–L680</a></td>
+      <td valign="top">If the lead-in climbs at a different pitch slope than the cutting helix, the tool jogs abruptly in Z right as the teeth bite into the wall. Solving <code>dzLead</code> from <code>leadSlope == helixSlope</code> makes the transition smooth in 3D (true C¹). Anchoring multi-form zones with <code>finalPassDzLead</code> keeps the deepest pass from getting clipped at <code>zFloor</code> while holding every radial pass phase-locked at the same <code>zHelixStart</code>/<code>zHelixEnd</code> (<a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L714-L720" target="_blank" rel="noopener noreferrer">L714–L720</a>). Negating <code>state.axisIndex</code> matches Kiri:Moto's indexed <code>A</code>-axis sign convention (<a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L744-L754" target="_blank" rel="noopener noreferrer">L744–L754</a>).</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">810
+811
+812
+813
+814
+815
+816
+817
+818</pre><pre class="code"><code class="language-js">if (!this.threadJobs.length) {
+    return;
+}
+const baseFeed = op.feed || 400;
+const plungeRate = op.rate || Math.min(baseFeed, 200);
+// Convert work-space zSafe into widget coordinates so camOut does not add wmz twice.
+const safeRetractZ = typeof ops.toWidgetCoords === 'function'
+    ? ops.toWidgetCoords(newPoint(0, 0, zSafe)).z
+    : zSafe;</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L810-L818" target="_blank" rel="noopener noreferrer">op-thread.js#L810–L818</a></td>
+      <td valign="top">If every cylinder was skipped by safety guards, returning before <code>setTool</code> / <code>clearTravelBounds</code> leaves Kiri:Moto's previous tool state clean so no dead <code>M6</code> or retract gets emitted. Converting <code>zSafe</code> into widget coords prevents <code>camOut</code> from adding <code>wmz</code> a second time (which sent retract moves twice as high on raised parts).</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">859
+860
+861
+862
+863
+864
+865
+866
+867
+868
+869
+870
+871
+872
+873
+874
+875
+876
+877
+878
+879
+880
+881</pre><pre class="code"><code class="language-js">if (pIndex === 0 || !job.interior) {
+    if (pIndex &gt; 0) {
+        newLayer();
+        // Retract vertically to safe Z along the clearance axis first so
+        // prepare.js's short-move "over before descend" rule never rapids
+        // horizontally across the boss below its top face.
+        camOut(currentPoint.clone().setZ(Math.max(safeRetractZ, currentPoint.z)), 0, {
+            feed: baseFeed
+        });
+        newLayer();
+    }
+    setNextIsMove(true);
+    camOut(approach.clone(), 0, {
+        feed: plungeRate,
+        helical: false
+    });
+} else {
+    newLayer();
+    camOut(approach.clone(), 1, {
+        feed: plungeRate,
+        helical: false
+    });
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L859-L881" target="_blank" rel="noopener noreferrer">op-thread.js#L859–L881</a></td>
+      <td valign="top">Two real crash bugs fixed here: between passes on an <strong>external boss</strong>, <code>prepare.js</code> has a short-move optimization that likes to rapid sideways before lifting—which clips right through the boss wall unless we explicitly retract vertically to <code>safeRetractZ</code> first. Inside an <strong>internal hole</strong>, the cutter is already on the clear centerline, so a controlled <code>G1</code> at <code>plungeRate</code> avoids wasting time retracting above the part while still avoiding an uncontrolled rapid dive inside a tight bore.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">885
+886
+887
+888
+889
+890
+891
+892
+893
+894
+895
+896
+897
+898
+899
+900
+901
+902
+903
+904
+905
+906
+907
+908
+909
+910
+911
+912
+913
+914</pre><pre class="code"><code class="language-js">if (arcEnabled) {
+    const relCenter = newPoint(
+        seg.center.x - seg.start.x,
+        seg.center.y - seg.start.y,
+        0
+    );
+    // Preserve intermediate linearized samples for preview and animation
+    // while letting export.js skip them (emit = -1).
+    for (let k = 0; k &lt; seg.points.length - 1; k++) {
+        camOut(seg.points[k].clone(), -1, {
+            feed: effectiveFeed,
+            helical: true,
+            thread: seg.thread
+        });
+    }
+    camOut(seg.end.clone(), seg.clockwise ? 2 : 3, {
+        center: relCenter,
+        feed: effectiveFeed,
+        helical: true,
+        thread: seg.thread
+    });
+} else {
+    for (const pt of seg.points) {
+        camOut(pt.clone(), 1, {
+            feed: effectiveFeed,
+            helical: true,
+            thread: seg.thread
+        });
+    }
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L885-L914" target="_blank" rel="noopener noreferrer">op-thread.js#L885–L914</a></td>
+      <td valign="top"><code>emit = -1</code> is Kiri:Moto's display-only marker: Preview and <code>anim-2d</code> follow the smooth sampled points while <code>export.js</code> skips them and writes one crisp <code>G2</code>/<code>G3</code> with relative <code>I</code>/<code>J</code>. When users disable arcs, it falls back cleanly to <code>G1</code> segments carrying the same <code>thread</code> metadata so animation still cuts exact threads. (Final retract after each hole at <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/op-thread.js#L921-L926" target="_blank" rel="noopener noreferrer">L921–L926</a> pulls straight out before moving to the next feature.)</td>
+    </tr>
+  </tbody>
+</table>
+
+<section class="carousel" id="carousel-1" data-carousel="[{&quot;alt&quot;:&quot;Internal blind M6x1.0 helical toolpath preview&quot;,&quot;src&quot;:&quot;./media/02-internal-blind-m6-preview.png&quot;},{&quot;alt&quot;:&quot;External boss M8x1.25 top-down G2 helical preview with tangential G3 lead-ins&quot;,&quot;src&quot;:&quot;./media/04-external-boss-m8-preview.png&quot;},{&quot;alt&quot;:&quot;Safety guard alert blocking oversized tool&quot;,&quot;src&quot;:&quot;./media/12-safety-guards-alerts.png&quot;}]" data-active="0"><div class="carousel-stage"><button type="button" class="carousel-nav prev" data-dir="-1" aria-label="Previous screenshot">&#8249;</button><button type="button" class="carousel-zoom" data-zoom aria-label="Zoom screenshot"><img class="carousel-main" src="./media/02-internal-blind-m6-preview.png" alt="Internal blind M6x1.0 helical toolpath preview" loading="lazy"></button><button type="button" class="carousel-nav next" data-dir="1" aria-label="Next screenshot">&#8250;</button><span class="carousel-count">1 / 3</span></div><p class="carousel-caption">Internal blind M6x1.0 helical toolpath preview</p><div class="carousel-thumbs"><button type="button" class="carousel-thumb is-active" data-index="0" aria-label="View slide 1: Internal blind M6x1.0 helical toolpath preview"><img src="./media/02-internal-blind-m6-preview.png" alt="Internal blind M6x1.0 helical toolpath preview" loading="lazy"></button><button type="button" class="carousel-thumb" data-index="1" aria-label="View slide 2: External boss M8x1.25 top-down G2 helical preview with tangential G3 lead-ins"><img src="./media/04-external-boss-m8-preview.png" alt="External boss M8x1.25 top-down G2 helical preview with tangential G3 lead-ins" loading="lazy"></button><button type="button" class="carousel-thumb" data-index="2" aria-label="View slide 3: Safety guard alert blocking oversized tool"><img src="./media/12-safety-guards-alerts.png" alt="Safety guard alert blocking oversized tool" loading="lazy"></button></div></section>
+
+<hr class="section-divider">
+
+<h3 id="src-kiri-mode-cam-work-prepare-js"><code>src/kiri/mode/cam/work/prepare.js</code> (+55 / -5 lines, modified)</h3>
+
+<p class="file-link"><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/prepare.js#L534-L556" target="_blank" rel="noopener noreferrer">View diff context on GitHub</a></p>
+
+<table class="walkthrough-table">
+  <thead>
+    <tr>
+      <th width="56%" align="left">Code</th>
+      <th width="44%" align="left">Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">545
+546
+547
+548
+549
+550
+551
+552
+553</pre><pre class="code"><code class="language-js">if (thread) {
+    thread = {
+        ...thread,
+        cx: thread.cx + wmx,
+        cy: thread.cy + wmy,
+        zStart: thread.zStart + wmz,
+        zEnd: thread.zEnd + wmz
+    };
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/prepare.js#L545-L553" target="_blank" rel="noopener noreferrer">prepare.js#L545–L553</a> · <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/prepare.js#L307" target="_blank" rel="noopener noreferrer">L307</a> · <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/prepare.js#L345" target="_blank" rel="noopener noreferrer">L345</a></td>
+      <td valign="top"><code>camOut</code> shifts every move point from widget coords into world/stock coords by <code>(wmx, wmy, wmz)</code>. Cloning and shifting the absolute fields on <code>thread</code> keeps the Manifold animation cuts aligned on parts that aren't centered at the origin or sit on top of stock.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">724
+725
+726
+727
+728
+729</pre><pre class="code"><code class="language-js">// plunge safety catch (skip for helical arcs and display-only arc samples
+// so downward G2/G3 threading moves preserve their code and feedrate)
+if (deltaZ &lt; 0 &amp;&amp; !contouring &amp;&amp; !helical &amp;&amp; emit !== 2 &amp;&amp; emit !== 3 &amp;&amp; emit !== -1) {
+    if (debug) console.log('plunge safety', deltaZ, rate, plungeRate);
+    emit = 1;
+    rate = plungeRate;</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/prepare.js#L724-L729" target="_blank" rel="noopener noreferrer">prepare.js#L724–L729</a></td>
+      <td valign="top">Previously, <em>any</em> non-contouring downward move got rewritten to <code>G1</code> at <code>plungeRate</code>—which would silently destroy top-down helical <code>G2</code>/<code>G3</code> threading and strip out the compensated cutting feedrate. (<code>arcEnabled</code> and <code>toWidgetCoords</code> are also exposed on <code>ops</code> at <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/prepare.js#L1084-L1107" target="_blank" rel="noopener noreferrer">L1084, L1107</a>.)</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">1143
+1144
+1145
+1146
+⋮
+1152
+1153
+⋮
+1165
+1166
+1167
+1168
+1169
+1170
+1171
+1172
+1173
+1174
+1175
+1176
+1177
+1178</pre><pre class="code"><code class="language-js">const prevTool = tool;
+const prevLastTool = lastTool;
+const prevToolType = toolType;
+const prevToolDiam = toolDiam;
+...
+newLayer(cop);
+const opStartLayerCount = newOutput.length;
+...
+const opEmittedOutput = newOutput.length &gt; opStartLayerCount || layerOut.length &gt; 0;
+if (!opEmittedOutput) {
+    tool = prevTool;
+    lastTool = prevLastTool;
+    toolType = prevToolType;
+    toolDiam = prevToolDiam;
+    toolDiamMove = prevToolDiamMove;
+    toolDiamEpsilon = prevToolDiamEpsilon;
+    feedRate = prevFeedRate;
+    plungeRate = prevPlungeRate;
+    spindle = prevSpindle;
+    layerOut.mode = undefined;
+    continue;
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/prepare.js#L1143-L1178" target="_blank" rel="noopener noreferrer">prepare.js#L1143–L1146, L1152–L1153, L1165–L1178</a></td>
+      <td valign="top">If a Thread op gets blocked by safety checks and emits zero moves, <code>prepare_one</code> had already switched <code>tool</code> and was about to emit a trailing retract—resulting in a bogus <code>M6</code> tool change into a threadmill that does nothing. Restoring the snapshot skips both the empty tool change and the stray retract.</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr class="section-divider">
+
+<h3 id="src-kiri-mode-cam-work-export-js"><code>src/kiri/mode/cam/work/export.js</code> (+85 / -15 lines, modified)</h3>
+
+<p class="file-link"><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/export.js#L300-L355" target="_blank" rel="noopener noreferrer">View diff context on GitHub</a></p>
+
+<table class="walkthrough-table">
+  <thead>
+    <tr>
+      <th width="56%" align="left">Code</th>
+      <th width="44%" align="left">Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">162
+163
+164
+165
+166
+⋮
+171
+172
+173
+174
+⋮
+216
+217
+218
+219</pre><pre class="code"><code class="language-js">    if (line.indexOf('G20') === 0) {
+        factor = 1 / 25.4;
+        // Inch output needs at least 5 decimal places (0.00001 in ≈ 0.000254 mm) so
+        // rounded helical arc X/Y/I/J stay well inside GRBL's 0.005 mm radius tolerance.
+        outDecimals = Math.max(decimals, 5);
+...
+    } else if (line.indexOf('G21') === 0) {
+        factor = 1;
+        outDecimals = decimals;
+    }
+...
+const roundDigits = Math.max(decimals, outDecimals);
+newpos.x = util.round(newpos.x, roundDigits);
+newpos.y = util.round(newpos.y, roundDigits);
+newpos.z = util.round(newpos.z, roundDigits);</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/export.js#L162-L219" target="_blank" rel="noopener noreferrer">export.js#L162–L166, L171–L174, L216–L219</a> · <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/export.js#L42" target="_blank" rel="noopener noreferrer">L42</a> · <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/export.js#L456" target="_blank" rel="noopener noreferrer">L456</a> · <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/export.js#L466" target="_blank" rel="noopener noreferrer">L466</a></td>
+      <td valign="top">In inch mode (<code>G20</code>), the default 3 decimal places equals <code>0.0254 mm</code> per step—more than 5× wider than GRBL's <code>0.005 mm</code> arc radius check (<code>error:33</code>), so tiny M4/M6 thread arcs fail immediately on the machine. Raising <code>outDecimals</code> to at least <code>5</code> (<code>0.000254 mm</code>) and keeping mm rounding at <code>roundDigits</code> fixes <code>G20</code> while leaving <code>G21</code>, <code>A</code>, and <code>F</code> formatted normally.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">303
+304
+⋮
+308
+309
+310
+311
+312
+313
+314</pre><pre class="code"><code class="language-js">    allowArc = (out.emit === 2 || out.emit === 3) &amp;&amp; (dz &gt;= 0 || out.helical),
+    gv = allowArc ? out.emit : ((dz &gt;= 0 &amp;&amp; out.emit &gt;= 0 &amp;&amp; out.emit &lt;= 1) ? out.emit : 1);
+...
+const invertX = !!spro.outputInvertX;
+const invertY = !!spro.outputInvertY;
+const flipX = (scale.x &lt; 0) !== invertX;
+const flipY = (scale.y &lt; 0) !== invertY;
+if ((gv === 2 || gv === 3) &amp;&amp; (flipX !== flipY)) {
+    gv = gv === 2 ? 3 : 2;
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/export.js#L303-L314" target="_blank" rel="noopener noreferrer">export.js#L303–L304, L308–L314</a></td>
+      <td valign="top">Lets genuine helical arcs go out as <code>G2</code>/<code>G3</code> even when descending (<code>dz &lt; 0</code>). And if a machine config mirrors X or Y (via <code>;; SCALE</code> or <code>outputInvertX</code>/<code>Y</code>—an odd number of flips), a CW arc turns CCW in the mirrored frame; without flipping <code>G2</code> ↔ <code>G3</code>, the controller cuts a 270° loop around the wrong side of the circle!</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">326
+327
+328
+329
+330
+331
+332
+333
+334
+335
+336
+337
+338
+339
+340
+341
+342
+343
+⋮
+347</pre><pre class="code"><code class="language-js">if (arc &amp;&amp; center) {
+    const effI = center.x * (scale?.x ?? 1) * (invertX ? -1 : 1);
+    const effJ = center.y * (scale?.y ?? 1) * (invertY ? -1 : 1);
+    const arcRadius = Math.hypot(effI, effJ);
+    if (arcRadius &gt; 1e-9) {
+        const startAngle = Math.atan2(-effJ, -effI);
+        const endAngle = Math.atan2(dy - effJ, dx - effI);
+        let sweep = gv === 2 ? (startAngle - endAngle) : (endAngle - startAngle);
+        if (sweep &lt; -1e-9) {
+            sweep += Math.PI * 2;
+        }
+        if (sweep &lt;= 1e-9 &amp;&amp; Math.hypot(dx, dy) &lt; 1e-6) {
+            sweep = Math.PI * 2;
+        }
+        const arcXY = arcRadius * sweep;
+        dist = Math.hypot(arcXY, dz);
+    }
+}
+...
+let zDown = dz &lt; 0 &amp;&amp; dist &gt; 0,</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/export.js#L326-L347" target="_blank" rel="noopener noreferrer">export.js#L326–L343, L347</a></td>
+      <td valign="top">Straight-line chord distance understates curved arc travel (and collapses to <code>|dz|</code> on a full 360° helix), skewing both job time estimates and Z-feed throttling. Computing real arc sweep length lets <code>zDown</code> safely enforce <code>camFastFeedZ</code> on <em>all</em> downward arcs without slowing normal threads (where <code>dist &gt;&gt; |dz|</code>).</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">393
+394
+395
+396</pre><pre class="code"><code class="language-js">const relI = center.x * (scale?.x ?? 1) * (invertX ? -1 : 1) * factor;
+const relJ = center.y * (scale?.y ?? 1) * (invertY ? -1 : 1) * factor;
+nl.append(space).append(axis.I).append(add0(relI, true))
+    .append(space).append(axis.J).append(add0(relJ, true));</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/export.js#L393-L396" target="_blank" rel="noopener noreferrer">export.js#L393–L396</a></td>
+      <td valign="top"><code>I</code> and <code>J</code> are vectors relative to the arc start, not absolute positions. Scaling and sign-flipping them (without origin offsets) keeps the center on the mirrored side when <code>outputInvertX</code>/<code>Y</code> or <code>;; SCALE</code> is enabled.</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr class="section-divider">
+
+<h3 id="src-kiri-mode-cam-work-slice-js-86-4-lines-init-work-js-12-1-lines"><code>src/kiri/mode/cam/work/slice.js</code> (+86 / -4 lines) &amp; <code>init-work.js</code> (+12 / -1 lines)</h3>
+
+<table class="walkthrough-table">
+  <thead>
+    <tr>
+      <th width="56%" align="left">Code</th>
+      <th width="44%" align="left">Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top"><div><strong><code>src/kiri/mode/cam/work/slice.js</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">180
+181
+182
+183
+184</pre><pre class="code"><code class="language-js">let state = {
+    addSlices,
+    alert,
+    axisIndex,
+    axisRotation,</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/slice.js#L180-L184" target="_blank" rel="noopener noreferrer">slice.js#L180–L184</a></td>
+      <td valign="top">Ops run in the worker and had no handle to push toast alerts up to the UI—so previously a blocked thread op could only log to DevTools while appearing silently empty to the user.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>src/kiri/mode/cam/work/slice.js</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">625
+626
+627
+628</pre><pre class="code"><code class="language-js">export function cylinder_poly_find(widget, face, cache = null) {
+    let faces = cache?.faces ?? cylinder_find(widget, face);
+    let vert = cache?.vert ?? widget.getGeoVertices({ unroll: true, translate: true }).map(v =&gt; v.round(4));
+    let slicer = cache?.slicer ?? new cam_slicer(widget, {});</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/slice.js#L625-L628" target="_blank" rel="noopener noreferrer">slice.js#L625–L628</a></td>
+      <td valign="top">Unrolling and rounding every triangle in a mesh on each candidate face made full-part matching crawl (<code>O(N²)</code>) on real CAD parts with fillets and chamfers. Accepting an optional cache lets <code>cylinder_find_matching</code> pay that cost once.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>src/kiri/mode/cam/work/slice.js</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">706
+707
+708
+709
+710
+711
+712
+713
+714
+715
+716
+717
+⋮
+722
+723
+724
+725
+726
+727
+⋮
+731
+732
+733
+734
+735
+736</pre><pre class="code"><code class="language-js">const vert = widget.getGeoVertices({ unroll: true, translate: true }).map(v =&gt; v.round(4));
+const slicer = new cam_slicer(widget, {});
+
+for (let faceId = 0; faceId &lt; totalFaces; faceId++) {
+    if (visitedFaces.has(faceId)) {
+        continue;
+    }
+    // Only inspect faces perpendicular to the Z axis (vertical cylinder walls).
+    const normalZ = faceData[faceId * 6 + 2];
+    if (Math.abs(normalZ) &gt; 1e-4) {
+        continue;
+    }
+...
+        faces = widget.tool.findCylinderSurface(faceId);
+    } catch (error) {
+        visitedFaces.add(faceId);
+        continue;
+    }
+    visitedFaces.add(faceId);
+...
+    for (const memberFace of faces) {
+        visitedFaces.add(memberFace);
+    }
+    let info;
+    try {
+        info = cylinder_poly_find(widget, faceId, { faces, vert, slicer });</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/slice.js#L706-L736" target="_blank" rel="noopener noreferrer">slice.js#L706–L717, L722–L727, L731–L736</a></td>
+      <td valign="top">Marking every member of a connected vertical wall visited <em>before</em> running the circularity slice check means a curved slot or fillet wall with 500 triangles only fails once instead of 500 times. Filtering by <code>|normalZ| &gt; 1e-4</code> skips top/bottom flats and cones right away.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>src/kiri/mode/cam/work/init-work.js</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">8
+⋮
+111
+112
+113
+114
+115
+116
+117
+118
+119
+120</pre><pre class="code"><code class="language-js">import { cylinder_poly_find, cylinder_find_matching } from './slice.js';
+...
+
+    dispatch.cam_cylinder_match = async function(data, send) {
+        const { id, targets, tolerance } = data;
+        const widget = worker.cache[id];
+        try {
+            send.done(cylinder_find_matching(widget, targets, tolerance));
+        } catch (error) {
+            send.done({ error });
+        }
+    };</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/init-work.js#L8-L120" target="_blank" rel="noopener noreferrer">init-work.js#L8, L111–L120</a></td>
+      <td valign="top">Exposes the batch matcher over Kiri:Moto's worker RPC so the UI's "Match" button can scan an entire part in one message instead of bouncing per-face round trips between threads.</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr class="section-divider">
+
+<h2 id="subsystem-3">Subsystem 3 — Hybrid Local Manifold 2D/3D Animation</h2>
+
+<h3 id="src-kiri-mode-cam-work-anim-thread-js"><code>src/kiri/mode/cam/work/anim-thread.js</code> (new, 800 lines)</h3>
+
+<p class="file-link"><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-thread.js" target="_blank" rel="noopener noreferrer">View full file on GitHub</a></p>
+
+<p class="section-note">Kiri:Moto's 2D animator is a heightmap, so it cannot show undercut V-grooves on its own. Rather than turning the entire stock into a slow 3D CSG solid, this module leaves the stock as a heightmap and punches out small rectangular Manifold patches only where threadmills cut.</p>
+
+<table class="walkthrough-table">
+  <thead>
+    <tr>
+      <th width="56%" align="left">Code</th>
+      <th width="44%" align="left">Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">22</pre><pre class="code"><code class="language-js">const BufferCtor = globalThis.SharedArrayBuffer || ArrayBuffer;</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-thread.js#L22" target="_blank" rel="noopener noreferrer">anim-thread.js#L22</a></td>
+      <td valign="top"><code>SharedArrayBuffer</code> is disabled whenever COOP/COEP headers aren't set (plain static hosting, some embeds, or Node tests). Falling back to <code>ArrayBuffer</code> keeps thread animation working everywhere instead of throwing <code>ReferenceError</code>.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">38
+39
+40
+41</pre><pre class="code"><code class="language-js">if (tool.isThreadMill()) {
+    const profile = tool.generateThreadProfile2D(pitchOverride);
+    return revolve([profile], segments);
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-thread.js#L38-L41" target="_blank" rel="noopener noreferrer">anim-thread.js#L38–L41</a></td>
+      <td valign="top">Revolving the same 2D contour from <code>tool.js</code> gives <code>anim-2d</code> tool stamps, <code>anim-2d</code> preview meshes, and <code>anim-3d</code> indexed cutters the exact same toothed solid. Non-threadmill branches let subsequent chamfer or endmill ops subtract cleanly from an already-threaded patch.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">135
+136
+137
+138
+139
+140
+⋮
+164
+165
+166
+167
+168
+169
+170
+171
+172
+173
+174
+175
+176</pre><pre class="code"><code class="language-js">if (theta1 &lt; theta0) {
+    theta0 = endAngle;
+    theta1 = startAngle;
+    z0 = zEnd;
+    z1 = zStart;
+}
+...
+if (interior) {
+    const innerWall = Math.max(0.02, pathRadius - Math.min(neckRadius * 0.5, pathRadius * 0.85));
+    for (let k = 0; k &lt; levelCount; k++) {
+        innerRadii[k] = innerWall;
+        outerRadii[k] = pathRadius + strip[k][0];
+    }
+} else {
+    // Cover the full outer swept envelope (flute teeth, neck, and shank) outside the boss.
+    for (let k = 0; k &lt; levelCount; k++) {
+        innerRadii[k] = Math.max(0.02, pathRadius - strip[k][0]);
+        outerRadii[k] = pathRadius + strip[k][0];
+    }
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-thread.js#L135-L176" target="_blank" rel="noopener noreferrer">anim-thread.js#L135–L140, L164–L176</a></td>
+      <td valign="top">Swapping endpoints so <code>theta0 &lt;= theta1</code> makes triangle winding always point outward on both CW and CCW threads—flipped winding makes Manifold treat the sweep as negative volume or reject it. On external bosses, extending <code>outerRadii</code> to <code>pathRadius + strip[k][0]</code> removes material outside the boss too, so overhanging teeth, necks, or shanks don't leave ghost ridges behind. (Capped to <code>&lt;= 10°</code> per slice with explicit walls and start/end caps so every chunk is watertight.)</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">290
+⋮
+353
+354
+355
+356
+357
+358</pre><pre class="code"><code class="language-js">const zFloor = Math.min(0, minZ) - 1.0;
+...
+const clipHeight = Math.max(stock?.z || maxZ, maxZ, 1) + 10;
+const clipBox = Instance.Manifold.cube([clipX, clipY, clipHeight], false)
+    .translate(minX - 2, minY - 2, 0);
+const clipped = Instance.Manifold.intersection(prism, clipBox);
+prism.delete();
+clipBox.delete();</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-thread.js#L290-L358" target="_blank" rel="noopener noreferrer">anim-thread.js#L290, L353–L358</a></td>
+      <td valign="top">If a pre-drilled through-hole sits at <code>Z = 0</code>, putting the prism floor at <code>Z = 0</code> creates a zero-thickness sheet across the bottom that breaks Manifold or blocks the hole view. Dropping the floor to <code>minZ - 1.0</code> and clipping cleanly with a box starting at <code>Z = 0</code> punches through-holes wide open while matching the heightmap's diagonal triangulation.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">370
+371
+372
+373
+374
+375
+376
+377
+378
+379
+380
+381
+382
+383</pre><pre class="code"><code class="language-js">export function punchHeightmapCutout(gridInd, gridY, { gx0, gx1, gy0, gy1 }) {
+    const quadsY = gridY - 1;
+    for (let gx = gx0 + 1; gx &lt;= gx1; gx++) {
+        for (let gy = gy0 + 1; gy &lt;= gy1; gy++) {
+            const base = ((gx - 1) * quadsY + (gy - 1)) * 6;
+            gridInd[base] = 0;
+            gridInd[base + 1] = 0;
+            gridInd[base + 2] = 0;
+            gridInd[base + 3] = 0;
+            gridInd[base + 4] = 0;
+            gridInd[base + 5] = 0;
+        }
+    }
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-thread.js#L370-L383" target="_blank" rel="noopener noreferrer">anim-thread.js#L370–L383</a></td>
+      <td valign="top">Zeroing the 6 vertex indices per quad makes those heightmap triangles degenerate (invisible) without shifting or reallocating the rest of mesh 0's buffers—so the local Manifold patch drops right into the hole with no z-fighting. (<code>mergeGridRects</code> at <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-thread.js#L389-L418" target="_blank" rel="noopener noreferrer">L389–L418</a> merges touching or overlapping holes into one patch so adjacent threads don't split across two solids.)</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">556
+557
+558
+559
+560
+561
+562
+563
+564
+565
+566
+567</pre><pre class="code"><code class="language-js">send.data({
+    mesh_index_update: {
+        id: 0,
+        cutout: {
+            gx0: patch.gx0,
+            gx1: patch.gx1,
+            gy0: patch.gy0,
+            gy1: patch.gy1,
+            gridY: this.gridY
+        }
+    }
+});</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-thread.js#L556-L567" target="_blank" rel="noopener noreferrer">anim-thread.js#L556–L567</a></td>
+      <td valign="top">Waiting until the first threadmill move enters a patch (lazy activation) means every prior roughing, drilling, counterbore, or chamfer op is already baked into the heightmap when we snapshot it. Sending a ~40-byte <code>cutout</code> box instead of cloning the full multi-megabyte <code>gridInd</code> avoids frame stalls on dense stock meshes.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">658
+659
+660
+661
+662
+⋮
+675
+676
+677
+678
+679
+680
+681
+682
+683</pre><pre class="code"><code class="language-js">const localZBot = zBot - this.center.z;
+const localZTop = zTop - this.center.z;
+if (localZBot &gt; this.stock.z + 0.05) {
+    return;
+}
+...
+const shaftStartZ = localZBot + fluteLen;
+if (shaftRad &gt; fluteRad + 1e-4 &amp;&amp; clampedTop &gt; shaftStartZ + 1e-4) {
+    const shaftHeight = clampedTop - shaftStartZ;
+    const shaftCyl = this.Instance.Manifold.cylinder(shaftHeight, shaftRad, shaftRad, 20, false)
+        .translate(localX, localY, shaftStartZ);
+    const combined = this.Instance.Manifold.union([fluteCyl, shaftCyl]);
+    fluteCyl.delete();
+    shaftCyl.delete();
+    patch.pendingCutters.push(combined);</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-thread.js#L658-L683" target="_blank" rel="noopener noreferrer">anim-thread.js#L658–L662, L675–L683</a></td>
+      <td valign="top">Straight vertical plunges/retracts don't need 100 overlapping toothed solids stacked on the same axis—one cylinder gives the same hole much faster. Converting world Z into stock-local Z fixes air moves that used to get misclassified when parts were raised, and unioning the wider shank above <code>fluteLen</code> lets short-flute shaft collisions show up in the preview instead of hiding them.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">718
+719
+720
+721
+722
+723
+724
+725
+726
+727
+728
+729
+730
+731
+732
+⋮
+738
+739
+740
+741
+742
+743
+744
+745
+746
+747
+748
+749</pre><pre class="code"><code class="language-js">for (let start = 0; start &lt; cutters.length; start += BATCH_SIZE) {
+    const slice = cutters.slice(start, start + BATCH_SIZE);
+    const combined = slice.length === 1
+        ? slice[0]
+        : this.Instance.Manifold.union(slice);
+    const previous = patch.mesh;
+    patch.mesh = previous.subtract(combined);
+    previous.delete();
+    if (slice.length &gt; 1) {
+        combined.delete();
+    }
+    for (const cutter of slice) {
+        cutter.delete();
+    }
+}
+...
+    const hasSab = typeof SharedArrayBuffer !== 'undefined';
+    const isSharedVert = hasSab &amp;&amp; patch.vbuf?.buffer instanceof SharedArrayBuffer;
+    const isSharedInd = hasSab &amp;&amp; patch.ibuf?.buffer instanceof SharedArrayBuffer;
+    send.data({
+        mesh_update: {
+            id: patch.id,
+            ind: (patch.newbuf || !isSharedInd) ? patch.ibuf : undefined,
+            pos: (patch.newbuf || !isSharedVert) ? patch.vbuf : undefined,
+            ilen: patch.ilen,
+            plen: patch.plen
+        }
+    });</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-thread.js#L718-L749" target="_blank" rel="noopener noreferrer">anim-thread.js#L718–L732, L738–L749</a></td>
+      <td valign="top">Booleaning against the stock one segment at a time is painfully slow; unioning chunks of <code>16</code> cutters and subtracting once per frame keeps WASM responsive while deleting every intermediate handle (WASM objects aren't garbage-collected). Without <code>SharedArrayBuffer</code>, <code>postMessage</code> copies typed arrays instead of sharing memory—so checking <code>instanceof SharedArrayBuffer</code> forces a resend on non-SAB browsers instead of rendering a frozen initial patch. (<code>_writePatchBuffers</code> grows buffers in <code>+256 KB</code> chunks at <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-thread.js#L758-L777" target="_blank" rel="noopener noreferrer">L758–L777</a>; <code>dispose()</code> frees all WASM memory at <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-thread.js#L782-L799" target="_blank" rel="noopener noreferrer">L782–L799</a>.)</td>
+    </tr>
+  </tbody>
+</table>
+
+<section class="carousel" id="carousel-2" data-carousel="[{&quot;alt&quot;:&quot;Internal blind M6x1.0 undercut thread animation&quot;,&quot;src&quot;:&quot;./media/02-internal-blind-m6-anim.png&quot;},{&quot;alt&quot;:&quot;Through-hole M8x1.25 clipped cleanly open at Z=0&quot;,&quot;src&quot;:&quot;./media/03-internal-through-m8-anim.png&quot;},{&quot;alt&quot;:&quot;External boss M8x1.25 full-depth helical thread animation&quot;,&quot;src&quot;:&quot;./media/04-external-boss-m8-anim.png&quot;},{&quot;alt&quot;:&quot;Multi-form 8T single-turn M6x1.0 animation&quot;,&quot;src&quot;:&quot;./media/06-multiform-single-turn-anim.png&quot;},{&quot;alt&quot;:&quot;Multi-form 3T deep phased zones animation&quot;,&quot;src&quot;:&quot;./media/07-multiform-deep-phased-anim.png&quot;},{&quot;alt&quot;:&quot;Counterbore preserved + explicit depth + post-thread endmill cut&quot;,&quot;src&quot;:&quot;./media/11-counterbore-post-chamfer-anim.png&quot;}]" data-active="0"><div class="carousel-stage"><button type="button" class="carousel-nav prev" data-dir="-1" aria-label="Previous screenshot">&#8249;</button><button type="button" class="carousel-zoom" data-zoom aria-label="Zoom screenshot"><img class="carousel-main" src="./media/02-internal-blind-m6-anim.png" alt="Internal blind M6x1.0 undercut thread animation" loading="lazy"></button><button type="button" class="carousel-nav next" data-dir="1" aria-label="Next screenshot">&#8250;</button><span class="carousel-count">1 / 6</span></div><p class="carousel-caption">Internal blind M6x1.0 undercut thread animation</p><div class="carousel-thumbs"><button type="button" class="carousel-thumb is-active" data-index="0" aria-label="View slide 1: Internal blind M6x1.0 undercut thread animation"><img src="./media/02-internal-blind-m6-anim.png" alt="Internal blind M6x1.0 undercut thread animation" loading="lazy"></button><button type="button" class="carousel-thumb" data-index="1" aria-label="View slide 2: Through-hole M8x1.25 clipped cleanly open at Z=0"><img src="./media/03-internal-through-m8-anim.png" alt="Through-hole M8x1.25 clipped cleanly open at Z=0" loading="lazy"></button><button type="button" class="carousel-thumb" data-index="2" aria-label="View slide 3: External boss M8x1.25 full-depth helical thread animation"><img src="./media/04-external-boss-m8-anim.png" alt="External boss M8x1.25 full-depth helical thread animation" loading="lazy"></button><button type="button" class="carousel-thumb" data-index="3" aria-label="View slide 4: Multi-form 8T single-turn M6x1.0 animation"><img src="./media/06-multiform-single-turn-anim.png" alt="Multi-form 8T single-turn M6x1.0 animation" loading="lazy"></button><button type="button" class="carousel-thumb" data-index="4" aria-label="View slide 5: Multi-form 3T deep phased zones animation"><img src="./media/07-multiform-deep-phased-anim.png" alt="Multi-form 3T deep phased zones animation" loading="lazy"></button><button type="button" class="carousel-thumb" data-index="5" aria-label="View slide 6: Counterbore preserved + explicit depth + post-thread endmill cut"><img src="./media/11-counterbore-post-chamfer-anim.png" alt="Counterbore preserved + explicit depth + post-thread endmill cut" loading="lazy"></button></div></section>
+
+<hr class="section-divider">
+
+<h3 id="src-kiri-mode-cam-work-anim-2d-js-178-12-lines-modified"><code>src/kiri/mode/cam/work/anim-2d.js</code> (+178 / -12 lines, modified)</h3>
+
+<table class="walkthrough-table">
+  <thead>
+    <tr>
+      <th width="56%" align="left">Code</th>
+      <th width="44%" align="left">Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">21
+⋮
+31
+32
+⋮
+88
+89
+90
+91
+92
+93
+94
+95
+96
+97
+98
+99
+100
+101
+102
+103
+⋮
+126
+127</pre><pre class="code"><code class="language-js">let setupGeneration = 0;
+...
+    dispatch.animate_setup = async function(data, send) {
+        const myGeneration = ++setupGeneration;
+...
+        if (needsThreadPatches) {
+            manifoldInstance = await CSG.ready;
+            // Abort cleanly if animate_cleanup or a newer setup superseded this session during await.
+            if (myGeneration !== setupGeneration) {
+                send.done();
+                return;
+            }
+            patchManager = new ThreadPatchManager(manifoldInstance, {
+                gridX,
+                gridY,
+                rez,
+                stock,
+                center
+            });
+            patchManager.planPatches(path, lookupTool);
+        }
+...
+    dispatch.animate_cleanup = function(data, send) {
+        setupGeneration++;</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-2d.js#L21-L127" target="_blank" rel="noopener noreferrer">work/anim-2d.js#L21, L31–L32, L88–L103, L126–L127</a></td>
+      <td valign="top">Because <code>animate_setup</code> is now <code>async</code> while awaiting WASM, switching views or clicking Animate again mid-load could let the stale setup wake up and overwrite the new session's patch manager (or leak WASM memory). Bumping <code>setupGeneration</code> lets cancelled runs bail out cleanly. Only awaiting <code>CSG.ready</code> when <code>needsThreadPatches</code> is true keeps ordinary 2D jobs fast.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">113
+114
+115
+116
+117
+118
+119</pre><pre class="code"><code class="language-js">if (animating) {
+    // Allow Play / Pause clicks arriving mid-step to update remaining step budget.
+    if (data.steps !== undefined) {
+        renderSteps = data.steps;
+    }
+    return send.done();
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-2d.js#L113-L119" target="_blank" rel="noopener noreferrer">work/anim-2d.js#L113–L119</a></td>
+      <td valign="top">Clicking Play right as initial setup starts used to drop <code>data.steps</code> while <code>animating</code> was already true, stalling playback after the first frame until the user clicked Pause/Play again.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">295
+296
+297
+298
+299
+300
+301
+302
+303</pre><pre class="code"><code class="language-js">const helixKey = `${threadMeta.featureId}:${tool.getID()}:${pitch.toFixed(4)}:${threadMeta.pathRadius.toFixed(4)}:${threadMeta.startAngle.toFixed(4)}:${threadMeta.endAngle.toFixed(4)}:${threadMeta.zStart.toFixed(4)}:${threadMeta.zEnd.toFixed(4)}`;
+if (!queuedHelixKeys.has(helixKey)) {
+    queuedHelixKeys.add(helixKey);
+    const hits = patchManager.findPatchesNear(threadMeta.cx, threadMeta.cy, threadMeta.pathRadius + tool.fluteDiameter() / 2);
+    for (const patch of hits) {
+        patchManager.activatePatch(patch, grid, gridInd, send);
+        patchManager.queueHelicalCut(patch, tool, threadMeta, pitch);
+    }
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-2d.js#L295-L303" target="_blank" rel="noopener noreferrer">work/anim-2d.js#L295–L303</a></td>
+      <td valign="top">Each 90° arc has ~12 linearized <code>emit = -1</code> (or <code>G1</code>) points sharing the same <code>threadMeta</code>. Without deduplicating, we'd generate and subtract 12 identical swept chunks per arc. Including <code>tool.getID()</code>, <code>pitch</code>, and <code>zEnd</code> in the key stops two different ops (e.g., finishing pass with another tool on the same hole) from falsely skipping their cut.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">325
+326
+327
+328
+329
+330
+331
+332
+333
+334
+335</pre><pre class="code"><code class="language-js">if (patchManager &amp;&amp; tool?.isThreadMill() &amp;&amp; !threadMeta?.isHelix &amp;&amp; Math.hypot(dx, dy) &lt; 1e-4) {
+    const zLow = Math.min(lp.z, np.z);
+    const zHigh = Math.max(lp.z, np.z);
+    // Compare stock-local Z (world Z minus center.z) against stock height.
+    if (zLow - center.z &lt;= stock.z + 0.05) {
+        const hits = patchManager.findPatchesNear(np.x, np.y, tool.fluteDiameter() / 2);
+        for (const patch of hits) {
+            patchManager.activatePatch(patch, grid, gridInd, send);
+            patchManager.queueVerticalPlunge(patch, tool, np.x, np.y, zHigh, zLow);
+        }
+    }</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-2d.js#L325-L335" target="_blank" rel="noopener noreferrer">work/anim-2d.js#L325–L335</a></td>
+      <td valign="top">Bypasses normal move subdivision for straight vertical plunges/retracts so they queue one fast cylinder instead of dozens of overlapping toothed stamps. Subtracting <code>center.z</code> checks against stock-local top (<code>stock.z</code>) rather than world Z. (Non-helix lateral moves stamp via <code>queueToolStamp</code>, and non-thread tools run <code>deformMesh</code> + <code>handlePostThreadCut</code> at <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-2d.js#L384-L397" target="_blank" rel="noopener noreferrer">L384–L397</a>.)</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">437
+438
+439</pre><pre class="code"><code class="language-js">if (patchManager &amp;&amp; patchManager.isCellInsideActivePatch(gx, gy)) {
+    continue;
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-2d.js#L437-L439" target="_blank" rel="noopener noreferrer">work/anim-2d.js#L437–L439</a> · <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-2d.js#L452-L475" target="_blank" rel="noopener noreferrer">L452–L475</a></td>
+      <td valign="top">Once a patch takes over a rectangle, letting legacy <code>deformMesh</code> keep moving those zeroed-out heightmap cells would create stray spikes or waste work—and threadmills don't generate a raster <code>tool.profile</code> when Manifold is active. (<code>updateTool</code> sends a revolved Manifold cutter mesh with <code>activeToolPitch</code> at L452–L475; <code>renderUpdate</code> flushes patch deltas once per frame at L219–L221.)</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3 id="src-kiri-mode-cam-app-anim-2d-js-87-15-lines-modified"><code>src/kiri/mode/cam/app/anim-2d.js</code> (+87 / -15 lines, modified)</h3>
+
+<table class="walkthrough-table">
+  <thead>
+    <tr>
+      <th width="56%" align="left">Code</th>
+      <th width="44%" align="left">Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">128
+129
+130
+131
+132
+133
+⋮
+186
+187
+⋮
+196</pre><pre class="code"><code class="language-js">const posArray = plen !== undefined ? pos.subarray(0, plen * 3) : pos;
+geo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+if (ind &amp;&amp; ind.length) {
+    const indArray = ilen !== undefined ? ind.subarray(0, ilen) : (ind instanceof Uint32Array ? ind : new Uint32Array(ind));
+    geo.setIndex(new THREE.BufferAttribute(indArray, 1));
+}
+...
+if (!mesh.material?.flatShading) {
+    geo.computeVertexNormals();
+...
+    mesh.geometry?.dispose?.();</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/app/anim-2d.js#L128-L196" target="_blank" rel="noopener noreferrer">app/anim-2d.js#L128–L133, L186–L187, L196</a></td>
+      <td valign="top">Because patch buffers are pre-allocated with <code>+256 KB</code> slack, passing <code>subarray</code> views tells Three.js where real triangles stop so it doesn't draw garbage zeros. Skipping <code>computeVertexNormals()</code> on flat-shaded materials avoids dead CPU work every frame (the fragment shader computes face normals itself), and calling <code>geometry.dispose()</code> stops deleted patches from leaking GPU buffers.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">294
+295
+296
+297
+298
+299
+300
+301
+302
+303
+304
+305
+306
+⋮
+330
+331
+332
+333
+334</pre><pre class="code"><code class="language-js">if (mesh &amp;&amp; cutout &amp;&amp; mesh.geometry?.index?.array) {
+    // Apply incremental heightmap cutout rectangle in-place without cloning gridInd.
+    const targetInd = mesh.geometry.index.array;
+    const quadsY = cutout.gridY - 1;
+    for (let gx = cutout.gx0 + 1; gx &lt;= cutout.gx1; gx++) {
+        for (let gy = cutout.gy0 + 1; gy &lt;= cutout.gy1; gy++) {
+            const base = ((gx - 1) * quadsY + (gy - 1)) * 6;
+            targetInd[base] = 0;
+            targetInd[base + 1] = 0;
+            targetInd[base + 2] = 0;
+            targetInd[base + 3] = 0;
+            targetInd[base + 4] = 0;
+            targetInd[base + 5] = 0;
+...
+if (id !== 0 &amp;&amp; id &lt; 1000) {
+    label.x.value = (pos.x - origin.x).toFixed(2);
+    label.y.value = (pos.y + origin.y).toFixed(2);
+    label.z.value = (pos.z - origin.z).toFixed(2);
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/app/anim-2d.js#L294-L334" target="_blank" rel="noopener noreferrer">app/anim-2d.js#L294–L306, L330–L334</a></td>
+      <td valign="top">Applies the worker's ~40-byte cutout rectangle directly to the live GPU index array without copying the entire heightmap mesh over <code>postMessage</code>. Guarding the HUD readout to <code>id !== 0 &amp;&amp; id &lt; 1000</code> stops patch activation moves (IDs <code>&gt;= 1000</code>) from flashing the stock center coords in the tool XYZ readout. (Object-form <code>mesh_update</code> routes to <code>meshPatchUpdate</code> at L338.)</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3 id="src-kiri-mode-cam-work-anim-3d-js-46-6-lines-modified"><code>src/kiri/mode/cam/work/anim-3d.js</code> (+46 / -6 lines, modified)</h3>
+
+<table class="walkthrough-table">
+  <thead>
+    <tr>
+      <th width="56%" align="left">Code</th>
+      <th width="44%" align="left">Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">157
+158
+159
+160
+161
+162
+163
+164
+165
+166
+167
+168
+169
+⋮
+178
+179</pre><pre class="code"><code class="language-js">const nextPitch = next.thread?.pitch || 0;
+const toolChanged = hasToolID(nextToolID) &amp;&amp; (!tool || tool.getID() !== nextToolID);
+const pitchChanged = Boolean(
+    hasToolID(nextToolID) &amp;&amp;
+    tool?.isThreadMill() &amp;&amp;
+    tool.getID() === nextToolID &amp;&amp;
+    nextPitch &gt; 0 &amp;&amp;
+    Math.abs(nextPitch - activeToolPitch) &gt; 1e-4
+);
+
+if (toolChanged || pitchChanged) {
+    // on real tool change, go to safe Z first (skip retract when only updating tooth pitch)
+    if (toolChanged &amp;&amp; tool &amp;&amp; last?.point) {
+...
+    toolUpdate(nextToolID, send, nextPitch);
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-3d.js#L157-L179" target="_blank" rel="noopener noreferrer">anim-3d.js#L157–L169, L178–L179</a></td>
+      <td valign="top">If the same single-point threadmill cuts an M6×1.0 hole and then an M8×1.25 hole, its tooth spacing changes without changing tool ID. Rebuilding on <code>pitchChanged</code> keeps the 3D cutter teeth accurate—while skipping the fake safe-Z retract because no physical tool swap occurred.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">314
+315
+316
+317
+318
+319
+320
+321
+⋮
+350
+351
+352
+353
+354
+355</pre><pre class="code"><code class="language-js">if (toolMesh?.mesh) {
+    toolMesh.mesh.delete();
+    toolMesh.mesh = null;
+}
+if (toolMesh?.root) {
+    toolMesh.root.delete();
+    toolMesh.root = null;
+}
+...
+} else if (tool.isThreadMill()) {
+    // buildToolManifold produces a cutter with bottom tip at z = 0; align it to
+    // anim-3d's tool tip reference (-stockZ / 2) matching the endmill branch below.
+    const rawTool = buildToolManifold(Instance, tool, pitchOverride, 24);
+    mesh = rawTool.translate(0, 0, -stockZ / 2);
+    rawTool.delete();</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/work/anim-3d.js#L314-L355" target="_blank" rel="noopener noreferrer">anim-3d.js#L314–L321, L350–L355</a></td>
+      <td valign="top">Frees the old Manifold cutter solids before replacing them so switching pitches/tools doesn't leak WASM heap. Translating by <code>-stockZ / 2</code> matches <code>anim-3d</code>'s tool-tip origin convention (whereas <code>buildToolManifold</code> puts the tip at <code>z = 0</code>), keeping the rendered cutter sitting right on the cut path instead of floating above the part.</td>
+    </tr>
+  </tbody>
+</table>
+
+<figure class="figure-single"><button type="button" class="carousel-zoom" data-zoom aria-label="Zoom screenshot: 4th-axis indexed anim-3d revolved toothed threadmill cutter"><img src="./media/14-indexed-anim3d-threadmill-anim3d.png" alt="4th-axis indexed anim-3d revolved toothed threadmill cutter" loading="lazy"></button><figcaption>4th-axis indexed anim-3d revolved toothed threadmill cutter</figcaption></figure>
+
+<hr class="section-divider">
+
+<h2 id="subsystem-4">Subsystem 4 — Client UI, Tool Editor, Selection &amp; Localization</h2>
+
+<h3 id="src-kiri-mode-cam-app-cl-thread-js-new-246-lines"><code>src/kiri/mode/cam/app/cl-thread.js</code> (new, 246 lines)</h3>
+
+<p class="file-link"><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/app/cl-thread.js" target="_blank" rel="noopener noreferrer">View full file on GitHub</a></p>
+
+<table class="walkthrough-table">
+  <thead>
+    <tr>
+      <th width="56%" align="left">Code</th>
+      <th width="44%" align="left">Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">18
+⋮
+24
+25
+26</pre><pre class="code"><code class="language-js">const highlightedWidgets = new Set();
+...
+function getSurfacePrepIndex() {
+    return Number.isFinite(env.currentIndex) ? env.currentIndex * (180 / Math.PI) : false;
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/app/cl-thread.js#L18-L26" target="_blank" rel="noopener noreferrer">cl-thread.js#L18, L24–L26</a></td>
+      <td valign="top"><code>selectMatchingThreads</code> highlights faces without ever toggling <code>threadOn</code> on—tracking every touched widget in <code>highlightedWidgets</code> lets <code>threadDone()</code> clear those highlights too. Converting <code>env.currentIndex</code> from radians to degrees matches what <code>CAM.surface_prep</code> expects in indexed 4th-axis mode.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">46
+47
+48
+49
+50
+51
+52
+53
+54
+55
+56
+57
+58
+59
+⋮
+64
+65
+66
+67</pre><pre class="code"><code class="language-js">    for (const widget of api.widgets.all()) {
+        CAM.cylinderClear(widget);
+    }
+    highlightedWidgets.clear();
+    // Restore highlight for any cylinders already attached to this op.
+    for (const [widgetId, faceRoots] of Object.entries(cylinders)) {
+        const widget = api.widgets.forid(widgetId);
+        if (widget &amp;&amp; faceRoots?.length) {
+            highlightedWidgets.add(widget);
+            for (const faceId of faceRoots) {
+                CAM.cylinderToggle(widget, faceId, () =&gt; {});
+            }
+        }
+    }
+...
+api.feature.on_mouse_up = (intersection) =&gt; {
+    if (!intersection?.face || !intersection?.object?.widget) {
+        return;
+    }</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/app/cl-thread.js#L46-L67" target="_blank" rel="noopener noreferrer">cl-thread.js#L46–L59, L64–L67</a></td>
+      <td valign="top">If a user ran Match and then clicked Select, calling <code>cylinderToggle</code> over already-highlighted faces would accidentally toggle them <em>off</em>. Clearing all widgets first before restoring this op's cylinders avoids that trap. The null guard stops empty-space clicks or clicking the bed from throwing a TypeError. (Alerts format diameter in <code>in</code> or <code>mm</code> based on controller units.)</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">155
+156
+157
+158
+159
+160
+161
+162
+163
+164
+165
+166
+167
+168
+169
+170
+171
+172
+173
+174
+175
+⋮
+185
+186
+187
+188</pre><pre class="code"><code class="language-js">if (!targets.length &amp;&amp; rec.standard &amp;&amp; rec.standard !== 'custom') {
+    const presetId = rec.standard === 'metric'
+        ? rec.metricPreset
+        : rec.standard === 'unc'
+            ? rec.uncPreset
+            : rec.unfPreset;
+    const preset = getThreadPreset(rec.standard, presetId);
+    if (preset) {
+        if (rec.refDiam === 'major') {
+            // Allow either internal or external cylinders at the nominal major diameter.
+            targets.push({ diam: preset.major, interior: null });
+        } else {
+            // Internal holes are modeled at tap drill or minor diameter; external bosses at major.
+            targets.push({ diam: preset.tapDrill, interior: true });
+            if (Math.abs(preset.minorInternal - preset.tapDrill) &gt; 0.05) {
+                targets.push({ diam: preset.minorInternal, interior: true });
+            }
+            targets.push({ diam: preset.major, interior: false });
+        }
+    }
+}
+...
+for (const widget of widgets) {
+    CAM.cylinderClear(widget);
+}
+highlightedWidgets.clear();</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/app/cl-thread.js#L155-L188" target="_blank" rel="noopener noreferrer">cl-thread.js#L155–L175, L185–L188</a></td>
+      <td valign="top">Lets Match work in either workflow: pick one sample hole and grab the rest, or skip picking and grab every cylinder matching the active M6 / 1/4-20 preset (checking both <code>tapDrill</code> and <code>minorInternal</code> because CAD models vary). Clearing stale highlights before re-seeding only <em>this</em> op's selections stops a previous thread op's holes from leaking into the current op.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">217
+218
+219
+220
+221
+222
+223
+224
+225
+226
+227
+228
+229
+230
+231
+232
+233
+234
+235
+236
+237
+238
+239
+240
+241
+242
+243
+244
+245
+246</pre><pre class="code"><code class="language-js">export function threadDone() {
+    // Always clear temporary highlights even if selectThread() was never toggled on
+    // (for example, after running match-only selection and closing the popover).
+    for (const widget of highlightedWidgets) {
+        CAM.cylinderClear(widget);
+    }
+    highlightedWidgets.clear();
+
+    const cylinders = env.poppedRec?.cylinders;
+    if (cylinders) {
+        for (const widgetId of Object.keys(cylinders)) {
+            const widget = api.widgets.forid(widgetId);
+            if (widget) {
+                CAM.cylinderClear(widget);
+            } else {
+                delete cylinders[widgetId];
+            }
+        }
+    }
+
+    if (activeAlert !== undefined) {
+        api.hide.alert(activeAlert);
+        activeAlert = undefined;
+    }
+    if (threadOn) {
+        api.feature.on_mouse_up = undefined;
+        threadOn.classList?.remove('editing');
+        threadOn = false;
+    }
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/app/cl-thread.js#L217-L246" target="_blank" rel="noopener noreferrer">cl-thread.js#L217–L246</a></td>
+      <td valign="top">Runs cleanup unconditionally—even when <code>threadOn</code> is false—so highlights left by Match disappear when you close the popover or duplicate/rotate a part. Pruning missing widget IDs stops stale references from piling up after a part is deleted.</td>
+    </tr>
+  </tbody>
+</table>
+
+<section class="carousel" id="carousel-3" data-carousel="[{&quot;alt&quot;:&quot;Multi-hole match selection highlighting 4 x Ø5.0 mm holes and excluding Ø8.0 mm decoy&quot;,&quot;src&quot;:&quot;./media/10-multi-hole-match-merge-select.png&quot;},{&quot;alt&quot;:&quot;Merged seamless Manifold patch covering adjacent threaded holes&quot;,&quot;src&quot;:&quot;./media/10-multi-hole-match-merge-anim.png&quot;}]" data-active="0"><div class="carousel-stage"><button type="button" class="carousel-nav prev" data-dir="-1" aria-label="Previous screenshot">&#8249;</button><button type="button" class="carousel-zoom" data-zoom aria-label="Zoom screenshot"><img class="carousel-main" src="./media/10-multi-hole-match-merge-select.png" alt="Multi-hole match selection highlighting 4 x Ø5.0 mm holes and excluding Ø8.0 mm decoy" loading="lazy"></button><button type="button" class="carousel-nav next" data-dir="1" aria-label="Next screenshot">&#8250;</button><span class="carousel-count">1 / 2</span></div><p class="carousel-caption">Multi-hole match selection highlighting 4 x Ø5.0 mm holes and excluding Ø8.0 mm decoy</p><div class="carousel-thumbs"><button type="button" class="carousel-thumb is-active" data-index="0" aria-label="View slide 1: Multi-hole match selection highlighting 4 x Ø5.0 mm holes and excluding Ø8.0 mm decoy"><img src="./media/10-multi-hole-match-merge-select.png" alt="Multi-hole match selection highlighting 4 x Ø5.0 mm holes and excluding Ø8.0 mm decoy" loading="lazy"></button><button type="button" class="carousel-thumb" data-index="1" aria-label="View slide 2: Merged seamless Manifold patch covering adjacent threaded holes"><img src="./media/10-multi-hole-match-merge-anim.png" alt="Merged seamless Manifold patch covering adjacent threaded holes" loading="lazy"></button></div></section>
+
+<h3 id="src-kiri-mode-cam-app-tools-js-142-7-lines-modified"><code>src/kiri/mode/cam/app/tools.js</code> (+142 / -7 lines, modified)</h3>
+
+<table class="walkthrough-table">
+  <thead>
+    <tr>
+      <th width="56%" align="left">Code</th>
+      <th width="44%" align="left">Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">58
+59</pre><pre class="code"><code class="language-js">showGroup([ui.toolTaperAngle, ui.toolTaperTip], isTaper);
+showGroup([ui.toolNeckDiam, ui.toolThreadAngle, ui.toolThreadTeeth, ui.toolThreadPitch], isThreadMill);</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/app/tools.js#L58-L59" target="_blank" rel="noopener noreferrer">tools.js#L58–L59</a></td>
+      <td valign="top">Hides threadmill fields (and their group header) on endmills/drills, and hides taper fields on threadmills, so the Tool Editor doesn't show irrelevant boxes that confuse users.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">186
+187
+188
+189
+190
+191
+192
+193
+194
+195
+196
+197</pre><pre class="code"><code class="language-js">if (selectedTool.type === 'threadmill') {
+    const parsedAngle = Number(changed.toolThreadAngle);
+    const clampedAngle = Number.isFinite(parsedAngle)
+        ? Math.min(179, Math.max(1, parsedAngle))
+        : 60;
+    selectedTool.thread_angle = clampedAngle;
+    ui.toolThreadAngle.value = clampedAngle;
+} else {
+    selectedTool.thread_angle = changed.toolThreadAngle;
+}
+selectedTool.thread_teeth = Math.max(1, Math.round(changed.toolThreadTeeth || 1));
+selectedTool.thread_pitch = Math.max(0, changed.toolThreadPitch || 0);</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/app/tools.js#L186-L197" target="_blank" rel="noopener noreferrer">tools.js#L186–L197</a></td>
+      <td valign="top">Clamps angle directly inside the input box so users immediately see why <code>0°</code> or <code>200°</code> wasn't accepted instead of watching the SVG silently jump back to 60°. (<code>ensureThreadToolDefaults</code> at L66–L82 fills missing fields immediately when switching an existing tool to <code>threadmill</code>.)</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">265
+266
+267
+268
+269
+⋮
+297
+298
+299
+300
+301
+302</pre><pre class="code"><code class="language-js">const toolInst = new Tool({ tools: [tool], controller: settings().controller }, tool.id);
+
+// Render threadmills as mirrored SVG polygons showing actual V-teeth, neck, and shank.
+if (toolInst.isThreadMill()) {
+    const profile = toolInst.generateThreadProfile2D();
+...
+    if (fluteRight.length &gt;= 2) {
+        parts.push({ polygon: { points: buildMirroredPolygon(fluteRight), fill: '#999999' } });
+    }
+    if (shankRight.length &gt;= 2) {
+        parts.push({ polygon: { points: buildMirroredPolygon(shankRight), fill: '#666666' } });
+    }</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/app/tools.js#L265-L302" target="_blank" rel="noopener noreferrer">tools.js#L265–L269, L297–L302</a></td>
+      <td valign="top">Before this change, <code>renderTool</code> pulled the tool by ID from saved <code>settings()</code>, so editing a draft tool didn't update the preview until Save. Passing the live edited object lets users watch tooth count, pitch, and neck relief change live.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">394
+395
+396</pre><pre class="code"><code class="language-js">editTools = settings().tools.map(tool =&gt; Object.assign({}, tool)).sort((a,b) =&gt; {
+    return a.name &gt; b.name ? 1 : -1;
+});</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/app/tools.js#L394-L396" target="_blank" rel="noopener noreferrer">tools.js#L394–L396</a></td>
+      <td valign="top">Previously <code>.slice()</code> only copied the array, not the tool objects inside it—so changing a threadmill's angle or teeth and hitting <strong>Cancel</strong> still permanently overwrote the live tool library. Cloning each tool fixes Cancel.</td>
+    </tr>
+  </tbody>
+</table>
+
+<section class="carousel" id="carousel-4" data-carousel="[{&quot;alt&quot;:&quot;Single-point threadmill live SVG preview in Tool Editor&quot;,&quot;src&quot;:&quot;./media/01-tool-editor-single.png&quot;},{&quot;alt&quot;:&quot;Multi-form 3-tooth threadmill live SVG preview in Tool Editor&quot;,&quot;src&quot;:&quot;./media/01-tool-editor-multiform.png&quot;}]" data-active="0"><div class="carousel-stage"><button type="button" class="carousel-nav prev" data-dir="-1" aria-label="Previous screenshot">&#8249;</button><button type="button" class="carousel-zoom" data-zoom aria-label="Zoom screenshot"><img class="carousel-main" src="./media/01-tool-editor-single.png" alt="Single-point threadmill live SVG preview in Tool Editor" loading="lazy"></button><button type="button" class="carousel-nav next" data-dir="1" aria-label="Next screenshot">&#8250;</button><span class="carousel-count">1 / 2</span></div><p class="carousel-caption">Single-point threadmill live SVG preview in Tool Editor</p><div class="carousel-thumbs"><button type="button" class="carousel-thumb is-active" data-index="0" aria-label="View slide 1: Single-point threadmill live SVG preview in Tool Editor"><img src="./media/01-tool-editor-single.png" alt="Single-point threadmill live SVG preview in Tool Editor" loading="lazy"></button><button type="button" class="carousel-thumb" data-index="1" aria-label="View slide 2: Multi-form 3-tooth threadmill live SVG preview in Tool Editor"><img src="./media/01-tool-editor-multiform.png" alt="Multi-form 3-tooth threadmill live SVG preview in Tool Editor" loading="lazy"></button></div></section>
+
+<h3 id="remaining-ui-localization-files-8-small-diffs">Remaining UI &amp; Localization Files (8 small diffs)</h3>
+
+<table class="walkthrough-table">
+  <thead>
+    <tr>
+      <th width="56%" align="left">Code</th>
+      <th width="44%" align="left">Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top"><div><strong><code>src/kiri/mode/cam/app/cl-ops.js</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">114
+115
+⋮
+123
+124
+125
+126
+127
+128
+⋮
+693
+694
+695</pre><pre class="code"><code class="language-js">        const threadingOp = opType == "thread";
+        const allowsThreadMill = threadingOp || opType == "helical";
+...
+        else if (threadingOp &amp;&amp; tool.type != "threadmill" &amp;&amp; !op.rec.allowAnyTool) {
+            alerts.show(`Warning: Select a thread mill tool (or enable "allow any tool").`)
+        }
+        else if (!allowsThreadMill &amp;&amp; tool.type == "threadmill") {
+            alerts.show(`Warning: Thread mills should only be used for thread or helical operations.`)
+        }
+...
+createPopOp('thread', {
+    tool:          'camThreadTool',
+    standard:      'camThreadStandard',</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/app/cl-ops.js#L114-L695" target="_blank" rel="noopener noreferrer">cl-ops.js#L114–L115, L123–L128, L693–L695</a> · <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/app/cl-ops.js#L693-L750" target="_blank" rel="noopener noreferrer">L693–L750</a></td>
+      <td valign="top">Warns immediately if someone drops a threadmill into a roughing/contour op (or an endmill into Thread without "allow any tool"), while still allowing threadmills in <code>helical</code>. Conditional <code>show</code> hooks hide preset dropdowns in Custom mode, hide pitch/depth in preset mode, and hide <code>stepMode</code> for single-pass cuts so the popover stays uncluttered.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>src/kiri/mode/cam/app/dispatch.js</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">97
+98
+99
+100
+101
+102
+103
+⋮
+109
+110
+111
+112
+113
+⋮
+119
+120
+121</pre><pre class="code"><code class="language-js">    api.client.send("cam_cylinder_find", { id: widget.id, face }, ({ faces, diam, interior, error }) =&gt; {
+        if (faces?.length) {
+            cyls[face] = faces;
+            CAM.cylinder_show(widget);
+        }
+        onDone({ faces: Object.keys(cyls).map(v =&gt; parseInt(v)), diam, interior, error });
+    });
+...
+function cylinderFind(widget, face, onDone) {
+    api.client.send("cam_cylinder_find", { id: widget.id, face }, (res) =&gt; {
+        onDone(res);
+    });
+}
+...
+function cylinderMatch(widget, targets, tolerance, onDone) {
+    let cyls = widget._cylinders = widget._cylinders || {};
+    api.client.send("cam_cylinder_match", { id: widget.id, targets, tolerance }, (res) =&gt; {</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/app/dispatch.js#L97-L121" target="_blank" rel="noopener noreferrer">dispatch.js#L97–L103, L109–L113, L119–L121</a></td>
+      <td valign="top">Passing back <code>diam</code> and <code>interior</code> lets the UI tell you what you clicked without a second worker round trip. <code>cylinderMatch</code> skips faces already grouped inside another cylinder key so clicking two faces on the same bore doesn't create duplicate thread jobs.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>src/kiri/mode/cam/app/init-ui.js</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">65
+66
+67
+68
+⋮
+696
+697
+698
+⋮
+969
+⋮
+997
+⋮
+1022</pre><pre class="code"><code class="language-js">export function clearPops() {
+    if (env.func.unpop) env.func.unpop();
+    helicalDone();
+    threadDone();
+...
+        if (!env.isAnimate) {
+            animFn().animate_clear(api);
+        }
+...
+        threadDone();
+...
+        threadDone();
+...
+        threadDone();</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/app/init-ui.js#L65-L1022" target="_blank" rel="noopener noreferrer">init-ui.js#L65–L68, L696–L698, L969, L997, L1022</a> · <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/app/init-ui.js#L696-L698" target="_blank" rel="noopener noreferrer">L696–L698, L858</a> · <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/app/init-ui.js#L969-L1022" target="_blank" rel="noopener noreferrer">L969, L997, L1022</a></td>
+      <td valign="top"><code>animate()</code> kicks off async <code>animate_setup</code> right before switching the view to Animate—so calling <code>animate_clear</code> unconditionally on entering Animate killed the fresh session before it could render. Calling <code>threadDone()</code> unconditionally on <code>clearPops</code> and widget duplicate/mirror/rotate clears match-only highlights even when select mode was never opened. (<code>opAddThread</code> and <code>case "thread"</code> wire up the Add button.)</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>src/kiri/mode/cam/app/init-menu.js</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">82
+83
+84
+85
+86</pre><pre class="code"><code class="language-js">_____:               newGroup(LANG.td_thrd),
+toolNeckDiam:        newInput(LANG.td_neck, { convert: toFloat }),
+toolThreadAngle:     newInput(LANG.td_tang, { convert: toFloat }),
+toolThreadTeeth:     newInput(LANG.td_tcnt, { convert: toInt }),
+toolThreadPitch:     newInput(LANG.td_tpit, { convert: toFloat }),</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/mode/cam/app/init-menu.js#L82-L86" target="_blank" rel="noopener noreferrer">init-menu.js#L82–L86</a></td>
+      <td valign="top">Declares the four threadmill inputs under a dedicated group header so <code>updateToolFieldVisibility</code> can hide the entire section together on non-threadmill tools.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>src/kiri/app/init/input.js</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">503
+504
+505
+506</pre><pre class="code"><code class="language-js">ui.toolNeckDiam,
+ui.toolThreadAngle,
+ui.toolThreadTeeth,
+ui.toolThreadPitch,</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/app/init/input.js#L503-L506" target="_blank" rel="noopener noreferrer">input.js#L503–L506</a></td>
+      <td valign="top">Connects change events for the four new inputs to <code>updateTool</code> so editing a field immediately clamps values and updates the SVG preview.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>src/kiri/app/selected.js</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">567
+568
+569
+570</pre><pre class="code"><code class="language-js">ui.toolNeckDiam,    updateTool,
+ui.toolThreadAngle, updateTool,
+ui.toolThreadTeeth, updateTool,
+ui.toolThreadPitch, updateTool,</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/src/kiri/app/selected.js#L567-L570" target="_blank" rel="noopener noreferrer">selected.js#L567–L570</a></td>
+      <td valign="top">Matches the rest of Kiri:Moto's tool inputs by triggering <code>updateTool</code> on Enter/blur as well, instead of making users click elsewhere first.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>web/kiri/index.html</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">167</pre><pre class="code"><code class="language-html">&lt;div title="mill internal or external threads&amp;#13;using cylindrical selections"&gt;thread&lt;/div&gt;</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/web/kiri/index.html#L167" target="_blank" rel="noopener noreferrer">index.html#L167</a></td>
+      <td valign="top">Adds the Thread button right below Helical in the CAM operation picker so users find the two cylinder-based ops together.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>web/kiri/lang/en.js</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">118
+119
+120
+121
+122
+⋮
+686
+687
+688
+689</pre><pre class="code"><code class="language-js">td_thrd:        "thread",       // threadmill cutter specs
+td_neck:        "neck diam",
+td_tang:        "angle",
+td_tcnt:        "teeth",
+td_tpit:        "pitch",
+...
+ct_menu:        "thread",
+ct_std_s:       "standard",
+ct_std_l:       ["thread specification standard","ISO metric, UNC, UNF preset or custom"],
+ct_pre_s:       "preset",</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/web/kiri/lang/en.js#L118-L689" target="_blank" rel="noopener noreferrer">en.js#L118–L122, L686–L689</a> · <a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/web/kiri/lang/en.js#L685-L721" target="_blank" rel="noopener noreferrer">L685–L721</a></td>
+      <td valign="top">Follows Kiri:Moto's localization table (<code>src/kiri/app/lang-en.js</code> symlinks here) so labels and tooltips stay translatable and match the existing popover style.</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr class="section-divider">
+
+<h2 id="subsystem-5">Subsystem 5 — Test Suites &amp; <code>.gitignore</code></h2>
+
+<table class="walkthrough-table">
+  <thead>
+    <tr>
+      <th width="56%" align="left">Code</th>
+      <th width="44%" align="left">Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top"><div><strong><code>test/cam-thread.mjs</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">1
+2
+3
+4
+5
+6</pre><pre class="code"><code class="language-js">// Run with: node --experimental-vm-modules test/cam-thread.mjs
+// End-to-end tests for Kiri:Moto CAM thread milling:
+//   1. Thread standards tables, kinematics, stepovers, and feedrate compensation
+//   2. Threadmill Tool methods and 2D/strip tooth profile generation
+//   3. OpThread.slice() + prepare() + cam_export() (internal, external, multi-form, LH, guards, G2/G3)
+//   4. Real manifold-3d WASM tests for anim-thread.js (tools, blind/through/boss patches, helical cuts)</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/test/cam-thread.mjs#L1-L6" target="_blank" rel="noopener noreferrer">test/cam-thread.mjs#L1–L6</a></td>
+      <td valign="top">Tests the whole math, toolpath, G-code, and Manifold CSG stack directly in Node without spinning up a browser—so bad pitches, reversed helices, or broken watertight cuts fail in a couple of seconds during development.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>test/cam-thread-regressions.mjs</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">1
+2
+3
+⋮
+15
+16
+17
+⋮
+41
+42
+43
+44
+45</pre><pre class="code"><code class="language-js">// Regression test suite for Kiri:Moto CAM thread milling (PR #548).
+// Run with:
+//   node --test --experimental-vm-modules test/cam-thread-regressions.mjs
+...
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+...
+// Initialize a shared real manifold-3d WASM instance for CSG regression checks.
+const ManifoldInstance = await manifoldFactory({
+    locateFile: () =&gt; path.resolve(repoRoot, 'src/wasm/manifold.wasm')
+});
+ManifoldInstance.setup();</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/test/cam-thread-regressions.mjs#L1-L45" target="_blank" rel="noopener noreferrer">test/cam-thread-regressions.mjs#L1–L3, L15–L17, L41–L45</a></td>
+      <td valign="top">Locks in fixes for every bug caught during review (inter-pass external boss retracts, <code>G20</code> precision, odd XY flip swaps, multi-form phase anchoring, non-SAB buffer resends, async setup cancellation, match-only highlight cleanup, and tool-editor Cancel isolation) using relative paths so the suite runs on any machine.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>test/cam-thread-e2e.mjs</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">34
+35
+36
+⋮
+45
+46
+47
+48
+49
+⋮
+64
+65</pre><pre class="code"><code class="language-js">const SERVER_PORT = Number(process.env.SERVER_PORT) || 8765;
+const CDP_PORT = Number(process.env.CDP_PORT) || 9233;
+const SERVER_URL = `http://127.0.0.1:${SERVER_PORT}/kiri/?mode:CAM`;
+...
+function resolveChromeExecutable() {
+    const envOverride = process.env.CHROME_PATH || process.env.CHROME_BIN || process.env.PUPPETEER_EXECUTABLE_PATH;
+    if (envOverride) {
+        return envOverride;
+    }
+...
+    throw new Error('Could not find Chrome/Chromium executable; set CHROME_PATH or CHROME_BIN');
+}</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/test/cam-thread-e2e.mjs#L34-L65" target="_blank" rel="noopener noreferrer">test/cam-thread-e2e.mjs#L34–L36, L45–L49, L64–L65</a></td>
+      <td valign="top">Node unit tests cannot catch worker serialization drops, Three.js WebGL shader quirks, COOP/COEP headers, or real mouse/DOM behavior. Driving headless Chrome through CDP covers all 14 user flows end-to-end; env overrides let CI or parallel agents pick free ports and a custom Chrome path without editing the file.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>.gitignore</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">21</pre><pre class="code"><code class="language-plaintext">test/thread-workspaces/</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/.gitignore#L21" target="_blank" rel="noopener noreferrer">.gitignore#L21</a></td>
+      <td valign="top">The E2E runner writes generated <code>.kmz</code> files, PNG screenshots, and <code>results.json</code> into <code>test/thread-workspaces/</code>; ignoring that folder keeps megabytes of binary test artifacts out of git history.</td>
+    </tr>
+  </tbody>
+</table>
+
+<hr class="section-divider">
+
+<h2 id="subsystem-6">Subsystem 6 — Documentation &amp; Media (15 files)</h2>
+
+<table class="walkthrough-table">
+  <thead>
+    <tr>
+      <th width="56%" align="left">Code</th>
+      <th width="44%" align="left">Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td valign="top"><div><strong><code>docs/refs/CAM_THREADING_REFERENCE.md</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">1
+2
+3
+4
+5
+6
+7</pre><pre class="code"><code class="language-markdown"># CAM Thread Milling Technical Reference
+
+**Branch:** `feature/threading` (branched from `rel-next` / `b5858e7e`)
+
+## Overview
+
+Adds full CAM thread-milling support to Kiri:Moto across internal holes and external bosses, right-hand and left-hand threads, single-point and multi-form thread mills, true 3D helical `G2`/`G3` G-code export, and hybrid local 3D Manifold patch simulation inside the heightmap-based `anim-2d` animator (plus toothed cutter geometry in `anim-3d`).</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/docs/refs/CAM_THREADING_REFERENCE.md#L1-L7" target="_blank" rel="noopener noreferrer">CAM_THREADING_REFERENCE.md#L1–L7</a></td>
+      <td valign="top">Gives future contributors the full map of all 22 code files, the <code>5/8 H</code> / <code>3/4 H</code> cutter math, C¹ lead-in formula, safety guards, and hybrid Manifold architecture in one place so nobody has to reverse-engineer those choices from the diff later.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>docs/kiri-moto/CAM/ops.mdx</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">137
+138
+139
+140
+141
+⋮
+186
+187
+188
+189
+190
+191
+192
+193
+194
+195
+196
+197
+198
+199</pre><pre class="code"><code class="language-markdown">### Thread
+
+&lt;ImageCarousel base="/img/CAM/example/thread" images="thread" /&gt;
+
+The Thread operation generates helical thread-milling toolpaths on selected cylindrical holes and bosses. Internal versus external geometry is detected automatically from the selected cylinder faces.
+...
+#### Automatic Kinematics
+
+Assuming a standard clockwise (`M3`) spindle viewed from `+Z`, **hand** and **cut direction** automatically select arc rotation and axial travel:
+
+| Feature  | Hand       | Cut Direction | Arc Direction | Axial Travel     |
+| -------- | ---------- | ------------- | ------------- | ---------------- |
+| Internal | Right-Hand | Climb         | CCW (`G3`)    | Bottom-Up (`+Z`) |
+| Internal | Right-Hand | Conventional  | CW (`G2`)     | Top-Down (`-Z`)  |
+| Internal | Left-Hand  | Climb         | CCW (`G3`)    | Top-Down (`-Z`)  |
+| Internal | Left-Hand  | Conventional  | CW (`G2`)     | Bottom-Up (`+Z`) |
+| External | Right-Hand | Climb         | CW (`G2`)     | Top-Down (`-Z`)  |
+| External | Right-Hand | Conventional  | CCW (`G3`)    | Bottom-Up (`+Z`) |
+| External | Left-Hand  | Climb         | CW (`G2`)     | Bottom-Up (`+Z`) |
+| External | Left-Hand  | Conventional  | CCW (`G3`)    | Top-Down (`-Z`)  |</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/docs/kiri-moto/CAM/ops.mdx#L137-L199" target="_blank" rel="noopener noreferrer">ops.mdx#L137–L141, L186–L199</a></td>
+      <td valign="top">Documents every Thread parameter, the 8-row automatic CW/CCW and top-down/bottom-up table, single-point vs multi-form behavior, and safety checks so machinists know which direction the tool will cut before running a job.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>docs/kiri-moto/CAM/tools.md</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">25
+26
+27
+⋮
+44
+45
+46</pre><pre class="code"><code class="language-markdown">## Thread Mills
+
+Thread mills are dedicated cutters for the [Thread](./ops#thread) operation. They support both single-point (`teeth = 1`) and multi-form (`teeth &gt; 1`) profiles, and the Tool Editor renders a live V-tooth silhouette preview showing the teeth, reduced relief neck, and shank as you edit values.
+...
+### Tool Zero Convention
+
+`Z = 0` is located at the flat bottom tip of the threadmill. The lowest V-tooth crest sits `0.5 × pitch` above `Z = 0` with an ISO/ASME `pitch / 8` crest flat.</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/docs/kiri-moto/CAM/tools.md#L25-L46" target="_blank" rel="noopener noreferrer">tools.md#L25–L27, L44–L46</a></td>
+      <td valign="top">Updates the supported tool count (4 → 6) and spells out the bottom-tip tool-zero rule and built-in T8/T9 sample cutters—if a user touches off the lowest crest instead of the tip, Z will be off by half a pitch.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>docs/kiri-moto/CAM/index.md</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">65</pre><pre class="code"><code class="language-markdown">For [Thread](ops#thread) operations, Kiri:Moto's 2D heightmap animator automatically activates local 3D CSG patches around threaded features so undercut internal and external threads render accurately alongside preceding and subsequent operations. In indexed/3D animation mode, thread mills render using their revolved toothed cutter geometry.</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/docs/kiri-moto/CAM/index.md#L65" target="_blank" rel="noopener noreferrer">index.md#L65</a></td>
+      <td valign="top">Users who already know Kiri:Moto's 2D animator is a heightmap would otherwise assume undercut threads won't show up unless they switch modes.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>docs/kiri-moto/CAM/processOpts.mdx</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">61</pre><pre class="code"><code class="language-markdown">- **Enable Arcs** (with tolerance and resolution controls) — Allows supported operations to emit circular arc commands. When enabled, the [Thread](./ops#thread) operation outputs true 3D helical `G2`/`G3` arcs split into segments of `≤ 90°` with `I`/`J` offsets and simultaneous `Z` motion instead of linearized `G1` moves.</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/docs/kiri-moto/CAM/processOpts.mdx#L61" target="_blank" rel="noopener noreferrer">processOpts.mdx#L61</a></td>
+      <td valign="top">Makes it clear why a Thread op produces <code>G1</code> lines when Enable Arcs is off and how to flip it on for compact helical <code>G2</code>/<code>G3</code> output.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>docs/src/components/carousel.js</code></strong></div><div class="code-wrap"><button type="button" class="copy-btn" title="Copy code (without line numbers)" aria-label="Copy code">Copy</button><pre class="gutter" aria-hidden="true">52
+53
+54
+55
+56
+57
+58
+59
+60</pre><pre class="code"><code class="language-js">thread: [
+  ["/1.png", "Internal blind M6x1.0 helical thread preview"],
+  ["/2.png", "3D thread animation of internal blind M6x1.0 hole"],
+  ["/3.png", "External M8x1.25 threaded boss animation"],
+  ["/4.png", "Multi-form threadmill single-turn animation"],
+  ["/5.png", "Selecting matching cylinders with Match"],
+  ["/6.png", "Multi-hole threading with merged 3D animation patch"],
+  ["/7.png", "Counterbore, undercut threads, and post-thread chamfer"],
+],</code></pre></div><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/docs/src/components/carousel.js#L52-L60" target="_blank" rel="noopener noreferrer">carousel.js#L52–L60</a></td>
+      <td valign="top">Hooks the 7 Thread example screenshots into the Docusaurus carousel component used on <code>ops.mdx</code>.</td>
+    </tr>
+    <tr>
+      <td valign="top"><div><strong><code>docs/static/img/CAM/</code></strong> (9 binary PNG assets)</div><ul><li><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/docs/static/img/CAM/threadmill-single.png" target="_blank" rel="noopener noreferrer"><code>docs/static/img/CAM/threadmill-single.png</code></a></li><li><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/docs/static/img/CAM/threadmill-multiform.png" target="_blank" rel="noopener noreferrer"><code>docs/static/img/CAM/threadmill-multiform.png</code></a></li><li><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/docs/static/img/CAM/example/thread/1.png" target="_blank" rel="noopener noreferrer"><code>docs/static/img/CAM/example/thread/1.png</code></a></li><li><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/docs/static/img/CAM/example/thread/2.png" target="_blank" rel="noopener noreferrer"><code>docs/static/img/CAM/example/thread/2.png</code></a></li><li><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/docs/static/img/CAM/example/thread/3.png" target="_blank" rel="noopener noreferrer"><code>docs/static/img/CAM/example/thread/3.png</code></a></li><li><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/docs/static/img/CAM/example/thread/4.png" target="_blank" rel="noopener noreferrer"><code>docs/static/img/CAM/example/thread/4.png</code></a></li><li><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/docs/static/img/CAM/example/thread/5.png" target="_blank" rel="noopener noreferrer"><code>docs/static/img/CAM/example/thread/5.png</code></a></li><li><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/docs/static/img/CAM/example/thread/6.png" target="_blank" rel="noopener noreferrer"><code>docs/static/img/CAM/example/thread/6.png</code></a></li><li><a href="https://github.com/jeffc/grid-apps/blob/83297d3d023cd43e00e9bd6311c90d9664f29bea/docs/static/img/CAM/example/thread/7.png" target="_blank" rel="noopener noreferrer"><code>docs/static/img/CAM/example/thread/7.png</code></a></li></ul></td>
+      <td valign="top">Real rendered screenshots embedded by <code>tools.md</code> and the <code>ops.mdx</code> carousel so users can recognize single-point vs multi-form cutters, external vs internal threads, match selection, and merged animation patches on sight.</td>
+    </tr>
+  </tbody>
+</table>
+
+      <footer>
+        Pinned to <a href="https://github.com/jeffc/grid-apps/commit/83297d3d023cd43e00e9bd6311c90d9664f29bea" target="_blank" rel="noopener noreferrer"><code>83297d3d023cd43e00e9bd6311c90d9664f29bea</code></a> ·
+        87 line-numbered code blocks (1060 lines) · 14 screenshots
+      </footer>
+    </main>
+  </div>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot zoom">
+    <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close zoom">&times;</button>
+    <img id="lightbox-img" src="" alt="">
+    <div class="lightbox-caption" id="lightbox-caption"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.10.0/highlight.min.js"></script>
+  <script type="module">
+    const root = document.documentElement;
+    const hljsLight = document.getElementById('hljs-light');
+    const hljsDark = document.getElementById('hljs-dark');
+    const themeBtn = document.getElementById('theme-toggle');
+    let mermaidApi = null;
+    let mermaidSeq = 0;
+    let mermaidChain = Promise.resolve();
+
+    function syncThemeUI() {
+      const dark = root.dataset.theme === 'dark';
+      if (hljsLight && hljsDark) {
+        hljsLight.disabled = dark;
+        hljsDark.disabled = !dark;
+      }
+      themeBtn.textContent = dark ? 'Light mode' : 'Dark mode';
+    }
+
+    function renderMermaid() {
+      if (!mermaidApi) return Promise.resolve();
+      mermaidChain = mermaidChain.then(async () => {
+        const dark = root.dataset.theme === 'dark';
+        mermaidApi.initialize({
+          startOnLoad: false,
+          theme: dark ? 'dark' : 'default',
+          securityLevel: 'loose',
+          flowchart: { htmlLabels: true, curve: 'basis' }
+        });
+        const cards = document.querySelectorAll('.mermaid-card[data-mermaid]');
+        cards.forEach((card, idx) => {
+          const pre = document.createElement('pre');
+          pre.className = 'mermaid';
+          pre.id = 'mermaid-diag-' + idx + '-' + (++mermaidSeq);
+          pre.textContent = card.dataset.mermaid;
+          card.replaceChildren(pre);
+        });
+        await mermaidApi.run({ querySelector: '.mermaid-card pre.mermaid' });
+      }).catch((err) => {
+        console.warn('Mermaid render failed:', err);
+      });
+      return mermaidChain;
+    }
+
+    syncThemeUI();
+
+    if (window.hljs) {
+      document.querySelectorAll('.code-wrap pre.code code').forEach(el => {
+        window.hljs.highlightElement(el);
+      });
+    }
+
+    try {
+      const mod = await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs');
+      mermaidApi = mod.default;
+      await renderMermaid();
+    } catch (err) {
+      console.warn('Mermaid CDN unavailable:', err);
+    }
+
+    themeBtn.addEventListener('click', () => {
+      root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('km_audit_theme', root.dataset.theme); } catch (err) {}
+      syncThemeUI();
+      renderMermaid();
+    });
+
+    const sidebar = document.getElementById('sidebar');
+    document.getElementById('toc-toggle').addEventListener('click', () => {
+      sidebar.classList.toggle('is-open');
+    });
+    sidebar.addEventListener('click', (ev) => {
+      if (ev.target.tagName === 'A') sidebar.classList.remove('is-open');
+    });
+
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const codeEl = btn.parentElement.querySelector('pre.code code');
+        if (!codeEl) return;
+        try {
+          await navigator.clipboard.writeText(codeEl.textContent);
+          btn.textContent = 'Copied';
+          setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+        } catch {
+          btn.textContent = 'Failed';
+          setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-carousel]').forEach(section => {
+      const slides = JSON.parse(section.dataset.carousel);
+      const mainImg = section.querySelector('.carousel-main');
+      const caption = section.querySelector('.carousel-caption');
+      const count = section.querySelector('.carousel-count');
+      const thumbs = [...section.querySelectorAll('.carousel-thumb')];
+
+      function show(idx) {
+        const next = (idx + slides.length) % slides.length;
+        section.dataset.active = String(next);
+        mainImg.src = slides[next].src;
+        mainImg.alt = slides[next].alt;
+        caption.textContent = slides[next].alt;
+        count.textContent = (next + 1) + ' / ' + slides.length;
+        thumbs.forEach((t, i) => t.classList.toggle('is-active', i === next));
+      }
+
+      section.querySelector('.carousel-nav.prev').addEventListener('click', () => show(Number(section.dataset.active) - 1));
+      section.querySelector('.carousel-nav.next').addEventListener('click', () => show(Number(section.dataset.active) + 1));
+      thumbs.forEach(t => t.addEventListener('click', () => show(Number(t.dataset.index))));
+    });
+
+    const lightbox = document.getElementById('lightbox');
+    const lbImg = document.getElementById('lightbox-img');
+    const lbCap = document.getElementById('lightbox-caption');
+    const closeLightbox = () => lightbox.classList.remove('is-open');
+
+    document.querySelectorAll('[data-zoom]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const img = btn.querySelector('img');
+        if (!img) return;
+        lbImg.src = img.src;
+        lbImg.alt = img.alt;
+        lbCap.textContent = img.alt;
+        lightbox.classList.add('is-open');
+      });
+    });
+    document.getElementById('lightbox-close').addEventListener('click', closeLightbox);
+    lightbox.addEventListener('click', (ev) => { if (ev.target === lightbox) closeLightbox(); });
+    window.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeLightbox(); });
+
+    const tocLinks = [...document.querySelectorAll('.toc-list a[href^="#"]')];
+    const targetMap = new Map();
+    tocLinks.forEach(link => {
+      const target = document.getElementById(link.getAttribute('href').slice(1));
+      if (target) targetMap.set(target, link);
+    });
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (!visible.length) return;
+      const activeLink = targetMap.get(visible[0].target);
+      if (!activeLink) return;
+      tocLinks.forEach(l => l.classList.remove('is-active'));
+      activeLink.classList.add('is-active');
+    }, { rootMargin: '-60px 0px -70% 0px', threshold: 0 });
+    targetMap.forEach((_, el) => observer.observe(el));
+  </script>
+</body>
+</html>
