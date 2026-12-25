@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-ui-parsegcode-layer-comments-and-g91 - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-UI-05</code></span>
+    <span class="badge prio-P1">P1 High</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/8528664cbe11f9b64cf3d8d782f516a98527bf09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>8528664c</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-ui-parsegcode-layer-comments-and-g91</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(print): fix parseGCode layer comments, G91 relative moves, T offsets, R arcs, and bare M6</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-ui-parsegcode-layer-comments-and-g91 &amp;&amp; git checkout -b mass-fix-ui-parsegcode-layer-comments-and-g91 FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-parsegcode-layer-comments-and-g91" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-ui-parsegcode-layer-comments-and-g91" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-ui-parsegcode-layer-comments-and-g91 &amp;&amp; git checkout -b mass-fix-ui-parsegcode-layer-comments-and-g91 FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-UI-05">PR-UI-05 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/ui-parsegcode.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (1)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/8528664cbe11f9b64cf3d8d782f516a98527bf09/src/kiri/core/print.js" target="_blank" rel="noopener noreferrer">src/kiri/core/print.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Both defects live exclusively inside parseGCode() in src/kiri/core/print.js; fixing them together keeps G-code preview import consistent.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Add a Node test feeding G91, multi-extruder T changes, G2/G3 R arcs, bare M6, and layer comments into parseGCode() and inspect layer grouping.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (2)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="ui-10-parsegcode-corrupts-layer-comments"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/ui-10-parsegcode-corrupts-layer-comments.html">ui-10-parsegcode-corrupts-layer-comments</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: FDM, CAM</span><a class="badge badge-plan" href="../bugs/ui-10-parsegcode-corrupts-layer-comments.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">parseGCode corrupts layer comments, shadows dz, and omits seq.z causing per-point layers</h3><p class="ba-bug-summary">Print.parseGCode has three related defects when importing G-code for preview: it inserts spaces inside comment lines before checking layer markers, it shadows the outer dz variable...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/ui-10-parsegcode-corrupts-layer-comments.kmz" download>Download ui-10-parsegcode-corrupts-layer-comments.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/ui-10-parsegcode-corrupts-layer-comments.png" alt="Before (b5858e7e) visual for ui-10-parsegcode-corrupts-layer-comments" loading="lazy"><div class="ba-caption">On rel-next, parseGCode() mangled &quot;;LAYER:1&quot; and split the G2 arc into 31 1-point layers (33 total).</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-ui-parsegcode-layer-comments-and-g91</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/ui-10-parsegcode-corrupts-layer-comments.png" alt="After (mass-fix-ui-parsegcode-layer-comments-and-g91) visual for ui-10-parsegcode-corrupts-layer-comments" loading="lazy"><div class="ba-caption">parseGCode() produced 3 layers with 0 1-point layers (lens=[0,3,36]).</div></div></div></article><article class="ba-bug-card" id="ui-11-parsegcode-breaks-g91-relative"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/ui-11-parsegcode-breaks-g91-relative.html">ui-11-parsegcode-breaks-g91-relative</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: FDM, CAM</span><a class="badge badge-plan" href="../bugs/ui-11-parsegcode-breaks-g91-relative.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">parseGCode breaks G91 relative moves, multi-extruder T offsets, G2/G3 R arcs, and bare M6</h3><p class="ba-bug-summary">Print.parseGCode has five parsing bugs when importing G-code: G91 relative moves never update point.x/y/z, multi-extruder T tool changes write uppercase xoff.X/xoff.Y...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/ui-11-parsegcode-breaks-g91-relative.kmz" download>Download ui-11-parsegcode-breaks-g91-relative.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/ui-11-parsegcode-breaks-g91-relative.png" alt="Before (b5858e7e) visual for ui-11-parsegcode-breaks-g91-relative" loading="lazy"><div class="ba-caption">On rel-next, G91 / G1 X10 Y5 E1 produced [0,0,0] and bare M6 threw TypeError reading substring of undefined.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-ui-parsegcode-layer-comments-and-g91</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/ui-11-parsegcode-breaks-g91-relative.png" alt="After (mass-fix-ui-parsegcode-layer-comments-and-g91) visual for ui-11-parsegcode-breaks-g91-relative" loading="lazy"><div class="ba-caption">G91 / G1 X10 Y5 E1 produced [10,5,0] and bare M6 completed with error=none.</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 10 chunks &middot; 220 lines</span></summary><div class="rg-body"><p class="rg-intro">Fix parseGCode() comment corruption, shadowed dz and missing seq.z, G91 relative updates, lowercase extruder offsets, chord-bisector R arcs, zero-coordinate moves, and bare M6. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-parsegcode-layer-comments-and-g91" target="_blank" rel="noopener noreferrer"><code>mass-fix-ui-parsegcode-layer-comments-and-g91</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/8528664cbe11f9b64cf3d8d782f516a98527bf09" target="_blank" rel="noopener noreferrer"><code>8528664c</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/ui-parsegcode.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8105 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/core/print.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Keep G-code comments intact and fix movement, arc, offset, layer, and M6 parsing.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/8528664cbe11f9b64cf3d8d782f516a98527bf09/src/kiri/core/print.js#L393-L397" target="_blank" rel="noopener noreferrer">src/kiri/core/print.js#L393-L397</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/8528664cbe11f9b64cf3d8d782f516a98527bf09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 8528664c</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">393
+394
+395
+396
+397</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">belt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">opts</span><span class="p">.</span><span class="nx">belt</span><span class="p">;</span>
+<span class="w">        </span><span class="c1">// Split lines before spacing tokens so comments (e.g. ;LAYER:1, ( - Layer 0.25 )) stay intact</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">lines</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">gcode</span><span class="p">.</span><span class="nx">split</span><span class="p">(</span><span class="s2">"\n"</span><span class="p">);</span>
+
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">scope</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">,</span></code></pre></div></td><td class="rg-why-cell">Splitting lines before inserting spaces keeps comments like ;LAYER:1 and ( - Layer 0.25 ) intact instead of rewriting them into &#x27;;L A Y ER:1&#x27;.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/8528664cbe11f9b64cf3d8d782f516a98527bf09/src/kiri/core/print.js#L454-L456" target="_blank" rel="noopener noreferrer">src/kiri/core/print.js#L454-L456</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/8528664cbe11f9b64cf3d8d782f516a98527bf09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 8528664c</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">454
+455
+456</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="kd">function</span><span class="w"> </span><span class="nx">processLine</span><span class="p">(</span><span class="nx">line</span><span class="p">,</span><span class="w"> </span><span class="nx">axes</span><span class="p">,</span><span class="w"> </span><span class="nx">clockwise</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">prevPoint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span>
+<span class="w">                </span><span class="nx">factor</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">X</span><span class="p">,</span></code></pre></div></td><td class="rg-why-cell">Passes clockwise (G2 vs G3) into processLine() so R-format arc center math picks the right side of the chord.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/8528664cbe11f9b64cf3d8d782f516a98527bf09/src/kiri/core/print.js#L482-L496" target="_blank" rel="noopener noreferrer">src/kiri/core/print.js#L482-L496</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/8528664cbe11f9b64cf3d8d782f516a98527bf09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 8528664c</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">482
+483
+484
+485
+486
+487
+488
+489
+490
+491
+492
+493
+494
+495
+496</pre><pre class="rg-pre highlight"><code>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">val</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">tok</span><span class="p">.</span><span class="nx">substring</span><span class="p">(</span><span class="mf">1</span><span class="p">));</span>
+<span class="w">                </span><span class="nx">axes</span><span class="p">[</span><span class="nx">axis</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">val</span><span class="p">;</span>
+<span class="w">                </span><span class="c1">// if( axis == 'I' || axis == "J") return</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">abs</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">pos</span><span class="p">[</span><span class="nx">axis</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">val</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">pos</span><span class="p">[</span><span class="nx">axis</span><span class="p">]</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">val</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="c1">// Update point for both G90 (absolute) and G91 (relative) moves</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">axis</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">"X"</span><span class="p">)</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">factor</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">X</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">xoff</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">off</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">                </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">axis</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">"Y"</span><span class="p">)</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">factor</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">Y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">xoff</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">off</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">                </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">axis</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="s2">"Z"</span><span class="p">)</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">factor</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">Z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">xoff</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">off</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">dz</span><span class="p">;</span>
+<span class="w">            </span><span class="p">});</span>
+<span class="w">            </span><span class="nx">point</span><span class="p">.</span><span class="nx">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">A</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">Updates point.x/y/z outside the if (abs) branch so G91 relative moves advance point on the same line instead of lagging by one command.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/8528664cbe11f9b64cf3d8d782f516a98527bf09/src/kiri/core/print.js#L497-L529" target="_blank" rel="noopener noreferrer">src/kiri/core/print.js#L497-L529</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/8528664cbe11f9b64cf3d8d782f516a98527bf09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 8528664c</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">497
+498
+499
+500
+501
+502
+503
+504
+505
+506
+507
+508
+509
+510
+511
+512
+513
+514
+515
+516
+517
+518
+519
+520
+521
+522
+523
+524
+525
+526
+527
+528
+529</pre><pre class="rg-pre highlight"><code>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">center</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">axes</span><span class="p">.</span><span class="nx">I</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">axes</span><span class="p">.</span><span class="nx">J</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">center</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span>
+<span class="w">                    </span><span class="nx">factor</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">axes</span><span class="p">.</span><span class="nx">I</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">xoff</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">factor</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">axes</span><span class="p">.</span><span class="nx">J</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">xoff</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span>
+<span class="w">                    </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">                </span><span class="p">).</span><span class="nx">add</span><span class="p">(</span><span class="nx">prevPoint</span><span class="p">);</span>
+<span class="w">                </span><span class="c1">// prevPoint.z and point.z already include dz</span>
+<span class="w">                </span><span class="nx">center</span><span class="p">.</span><span class="nx">setZ</span><span class="p">((</span><span class="nx">prevPoint</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">axes</span><span class="p">.</span><span class="nx">R</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// Compute arc center from chord bisector; positive R selects minor arc, negative R major arc</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">radius</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">factor</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">axes</span><span class="p">.</span><span class="nx">R</span><span class="p">;</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">absR</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">radius</span><span class="p">);</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">dx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">prevPoint</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">dy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">prevPoint</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">chord</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">hypot</span><span class="p">(</span><span class="nx">dx</span><span class="p">,</span><span class="w"> </span><span class="nx">dy</span><span class="p">);</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">chord</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">offsetLen</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">sqrt</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">absR</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">absR</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="p">(</span><span class="nx">chord</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">chord</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">4</span><span class="p">));</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">midX</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">prevPoint</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">;</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">midY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">prevPoint</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">;</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">perpX</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">dy</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">chord</span><span class="p">;</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">perpY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">dx</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">chord</span><span class="p">;</span>
+<span class="w">                    </span><span class="c1">// CCW (G3) minor arc center lies left of travel; CW (G2) lies right; negative R flips side</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">side</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">clockwise</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">-</span><span class="mf">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="nx">radius</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">-</span><span class="mf">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+<span class="w">                    </span><span class="nx">center</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span>
+<span class="w">                        </span><span class="nx">midX</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">side</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">offsetLen</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">perpX</span><span class="p">,</span>
+<span class="w">                        </span><span class="nx">midY</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">side</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">offsetLen</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">perpY</span><span class="p">,</span>
+<span class="w">                        </span><span class="p">(</span><span class="nx">prevPoint</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span>
+<span class="w">                    </span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">Keeps I/J relative to prevPoint without double-adding dz (prevPoint.z and point.z already include dz), and replaces the broken cos/sin R-arc placeholder with a chord-bisector center using positive R for minor and negative R for major arcs.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/8528664cbe11f9b64cf3d8d782f516a98527bf09/src/kiri/core/print.js#L538-L566" target="_blank" rel="noopener noreferrer">src/kiri/core/print.js#L538-L566</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/8528664cbe11f9b64cf3d8d782f516a98527bf09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 8528664c</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">538
+539
+540
+541
+542
+543
+544
+545
+546
+547
+548
+549
+550
+551
+552
+553
+554
+555
+556
+557
+558
+559
+560
+561
+562
+563
+564
+565
+566</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="c1">// the old sequence and start a new one</span>
+<span class="w">            </span><span class="c1">// Use epsilon comparison so floating-point Z shifts (e.g. 0.4 - 0.1) do not split layers</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">zChanged</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">seq</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">seq</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">newlayer</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">(</span><span class="nx">autolayer</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">zChanged</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">newlayer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">                </span><span class="c1">// Use distinct local name so outer dz receives the FDM -height/2 offset</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">layerDz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="p">(</span><span class="nx">seq</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">nh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">layerDz</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">layerDz</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">defh</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">seq</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">                </span><span class="nx">seq</span><span class="p">.</span><span class="nx">height</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">height</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">nh</span><span class="p">;</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">fdm</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">nextDz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">height</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">clone</span><span class="p">();</span>
+<span class="w">                    </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">nextDz</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">dz</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">dz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">nextDz</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="nx">seq</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">output</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">seq</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">hasmoved</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">seq</span><span class="p">.</span><span class="nx">height</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">seq</span><span class="p">.</span><span class="nx">height</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">seq</span><span class="p">.</span><span class="nx">height</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">Z</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">seq</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">seq</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="nx">hasmoved</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Uses an epsilon Z check so float rounding (0.4 - 0.1) does not split layers, stops shadowing outer dz so FDM -height/2 applies consistently, adjusts point.z and seq.z together when opening a layer so arcs and rotary steps stay on one layer, and avoids clobbering seq.z in !hasmoved.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/8528664cbe11f9b64cf3d8d782f516a98527bf09/src/kiri/core/print.js#L619-L642" target="_blank" rel="noopener noreferrer">src/kiri/core/print.js#L619-L642</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/8528664cbe11f9b64cf3d8d782f516a98527bf09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 8528664c</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">619
+620
+621
+622
+623
+624
+625
+626
+627
+628
+629
+630
+631
+632
+633
+634
+635
+636
+637
+638
+639
+640
+641
+642</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">retract</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">fdm</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">E</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">            </span><span class="c1">// Check !== undefined so extruding moves to coordinate 0 are not treated as travel moves</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">moving</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">g0</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">(</span><span class="nx">fdm</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">E</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">(</span><span class="nx">axes</span><span class="p">.</span><span class="nx">X</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">axes</span><span class="p">.</span><span class="nx">Y</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">axes</span><span class="p">.</span><span class="nx">Z</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)));</span>
+
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">moving</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">moving</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">moving</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">moving</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">moving</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">moving</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="p">);</span>
+
+<span class="w">            </span><span class="c1">// update max speed</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">F</span><span class="p">)</span><span class="w"> </span><span class="nx">minf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">minf</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">F</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">maxf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">maxf</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">F</span><span class="p">);</span>
+
+<span class="w">            </span><span class="c1">// always add moves to the current sequence</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">moving</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// console.log("move",structuredClone(point))</span>
+<span class="w">                </span><span class="nx">scope</span><span class="p">.</span><span class="nx">addOutput</span><span class="p">(</span><span class="nx">seq</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">F</span><span class="p">,</span><span class="w"> </span><span class="nx">tool</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">retract</span><span class="w"> </span><span class="p">})</span>
+<span class="w">                </span><span class="nx">scope</span><span class="p">.</span><span class="nx">lastPos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Object</span><span class="p">.</span><span class="nx">assign</span><span class="p">({},</span><span class="w"> </span><span class="nx">pos</span><span class="p">);</span>
+<span class="w">                </span><span class="k">return</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">fdm</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">height</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">seq</span><span class="p">.</span><span class="nx">height</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">defh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">height</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">Z</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">Checks axes against undefined so extruding moves to X0/Y0/Z0 are not mistaken for travel moves and bounds still include 0. Removes premature seq.z backfill in G0G1 so outputPoint() owns layer Z initialization and the FDM -height/2 shift.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/8528664cbe11f9b64cf3d8d782f516a98527bf09/src/kiri/core/print.js#L674-L712" target="_blank" rel="noopener noreferrer">src/kiri/core/print.js#L674-L712</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/8528664cbe11f9b64cf3d8d782f516a98527bf09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 8528664c</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">674
+675
+676
+677
+678
+679
+680
+681
+682
+683
+684
+685
+686
+687
+688
+689
+690
+691
+692
+693
+694
+695
+696
+697
+698
+699
+700
+701
+702
+703
+704
+705
+706
+707
+708
+709
+710
+711
+712</pre><pre class="rg-pre highlight"><code>
+<span class="w">        </span><span class="nx">lines</span><span class="p">.</span><span class="nx">forEach</span><span class="p">((</span><span class="nx">rawLine</span><span class="p">,</span><span class="w"> </span><span class="nx">idx</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">upper</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">rawLine</span><span class="p">.</span><span class="nx">toUpperCase</span><span class="p">();</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">linemod</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">idx</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="nx">linemod</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">newlayer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">autolayer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">upper</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="s1">';LAYER:'</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">newlayer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">autolayer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">upper</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="s1">'- LAYER '</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">seq</span><span class="p">.</span><span class="nx">height</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">defh</span><span class="p">;</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">hd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">upper</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="s1">'('</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">).</span><span class="nx">replace</span><span class="p">(</span><span class="s1">')'</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">).</span><span class="nx">split</span><span class="p">(</span><span class="s1">' '</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">defh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">hd</span><span class="p">[</span><span class="mf">4</span><span class="p">]);</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">fdm</span><span class="p">)</span><span class="w"> </span><span class="nx">dz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">defh</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">newlayer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">autolayer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="c1">// Strip comments before spacing axis tokens (including R for compact arcs)</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">upper</span>
+<span class="w">                </span><span class="p">.</span><span class="nx">split</span><span class="p">(</span><span class="s2">";"</span><span class="p">)[</span><span class="mf">0</span><span class="p">]</span>
+<span class="w">                </span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="sr">/\([^)]*\)/g</span><span class="p">,</span><span class="w"> </span><span class="s2">" "</span><span class="p">)</span>
+<span class="w">                </span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="sr">/([XYZAEFGIJR])/g</span><span class="p">,</span><span class="w"> </span><span class="s2">" $1"</span><span class="p">)</span>
+<span class="w">                </span><span class="p">.</span><span class="nx">trim</span><span class="p">();</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">code</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">code</span><span class="p">.</span><span class="nx">split</span><span class="p">(</span><span class="sr">/\s+/</span><span class="p">).</span><span class="nx">filter</span><span class="p">(</span><span class="nx">v</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">v</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">line</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">c0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">line</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">charAt</span><span class="p">(</span><span class="mf">0</span><span class="p">);</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">cmd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"X"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Y"</span><span class="p">,</span><span class="w"> </span><span class="s2">"Z"</span><span class="p">].</span><span class="nx">indexOf</span><span class="p">(</span><span class="nx">c0</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">lastG</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">line</span><span class="p">.</span><span class="nx">shift</span><span class="p">();</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">cmd</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">cmd</span><span class="p">.</span><span class="nx">charAt</span><span class="p">(</span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'T'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">ext</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">scope</span><span class="p">.</span><span class="nx">settings</span><span class="p">.</span><span class="nx">device</span><span class="p">.</span><span class="nx">extruders</span><span class="p">;</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">extIndex</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">parseInt</span><span class="p">(</span><span class="nx">cmd</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">1</span><span class="p">),</span><span class="w"> </span><span class="mf">10</span><span class="p">);</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ext</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">ext</span><span class="p">[</span><span class="nx">extIndex</span><span class="p">])</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">xoff</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">ext</span><span class="p">[</span><span class="nx">extIndex</span><span class="p">].</span><span class="nx">extOffsetX</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">xoff</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">ext</span><span class="p">[</span><span class="nx">extIndex</span><span class="p">].</span><span class="nx">extOffsetY</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div></td><td class="rg-why-cell">Detects ;LAYER: and - LAYER markers on the raw uppercased comment before stripping comments and spacing axis tokens (including R for compact Y10R5). Writes lowercase xoff.x/xoff.y and parses multi-digit tool numbers with cmd.slice(1).</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/8528664cbe11f9b64cf3d8d782f516a98527bf09/src/kiri/core/print.js#L761-L766" target="_blank" rel="noopener noreferrer">src/kiri/core/print.js#L761-L766</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/8528664cbe11f9b64cf3d8d782f516a98527bf09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 8528664c</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">761
+762
+763
+764
+765
+766</pre><pre class="rg-pre highlight"><code><span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'M6'</span><span class="o">:</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">line</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">tool</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">parseInt</span><span class="p">(</span><span class="nx">line</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">substring</span><span class="p">(</span><span class="mf">1</span><span class="p">));</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                    </span><span class="k">break</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Guards bare M6 lines with line.length &gt; 0 so missing tokens do not throw reading substring(1) on undefined.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/ui-parsegcode.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node VM test exercising every parseGCode() fix.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/8528664cbe11f9b64cf3d8d782f516a98527bf09/test/ui-parsegcode.mjs#L46-L85" target="_blank" rel="noopener noreferrer">test/ui-parsegcode.mjs#L46-L85</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/8528664cbe11f9b64cf3d8d782f516a98527bf09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 8528664c</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">46
+47
+48
+49
+50
+51
+52
+53
+54
+55
+56
+57
+58
+59
+60
+61
+62
+63
+64
+65
+66
+67
+68
+69
+70
+71
+72
+73
+74
+75
+76
+77
+78
+79
+80
+81
+82
+83
+84
+85</pre><pre class="rg-pre highlight"><code><span class="c1">// 1. G91 relative move updates point immediately</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">makePrint</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">p</span><span class="p">.</span><span class="nx">parseGCode</span><span class="p">(</span><span class="s1">'G91\nG1 X10 Y5 E1'</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">fdm</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">pts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">output</span><span class="p">.</span><span class="nx">flat</span><span class="p">().</span><span class="nx">map</span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">[</span><span class="nx">r</span><span class="p">.</span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="p">]);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nb">JSON</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nb">JSON</span><span class="p">.</span><span class="nx">stringify</span><span class="p">(</span><span class="nx">pts</span><span class="p">)),</span><span class="w"> </span><span class="p">[[</span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="mf">5</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">]]);</span>
+<span class="p">}</span>
+
+<span class="c1">// 2. Multi-extruder T1 offset applies via lowercase xoff.x / xoff.y</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">makePrint</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">p</span><span class="p">.</span><span class="nx">parseGCode</span><span class="p">(</span><span class="s1">'T1\nG90\nG1 X30 Y10 E1'</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">fdm</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">pt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">output</span><span class="p">.</span><span class="nx">flat</span><span class="p">()[</span><span class="mf">0</span><span class="p">].</span><span class="nx">point</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">pt</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="mf">5</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">pt</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="mf">5</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="c1">// 3. Extruding move to X0 is not treated as travel, and bounds include 0</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">makePrint</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">p</span><span class="p">.</span><span class="nx">parseGCode</span><span class="p">(</span><span class="s1">'G90\nG1 X10 Y10 Z0.2 E1\nG1 X0 E2'</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">fdm</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">recs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">output</span><span class="p">.</span><span class="nx">flat</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">recs</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">recs</span><span class="p">[</span><span class="mf">1</span><span class="p">].</span><span class="nx">emit</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="s1">'G1 X0 E2 should emit extrusion'</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="s1">'bounds.min.x should include 0'</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="c1">// 4. Compact R-format arc center is true chord-bisector equidistant from endpoints, no double dz</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">makePrint</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">p</span><span class="p">.</span><span class="nx">parseGCode</span><span class="p">(</span><span class="s1">'G90\nG1 X0 Y0 Z0.2 E1\nG2 X10 Y10R10'</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">fdm</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">lastArcCall</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">lastArcCall</span><span class="p">.</span><span class="nx">opts</span><span class="p">.</span><span class="nx">center</span><span class="p">,</span><span class="w"> </span><span class="s1">'arc center computed'</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">start</span><span class="p">,</span><span class="w"> </span><span class="nx">end</span><span class="p">,</span><span class="w"> </span><span class="nx">opts</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">center</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lastArcCall</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">d1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">hypot</span><span class="p">(</span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">start</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">start</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">d2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">hypot</span><span class="p">(</span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">end</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">end</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">d1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">10</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">d2</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">10</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">,</span><span class="w"> </span><span class="sb">`distances </span><span class="si">${</span><span class="nx">d1</span><span class="si">}</span><span class="sb">, </span><span class="si">${</span><span class="nx">d2</span><span class="si">}</span><span class="sb"> != 10`</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">10</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">,</span><span class="w"> </span><span class="sb">`CW minor center (</span><span class="si">${</span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="si">}</span><span class="sb">, </span><span class="si">${</span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="si">}</span><span class="sb">)`</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">center</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">0.1</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">,</span><span class="w"> </span><span class="sb">`center.z </span><span class="si">${</span><span class="nx">center</span><span class="p">.</span><span class="nx">z</span><span class="si">}</span><span class="sb"> should be 0.1 (no double dz)`</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div></td><td class="rg-why-cell">Checks G91 immediate position update, T1 lowercase offset, G1 X0 extrusion and bounds, compact G2 R-arc chord center and Z, and no double dz.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/8528664cbe11f9b64cf3d8d782f516a98527bf09/test/ui-parsegcode.mjs#L87-L112" target="_blank" rel="noopener noreferrer">test/ui-parsegcode.mjs#L87-L112</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/8528664cbe11f9b64cf3d8d782f516a98527bf09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 8528664c</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">87
+88
+89
+90
+91
+92
+93
+94
+95
+96
+97
+98
+99
+100
+101
+102
+103
+104
+105
+106
+107
+108
+109
+110
+111
+112</pre><pre class="rg-pre highlight"><code><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">makePrint</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">p</span><span class="p">.</span><span class="nx">parseGCode</span><span class="p">(</span><span class="s1">'M6\nM6 T3\nG1 X5 Y5 E1'</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">fdm</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">output</span><span class="p">.</span><span class="nx">flat</span><span class="p">()[</span><span class="mf">0</span><span class="p">].</span><span class="nx">tool</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="c1">// 6. Layer comments are not corrupted and FDM shifts Z by -height/2 without splitting arcs</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">makePrint</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">p</span><span class="p">.</span><span class="nx">parseGCode</span><span class="p">(</span><span class="s1">';LAYER:0\nG1 X0 Y0 Z0.2 E1\nG1 X10 Y0 E2\n;LAYER:1\nG1 X0 Y0 Z0.4 E3\nG2 X10 Y0 R5'</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">fdm</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">nonEmpty</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">output</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">l</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">nonEmpty</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="sb">`expected 2 layers, got </span><span class="si">${</span><span class="nx">nonEmpty</span><span class="p">.</span><span class="nx">length</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">nonEmpty</span><span class="p">[</span><span class="mf">0</span><span class="p">][</span><span class="mf">0</span><span class="p">].</span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">0.1</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">,</span><span class="w"> </span><span class="sb">`layer 0 z shifted by -0.1: </span><span class="si">${</span><span class="nx">nonEmpty</span><span class="p">[</span><span class="mf">0</span><span class="p">][</span><span class="mf">0</span><span class="p">].</span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">nonEmpty</span><span class="p">[</span><span class="mf">0</span><span class="p">][</span><span class="mf">1</span><span class="p">].</span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">0.1</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">nonEmpty</span><span class="p">[</span><span class="mf">1</span><span class="p">][</span><span class="mf">0</span><span class="p">].</span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">0.3</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">,</span><span class="w"> </span><span class="sb">`layer 1 z shifted by -0.1: </span><span class="si">${</span><span class="nx">nonEmpty</span><span class="p">[</span><span class="mf">1</span><span class="p">][</span><span class="mf">0</span><span class="p">].</span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">nonEmpty</span><span class="p">[</span><span class="mf">1</span><span class="p">].</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">,</span><span class="w"> </span><span class="s1">'arc stays on same layer'</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="c1">// 7. Autolayer with multiple arc points at same Z stays in one layer</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">makePrint</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">p</span><span class="p">.</span><span class="nx">parseGCode</span><span class="p">(</span><span class="s1">'G1 X0 Y0 Z0.2 E1\nG2 X10 Y0 R5\nG2 X20 Y0 R5\nG1 X20 Y0 Z0.4 E2\nG2 X30 Y0 R5'</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">fdm</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">nonEmpty</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">output</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">l</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">nonEmpty</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="sb">`autolayer arc points should form 2 layers, got </span><span class="si">${</span><span class="nx">nonEmpty</span><span class="p">.</span><span class="nx">length</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div></td><td class="rg-why-cell">Checks bare M6, ;LAYER comments with FDM -height/2 shift, and autolayer arcs staying grouped across float Z steps.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-data-local-storage-boolean-and-remove.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-data-local-storage-boolean-and-remove</span></a>
+  <a class="pager-card right" href="mass-fix-ui-widgets-replace-and-groups.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-ui-widgets-replace-and-groups</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

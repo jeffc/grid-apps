@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-13-renderrasterlayers-ignores-process - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">renderRasterLayers ignores process.slaAntiAlias, emitting binary 0/255 layers for CTB/GOO/PRZ/PW/RSLA</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-13-renderrasterlayers-ignores-process</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-11">Plan: PR-SLA-11</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-raster-antialias-and-js-fallback.html"><code>mass-fix-sla-raster-antialias-and-js-fallback</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-raster-antialias-and-js-fallback" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/6ca3f253a6cf321c9577d0dfb2982350edc86001" target="_blank" rel="noopener noreferrer"><code>6ca3f253</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-raster-antialias-and-js-fallback.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-raster-antialias-and-js-fallback" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-raster-antialias-and-js-fallback">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-13-renderrasterlayers-ignores-process.kmz" download>Download sla-13-renderrasterlayers-ignores-process.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Setting <code>slaAntiAlias</code> (1, 2, 4, or 8) in SLA mode has no effect on rasterized exports for CTB, GOO, PRZ, Photon Workshop (<code>pw*</code>/<code>pm*</code>/<code>dlp</code>/<code>dl2p</code>/<code>m5sp</code>/<code>px6s</code>), or RSLA printers. <code>renderRasterLayers</code> hardcodes <code>masks: []</code> and never forwards <code>process.slaAntiAlias</code>, and the default WASM rasterizer only writes binary <code>0</code> or <code>255</code> pixels -- even though the exported file headers still claim the configured anti-aliasing level.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-13-renderrasterlayers-ignores-process.png" alt="Visualization showing a rasterized SLA layer containing only binary 255 pixel values despite slaAntiAlias being enabled" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em><code>renderRasterLayers</code> never reads <code>slaAntiAlias</code>, so exported layer masks hold strictly binary pixel values (<code>255</code> on lit pixels, <code>0</code> on background) with zero intermediate anti-aliasing shades.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-13-renderrasterlayers-ignores-process.kmz">sla-13-renderrasterlayers-ignores-process.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In SLA mode, pick any CTB, GOO, PRZ, PW*, or RSLA device.</li>
+<li>Set <code>slaAntiAlias = 8</code>.</li>
+<li>Load a cylinder, slice it, and export the print file.</li>
+<li>Decode the exported layer images (for example with <code>GOO.decodeLayer</code>, <code>CTB.decodeLayer</code>, or the PNGs inside an RSLA archive): every pixel is strictly <code>0</code> or <code>255</code>, even though the file header advertises <code>antiAlias = 8</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>The <code>slaAntiAlias</code> setting is exposed in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/app/init-menu.js#L55" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/app/init-menu.js:55</code></a>, and the exporters write <code>process.slaAntiAlias || 1</code> into their headers:</p>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_ctb.js#L218" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_ctb.js:218</code></a></li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_goo.js#L116" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_goo.js:116</code></a></li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L276" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_pw.js:276</code></a></li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_rsla.js#L86" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_rsla.js:86</code></a> (via <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/meta.js#L44" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/meta.js:44</code></a>)</li>
+</ul>
+<p>All four exporters (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_ctb.js#L32" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_ctb.js:32</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_goo.js#L42" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_goo.js:42</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L67" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_pw.js:67</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_rsla.js#L16" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_rsla.js:16</code></a>) delegate rasterization to <code>renderRasterLayers</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/raster.js#L28-L61" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/raster.js:28-61</code></a>), where line <code>43</code> hardcodes <code>masks: []</code> and ignores <code>process.slaAntiAlias</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">index</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">index</span><span class="o">&lt;</span><span class="nx">layermax</span><span class="p">;</span><span class="w"> </span><span class="nx">index</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">params</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">index</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">width</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">height</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">widgets</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">scaleX</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">scaleY</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">masks</span><span class="o">:</span><span class="w"> </span><span class="p">[]</span>
+<span class="w">        </span><span class="p">};</span>
+</code></pre></div>
+<p>In default WASM mode, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-sla.c#L137-L140" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-sla.c:137-140</code></a> (line <code>139</code>) only writes <code>255</code> over a <code>0</code> background, with no supersampling or edge coverage calculation. On top of that, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_rsla.js#L92-L99" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_rsla.js:92-99</code></a> (line <code>93</code>) binarizes even JS-fallback pixels via <code>value =&gt; value ? 255 : 0</code>, while <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_goo.js#L375-L383" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_goo.js:375-383</code></a> (<code>normalizePixel</code>) claims to preserve anti-aliased edge values that the WASM path never generates.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>mentionsAA</code>: <code>false</code> (no anti-aliasing reference inside <code>renderRasterLayers</code>)</li>
+<li><code>layerCount</code>: <code>1</code></li>
+<li><code>uniquePixels</code>: <code>[255]</code> (lit pixels in the rasterized layer; zero intermediate grayscale values)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Either wire <code>process.slaAntiAlias</code> through <code>renderRasterLayers</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/raster.js#L28-L61" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/raster.js:28-61</code></a>) into actual supersampled or grayscale-edge rasterization (and remove the <code>value ? 255 : 0</code> binarization at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_rsla.js#L93" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_rsla.js:93</code></a>), or write <code>1</code> into the format headers and hide/disable unsupported <code>slaAntiAlias</code> choices for formats using the binary WASM rasterizer until anti-aliasing is implemented.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export a cylinder at <code>slaAntiAlias = 8</code> for CTB, GOO, PRZ, PW*, and RSLA and verify decoded layer pixels match what the file header advertises (intermediate grayscale values if AA is implemented, or header <code>1</code> if AA is explicitly disabled).</li>
+<li>Confirm <code>slaAntiAlias = 1</code> still produces crisp binary <code>0</code>/<code>255</code> masks.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-12-cxdlp-preview-thumbnails-sheared.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-12-cxdlp-preview-thumbnails-sheared</span></a>
+  <a class="pager-card right" href="sla-14-wasm-rasterizer-bounding-box.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-14-wasm-rasterizer-bounding-box</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

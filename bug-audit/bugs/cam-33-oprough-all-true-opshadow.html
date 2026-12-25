@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-33-oprough-all-true-opshadow - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">OpRough (all=true) and OpShadow (unsafe) pass world-offset stock.center into widget-local space</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-33-oprough-all-true-opshadow</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-pr-Partial">Partial PR #544</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-18">Plan: PR-CAM-18</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-oprough-omitthru-and-stock-center.html"><code>mass-fix-cam-oprough-omitthru-and-stock-center</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-oprough-omitthru-and-stock-center" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/97c5acbd717163dc290238d172ac85f04c4b30f6" target="_blank" rel="noopener noreferrer"><code>97c5acbd</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-oprough-omitthru-and-stock-center.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-oprough-omitthru-and-stock-center" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-oprough-omitthru-and-stock-center">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-33-oprough-all-true-opshadow.kmz" download>Download cam-33-oprough-all-true-opshadow.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>OpRough</code> (with <code>all: true</code>) and <code>OpShadow</code> (with <code>unsafe</code> / <code>camExpertFast: true</code>) construct stock rectangles using world-offset <code>stock.center</code> coordinates inside widget-local space. Because <code>prepare.js</code> later adds <code>widget.track.pos.x</code> and <code>widget.track.pos.y</code> inside <code>toWorkCoords</code>, moved widgets receive an extra XY offset that shifts the clearing rectangle away from the part stock. Kiri:Moto should subtract the widget position (or use <code>(0, 0, pos.z)</code> in widget-local space), matching how <code>OpLevel</code> already computes its stock clearing rectangle.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-33-oprough-all-true-opshadow.png" alt="Plot comparing a moved 20x20x10 box at (50, 30) with the live emitted toolpath center at (35, 15)" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Live run plot for a <code>20x20x10</code> mm box moved to <code>(50, 30)</code>: the emitted toolpath centers at <code>(35, 15)</code> rather than matching the part stock at <code>(50, 30)</code>. (Note: the image header text mentions <code>(100, 60)</code> from the naive 2x expectation, whereas the live plot readout and actual box report the measured <code>(35, 15)</code> center.)</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-33-oprough-all-true-opshadow.kmz">cam-33-oprough-all-true-opshadow.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode with <code>camOriginCenter: true</code>, <code>camStockOffset: true</code>, and <code>camStockX/Y: 10</code>, place a <code>20x20x10</code> mm box at <code>X = 50, Y = 30</code>.</li>
+<li>Add a Rough operation with <code>all: true</code> (&quot;clear stock&quot;) -- or any op with <code>camExpertFast: true</code>.</li>
+<li>Slice, prepare, and inspect the emitted G-code toolpath bounds relative to <code>stock.center</code> (<code>(50, 30, 5)</code>) and <code>origin</code> (<code>(50, -30, 10.01)</code>).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Widget vertices and CAM operation polygons live in widget-local space centered around <code>(0, 0)</code> in XY, and <code>toWorkCoords</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L373-L381" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:373-381</code></a> adds <code>wmx</code> and <code>wmy</code> (<code>widget.track.pos.x</code> and <code>widget.track.pos.y</code>) during prepare. However, both <code>OpShadow</code> and <code>OpRough</code> pass world-offset <code>center</code> values directly into <code>centerRectangle</code>.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-shadow.js#L43-L49" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-shadow.js:43-49</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">skipTerrain</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">stock</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">settings</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">center</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">stock</span><span class="p">;</span>
+
+<span class="w">            </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s2">"skipping terrain generation"</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">shadowBase</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="nx">newPolygon</span><span class="p">().</span><span class="nx">centerRectangle</span><span class="p">(</span><span class="nx">center</span><span class="p">,</span><span class="w"> </span><span class="nx">stock</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">stock</span><span class="p">.</span><span class="nx">y</span><span class="p">)</span><span class="w"> </span><span class="p">];</span>
+<span class="w">            </span><span class="nx">tzindex</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="p">];</span>
+</code></pre></div>
+<p>And across the surrounding pipeline:</p>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L70-L81" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:70-81</code></a> sets <code>state.stock.center = newPoint(pos.x, pos.y, pos.z)</code> (and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L90-L90" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:90-90</code></a> uses <code>newPoint(pos.x, pos.z, pos.y)</code> when indexed at <code>90 deg</code>/<code>270 deg</code>), while <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L260-L264" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:260-264</code></a> sets <code>settings.stock.center</code> to the world bounds center.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-rough.js#L26-L28" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-rough.js:26-28</code></a> passes <code>stock.center</code> straight into <code>newPolygon().centerRectangle(stock.center, stock.x, stock.y)</code> when <code>op.all</code> is true.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L373-L381" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:373-381</code></a> then adds <code>wmx</code> and <code>wmy</code> on top of every widget-local point, shifting the stock rectangle away from the part instead of keeping it centered on the stock.</li>
+<li>By contrast, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-level.js#L44-L50" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-level.js:44-50</code></a> subtracts <code>wpos.x</code> and <code>wpos.y</code> when building its clearing rectangle (<code>x: -wpos.x + center.x, y: -wpos.y + center.y</code>).</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<p>In our live run (<code>camOriginCenter: true</code>, <code>camStockOffset: true</code>, <code>camStockX/Y: 10</code>, box moved to <code>(50, 30)</code>):</p>
+<ul>
+<li><code>stockCenter</code>: <code>(50, 30, 5)</code></li>
+<li><code>origin</code>: <code>(50, -30, 10.01)</code></li>
+<li><code>cutCenter</code>: <code>[35, 15]</code> (NOT <code>(100, 60)</code>)</li>
+<li><code>pointCount</code>: <code>1</code></li>
+</ul>
+<p>In short, the emitted G-code toolpath shifted off the <code>(50, 30)</code> stock center to <code>(35, 15)</code> rather than <code>(100, 60)</code>. Because <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-rough.js#L26-L28" target="_blank" rel="noopener noreferrer"><code>op-rough.js:26-28</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-shadow.js#L43-L49" target="_blank" rel="noopener noreferrer"><code>op-shadow.js:43-49</code></a> pass world-offset <code>stock.center</code> into widget-local <code>centerRectangle</code> before <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L373-L381" target="_blank" rel="noopener noreferrer"><code>prepare.js:373-381</code></a> adds <code>wmx</code>/<code>wmy</code>, any non-zero widget position shifts the cut relative to the stock center.</p>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/pull/544" target="_blank" rel="noopener noreferrer">PR #544</a> (<em>Unify stock dimension calculations</em>) partially addresses this. Remaining gap: &quot;PR #544 replaces center: newPoint(pos.x, pos.y, pos.z) in slice.js with localStockCenter (workspaceStock.center - pos, or 0,0,pos.z), fixing the 2x position double-offset for OpRough (all=true). Remaining gap: op-shadow.js:43-49 still reads settings.stock.center directly in world coordinates before prepare.js adds wmx/wmy, so OpShadow (skipTerrain/unsafe) still double-offsets.&quot;</p>
+<p>Update <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-shadow.js#L43-L49" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-shadow.js:43-49</code></a> to subtract <code>widget.track.pos.x</code> and <code>widget.track.pos.y</code> from <code>stock.center</code> (matching <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-level.js#L44-L50" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-level.js:44-50</code></a>), and keep the <code>localStockCenter</code> fix from PR #544 for <code>slice.js</code> / <code>OpRough</code>.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Move a <code>20x20x10</code> mm box to <code>(50, 30)</code> and run <code>OpRough</code> (<code>all: true</code>) -- verify the emitted clearing rectangle stays centered on the part's stock.</li>
+<li>Run an op with <code>camExpertFast: true</code> on the same moved box and confirm <code>OpShadow</code> places the unsafe shadow rectangle over the stock instead of adding <code>pos.x/pos.y</code> again.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-31-trace-mode-ignores-tr.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-31-trace-mode-ignores-tr</span></a>
+  <a class="pager-card right" href="cam-35-ophelical-stops-2-segments.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-35-ophelical-stops-2-segments</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

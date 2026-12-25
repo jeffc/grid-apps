@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-10-range-edits-skip-invalidation - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Shadowed changes Variable Skips Slice Invalidation on FDM Range Edits and Creates Empty Ranges</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-10-range-edits-skip-invalidation</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-06">Plan: PR-FDM-06</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-range-edit-invalidation.html"><code>mass-fix-fdm-range-edit-invalidation</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-range-edit-invalidation" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/9afc496b7783c2c141d3555ed762e0292af7ba96" target="_blank" rel="noopener noreferrer"><code>9afc496b</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-range-edit-invalidation.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-range-edit-invalidation" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-range-edit-invalidation">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-10-range-edits-skip-invalidation.kmz" download>Download fdm-10-range-edits-skip-invalidation.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Inside <code>updateSettings()</code>, the FDM slice-view branch declares a local <code>let changes = {};</code> that shadows the outer <code>const changes = {};</code>. When you edit a layer-range setting in slice view, the outer <code>changes</code> object stays empty, so <code>api.function.clear_progress()</code> never runs and Preview/Export reuses the stale slice. On top of that, <code>updateRange()</code> runs even when the local <code>changes</code> object is empty, so blurring an unrelated device or controller input with a sub-range selected inserts an empty <code>{ lo, hi, fields: {} }</code> range entry.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-10-range-edits-skip-invalidation.gif" alt="Animated two-step FDM preview showing 10% sparse hex before adding range 1-5 and the unchanged stale 10% hex preview after adding range 1-5" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>After slicing <code>fdm10-range-inval.stl</code> at <code>10%</code> hex (<code>11</code> cached slices), adding <code>Ranges: 1 - 5 = 80%</code> hex via <code>conf.update()</code> updates the <code>Ranges</code> panel (red box) while calling <code>clearSlices()</code> <code>0</code> times and leaving the stale <code>10%</code> hex preview in place.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-10-range-edits-skip-invalidation.kmz">fdm-10-range-edits-skip-invalidation.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open <a href="../workspaces/fdm-10-range-edits-skip-invalidation.kmz">fdm-10-range-edits-skip-invalidation.kmz</a>, or slice a model in FDM mode (which sets <code>complete.slice = true</code>).</li>
+<li>Narrow the layer slider to a sub-range (such as layers <code>1 - 5</code> or <code>5 - 15</code>).</li>
+<li>Edit a range-enabled process setting such as <code>sliceFillSparse</code> (read during slicing at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L990" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:990</code></a>). <code>complete.slice</code> stays <code>true</code>, so clicking Preview skips re-slicing (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L466" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:466</code></a>) and displays the old slice.</li>
+<li>With the same sub-range selected, edit and blur a non-process input (such as <code>spaceLayout</code> or <code>edgeangle</code>). Kiri:Moto calls <code>updateRange(lo, hi, {}, true)</code> and appends an empty <code>{ lo, hi, fields: {} }</code> entry to <code>settings.process.ranges</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>updateSettings()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L109" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:109</code></a>, <code>126-140</code>, <code>150-152</code>), line 127 shadows the outer <code>changes</code> object declared on line 109:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/app/conf/manager.js:109</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">changes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
+</code></pre></div>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/app/conf/manager.js:126-140</span>
+<span class="w">    </span><span class="c1">// range-specific values</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">settings</span><span class="p">.</span><span class="nx">mode</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'FDM'</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">view</span><span class="p">.</span><span class="nx">is_slice</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">changes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">process</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">lo</span><span class="o">:</span><span class="w"> </span><span class="nx">layer_lo</span><span class="p">,</span><span class="w"> </span><span class="nx">hi</span><span class="o">:</span><span class="w"> </span><span class="nx">layer_hi</span><span class="p">,</span><span class="w"> </span><span class="nx">max</span><span class="o">:</span><span class="w"> </span><span class="nx">layer_max</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">slider</span><span class="p">.</span><span class="nx">getRange</span><span class="p">();</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">range</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">lo</span><span class="o">:</span><span class="w"> </span><span class="nx">layer_lo</span><span class="p">,</span><span class="w"> </span><span class="nx">hi</span><span class="o">:</span><span class="w"> </span><span class="nx">layer_hi</span><span class="w"> </span><span class="p">};</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">add</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">layer_lo</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">layer_hi</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">layer_max</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Object</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="nx">process</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">add</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="c1">// collect changes to pass to range updates</span>
+<span class="w">        </span><span class="nx">updateSettingsFromFields</span><span class="p">(</span><span class="nx">values</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">,</span><span class="w"> </span><span class="nx">changes</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">range</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">updateRange</span><span class="p">(</span><span class="nx">range</span><span class="p">.</span><span class="nx">lo</span><span class="p">,</span><span class="w"> </span><span class="nx">range</span><span class="p">.</span><span class="nx">hi</span><span class="p">,</span><span class="w"> </span><span class="nx">changes</span><span class="p">,</span><span class="w"> </span><span class="nx">add</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/app/conf/manager.js:149-152</span>
+<span class="w">    </span><span class="c1">// invalidate slice, preview, export on settings changes</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">Object</span><span class="p">.</span><span class="nx">keys</span><span class="p">(</span><span class="nx">changes</span><span class="p">).</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="kd">function</span><span class="p">.</span><span class="nx">clear_progress</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Two bugs follow straight from those lines:</p>
+<ol>
+<li>Because <code>let changes = {};</code> creates a block-scoped variable, <code>updateSettingsFromFields(values, undefined, changes)</code> on line 137 writes only to the inner object. When execution leaves the <code>if</code> block, line 150 checks the outer <code>changes</code>, which is still <code>{}</code> (unless a controller or device field also changed), so <code>api.function.clear_progress()</code> is skipped.</li>
+<li>Line 139 calls <code>updateRange(range.lo, range.hi, changes, add)</code> unconditionally, even when <code>Object.keys(changes).length === 0</code>, so changing any non-process field while a layer sub-range is active writes an empty range <code>{ lo, hi, fields: {} }</code>.</li>
+</ol>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><strong>Slices before range edit:</strong> <code>11</code> (<code>slicesBefore: 11</code>)</li>
+<li><strong>Slice clears triggered after edit:</strong> <code>0</code> (<code>clearedCount: 0</code>)</li>
+<li><strong>Ranges recorded:</strong> <code>1</code> (<code>rangesCount: 1</code>)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this bug.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L126-L140" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:126-140</code></a>, rename the inner object (e.g. <code>const rangeChanges = {};</code>), only call <code>updateRange()</code> when <code>Object.keys(rangeChanges).length &gt; 0</code>, and merge those keys into the outer <code>changes</code> object so line 150 invalidates the slice:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">settings</span><span class="p">.</span><span class="nx">mode</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'FDM'</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">view</span><span class="p">.</span><span class="nx">is_slice</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">rangeChanges</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">process</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">lo</span><span class="o">:</span><span class="w"> </span><span class="nx">layer_lo</span><span class="p">,</span><span class="w"> </span><span class="nx">hi</span><span class="o">:</span><span class="w"> </span><span class="nx">layer_hi</span><span class="p">,</span><span class="w"> </span><span class="nx">max</span><span class="o">:</span><span class="w"> </span><span class="nx">layer_max</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">slider</span><span class="p">.</span><span class="nx">getRange</span><span class="p">();</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">range</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">lo</span><span class="o">:</span><span class="w"> </span><span class="nx">layer_lo</span><span class="p">,</span><span class="w"> </span><span class="nx">hi</span><span class="o">:</span><span class="w"> </span><span class="nx">layer_hi</span><span class="w"> </span><span class="p">};</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">add</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">layer_lo</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">layer_hi</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">layer_max</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Object</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="nx">process</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">add</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="c1">// collect changes to pass to range updates</span>
+<span class="w">    </span><span class="nx">updateSettingsFromFields</span><span class="p">(</span><span class="nx">values</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">,</span><span class="w"> </span><span class="nx">rangeChanges</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">Object</span><span class="p">.</span><span class="nx">keys</span><span class="p">(</span><span class="nx">rangeChanges</span><span class="p">).</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nb">Object</span><span class="p">.</span><span class="nx">assign</span><span class="p">(</span><span class="nx">changes</span><span class="p">,</span><span class="w"> </span><span class="nx">rangeChanges</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">range</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">updateRange</span><span class="p">(</span><span class="nx">range</span><span class="p">.</span><span class="nx">lo</span><span class="p">,</span><span class="w"> </span><span class="nx">range</span><span class="p">.</span><span class="nx">hi</span><span class="p">,</span><span class="w"> </span><span class="nx">rangeChanges</span><span class="p">,</span><span class="w"> </span><span class="nx">add</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><strong>Quick checks to verify:</strong></p>
+<ul>
+<li>Edit <code>sliceFillSparse</code> on a sub-range in slice view and confirm <code>clear_progress()</code> runs (<code>clearedCount &gt;= 1</code>) and clicking Preview re-slices with the new override.</li>
+<li>Edit and blur a non-process input (<code>spaceLayout</code> or <code>edgeangle</code>) while a sub-range is selected and confirm no empty <code>{ lo, hi, fields: {} }</code> entry is appended to <code>settings.process.ranges</code>.</li>
+<li>Edit a process field in slice view with the full layer range selected (<code>layer_lo === 0 &amp;&amp; layer_hi === layer_max</code>) and confirm existing range updates and invalidation still work.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-08-retract-zero-stuck-zhop.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-08-retract-zero-stuck-zhop</span></a>
+  <a class="pager-card right" href="fdm-11-top-sentinel-slice-uses.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-11-top-sentinel-slice-uses</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

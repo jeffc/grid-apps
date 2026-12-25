@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-40-gyroid-filter-uses-radian - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">gyroid.filter() uses radian threshold on [0, 1] coordinates and drops the last polyline vertex</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-40-gyroid-filter-uses-radian</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-17">Plan: PR-FDM-17</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-gyroid-grid-and-filter.html"><code>mass-fix-geo-gyroid-grid-and-filter</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-gyroid-grid-and-filter" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/229057b635703426c1722681d022e5a655cd2921" target="_blank" rel="noopener noreferrer"><code>229057b6</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-gyroid-grid-and-filter.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-gyroid-grid-and-filter" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-gyroid-grid-and-filter">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-40-gyroid-filter-uses-radian.kmz" download>Download fdm-40-gyroid-filter-uses-radian.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In FDM gyroid infill generation, <code>gyroid.filter()</code> compares the radian step size <code>inc</code> against coordinates that have already been normalized to <code>[0, 1]</code>, making the merge threshold about <code>6.28x</code> too large. Inside the same function, off-by-one loop indexing compares the second vertex to itself, duplicates the second-to-last vertex, and drops the final endpoint of every polyline. Kiri:Moto should pass one normalized grid cell (<code>1 / rez</code>) as the distance threshold and iterate so every kept vertex--including the final point--appears once in order.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-40-gyroid-filter-uses-radian.png" alt="Visualization of gyroid.filter using a radian threshold on normalized coordinates and dropping the final vertex" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Because <code>inc</code> is <code>2pi / rez</code> instead of <code>1 / rez</code> and the loop ends one index too early, curves are over-simplified and the last vertex is replaced with a duplicate of the previous point.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-40-gyroid-filter-uses-radian.kmz">fdm-40-gyroid-filter-uses-radian.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Import <code>filter</code> from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/gyroid.js" target="_blank" rel="noopener noreferrer"><code>src/geo/gyroid.js</code></a> in Node.</li>
+<li>Call <code>filter([{x:0,y:0},{x:0.1,y:0.2},{x:0.3,y:0.5},{x:0.6,y:0.7},{x:0.9,y:0.8}], 0)</code>.</li>
+<li>Inspect the returned array: <code>{x:0.6,y:0.7}</code> appears twice at the end and <code>{x:0.9,y:0.8}</code> is missing.</li>
+<li>For tile curve simplification in FDM gyroid infill at high density (for example <code>0.9</code>), note that <code>inc = PI2 / rez</code> is passed into <code>filter()</code> on points already divided by <code>rez</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/gyroid.js#L25" target="_blank" rel="noopener noreferrer"><code>src/geo/gyroid.js:25</code></a>, <code>inc</code> is defined as the radian step <code>PI2 / rez</code>. Later, points are normalized into <code>[0, 1]</code> space (<code>x: x/rez, y: y/rez</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/gyroid.js#L102" target="_blank" rel="noopener noreferrer"><code>src/geo/gyroid.js:102</code></a>), yet <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/gyroid.js#L157-L198" target="_blank" rel="noopener noreferrer"><code>src/geo/gyroid.js:157-198</code></a> passes <code>inc</code> straight into <code>filter(poly, inc)</code> instead of <code>1 / rez</code>.</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">psimple</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">polys</span>
+<span class="w">        </span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">poly</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">filter</span><span class="p">(</span><span class="nx">poly</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">))</span>
+<span class="w">        </span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">poly</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">filter</span><span class="p">(</span><span class="nx">poly</span><span class="p">,</span><span class="w"> </span><span class="nx">inc</span><span class="p">));</span>
+<span class="p">...</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">last</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">2</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="o">=</span><span class="mf">1</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">&lt;</span><span class="nx">poly</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">el</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">[</span><span class="nx">i</span><span class="p">];</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">drop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">inc</span><span class="w"> </span><span class="o">?</span>
+<span class="w">            </span><span class="p">(</span><span class="nx">distTo</span><span class="p">(</span><span class="nx">e1</span><span class="p">,</span><span class="w"> </span><span class="nx">el</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="nx">inc</span><span class="p">)</span><span class="w"> </span><span class="o">:</span>
+<span class="w">            </span><span class="p">(</span><span class="nx">e1</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">el</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">e1</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">el</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="p">...</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">nupoly</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">e1</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">i</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">last</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">nupoly</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">el</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">e1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">el</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">nupoly</span><span class="p">;</span>
+</code></pre></div>
+<p>Two bugs sit in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/gyroid.js#L157-L198" target="_blank" rel="noopener noreferrer"><code>src/geo/gyroid.js:157-198</code></a>:</p>
+<ul>
+<li><strong>Scale mismatch (~<code>6.283x</code> too large):</strong> On normalized <code>[0, 1]</code> coordinates, one grid cell is <code>1 / rez</code>, not <code>2pi / rez</code>. With direct <code>res = 50</code>, <code>inc = 0.125664</code> (collapsing points across <code>12.6%</code> of the tile width instead of <code>1 / 50 = 0.02</code>). At FDM density <code>0.9</code>, <code>(1 - 0.9) * 500 = 49.999999999999986</code> truncates via <code>parseInt</code> to <code>rez = 49</code>, giving <code>inc = 0.128228</code> versus <code>1 / 49 = 0.020408</code>.</li>
+<li><strong>Off-by-one loop indexing:</strong> Starting <code>i</code> at <code>1</code> while <code>e1</code> is already <code>poly[1]</code> always compares <code>poly[1]</code> against itself on the first iteration. At <code>i === last</code> (<code>poly.length - 2</code>), both <code>e1</code> and <code>el</code> (<code>poly[last]</code>) are pushed, and on the final iteration (<code>i === poly.length - 1</code>), <code>e1</code> (<code>poly[last]</code>) is pushed a second time while <code>poly[poly.length - 1]</code> is discarded.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>inputLen</code>: <code>5</code></li>
+<li><code>out</code>: <code>[{ &quot;x&quot;: 0, &quot;y&quot;: 0 }, { &quot;x&quot;: 0.1, &quot;y&quot;: 0.2 }, { &quot;x&quot;: 0.3, &quot;y&quot;: 0.5 }, { &quot;x&quot;: 0.6, &quot;y&quot;: 0.7 }, { &quot;x&quot;: 0.6, &quot;y&quot;: 0.7 }]</code></li>
+<li><code>lastTwo</code>: <code>[{ &quot;x&quot;: 0.6, &quot;y&quot;: 0.7 }, { &quot;x&quot;: 0.6, &quot;y&quot;: 0.7 }]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <code>filter()</code> or its threshold in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/gyroid.js" target="_blank" rel="noopener noreferrer"><code>src/geo/gyroid.js</code></a>.</p>
+<p>Pass the normalized grid step <code>1 / rez</code> instead of <code>inc</code> into <code>filter()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/gyroid.js#L159" target="_blank" rel="noopener noreferrer"><code>src/geo/gyroid.js:159</code></a>, and fix the loop initialization and final-vertex push in <code>filter()</code> (start from <code>e1 = poly[0]</code>, push <code>poly[poly.length - 1]</code> once at the end, and avoid emitting <code>poly[last]</code> twice).</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>filter([{x:0,y:0},{x:0.1,y:0.2},{x:0.3,y:0.5},{x:0.6,y:0.7},{x:0.9,y:0.8}], 0)</code> and verify all 5 points come back in order with <code>{x:0.9,y:0.8}</code> preserved as the final point.</li>
+<li>Confirm <code>filter(poly, 1 / rez)</code> keeps dense gyroid curves intact at <code>0.9</code> infill density instead of collapsing segments across ~<code>12.6%</code>-<code>12.8%</code> of a tile.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-39-gyroid-slice-builds-rez.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-39-gyroid-slice-builds-rez</span></a>
+  <a class="pager-card right" href="fdm-43-belt-mode-layout-skips.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-43-belt-mode-layout-skips</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

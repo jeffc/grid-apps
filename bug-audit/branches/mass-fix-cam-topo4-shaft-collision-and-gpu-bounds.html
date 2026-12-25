@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-cam-topo4-shaft-collision-and-gpu-bounds - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-CAM-26</code></span>
+    <span class="badge prio-P1">P1 High</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">CAM</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/a01b0bf56af2413a2e6e320e7a4faab203ab850f" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>a01b0bf5</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-cam-topo4-shaft-collision-and-gpu-bounds</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(cam): account for tool shaft collisions and boundsOverride in topo4 lathe</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-cam-topo4-shaft-collision-and-gpu-bounds &amp;&amp; git checkout -b mass-fix-cam-topo4-shaft-collision-and-gpu-bounds FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-topo4-shaft-collision-and-gpu-bounds" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-cam-topo4-shaft-collision-and-gpu-bounds" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-cam-topo4-shaft-collision-and-gpu-bounds &amp;&amp; git checkout -b mass-fix-cam-topo4-shaft-collision-and-gpu-bounds FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-CAM-26">PR-CAM-26 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/cam-topo4-shaft-and-bounds.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (2)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/a01b0bf56af2413a2e6e320e7a4faab203ab850f/src/kiri/mode/cam/core/tool.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/core/tool.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/a01b0bf56af2413a2e6e320e7a4faab203ab850f/src/kiri/mode/cam/work/topo4.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/topo4.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Both remaining topo4 lathe bugs live in topo4.js and raster-path coordination, keeping shaft collision checks and GPU bounds alignment in one review.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Slice cam-52 and cam-53 .kmz fixtures on CPU and GPU with oversized shafts and non-zero offStart/offEnd; verify zero shaft gouges and matching bounds.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (2)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="cam-52-topo4-cpu-gpu-lathe"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/cam-52-topo4-cpu-gpu-lathe.html">cam-52-topo4-cpu-gpu-lathe</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: CAM</span><a class="badge badge-plan" href="../bugs/cam-52-topo4-cpu-gpu-lathe.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Topo4 CPU and GPU lathe ignore collisions with larger tool shafts</h3><p class="ba-bug-summary">Both CPU and GPU lathe modes ignore collisions involving a tool shaft wider than the flute diameter.</p><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/cam-52-topo4-cpu-gpu-lathe.png" alt="Before (b5858e7e) visual for cam-52-topo4-cpu-gpu-lathe" loading="lazy"><div class="ba-caption">Tool.generateProfile reported maxo=1 mm (flute only) for a 2 mm flute / 8 mm shank tool, missing shank collisions.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-cam-topo4-shaft-collision-and-gpu-bounds</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/cam-52-topo4-cpu-gpu-lathe.png" alt="After (mass-fix-cam-topo4-shaft-collision-and-gpu-bounds) visual for cam-52-topo4-cpu-gpu-lathe" loading="lazy"><div class="ba-caption">Fixed Tool tracks shank radius in maxo=4 mm (16 steps) and Topo.sliceGPU expands toolBounds in XY by resolution (true).</div></div></div></article><article class="ba-bug-card" id="cam-53-topo4-slicegpu-mismatches-boundsov"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/cam-53-topo4-slicegpu-mismatches-boundsov.html">cam-53-topo4-slicegpu-mismatches-boundsov</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: CAM</span><a class="badge badge-plan" href="../bugs/cam-53-topo4-slicegpu-mismatches-boundsov.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Topo4 sliceGPU mismatches boundsOverride against transformed vertices and offStart/offEnd</h3><p class="ba-bug-summary">In GPU lathe mode, Topo.sliceGPU shifts terrain vertices by +zoff and negates their Y values, then passes an unshifted, un-negated clone of this.bounds as boundsOverride into...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/cam-53-topo4-slicegpu-mismatches-boundsov.kmz" download>Download cam-53-topo4-slicegpu-mismatches-boundsov.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/cam-53-topo4-slicegpu-mismatches-boundsov.png" alt="Before (b5858e7e) visual for cam-53-topo4-slicegpu-mismatches-boundsov" loading="lazy"><div class="ba-caption">Topo.sliceGPU passed untransformed boundsOverride while vertices had (x,-y,z+zoff) applied, misaligning Z and X trimming.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-cam-topo4-shaft-collision-and-gpu-bounds</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/cam-53-topo4-slicegpu-mismatches-boundsov.png" alt="After (mass-fix-cam-topo4-shaft-collision-and-gpu-bounds) visual for cam-53-topo4-slicegpu-mismatches-boundsov" loading="lazy"><div class="ba-caption">Fixed sliceGPU applies matching transform and YZ pre-centering (mock WebGPU): boundsOverride X=[-10, 18], YZ center=(0, 0), firstStripX=-10.</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">3 files &middot; 5 chunks &middot; 61 lines</span></summary><div class="rg-body"><p class="rg-intro">Include wider tool shafts in Tool.generateProfile maxo, convert toolPos XY grid offsets to mm when building GPU toolBounds, and apply the (x, -y, z + zoff) transform plus YZ pre-centering to boundsOverride in Topo.sliceGPU so offStart/offEnd X trimming is preserved. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-topo4-shaft-collision-and-gpu-bounds" target="_blank" rel="noopener noreferrer"><code>mass-fix-cam-topo4-shaft-collision-and-gpu-bounds</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/a01b0bf56af2413a2e6e320e7a4faab203ab850f" target="_blank" rel="noopener noreferrer"><code>a01b0bf5</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/cam-topo4-shaft-and-bounds.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8101 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/mode/cam/core/tool.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Track wider shaft radius offsets in maxo for CPU lathe collision checks.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/a01b0bf56af2413a2e6e320e7a4faab203ab850f/src/kiri/mode/cam/core/tool.js#L197-L202" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/core/tool.js#L197-L202</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/a01b0bf56af2413a2e6e320e7a4faab203ab850f" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ a01b0bf5</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">197
+198
+199
+200
+201
+202</pre><pre class="rg-pre highlight"><code><span class="w">                    </span><span class="nx">toolOffset</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">dx</span><span class="p">,</span><span class="w"> </span><span class="nx">dy</span><span class="p">,</span><span class="w"> </span><span class="nx">z_offset</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">flute_len</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">larger_shaft</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">dist_from_center</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="nx">pix_sh_rad_float</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="c1">// Track wider shaft offsets in maxo so CPU lathe keeps shaft-collision segments.</span>
+<span class="w">                    </span><span class="nx">maxo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">maxo</span><span class="p">,</span><span class="w"> </span><span class="nx">dx</span><span class="p">,</span><span class="w"> </span><span class="nx">dy</span><span class="p">);</span>
+<span class="w">                    </span><span class="c1">// shaft offset points</span>
+<span class="w">                    </span><span class="nx">toolOffset</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">dx</span><span class="p">,</span><span class="w"> </span><span class="nx">dy</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="nx">flute_len</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Previously only flute points updated maxo, so CPU lathe ignored wider shafts that could collide with steep walls. Updating maxo inside the larger_shaft branch keeps shaft clearance checks accurate.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/mode/cam/work/topo4.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Scale GPU toolBounds to mm and align/pre-center boundsOverride with transformed vertices.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/a01b0bf56af2413a2e6e320e7a4faab203ab850f/src/kiri/mode/cam/work/topo4.js#L174-L182" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/topo4.js#L174-L182</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/a01b0bf56af2413a2e6e320e7a4faab203ab850f" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ a01b0bf5</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">174
+175
+176
+177
+178
+179
+180
+181
+182</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">&lt;</span><span class="nx">toolPos</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// Convert profile XY grid offsets to mm so wider tool shafts expand toolBounds.</span>
+<span class="w">            </span><span class="nx">toolBounds</span><span class="p">.</span><span class="nx">expandByPoint</span><span class="p">({</span>
+<span class="w">                </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">toolPos</span><span class="p">[</span><span class="nx">i</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">resolution</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">toolPos</span><span class="p">[</span><span class="nx">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">resolution</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="nx">toolPos</span><span class="p">[</span><span class="nx">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">2</span><span class="p">]</span>
+<span class="w">            </span><span class="p">});</span>
+<span class="w">            </span><span class="nx">minz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">minz</span><span class="p">,</span><span class="w"> </span><span class="nx">toolPos</span><span class="p">[</span><span class="nx">i</span><span class="o">+</span><span class="mf">2</span><span class="p">]);</span>
+<span class="w">        </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">tool.profile stores XY offsets in grid pixel steps, not millimeters. Multiplying by resolution expands toolBounds to the real physical shaft diameter on GPU.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/a01b0bf56af2413a2e6e320e7a4faab203ab850f/src/kiri/mode/cam/work/topo4.js#L201-L226" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/topo4.js#L201-L226</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/a01b0bf56af2413a2e6e320e7a4faab203ab850f" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ a01b0bf5</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">201
+202
+203
+204
+205
+206
+207
+208
+209
+210
+211
+212
+213
+214
+215
+216
+217
+218
+219
+220
+221
+222
+223
+224
+225
+226</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">xStep</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">round</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">step</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">resolution</span><span class="p">));</span>
+<span class="w">        </span><span class="c1">// Match the (x, -y, z + zoff) transform applied to vertices in slice() and sliceGPU().</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">boundsOverride</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">clone</span><span class="p">();</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">zoff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">zoff</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">oldMinY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">oldMaxY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">oldMaxY</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">oldMinY</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">zoff</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">zoff</span><span class="p">;</span>
+<span class="w">        </span><span class="c1">// Pre-center vertices and boundsOverride in YZ so raster-path.js does not discard</span>
+<span class="w">        </span><span class="c1">// offStart/offEnd X trimming when recentering non-zero YZ centers.</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">centerY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">centerZ</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">z</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">centerY</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0.001</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">centerZ</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0.001</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">vertices</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">vertices</span><span class="p">[</span><span class="nx">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="nx">centerY</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">vertices</span><span class="p">[</span><span class="nx">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">2</span><span class="p">]</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="nx">centerZ</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="nx">centerY</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="nx">centerY</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="nx">centerZ</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="nx">centerZ</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">offStart</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">units</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="nx">offEnd</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">units</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">Match the (x, -y, z + zoff) vertex transform on boundsOverride and pre-center both vertices and boundsOverride in YZ. Otherwise raster-path.js drops offStart/offEnd X trimming whenever |centerY| or |centerZ| exceeds 0.001.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/cam-topo4-shaft-and-bounds.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node regression test for shaft maxo, GPU toolBounds, and pre-centered boundsOverride.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/a01b0bf56af2413a2e6e320e7a4faab203ab850f/test/cam-topo4-shaft-and-bounds.mjs#L52-L55" target="_blank" rel="noopener noreferrer">test/cam-topo4-shaft-and-bounds.mjs#L52-L55</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/a01b0bf56af2413a2e6e320e7a4faab203ab850f" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ a01b0bf5</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">52
+53
+54
+55</pre><pre class="rg-pre highlight"><code><span class="nx">wideShaftTool</span><span class="p">.</span><span class="nx">generateProfile</span><span class="p">(</span><span class="nx">resolution</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">wideShaftTool</span><span class="p">.</span><span class="nx">profileDim</span><span class="p">.</span><span class="nx">maxo</span><span class="p">,</span><span class="w"> </span><span class="mf">16</span><span class="p">,</span><span class="w"> </span><span class="s1">'maxo must include the 4 mm shaft radius (16 steps)'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">wideShaftTool</span><span class="p">.</span><span class="nx">profileDim</span><span class="p">.</span><span class="nx">maxo</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">resolution</span><span class="p">,</span><span class="w"> </span><span class="mf">4</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Checks an 8 mm shaft at 0.25 mm resolution sets profileDim.maxo to 16 steps (4 mm radius).</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/a01b0bf56af2413a2e6e320e7a4faab203ab850f/test/cam-topo4-shaft-and-bounds.mjs#L98-L113" target="_blank" rel="noopener noreferrer">test/cam-topo4-shaft-and-bounds.mjs#L98-L113</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/a01b0bf56af2413a2e6e320e7a4faab203ab850f" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ a01b0bf5</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">98
+99
+100
+101
+102
+103
+104
+105
+106
+107
+108
+109
+110
+111
+112
+113</pre><pre class="rg-pre highlight"><code><span class="c1">// cam-52: GPU toolBounds spans [-4, 4] in X and Y from the 8 mm shaft</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">capturedTool</span><span class="p">.</span><span class="nx">sparseData</span><span class="p">.</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mf">4</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">capturedTool</span><span class="p">.</span><span class="nx">sparseData</span><span class="p">.</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="mf">4</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">capturedTool</span><span class="p">.</span><span class="nx">sparseData</span><span class="p">.</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mf">4</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">capturedTool</span><span class="p">.</span><span class="nx">sparseData</span><span class="p">.</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="mf">4</span><span class="p">);</span>
+
+<span class="c1">// cam-53: boundsOverride is pre-centered in YZ (centerY=0, centerZ=0) and retains offStart/offEnd X trim</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">bo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">capturedTerrain</span><span class="p">.</span><span class="nx">boundsOverride</span><span class="p">;</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">((</span><span class="nx">bo</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">bo</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-9</span><span class="p">,</span><span class="w"> </span><span class="s1">'boundsOverride Y center must be 0'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">((</span><span class="nx">bo</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">bo</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">z</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-9</span><span class="p">,</span><span class="w"> </span><span class="s1">'boundsOverride Z center must be 0'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">bo</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="s1">'offStart=10 must trim min.x from -20 to -10'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">bo</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="mf">18</span><span class="p">,</span><span class="w"> </span><span class="s1">'offEnd=2 must trim max.x from 20 to 18'</span><span class="p">);</span>
+
+<span class="c1">// Check emitted strip X starts at boundsOverride.min.x (-10)</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">topo</span><span class="p">.</span><span class="nx">gpu_slices</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">camLines</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">points</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mf">10</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Checks GPU toolBounds spans [-4, 4] in XY and boundsOverride is YZ-centered while keeping offStart=10 / offEnd=2 X trims.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-cam-topo3-cpu-trace-and-slicer-bounds.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-cam-topo3-cpu-trace-and-slicer-bounds</span></a>
+  <a class="pager-card right" href="mass-fix-cam-tool-profile-and-editor.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-cam-tool-profile-and-editor</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

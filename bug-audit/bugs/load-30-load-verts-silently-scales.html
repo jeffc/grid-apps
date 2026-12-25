@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-30-load-verts-silently-scales - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">load_verts() silently scales small (&lt;1 mm coord) models by 1000x across all formats</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-30-load-verts-silently-scales</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-pr-Partial">Partial PR #543</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-16">Plan: PR-LOAD-16</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-platform-grouping-and-autoscale.html"><code>mass-fix-load-platform-grouping-and-autoscale</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-platform-grouping-and-autoscale" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer"><code>bd567bfe</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-platform-grouping-and-autoscale.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-platform-grouping-and-autoscale" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-platform-grouping-and-autoscale">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-30-load-verts-silently-scales.kmz" download>Download load-30-load-verts-silently-scales.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>platform.load_verts()</code> unconditionally passes <code>true</code> as the second argument to <code>Widget.loadVertices()</code> for every caller--not just OBJ imports. Because <code>loadVertices()</code> multiplies every vertex by <code>1000</code> whenever <code>autoscale === true</code> and <code>maxv &lt; 1</code>, any small STL, 3MF, SVG, DXF, Gerber, merged, or isolated mesh whose coordinates all sit inside <code>(-1, 1)</code> is silently scaled up 1000x. A <code>1.5 x 1.5 x 0.8 mm</code> part centered at the origin imports as <code>1500 x 1500 x 800 mm</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-30-load-verts-silently-scales.png" alt="Screenshot of tiny-1.5x1.5x0.8mm.stl imported as a massive 1500 by 1500 by 800 mm yellow box dwarfing the build plate" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Importing <code>tiny-1.5x1.5x0.8mm.stl</code> scales every coordinate by 1000x so the box dwarfs the entire build plate at <code>1500 x 1500 x 800 mm</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-30-load-verts-silently-scales.kmz">load-30-load-verts-silently-scales.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Create an STL (or DXF, SVG, or Gerber) whose vertices all satisfy <code>|coord| &lt; 1</code>, such as a <code>1.5 x 1.5 x 0.8 mm</code> box centered at <code>(0, 0, 0)</code>.</li>
+<li>Import the file into Kiri:Moto.</li>
+<li>Measure the imported widget dimensions: instead of <code>1.5 x 1.5 x 0.8 mm</code>, it measures <code>1500 x 1500 x 800 mm</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>load_verts()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L957-L963" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:957-963</code></a> passes <code>true</code> unconditionally to <code>loadVertices()</code>. That function handles STL, OBJ, Gerber, 3MF, SVG, and DXF imports (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L1003-L1096" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:1003-1096</code></a>), as well as merge and <code>isolateBodies</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js#L307" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/selected.js:307</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js#L337" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/selected.js:337</code></a>). Inside <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L146-L169" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:146-169</code></a>, whenever <code>autoscale === true</code> and <code>maxv &lt; 1</code>, every coordinate is multiplied by <code>1000</code> for the Onshape-OBJ meter heuristic:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">load_verts</span><span class="p">(</span><span class="nx">group</span><span class="p">,</span><span class="w"> </span><span class="nx">vertices</span><span class="p">,</span><span class="w"> </span><span class="nx">filename</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">widget</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newWidget</span><span class="p">(</span><span class="kc">undefined</span><span class="p">,</span><span class="w"> </span><span class="nx">group</span><span class="p">).</span><span class="nx">loadVertices</span><span class="p">(</span><span class="nx">vertices</span><span class="p">.</span><span class="nx">toFloat32</span><span class="p">(),</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">widget</span><span class="p">.</span><span class="nx">meta</span><span class="p">.</span><span class="nx">file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">filename</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">filename</span><span class="p">)</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">saveToCatalog</span><span class="p">(</span><span class="nx">filename</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">add</span><span class="p">(</span><span class="nx">widget</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">widget</span><span class="p">;</span>
+<span class="p">}</span>
+<span class="c1">// src/kiri/core/widget.js:158-169:</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">autoscale</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">true</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// onshape exports obj in meters by default :/</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">maxv</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">&lt;</span><span class="nx">vertices</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">maxv</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">maxv</span><span class="p">,</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">vertices</span><span class="p">[</span><span class="nx">i</span><span class="p">]));</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">maxv</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">&lt;</span><span class="nx">vertices</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">vertices</span><span class="p">[</span><span class="nx">i</span><span class="p">]</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="mf">1000</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>One important clarification: <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L146" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:146</code></a> also has the <code>switch (typeof(autoscale))</code> bug (tracked in <code>load-28</code>), yet fixing line 146 to <code>typeof(options)</code> would NOT fix <code>load-30</code>, because <code>typeof(true)</code> is still <code>'boolean'</code>. The root cause of <code>load-30</code> is <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L958" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:958</code></a> passing <code>true</code> unconditionally instead of scoping the meter heuristic to OBJ imports (or letting callers opt in explicitly).</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<p>Imported dimensions for <code>tiny-1.5x1.5x0.8mm.stl</code>:</p>
+<ul>
+<li><code>dim</code>: <code>{ &quot;x&quot;: 1500, &quot;y&quot;: 1500, &quot;z&quot;: 800 }</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/pull/543" target="_blank" rel="noopener noreferrer">PR #543</a> (<em>Fix two related bugs in &quot;isolate bodies&quot; layout behavior.</em>) partially avoids this bug by bypassing <code>platform.load_verts()</code> for isolated bodies and calling <code>isolatedWidget.loadVertices(verts, false)</code>. Open PRs #521 and #538 touch unrelated functions in <code>platform.js</code>.</p>
+<p><strong>Remaining gap:</strong> PR #543 does not change <code>load_verts()</code>, so STL, DXF, SVG, Gerber, 3MF, and merged imports with all <code>|coord| &lt; 1</code> still scale by 1000x.</p>
+<p>Default <code>load_verts()</code> to <code>autoscale = false</code> and pass <code>true</code> only from the OBJ import path (where the Onshape meter heuristic actually applies), keeping explicit-unit formats at their real dimensions.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Import a <code>1.5 x 1.5 x 0.8 mm</code> STL centered at <code>(0, 0, 0)</code> and confirm its dimensions stay <code>1.5 x 1.5 x 0.8 mm</code>.</li>
+<li>Repeat with a small SVG/DXF/3MF/Gerber and a merged small part.</li>
+<li>Confirm a sub-1-unit OBJ file still scales as expected (or obeys the chosen OBJ unit option).</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-26-file-js-swallows-3mf.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-26-file-js-swallows-3mf</span></a>
+  <a class="pager-card right" href="load-28-widget-loadvertices-ignores-autosc.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-28-widget-loadvertices-ignores-autosc</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

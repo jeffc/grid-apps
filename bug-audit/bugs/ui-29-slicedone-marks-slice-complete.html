@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-29-slicedone-marks-slice-complete - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">sliceDone() marks slice complete and runs chained callbacks after slice errors</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-29-slicedone-marks-slice-complete</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, LASER, DRAG, WJET, WEDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-16">Plan: PR-UI-16</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-slicedone-error-propagation.html"><code>mass-fix-ui-slicedone-error-propagation</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-slicedone-error-propagation" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/6da73c92e62fd5f3d5376af42e95eb5676c97319" target="_blank" rel="noopener noreferrer"><code>6da73c92</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-slicedone-error-propagation.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-slicedone-error-propagation" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-slicedone-error-propagation">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-29-slicedone-marks-slice-complete.kmz" download>Download ui-29-slicedone-marks-slice-complete.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When slicing returns a worker error, <code>prepareSlices()</code> sets <code>errored = true</code>, restarts the worker, and still calls <code>sliceDone()</code>. Because <code>sliceDone()</code> has no <code>if (errored) return;</code> guard, it proceeds to render slicing output, set <code>complete.slice = true</code>, emit <code>slice.end</code>, and run chained callbacks such as <code>preparePreview()</code> against the freshly restarted empty worker. Kiri:Moto should guard <code>sliceDone()</code> so errored slices abort cleanly instead of marking the slice complete or triggering follow-up stages.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-29-slicedone-marks-slice-complete.png" alt="Side-by-side comparison showing prepareSlices() calling sliceDone() after an error without an errored guard" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Actual vs. expected error handling in <code>prepareSlices()</code>: <code>ondone()</code> calls <code>sliceDone()</code> when <code>errored</code> is true, and <code>sliceDone()</code> lacks an <code>if (errored) return;</code> guard.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-29-slicedone-marks-slice-complete.kmz">ui-29-slicedone-marks-slice-complete.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Trigger a slice error (or cancel an active slice so <code>client.restart()</code> replies <code>{ error: &quot;cancelled operation&quot; }</code>) during a chained <code>preparePreview()</code> or SLA <code>prepareSlices()</code> run (which sets <code>callback = preparePreview</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L137-L140" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:137-140</code></a>).</li>
+<li>In <code>ondone()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L309-L325" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:309-325</code></a>), <code>errored</code> becomes <code>true</code>, <code>client.restart()</code> terminates the worker, and <code>sliceDone()</code> is called unconditionally.</li>
+<li><code>sliceDone()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L376-L429" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:376-429</code></a>) sets <code>complete.slice = true</code>, emits <code>slice.end</code>, and calls <code>callback()</code> (<code>preparePreview</code>) on the empty restarted worker.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L309-L325" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:309-325</code></a>, <code>ondone()</code> calls <code>sliceDone()</code> specifically when <code>errored</code> is true:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">error</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">errored</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">errored</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">view</span><span class="p">.</span><span class="nx">set_arrange</span><span class="p">();</span>
+<span class="w">                </span><span class="nx">show</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="nx">error</span><span class="p">,</span><span class="w"> </span><span class="mf">5</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">show</span><span class="p">.</span><span class="nx">progress</span><span class="p">(</span><span class="mf">0</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">client</span><span class="p">.</span><span class="nx">restart</span><span class="p">();</span>
+<span class="w">                </span><span class="nx">event</span><span class="p">.</span><span class="nx">emit</span><span class="p">(</span><span class="s1">'slice.error'</span><span class="p">,</span><span class="w"> </span><span class="nx">error</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">setTimeout</span><span class="p">(</span><span class="nx">view</span><span class="p">.</span><span class="nx">set_arrange</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">errored</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// terminate slicing</span>
+<span class="w">                </span><span class="nx">sliceDone</span><span class="p">();</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// start next widget slice</span>
+<span class="w">                </span><span class="nx">sliceNext</span><span class="p">();</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><code>sliceDone()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L376-L429" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:376-429</code></a>) has no <code>if (errored) return;</code> guard: it renders slicing output, sets <code>complete.slice = true</code> (line 412), calls <code>clearSliceProgress()</code> (line 413), emits <code>slice.end</code> (line 414), and runs <code>callback()</code> (lines 419-421), such as <code>preparePreview</code> chained by SLA mode (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L137-L140" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:137-140</code></a>) or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L466-L470" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:466-470</code></a>.</li>
+<li>Two related issues sit in the same file: <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L358-L360" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:358-360</code></a> computes <code>widget.stats.load_time = widget.xfer.start - reply.send_end</code> with an inverted sign, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L548-L553" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:548-553</code></a> mutates <code>widgets[0].belt</code> in place (<code>ri.dz = 0; ri.dy = settings.device.bedDepth / 2</code>) without filtering disabled/ignored widgets or checking <code>widgets.length</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>setsComplete</code>: <code>false</code></li>
+<li><code>callsCallbackAlways</code>: <code>false</code></li>
+</ul>
+<p>The unguarded <code>sliceDone()</code> call path and missing <code>if (errored) return;</code> check were confirmed directly in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L309-L325" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:309-325</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L376-L429" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:376-429</code></a>.</p>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js</code></a>.</p>
+<p>Minimal fix: in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L376-L429" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:376-429</code></a>, add an early guard when <code>errored</code> is true so <code>sliceDone()</code> clears progress/state without rendering, setting <code>complete.slice = true</code>, emitting <code>slice.end</code>, or calling <code>callback()</code>. (Separately, flip the subtraction at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L358-L360" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:358-360</code></a> and guard <code>widgets[0].belt</code> access at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L548-L553" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:548-553</code></a>.)</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Trigger a slice error during a chained <code>preparePreview()</code> run and confirm <code>complete.slice</code> stays <code>false</code>, <code>slice.end</code> does not fire, and <code>preparePreview()</code> is not called.</li>
+<li>Cancel a slice mid-run and confirm the progress indicator clears cleanly without running downstream callbacks.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-28-newinput-throws-referenceerror-opt.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-28-newinput-throws-referenceerror-opt</span></a>
+  <a class="pager-card right" href="ui-30-settingsimportzip-hangs-alert-sett.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-30-settingsimportzip-hangs-alert-sett</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

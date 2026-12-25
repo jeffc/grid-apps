@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-15-widgets-replace-hijacks-file - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">widgets.replace() hijacks File Import, squares scale, shares mutable vertices, and skips recenter/bounds updates</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-15-widgets-replace-hijacks-file</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-06">Plan: PR-UI-06</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-widgets-replace-and-groups.html"><code>mass-fix-ui-widgets-replace-and-groups</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-widgets-replace-and-groups" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/ead1ba1c8a5bfae9e99bc48dc7846d4f530a175c" target="_blank" rel="noopener noreferrer"><code>ead1ba1c</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-widgets-replace-and-groups.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-widgets-replace-and-groups" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-widgets-replace-and-groups">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-15-widgets-replace-hijacks-file.kmz" download>Download ui-15-widgets-replace-hijacks-file.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Replacing a widget's mesh via <code>widgets.replace()</code> permanently overwrites the global <code>#load-file</code> <code>onchange</code> handler (breaking later File -&gt; Import calls), squares <code>w.track.scale</code> (2x becomes 4x), passes the same mutable vertex array to every replaced widget (compounding rotations and scales for normal <code>ArrayBuffer</code>-backed arrays), and skips recentering, <code>platform.update_bounds()</code>, <code>selection.update_info()</code>, <code>space.auto_save()</code>, and <code>space.update()</code>. Kiri:Moto should use a dedicated one-shot file input (or restore <code>onchange</code> and clear <code>.value</code>), clone vertices per widget, reset <code>w.track.scale</code> before calling <code>_scale()</code>, and run the post-replace update calls.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-15-widgets-replace-hijacks-file.gif" alt="Animated capture showing scale jumping to 4x after replace and #load-file.onchange staying hijacked" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>After replacing a 2x scaled widget, its reported scale jumps to <code>4</code> and <code>#load-file.onchange</code> remains hijacked.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-15-widgets-replace-hijacks-file.kmz">ui-15-widgets-replace-hijacks-file.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load <code>cube.stl</code> and scale it to <code>2x</code>.</li>
+<li>Click the widget's Replace button in the widget list and pick another STL. Observe that reported scale jumps to <code>4x</code>, <code>track.box</code> remains stale, and the new mesh is not recentered.</li>
+<li>Click File -&gt; Import (or press <code>i</code>) and select a different STL to import a new part. Instead of adding a new widget, it silently replaces the previous widget (even if deleted).</li>
+<li>Select two widgets with different rotations and call <code>api.widgets.replace(vertices)</code> with a normal <code>ArrayBuffer</code>-backed <code>Float32Array</code>: widget 2's rotation and scale matrices also mutate widget 1's vertices.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>The implementation is in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/widgets.js#L43-L72" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/widgets.js:43-72</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/app/widgets.js:48-71</span>
+<span class="w">    </span><span class="kd">function</span><span class="w"> </span><span class="nx">onload</span><span class="p">(</span><span class="nx">vertices</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">w</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">widgets</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">track</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Object</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="nx">w</span><span class="p">.</span><span class="nx">track</span><span class="p">);</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">scale</span><span class="p">,</span><span class="w"> </span><span class="nx">rot</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">track</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">roto</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">w</span><span class="p">.</span><span class="nx">roto</span><span class="p">.</span><span class="nx">slice</span><span class="p">();</span>
+<span class="w">            </span><span class="nx">w</span><span class="p">.</span><span class="nx">loadVertices</span><span class="p">(</span><span class="nx">vertices</span><span class="p">);</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">m</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">roto</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">w</span><span class="p">.</span><span class="nx">mesh</span><span class="p">.</span><span class="nx">geometry</span><span class="p">.</span><span class="nx">applyMatrix4</span><span class="p">(</span><span class="nx">m</span><span class="p">.</span><span class="nx">clone</span><span class="p">());</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">w</span><span class="p">.</span><span class="nx">_scale</span><span class="p">(</span><span class="nx">scale</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">scale</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">scale</span><span class="p">.</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">platform</span><span class="p">.</span><span class="nx">update</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">vertices</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">onload</span><span class="p">(</span><span class="nx">vertices</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// dialog</span>
+<span class="w">        </span><span class="nx">$</span><span class="p">(</span><span class="s1">'load-file'</span><span class="p">).</span><span class="nx">onchange</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">event</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">load</span><span class="p">(</span><span class="nx">event</span><span class="p">.</span><span class="nx">target</span><span class="p">.</span><span class="nx">files</span><span class="p">[</span><span class="mf">0</span><span class="p">])</span>
+<span class="w">                </span><span class="p">.</span><span class="nx">then</span><span class="p">(</span><span class="nx">data</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">onload</span><span class="p">(</span><span class="nx">data</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">mesh</span><span class="p">))</span>
+<span class="w">                </span><span class="p">.</span><span class="k">catch</span><span class="p">(</span><span class="nx">error</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">({</span><span class="nx">error</span><span class="p">}));</span>
+<span class="w">        </span><span class="p">};</span>
+<span class="w">        </span><span class="nx">$</span><span class="p">(</span><span class="s1">'load-file'</span><span class="p">).</span><span class="nx">click</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Four separate issues occur here:</p>
+<ol>
+<li><strong>Global <code>#load-file</code> hijack:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/widgets.js#L43-L72" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/widgets.js:43-72</code></a> (line 65) overwrites <code>$('load-file').onchange</code> -- originally bound in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/input.js#L421-L424" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/input.js:421-424</code></a> to <code>api.platform.load_files</code> with <code>ui.load.value = ''</code> -- and never restores it or resets <code>.value</code>.</li>
+<li><strong>Squared scale:</strong> line 57 calls <code>w._scale(scale.x, scale.y, scale.z)</code> without resetting <code>w.track.scale</code> to <code>{ x: 1, y: 1, z: 1 }</code>. Inside <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L488-L500" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:488-500</code></a> (lines 496-498), <code>_scale()</code> multiplies <code>track.scale</code> by the passed factors, turning <code>2x</code> into <code>4x</code>.</li>
+<li><strong>Shared mutable vertex buffer:</strong> line 53 passes the same <code>vertices</code> <code>Float32Array</code> to every widget. <code>loadVertices</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L170-L177" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:170-177</code></a>, line 172) wraps it directly without cloning -- except when <code>hasSharedArrays &amp;&amp; vertices.buffer instanceof sharedArrayClass</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L138-L145" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:138-145</code></a>, lines 139-143), which copies into a new shared buffer. For normal <code>ArrayBuffer</code>-backed arrays, lines 55 (<code>applyMatrix4</code>) and 57 (<code>_scale</code>) mutate the shared array in place across all widgets.</li>
+<li><strong>Missing post-replace updates (with nuance):</strong> triggered from the widget list's Replace button (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L763-L763" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:763-763</code></a>), <code>widgets.replace()</code> calls <code>api.platform.update()</code> (mapped to <code>space.platform.update</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L1254-L1254" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:1254-1254</code></a>), not <code>center()</code>, <code>platform.update_bounds()</code>, <code>selection.update_info()</code>, <code>space.auto_save()</code>, or <code>space.update()</code> -- and <code>track.box</code> remains stale (plus <code>pos</code>/<code>rot</code> destructured at line 51 are unused). However, <code>w._scale()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L488-L500" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:488-500</code></a>, lines 491-493) <em>does</em> execute <code>this.bounds = null;</code> and <code>this.clearSlices();</code> (and <code>setModified('_scale')</code> sets <code>boundingBoxNeedsUpdate = true</code> and clears shadows), so slices and widget <code>bounds</code> are cleared rather than left stale.</li>
+</ol>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>scaleAfterReplace</code>: <code>4</code></li>
+<li><code>hijacked</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Open PR #548 only adds thread-mill fields in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/input.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/input.js</code></a>. Open PR #442 adds a frame update handler that calls <code>widget.center()</code> after <code>api.widgets.replace()</code> in legacy <code>src/kiri/core/frame.js</code>, but does not modify <code>widgets.replace()</code> itself.</p>
+<ol>
+<li>Use a dedicated temporary <code>&lt;input type=&quot;file&quot;&gt;</code> (or save/restore <code>$('load-file').onchange</code> and clear <code>.value</code> in a <code>finally</code> block) in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/widgets.js#L43-L72" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/widgets.js:43-72</code></a>.</li>
+<li>Pass <code>vertices.slice()</code> per widget, reset <code>w.track.scale = { x: 1, y: 1, z: 1 }</code> before <code>w._scale(scale.x, scale.y, scale.z)</code>, and re-run <code>w.center(false)</code> (or restore <code>pos</code>), <code>api.platform.update_bounds()</code>, <code>api.selection.update_info()</code>, <code>api.space.auto_save()</code>, and <code>api.space.update()</code>.</li>
+</ol>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Scale a cube to <code>2x</code>, replace its STL, and confirm scale stays <code>2x</code> and <code>track.box</code> updates.</li>
+<li>Run File -&gt; Import afterward and confirm a <em>new</em> widget is added instead of replacing the first one.</li>
+<li>Replace two differently rotated widgets at once with an <code>ArrayBuffer</code>-backed <code>Float32Array</code> and confirm each keeps only its own transform.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-14-dragging-during-any-non.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-14-dragging-during-any-non</span></a>
+  <a class="pager-card right" href="ui-16-files-rename-deletes-original.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-16-files-rename-deletes-original</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

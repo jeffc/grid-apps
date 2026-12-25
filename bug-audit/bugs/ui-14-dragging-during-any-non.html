@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-14-dragging-during-any-non - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Dragging during any non-paint hover tool throws TypeError on missing on_mouse_drag hook</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-14-dragging-during-any-non</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-01">Plan: PR-UI-01</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-layflat-undo-and-drag-guard.html"><code>mass-fix-ui-layflat-undo-and-drag-guard</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-layflat-undo-and-drag-guard" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/cf4b68dae633068c6633457d319654125a8ec847" target="_blank" rel="noopener noreferrer"><code>cf4b68da</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-layflat-undo-and-drag-guard.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-layflat-undo-and-drag-guard" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-layflat-undo-and-drag-guard">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-14-dragging-during-any-non.kmz" download>Download ui-14-dragging-during-any-non.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/mouse.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/mouse.js</code></a>, the drag handler uses optional chaining on <code>this.#api.feature</code> instead of on the <code>on_mouse_drag</code> method itself. Because <code>on_mouse_drag</code> is only assigned during FDM paint mode, dragging across a selected widget while any other hover tool is active (such as Lay Flat, Align Y Axis, Set Focus, or CAM tab/trace/origin/hole selection) throws a <code>TypeError</code> on <code>mousemove</code> and <code>mouseup</code> and skips drag cleanup in <code>space.js</code>. Kiri:Moto should guard the call with <code>this.#api.feature.on_mouse_drag?.(...)</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-14-dragging-during-any-non.gif" alt="Animated capture demonstrating the missing on_mouse_drag hook error during non-paint hover mode" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>With <code>api.feature.hover</code> enabled and no <code>on_mouse_drag</code> hook set, invoking the drag callback throws <code>TypeError: api.feature?.on_mouse_drag is not a function</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-14-dragging-during-any-non.kmz">ui-14-dragging-during-any-non.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load and select a widget in ARRANGE view.</li>
+<li>Open the context menu and activate Lay Flat (or Align Y Axis, Set Focus, or any CAM tab, trace, origin, or hole tool -- all set <code>api.feature.hover = true</code> while leaving <code>api.feature.on_mouse_drag</code> as <code>undefined</code>).</li>
+<li>Press and drag the mouse across the selected widget.</li>
+<li>Console throws <code>TypeError: this.#api.feature?.on_mouse_drag is not a function</code> on every <code>mousemove</code> and on <code>mouseup</code>, leaving drag state stuck in <code>space.js</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/mouse.js#L178-L182" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/mouse.js:178-182</code></a> checks <code>this.#api.feature.hover</code> and then calls <code>this.#api.feature?.on_mouse_drag(...)</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/app/mouse.js:178-182</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="n">#space</span><span class="p">.</span><span class="nx">mouse</span><span class="p">.</span><span class="nx">onDrag</span><span class="p">((</span><span class="nx">delta</span><span class="p">,</span><span class="w"> </span><span class="nx">offset</span><span class="p">,</span><span class="w"> </span><span class="nx">up</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="kr">int</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="n">#api</span><span class="p">.</span><span class="nx">feature</span><span class="p">.</span><span class="nx">hover</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="n">#api</span><span class="p">.</span><span class="nx">feature</span><span class="o">?</span><span class="p">.</span><span class="nx">on_mouse_drag</span><span class="p">({</span><span class="w"> </span><span class="nx">delta</span><span class="p">,</span><span class="w"> </span><span class="nx">offset</span><span class="p">,</span><span class="w"> </span><span class="nx">up</span><span class="p">,</span><span class="w"> </span><span class="kr">int</span><span class="w"> </span><span class="p">});</span>
+<span class="w">                </span><span class="c1">// return;</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p>Because <code>this.#api.feature</code> is always an object (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/api.js#L180-L208" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/api.js:180-208</code></a>, which also omits <code>on_mouse_drag</code> from its defaults), <code>?.</code> never protects against <code>on_mouse_drag</code> being <code>undefined</code>. A repo-wide search confirms <code>on_mouse_drag</code> is only assigned in FDM paint mode (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/app/init-ui.js#L269-L269" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/app/init-ui.js:269-269</code></a>) and cleared back to <code>undefined</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/app/init-ui.js#L377-L377" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/app/init-ui.js:377-377</code></a>.</p>
+<p>Meanwhile, <code>api.feature.hover = true</code> is set by:</p>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/face-tool.js#L133-L133" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/face-tool.js:133-133</code></a></li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-hole.js#L30-L31" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-hole.js:30-31</code></a></li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-origin.js#L23-L24" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-origin.js:23-24</code></a></li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-tab.js#L210-L210" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-tab.js:210-210</code></a></li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-trace.js#L124-L125" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-trace.js:124-125</code></a></li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-ui.js#L81-L81" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/init-ui.js:81-81</code></a></li>
+</ul>
+<p>When triggered, <code>onMouseMove</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1277-L1277" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1277-1277</code></a>) calls <code>dragTrack = mouseDrag()</code> immediately on the first move, throwing before intersect handling. On release, <code>onMouseUp</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1237-L1243" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1237-1243</code></a>) calls <code>mouseDrag(null, null, true)</code> at line 1239, throwing before lines 1241-1242 clear <code>mouseDragPoint = null; mouseDragStart = null;</code>, leaving drag state wedged.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>errors</code>: <code>[&quot;TypeError: api.feature?.on_mouse_drag is not a function&quot;]</code></li>
+<li><code>directErr</code>: <code>&quot;TypeError: api.feature?.on_mouse_drag is not a function&quot;</code></li>
+<li><code>unguardedLine</code>: <code>&quot;return this.#api.feature?.on_mouse_drag({ delta, offset, up, int });&quot;</code></li>
+<li><code>triggeredViaDom</code>: <code>false</code> (the error was reproduced by invoking the hook directly with <code>hover</code> enabled)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/mouse.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/mouse.js</code></a> or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/api.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/api.js</code></a>.</p>
+<p>Optional-chain the method call in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/mouse.js#L178-L182" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/mouse.js:178-182</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="n">#api</span><span class="p">.</span><span class="nx">feature</span><span class="p">.</span><span class="nx">hover</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="n">#api</span><span class="p">.</span><span class="nx">feature</span><span class="o">?</span><span class="p">.</span><span class="nx">on_mouse_drag</span><span class="o">?</span><span class="p">.({</span><span class="w"> </span><span class="nx">delta</span><span class="p">,</span><span class="w"> </span><span class="nx">offset</span><span class="p">,</span><span class="w"> </span><span class="nx">up</span><span class="p">,</span><span class="w"> </span><span class="kr">int</span><span class="w"> </span><span class="p">});</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Activate Lay Flat on a selected part, drag across the widget, and confirm zero console errors and normal drag cleanup on <code>mouseup</code>.</li>
+<li>Repeat with a CAM tab or trace selection tool active, then confirm FDM paint dragging still calls <code>on_mouse_drag</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-11-parsegcode-breaks-g91-relative.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-11-parsegcode-breaks-g91-relative</span></a>
+  <a class="pager-card right" href="ui-15-widgets-replace-hijacks-file.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-15-widgets-replace-hijacks-file</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

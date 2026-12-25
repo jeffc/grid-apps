@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-35-pw-encode-fails-default - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">PW.encode fails on default slaFormatVersion=1 instead of falling back to rec.version</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-35-pw-encode-fails-default</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-10">Plan: PR-SLA-10</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-pw-table-lengths-and-version.html"><code>mass-fix-sla-pw-table-lengths-and-version</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-pw-table-lengths-and-version" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/14d19c6cb3fda1992fd4d797d23c6865fa6fb3dc" target="_blank" rel="noopener noreferrer"><code>14d19c6c</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-pw-table-lengths-and-version.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-pw-table-lengths-and-version" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-pw-table-lengths-and-version">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-35-pw-encode-fails-default.kmz" download>Download sla-35-pw-encode-fails-default.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When a custom Anycubic SLA device omits <code>sla_format_version</code>, Kiri:Moto populates <code>device.slaFormatVersion</code> with the generic default value <code>1</code>. Because <code>1</code> is truthy, <code>PW.encode</code> picks it instead of falling back to <code>rec.version</code> (516-518) and throws a version-range error. Kiri:Moto should fall back to <code>rec.version</code> when <code>slaFormatVersion</code> is unset or not in the format's valid range (or stop defaulting <code>slaFormatVersion</code> to <code>1</code>).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-35-pw-encode-fails-default.png" alt="PW.encode throwing an error for version 1 when exporting a pwmo profile without sla_format_version" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Calling <code>PW.encode</code> with <code>slaFormat = 'pwmo'</code> and the default <code>slaFormatVersion = 1</code> fails with <code>Anycubic .pwmo encoder requires version 516-518 (got 1)</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-35-pw-encode-fails-default.kmz">sla-35-pw-encode-fails-default.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Configure a custom SLA device with <code>slaFormat = 'pwmo'</code> and omit <code>sla_format_version</code> (so defaults supply <code>slaFormatVersion = 1</code>).</li>
+<li>Call <code>PW.encode</code> on a sliced print.</li>
+<li>Observe the thrown error: <code>Anycubic .pwmo encoder requires version 516-518 (got 1)</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Both <code>conf.device_from_code</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L104-L104" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:104-104</code></a>) and <code>conf.defaults.sla.d</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L379-L379" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:379-379</code></a>) default <code>slaFormatVersion</code> to <code>1</code>. Inside <code>writeAnycubic</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L141-L144" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_pw.js:141-144</code></a>), the fallback chain treats <code>1</code> as an explicit version because it is truthy, skipping <code>rec.version</code> and immediately tripping the <code>516</code>-<code>518</code> check:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// x_pw.js:141-144</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Number</span><span class="p">(</span><span class="nx">device</span><span class="p">.</span><span class="nx">slaFormatVersion</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">rec</span><span class="p">.</span><span class="nx">version</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">VERSION_517</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">version</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">VERSION_516</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">version</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">VERSION_518</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">throw</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="sb">`Anycubic .</span><span class="si">${</span><span class="nx">rec</span><span class="p">.</span><span class="nx">ext</span><span class="si">}</span><span class="sb"> encoder requires version 516-518 (got </span><span class="si">${</span><span class="nx">version</span><span class="si">}</span><span class="sb">)`</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="c1">// src/kiri/app/conf/defaults.js:104</span>
+<span class="w">        </span><span class="nx">slaFormatVersion</span><span class="o">:</span><span class="w"> </span><span class="nx">valueOf</span><span class="p">(</span><span class="nx">set</span><span class="p">.</span><span class="nx">sla_format_version</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">),</span>
+<span class="c1">// src/kiri/app/conf/defaults.js:379</span>
+<span class="w">                </span><span class="nx">slaFormatVersion</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span>
+</code></pre></div>
+<p>All 19 built-in PW-format Anycubic JSON files in <a href="https://github.com/GridSpace/grid-apps/tree/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/sla" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/sla/</code></a> explicitly set <code>sla_format_version</code> (<code>516</code>, <code>517</code>, or <code>518</code>), so this only hits custom device profiles that omit the field.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>errWithDefault1</code>: <code>&quot;Anycubic .pwmo encoder requires version 516-518 (got 1)&quot;</code></li>
+<li><code>okWithoutVer</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Overlapping PRs (#493, #494, #518, #519, #523, #526, #538, #546) touch unrelated keys in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js</code></a>; none modify SLA defaults or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_pw.js</code></a>.</p>
+<p>Leave <code>slaFormatVersion</code> unset (<code>undefined</code> or <code>0</code>) when <code>sla_format_version</code> is omitted in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L104-L104" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:104-104</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L379-L379" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:379-379</code></a>, or have <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L141-L144" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_pw.js:141-144</code></a> fall back to <code>rec.version</code> if <code>device.slaFormatVersion</code> is missing or equal to the generic sentinel <code>1</code> (while still rejecting invalid explicit values like <code>515</code> or <code>999</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">rawVersion</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Number</span><span class="p">(</span><span class="nx">device</span><span class="p">.</span><span class="nx">slaFormatVersion</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">rawVersion</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">rawVersion</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span>
+<span class="w">        </span><span class="o">?</span><span class="w"> </span><span class="nb">Number</span><span class="p">(</span><span class="nx">rec</span><span class="p">.</span><span class="nx">version</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">VERSION_517</span><span class="p">)</span>
+<span class="w">        </span><span class="o">:</span><span class="w"> </span><span class="nx">rawVersion</span><span class="p">;</span>
+</code></pre></div>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Call <code>PW.encode</code> with <code>slaFormat = 'pwmo'</code> and <code>slaFormatVersion = 1</code> (and with <code>slaFormatVersion</code> omitted), and confirm both succeed using <code>rec.version</code>.</li>
+<li>Call <code>PW.encode</code> with an explicitly invalid version such as <code>515</code> or <code>999</code> and confirm it still throws a clear range error.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-34-x-rsla-js-ignores.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-34-x-rsla-js-ignores</span></a>
+  <a class="pager-card right" href="laser-01-dragknife-missing-isknife.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">laser-01-dragknife-missing-isknife</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

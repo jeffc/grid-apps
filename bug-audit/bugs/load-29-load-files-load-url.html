@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-29-load-files-load-url - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">load_files() and load_url() permanently leak grouping = true on several file types and cancellations</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-29-load-files-load-url</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-16">Plan: PR-LOAD-16</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-platform-grouping-and-autoscale.html"><code>mass-fix-load-platform-grouping-and-autoscale</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-platform-grouping-and-autoscale" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer"><code>bd567bfe</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-platform-grouping-and-autoscale.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-platform-grouping-and-autoscale" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-platform-grouping-and-autoscale">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-29-load-files-load-url.kmz" download>Download load-29-load-files-load-url.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>platform.load_files()</code> sets module-local <code>grouping = true</code> before iterating dropped files, but skips <code>load_dec()</code> on Gerber, KMZ, KM/B64 settings, PNG, JPG, INI, unsupported files, and cancelled SVG/DXF dialogs. <code>platform.load_url()</code> similarly calls <code>platform.group()</code> without calling <code>platform.group_done()</code> in its <code>.catch()</code> handler. Once <code>grouping</code> gets stuck at <code>true</code>, later catalog adds, duplicates, merges, isolated bodies, and Gerber imports skip <code>Widget.Groups.loadDone()</code>, auto-layout, and <code>positionNewWidget()</code>, leaving <code>track.box</code> at <code>{0, 0, 0}</code> and stacking parts at <code>(0, 0, 0)</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-29-load-files-load-url.gif" alt="Animated reproduction showing an unsupported file notes.txt dropped into Kiri:Moto so grouping stays stuck at true" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Dropping <code>notes.txt</code> displays <code>Unsupported file: notes.txt</code> and skips <code>load_dec()</code>, leaving <code>grouping</code> stuck at <code>true</code> so subsequent added widgets keep <code>track.box</code> at <code>{0, 0, 0}</code> and stack at <code>(0, 0, 0)</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-29-load-files-load-url.kmz">load-29-load-files-load-url.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Drag and drop an unsupported file such as <code>notes.txt</code>, or a <code>.gbr</code>, <code>.kmz</code>, <code>.km</code>, <code>.png</code>, <code>.jpg</code>, or <code>.ini</code> file (or drop an <code>.svg</code>/<code>.dxf</code> and click Cancel, or trigger <code>platform.load_url()</code> on a 404 URL).</li>
+<li><code>grouping</code> stays stuck at <code>true</code>.</li>
+<li>Add a model from the catalog, duplicate a widget, merge, isolate bodies, or drop a <code>.gbr</code> file (even with auto-layout enabled).</li>
+<li>Check widget metadata and positions: <code>track.box</code> stays <code>{ w: 0, h: 0, d: 0 }</code>, auto-layout never runs, and new widgets stack at <code>(0, 0, 0)</code>.</li>
+</ol>
+<p>Note: a later successful <code>load_url()</code> or a <code>load_files()</code> drop where every file hits a handled branch will clear <code>grouping</code> back to <code>false</code>, but catalog adds, duplicates, merges, isolates, Gerber drops, and PNG imports remain stuck until then.</p>
+<h2 id="technical-details">Technical Details</h2>
+<p>No module outside <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js</code></a> calls <code>group_done()</code>, and <code>grouping</code> is only reset to <code>false</code> inside <code>group_done()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L521-L537" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:521-537</code></a>), which is called from <code>load_url()</code> success (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L496-L515" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:496-515</code></a>), <code>load_files()</code> <code>load_dec()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L974-L1110" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:974-1110</code></a>), and <code>add()</code> / <code>platformAddDeferred()</code> when <code>!grouping</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L576-L581" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:576-581</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L601-L603" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:601-603</code></a>).</p>
+<p>Missing <code>load_dec()</code> calls in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L974-L1110" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:974-1110</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L1135-L1142" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:1135-1142</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L1183-L1195" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:1183-1195</code></a>:</p>
+<ul>
+<li>Both <code>isgbr</code> branches (lines 1031-1046)</li>
+<li><code>iskmz</code> (line 1101), <code>isset</code> (line 1102), <code>ispng</code> (line 1103), <code>isjpg</code> (line 1104), <code>isini</code> (line 1105), and the unsupported <code>else</code> branch (line 1106)</li>
+<li>SVG dialog cancel (line 1141) and DXF dialog cancel (line 1195)</li>
+<li><code>load_url()</code> <code>.catch()</code> handler (lines 512-514)</li>
+</ul>
+<p>Because <code>track.box</code> is only populated inside <code>Widget.moveMesh()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L364-L368" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:364-368</code></a>) when called from <code>center()</code> inside <code>Widget.Groups.loadDone()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L977-L984" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:977-984</code></a>), every new widget added while <code>grouping</code> is stuck keeps <code>track.box</code> at <code>{0, 0, 0}</code>. In addition, <code>load_files()</code> mutates the shared closure variable <code>group</code> on <code>isobj</code> (line 1025), <code>is3mf</code> (line 1062), <code>issvg</code> (line 1075), and <code>isdxf</code> (line 1089), so dropping multiple OBJ/3MF files together can merge unrelated files into one group if the user answers yes on the first file.</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="p">}).</span><span class="k">catch</span><span class="p">(</span><span class="nx">error</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="nx">error</span><span class="p">);</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="p">}</span>
+<span class="c1">// src/kiri/app/platform.js:1101-1106:</span>
+<span class="w">            </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">iskmz</span><span class="p">)</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">settings</span><span class="p">.</span><span class="nx">import_zip</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">            </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isset</span><span class="p">)</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">settings</span><span class="p">.</span><span class="k">import</span><span class="p">(</span><span class="nx">data</span><span class="p">.</span><span class="nx">textDecode</span><span class="p">(</span><span class="s1">'utf-8'</span><span class="p">),</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">            </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ispng</span><span class="p">)</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">image</span><span class="p">.</span><span class="nx">dialog</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">name</span><span class="p">);</span>
+<span class="w">            </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isjpg</span><span class="p">)</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">image</span><span class="p">.</span><span class="nx">convert</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">name</span><span class="p">);</span>
+<span class="w">            </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isini</span><span class="p">)</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">settings</span><span class="p">.</span><span class="nx">import_prusa</span><span class="p">(</span><span class="nx">data</span><span class="p">.</span><span class="nx">textDecode</span><span class="p">(</span><span class="s1">'utf-8'</span><span class="p">));</span>
+<span class="w">            </span><span class="k">else</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="sb">`Unsupported file: </span><span class="si">${</span><span class="nx">reader</span><span class="p">.</span><span class="nx">file</span><span class="p">.</span><span class="nx">name</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<p>After triggering the leak and adding two widgets (<code>my1sr9ki3</code> and <code>my1sr9ki4</code>):</p>
+<ul>
+<li><code>my1sr9ki3</code>: <code>box = { w: 0, h: 0, d: 0 }</code>, <code>pos = { x: 0, y: 0, z: 0 }</code></li>
+<li><code>my1sr9ki4</code>: <code>box = { w: 0, h: 0, d: 0 }</code>, <code>pos = { x: 0, y: 0, z: 0 }</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes the <code>grouping</code> leak in <code>load_files()</code> or <code>load_url()</code>. PR #521 updates <code>loadDXFDialog()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js</code></a> but still hides the modal on cancel without calling <code>load_dec()</code>, and PR #538 only changes <code>platformUpdateStock()</code>.</p>
+<p>Ensure every branch decrements the load counter or finishes the group:</p>
+<ol>
+<li>Call <code>platform.group_done()</code> in the <code>.catch()</code> handler of <code>load_url()</code>.</li>
+<li>Call <code>load_dec()</code> in both <code>isgbr</code> branches, <code>iskmz</code>, <code>isset</code>, <code>ispng</code>, <code>isjpg</code>, <code>isini</code>, the unsupported-file <code>else</code> branch, and the SVG/DXF dialog cancel callbacks.</li>
+<li>Keep per-file group state local instead of overwriting the shared <code>group</code> closure variable in <code>load_files()</code>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Drop <code>notes.txt</code>, then add two models from the catalog; confirm both get non-zero <code>track.box</code> dimensions and auto-layout separates them.</li>
+<li>Drop an <code>.svg</code> or <code>.dxf</code> and click Cancel, then duplicate a widget and confirm it is positioned instead of stacked at <code>(0, 0, 0)</code>.</li>
+<li>Call <code>platform.load_url()</code> with a 404 URL and confirm subsequent single-widget adds still run <code>Widget.Groups.loadDone()</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-27-url-js-hangs-network.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-27-url-js-hangs-network</span></a>
+  <a class="pager-card right" href="load-05-stl-binary-uint16-color.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-05-stl-binary-uint16-color</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

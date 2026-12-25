@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-19-stl-parse-crashes-files - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">STL.parse crashes on files &lt; 84 bytes and parseASCII drops leading-dot X coordinates</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-19-stl-parse-crashes-files</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-11">Plan: PR-LOAD-11</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-stl-binary-colors-and-short-files.html"><code>mass-fix-load-stl-binary-colors-and-short-files</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-stl-binary-colors-and-short-files" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/5a58aa2c556b320920f21c978c3a6d91d6c92c84" target="_blank" rel="noopener noreferrer"><code>5a58aa2c</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-stl-binary-colors-and-short-files.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-stl-binary-colors-and-short-files" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-stl-binary-colors-and-short-files">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-19-stl-parse-crashes-files.kmz" download>Download load-19-stl-parse-crashes-files.kmz</a><a class="dl-btn" href="../workspaces/load-19-leading-dot.stl" download>Download load-19-leading-dot.stl</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>STL.parse()</code> throws a <code>RangeError</code> whenever an input buffer is shorter than 84 bytes (such as a short ASCII STL), because it reads the binary face count before checking the buffer length. In addition, <code>STL.parseASCII()</code> fails to match leading-dot decimal numbers (like <code>.5</code>) in the X slot of both normals and vertices, dropping that vertex and shifting every following triangle out of alignment. Kiri:Moto should guard <code>reader.byteLength &gt;= 84</code> in <code>isBinary()</code> and allow optional digits before the decimal point in the X capture group.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-19-stl-parse-crashes-files.png" alt="Comparison card showing RangeError on a 17-byte ASCII STL and dropped leading-dot X vertex/normal floats (verts=6 instead of 9, normals=0 instead of 3) on rel-next" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>A 17-byte ASCII STL crashes with <code>RangeError</code> in <code>DataView.getUint32</code>, and <code>&quot;.5 0 0&quot;</code> drops the first vertex (6 floats instead of 9) and the facet normal (0 floats instead of 3).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-19-stl-parse-crashes-files.kmz">load-19-stl-parse-crashes-files.kmz</a>, <a href="../workspaces/load-19-leading-dot.stl">load-19-leading-dot.stl</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li><strong>Short input (&lt; 84 bytes):</strong> Run <code>new STL().parse(new TextEncoder().encode(&quot;solid a\nendsolid a&quot;).buffer)</code> in Node. Observe <code>RangeError: Offset is outside the bounds of the DataView</code>.</li>
+<li><strong>Leading-dot X coordinate:</strong> Run <code>new STL().parseASCII(&quot;solid t\nfacet normal .5 0 0\nouter loop\nvertex .5 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid t&quot;)</code> (or inspect <a href="../workspaces/load-19-leading-dot.stl">load-19-leading-dot.stl</a>). Observe the vertex array has length <code>6</code> instead of <code>9</code> and the normals array has length <code>0</code> instead of <code>3</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Both bugs live in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/stl.js" target="_blank" rel="noopener noreferrer"><code>src/load/stl.js</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">isBinary</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">expect</span><span class="p">,</span><span class="w"> </span><span class="nx">face_size</span><span class="p">,</span><span class="w"> </span><span class="nx">n_faces</span><span class="p">,</span><span class="w"> </span><span class="nx">reader</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">reader</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">DataView</span><span class="p">(</span><span class="nx">binData</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">face_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mf">32</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">8</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">((</span><span class="mf">32</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">8</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="mf">16</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">8</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">n_faces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">reader</span><span class="p">.</span><span class="nx">getUint32</span><span class="p">(</span><span class="mf">80</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">expect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">80</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="mf">32</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">8</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="nx">n_faces</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">face_size</span><span class="p">);</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nx">expect</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">reader</span><span class="p">.</span><span class="nx">byteLength</span><span class="p">;</span>
+<span class="w">        </span><span class="p">};</span>
+<span class="c1">// ...</span>
+<span class="w">            </span><span class="nx">patternNormal</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sr">/normal[\s]+([\-+]?[0-9]+\.?[0-9]*([eE][\-+]?[0-9]+)?)+[\s]+([\-+]?[0-9]*\.?[0-9]+([eE][\-+]?[0-9]+)?)+[\s]+([\-+]?[0-9]*\.?[0-9]+([eE][\-+]?[0-9]+)?)+/g</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">patternVertex</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sr">/vertex[\s]+([\-+]?[0-9]+\.?[0-9]*([eE][\-+]?[0-9]+)?)+[\s]+([\-+]?[0-9]*\.?[0-9]+([eE][\-+]?[0-9]+)?)+[\s]+([\-+]?[0-9]*\.?[0-9]+([eE][\-+]?[0-9]+)?)+/g</span><span class="p">;</span>
+</code></pre></div>
+<ul>
+<li><code>isBinary()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/stl.js#L266-L273" target="_blank" rel="noopener noreferrer"><code>src/load/stl.js:266-273</code></a>) calls <code>reader.getUint32(80, true)</code> without checking <code>reader.byteLength &gt;= 84</code>, so any buffer shorter than an 80-byte header plus 4-byte count crashes before <code>parseASCII</code> can run.</li>
+<li><code>parseASCII()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/stl.js#L371-L372" target="_blank" rel="noopener noreferrer"><code>src/load/stl.js:371-372</code></a>) uses <code>[0-9]+\.?[0-9]*</code> for the X coordinate in both <code>patternNormal</code> and <code>patternVertex</code> (requiring at least one digit before <code>.</code>), while Y and Z use <code>[0-9]*\.?[0-9]+</code>. All three groups also carry a redundant trailing <code>+</code> quantifier.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>shortErr</code>: <code>RangeError: Offset is outside the bounds of the DataView</code></li>
+<li><code>vertFloats</code>: <code>6</code> (expected <code>9</code>)</li>
+<li><code>normalFloats</code>: <code>0</code> (expected <code>3</code>)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/stl.js" target="_blank" rel="noopener noreferrer"><code>src/load/stl.js</code></a>. (PR #442 only changes <code>frame.js</code> STL/AST handling and does not touch <code>STL.parse</code> or <code>STL.parseASCII</code>.)</p>
+<ol>
+<li>
+<p>At the top of <code>isBinary()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/stl.js#L266-L273" target="_blank" rel="noopener noreferrer"><code>src/load/stl.js:266-273</code></a>), return early for buffers shorter than 84 bytes:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">binData</span><span class="p">.</span><span class="nx">byteLength</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">84</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+</code></pre></div>
+</li>
+<li>
+<p>In <code>patternNormal</code> and <code>patternVertex</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/stl.js#L371-L372" target="_blank" rel="noopener noreferrer"><code>src/load/stl.js:371-372</code></a>), use the same optional-leading-digit pattern for all three axes and drop the redundant trailing <code>+</code> quantifiers (allowing trailing-dot floats like <code>1.</code> as well, e.g. <code>(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][\-+]?[0-9]+)?</code>).</p>
+</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Call <code>new STL().parse(new TextEncoder().encode(&quot;solid a\nendsolid a&quot;).buffer)</code> and confirm it returns an empty mesh without throwing.</li>
+<li>Parse <a href="../workspaces/load-19-leading-dot.stl">load-19-leading-dot.stl</a> and confirm <code>verts.length === 9</code> and <code>normals.length === 3</code> (including <code>.5</code> X values and integer values like <code>1</code>).</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-13-svg-loader-closes-open.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-13-svg-loader-closes-open</span></a>
+  <a class="pager-card right" href="load-20-content-disposition-filename-parsi.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-20-content-disposition-filename-parsi</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

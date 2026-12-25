@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-12-ophelical-pitch-zero-hang - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">OpHelical loops forever when step down (pitch) is 0 or negative</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-12-ophelical-pitch-zero-hang</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Critical">Critical</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-03">Plan: PR-CAM-03</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-ophelical-pitch-and-geometry.html"><code>mass-fix-cam-ophelical-pitch-and-geometry</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-ophelical-pitch-and-geometry" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/c6a8e8aa7cf13d67ae87534139c935a1c304f699" target="_blank" rel="noopener noreferrer"><code>c6a8e8aa</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-ophelical-pitch-and-geometry.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-ophelical-pitch-and-geometry" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-ophelical-pitch-and-geometry">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-12-ophelical-pitch-zero-hang.kmz" download>Download cam-12-ophelical-pitch-zero-hang.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Setting a Helical operation's step down (<code>down</code> / pitch) to <code>0</code> or a negative number hangs the CAM worker in an infinite loop, even though the UI tooltip explicitly says <code>&quot;0 to disable&quot;</code> and the input allows non-positive values. When <code>down === 0</code> and the hole top is above <code>zBottom</code>, the loop never reduces Z; when <code>down &lt; 0</code>, Z climbs toward <code>+Infinity</code> until memory runs out. Kiri:Moto should guard <code>down &lt;= 0</code> before entering the helix loop and enforce a non-negative input bound in the UI.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-12-ophelical-pitch-zero-hang.png" alt="OpHelical with pitch set to 0 or negative hanging the CAM worker" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Even though the pitch tooltip reads <code>&quot;0 to disable&quot;</code>, setting <code>down</code> to <code>0</code> or a negative value leaves <code>OpHelical.slice</code> stuck in an unguarded <code>for (;;)</code> loop.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-12-ophelical-pitch-zero-hang.kmz">cam-12-ophelical-pitch-zero-hang.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch to CAM mode and load a part with a cylindrical hole.</li>
+<li>Add a <code>helical</code> operation and select the hole.</li>
+<li>Set <code>down</code> (step down / pitch) to <code>0</code> (or <code>-1</code>).</li>
+<li>Run slice: the worker hangs indefinitely inside <code>for (; ;)</code> and keeps appending points until it runs out of memory.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>OpHelical.slice</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L114-L232" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:114-232</code></a> enters an unbounded <code>for (; ;)</code> loop with <code>currentZ = zmax</code> and <code>bottom = currentZ - down</code>, with no check for <code>down &lt;= 0</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">currentZ</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zmax</span><span class="p">;</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(;</span><span class="w"> </span><span class="p">;)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">bottom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">currentZ</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">down</span><span class="p">;</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">bottom</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">zBottom</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="c1">//if not at the bottom, do a whole helix</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">start</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">startPoint</span><span class="p">.</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">currentZ</span><span class="p">),</span>
+<span class="w">                        </span><span class="nx">end</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">startPoint</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">bottom</span><span class="p">);</span>
+<span class="w">                    </span><span class="c1">// console.log(currentZ, bottom, [start.z, end.z]);</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">arcToPath</span><span class="p">(</span><span class="nx">start</span><span class="p">,</span><span class="w"> </span><span class="nx">end</span><span class="p">,</span><span class="w"> </span><span class="nx">numSegs</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">clockwise</span><span class="p">,</span>
+<span class="w">                        </span><span class="nx">radius</span><span class="p">,</span>
+<span class="w">                        </span><span class="nx">center</span><span class="p">,</span>
+<span class="w">                    </span><span class="p">});</span>
+<span class="w">                    </span><span class="c1">// console.log({ path, start, end, radius, center });</span>
+<span class="w">                    </span><span class="nx">poly</span><span class="p">.</span><span class="nx">addPoints</span><span class="p">(</span><span class="nx">path</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<ul>
+<li>When <code>down === 0</code> and <code>zmax &gt; zBottom</code>, <code>bottom</code> equals <code>zmax</code>, so <code>bottom &gt; zBottom</code> stays true on every pass and <code>poly.addPoints(path)</code> keeps appending full-revolution points until hang or OOM.</li>
+<li>When <code>down &lt; 0</code>, <code>currentZ</code> increases on every pass toward <code>+Infinity</code> until OOM.</li>
+<li>If <code>down === 0</code> and <code>zmax &lt;= zBottom</code>, execution enters the <code>else</code> branch where <code>toBottom / 0</code> produces <code>NaN</code> or <code>-Infinity</code>, skipping the partial arc (and potentially throwing later on an empty <code>poly.first().z</code>).</li>
+</ul>
+<p>Meanwhile, the UI definition at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L664" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:664</code></a> puts no lower bound on <code>down</code>, and the tooltip text at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/lang/en.js#L660-L661" target="_blank" rel="noopener noreferrer"><code>web/kiri/lang/en.js:660-661</code></a> documents <code>&quot;0 to disable&quot;</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>zeroTimedOut</code>: <code>true</code></li>
+<li><code>negTimedOut</code>: <code>true</code></li>
+<li><code>uiHasZeroDisable</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Add a guard right before the loop in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L114" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:114</code></a> to match the <code>&quot;0 to disable&quot;</code> behavior (and reject negative pitch values cleanly), and add a lower bound (<code>&gt;= 0</code>) on the <code>down</code> input in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L664" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:664</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="p">(</span><span class="nx">down</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>If negative values should surface a visible message rather than quietly skipping the op, return a slice error when <code>down &lt; 0</code> and return early when <code>down === 0</code>.</p>
+<p>No open PR modifies <code>op-helical.js</code>.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run a <code>helical</code> op with <code>down: 0</code> on a hole where <code>zmax &gt; zBottom</code>; confirm slicing finishes right away with no toolpath hang.</li>
+<li>Run a <code>helical</code> op with <code>down: -1</code>; confirm slicing finishes cleanly or reports an error instead of exhausting memory.</li>
+<li>Confirm a positive <code>down</code> (for example, <code>down: 1</code>) still produces the same helical passes.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-09-oparea-shadow-smooth-inf.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-09-oparea-shadow-smooth-inf</span></a>
+  <a class="pager-card right" href="cam-14-topo4-lathe-closing-cut.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-14-topo4-lathe-closing-cut</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

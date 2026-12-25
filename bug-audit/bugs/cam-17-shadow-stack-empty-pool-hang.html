@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-17-shadow-stack-empty-pool-hang - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">computeShadowStack hangs CAM slicing forever when minion pool is empty</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-17-shadow-stack-empty-pool-hang</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Critical">Critical</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-07">Plan: PR-CAM-07</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-shadow-stack-empty-pool-hang.html"><code>mass-fix-cam-shadow-stack-empty-pool-hang</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-shadow-stack-empty-pool-hang" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/55b3bba86b455c993fb2614c80f8fcb6818d17dc" target="_blank" rel="noopener noreferrer"><code>55b3bba8</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-shadow-stack-empty-pool-hang.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-shadow-stack-empty-pool-hang" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-shadow-stack-empty-pool-hang">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-17-shadow-stack-empty-pool-hang.kmz" download>Download cam-17-shadow-stack-empty-pool-hang.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>Widget.computeShadowStack</code> unconditionally queues <code>cam_shadow_z</code> jobs onto the minion worker pool without checking whether any minions are running. On machines with <code>navigator.hardwareConcurrency &lt;= 3</code>, headless environments without <code>self.Worker</code>, or Engine callers with <code>threaded: false</code>, the pool has zero minions, so those promises never resolve and CAM slicing hangs forever. <code>computeShadowStack</code> (or <code>OpShadow.slice</code>) should fall back to local shadow computation when no minion workers are available.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-17-shadow-stack-empty-pool-hang.png" alt="CAM slicing hung indefinitely waiting on an empty minion worker pool" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>With no minion workers running, CAM slicing stalls indefinitely inside <code>Widget.computeShadowStack</code> awaiting <code>Promise.all(plist)</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-17-shadow-stack-empty-pool-hang.kmz">cam-17-shadow-stack-empty-pool-hang.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open Kiri:Moto in Node or Chrome with <code>navigator.hardwareConcurrency &lt;= 3</code>, or use the Engine API with <code>setController({ threaded: false })</code>.</li>
+<li>Switch to CAM mode and load <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/obj/cube.stl" target="_blank" rel="noopener noreferrer"><code>web/obj/cube.stl</code></a> (or any mesh).</li>
+<li>Add any CAM operation (so <code>OpShadow.slice</code> runs).</li>
+<li>Call <code>slice()</code>: <code>Widget.computeShadowStack</code> queues <code>cam_shadow_z</code> tasks onto <code>work.minions</code>, <code>minwork.kick()</code> skips them because <code>minions.length === 0</code>, and slicing never finishes.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L42-L43" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:42-43</code></a>, <code>concurrent</code> drops to <code>0</code> whenever <code>self.Worker</code> is missing or <code>hardwareConcurrency &lt;= 3</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">ccvalue</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">self</span><span class="p">.</span><span class="nx">navigator</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">self</span><span class="p">.</span><span class="nx">navigator</span><span class="p">.</span><span class="nx">hardwareConcurrency</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">concurrent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">self</span><span class="p">.</span><span class="nx">Worker</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">ccvalue</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">3</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">4</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">round</span><span class="p">(</span><span class="nx">ccvalue</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">0.75</span><span class="p">))</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+</code></pre></div>
+<p>Calling <code>setController({ threaded: false })</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/engine.js#L121" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/engine.js:121</code></a> also stops the pool (<code>client.pool.stop()</code>).</p>
+<p><code>OpShadow.slice</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-shadow.js#L63" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-shadow.js:63</code></a>) always calls <code>widget.computeShadowStack(...)</code>, and <code>Widget.computeShadowStack</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L793-L820" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:793-820</code></a>) always queues onto <code>work.minions</code> without checking whether minions exist:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="nx">computeShadowStack</span><span class="p">(</span><span class="nx">zlist</span><span class="p">,</span><span class="w"> </span><span class="nx">progress</span><span class="p">,</span><span class="w"> </span><span class="nx">pocket</span><span class="p">,</span><span class="w"> </span><span class="nx">up</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">shadow_stack</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">cache</span><span class="p">.</span><span class="nx">shadow_stack</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">shadow_stack</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">shadow_stack</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">cache</span><span class="p">.</span><span class="nx">shadow_stack</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">work</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">self</span><span class="p">.</span><span class="nx">kiri_worker</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">stack</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="n">#ensureShadowCache</span><span class="p">(</span><span class="nx">pocket</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">plist</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">debug_shadow</span><span class="p">)</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">time</span><span class="p">(</span><span class="s1">'seed minion buckets'</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">work</span><span class="p">.</span><span class="nx">minions</span><span class="p">.</span><span class="nx">broadcast</span><span class="p">(</span><span class="s1">'cam_shadow_stack'</span><span class="p">,</span><span class="w"> </span><span class="nx">stack</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">debug_shadow</span><span class="p">)</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">timeEnd</span><span class="p">(</span><span class="s1">'seed minion buckets'</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">pinc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">zlist</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">pval</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">zlist</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">work</span><span class="p">.</span><span class="nx">minions</span><span class="p">.</span><span class="nx">queueAsync</span><span class="p">({</span>
+<span class="w">                </span><span class="nx">cmd</span><span class="o">:</span><span class="w"> </span><span class="s1">'cam_shadow_z'</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">0.005</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">t</span><span class="o">:</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">up</span>
+<span class="w">            </span><span class="p">}).</span><span class="nx">then</span><span class="p">(</span><span class="nx">reply</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">shadow_stack</span><span class="p">[</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">0.005</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">decode</span><span class="p">(</span><span class="nx">reply</span><span class="p">.</span><span class="nx">data</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">pval</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">pinc</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">progress</span><span class="p">(</span><span class="nx">pval</span><span class="p">);</span>
+<span class="w">            </span><span class="p">});</span>
+<span class="w">            </span><span class="nx">plist</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">p</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">await</span><span class="w"> </span><span class="nb">Promise</span><span class="p">.</span><span class="nx">all</span><span class="p">(</span><span class="nx">plist</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">work</span><span class="p">.</span><span class="nx">minions</span><span class="p">.</span><span class="nx">broadcast</span><span class="p">(</span><span class="s1">'cam_shadow_stack'</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">clear</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L266-L279" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:266-279</code></a>, <code>minwork.kick()</code> only dispatches queued work when <code>minions.length &amp;&amp; minionq.length</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">kick</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">minions</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">minionq</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<p>When <code>minions.length === 0</code>, every promise returned by <code>work.minions.queueAsync</code> stays pending forever.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>hung</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>In <code>Widget.computeShadowStack</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L793-L820" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:793-820</code></a>), check whether <code>work?.minions</code> actually has active workers (using <code>minions.running</code> / <code>minions.concurrent</code> exposed by the worker pool). When zero minions are running, compute each layer locally via <code>this.#computeShadowAt(z - 0.005, z + up, stack, pocket)</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">work</span><span class="o">?</span><span class="p">.</span><span class="nx">minions</span><span class="o">?</span><span class="p">.</span><span class="nx">running</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">pinc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">zlist</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">pval</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">zlist</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">shadow_stack</span><span class="p">[</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">0.005</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="n">#computeShadowAt</span><span class="p">(</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">0.005</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">up</span><span class="p">,</span><span class="w"> </span><span class="nx">stack</span><span class="p">,</span><span class="w"> </span><span class="nx">pocket</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">pval</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">pinc</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">progress</span><span class="p">(</span><span class="nx">pval</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p><code>work.minions</code> exposes <code>concurrent</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L219-L221" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:219-221</code></a>) and <code>running</code> (<code>return minions.length;</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L223-L225" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:223-225</code></a>). Check <code>!work?.minions?.running</code> and handle <code>zlist.length === 0</code>. (Note that because <code>kick()</code> shifts idle workers out of <code>minions</code> while tasks are in flight, tracking a separate started/stopped flag or pool size avoids falling back to local execution when all workers are temporarily busy.)</p>
+<p>Tests to verify:</p>
+<ol>
+<li>Run CAM <code>slice()</code> with <code>setController({ threaded: false })</code> and confirm it completes instead of hanging.</li>
+<li>Run CAM <code>slice()</code> with <code>hardwareConcurrency = 2</code> and confirm shadow slices match threaded results.</li>
+<li>Run CAM <code>slice()</code> with <code>hardwareConcurrency = 8</code> and confirm minion dispatch still runs in parallel.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-16-flip-tabs-and-desync.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-16-flip-tabs-and-desync</span></a>
+  <a class="pager-card right" href="cam-04-export-arc-invert-scale.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-04-export-arc-invert-scale</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

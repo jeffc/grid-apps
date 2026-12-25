@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-14-slicepost-deletes-belt-support - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">slicePost deletes belt support slices on secondary multi-extruder widgets and crashes on empty slices</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-14-slicepost-deletes-belt-support</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-11">Plan: PR-FDM-11</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-belt-support-slices-and-bounds.html"><code>mass-fix-fdm-belt-support-slices-and-bounds</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-belt-support-slices-and-bounds" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/bfbe88da5e5a03f520878317d1b2f2242f78d45f" target="_blank" rel="noopener noreferrer"><code>bfbe88da</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-belt-support-slices-and-bounds.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-belt-support-slices-and-bounds" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-belt-support-slices-and-bounds">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-14-slicepost-deletes-belt-support.kmz" download>Download fdm-14-slicepost-deletes-belt-support.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In multi-extruder belt prints, <code>slicePost()</code> tries to strip anchor slices from secondary widgets by keeping only slices with <code>s.index &gt;= 0</code>. Because belt support extension slices created by <code>addBeltSupportSlice()</code> also use <code>index = -1</code> (without <code>belt.anchor = true</code>), those support slices are deleted too, leaving overhangs on secondary widgets unsupported. In the same function, sorting widgets by <code>a.slices[0].z - b.slices[0].z</code> assumes every enabled widget has at least one slice, and extruder counting skips widgets whose <code>anno.extruder</code> is <code>undefined</code> instead of defaulting to <code>0</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-14-slicepost-deletes-belt-support.png" alt="Diagnostic output recording the error thrown by slicePost on empty widget slices" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Running <code>slicePost</code> with an empty widget slice list throws <code>TypeError: Cannot convert undefined or null to object</code> (<code>emptyErr</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-14-slicepost-deletes-belt-support.kmz">fdm-14-slicepost-deletes-belt-support.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Enable belt mode on a 2-extruder printer with two widgets (extruder <code>0</code> and extruder <code>1</code>), where widget <code>1</code> has an overhang requiring automatic belt support slices extending below the part (<code>slice.index = -1</code>).</li>
+<li>Run <code>slicePost</code>: because <code>ext.length === 2</code>, <code>w.slices.filter(s =&gt; s.index &gt;= 0)</code> strips all negative-index slices from <code>widgets.slice(1)</code>, dropping widget <code>1</code>'s belt support slices.</li>
+<li>Separately, invoke <code>slicePost</code> with an enabled widget whose <code>slices</code> array is empty (<code>[]</code>): it throws a <code>TypeError</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Three issues sit in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1225-L1271" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1225-1271</code></a> alongside <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L606-L621" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:606-621</code></a>:</p>
+<ul>
+<li><strong>Deletes belt support slices (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L606-L621" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:606-621</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1225-L1271" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1225-1271</code></a>):</strong> <code>addBeltSupportSlice()</code> sets <code>slice.index = -1</code> (line 608) and <code>slice.belt = {}</code> (line 614, no <code>anchor: true</code>). When <code>ext.length &gt; 1</code>, <code>slicePost()</code> filters <code>widgets.slice(1)</code> by <code>s.index &gt;= 0</code>, deleting belt support extension slices alongside anchor slices:</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="c1">// remove anchor slices from other widgets (only with multi-material)</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ext</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// give first widget a pass since it should have the anchor</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">w</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">widgets</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">1</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">w</span><span class="p">.</span><span class="nx">slices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">w</span><span class="p">.</span><span class="nx">slices</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">s</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">index</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong>Crash on empty <code>slices</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1225-L1271" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1225-1271</code></a>):</strong> Both sorts -- lines 1229-1231 (before the <code>!bounds</code> guard at line 1236) and the duplicate sort at lines 1260-1262 -- read <code>a.slices[0].z - b.slices[0].z</code> without guarding empty <code>slices</code> arrays.</li>
+<li><strong>Extruder counting skips default <code>0</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1225-L1271" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1225-1271</code></a>):</strong> Lines 1251-1256 check <code>w.anno &amp;&amp; w.anno.extruder &gt;= 0</code>, ignoring widgets whose <code>anno.extruder</code> is <code>undefined</code>/<code>null</code> instead of defaulting to <code>0</code> (unlike <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L224" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:224</code></a>, which uses <code>w.anno.extruder ?? 0</code>).</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>emptyErr</code>: <code>&quot;TypeError: Cannot convert undefined or null to object&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug.</p>
+<p>Minimal fix in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1225-L1271" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1225-1271</code></a>:</p>
+<ol>
+<li>Filter anchor slices explicitly with <code>w.slices = w.slices.filter(s =&gt; !s.belt?.anchor);</code> instead of <code>s.index &gt;= 0</code> so belt support slices (<code>index = -1</code>, <code>belt = {}</code>) remain intact on secondary widgets.</li>
+<li>Filter or skip widgets with <code>!w.slices?.length</code> before sorting by <code>slices[0].z</code>, and remove the redundant second sort at lines 1260-1262.</li>
+<li>Default missing <code>w.anno?.extruder</code> to <code>0</code> (matching <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L224" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:224</code></a>).</li>
+</ol>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Slice a 2-extruder belt job where widget <code>1</code> needs belt support extensions and confirm <code>index === -1</code> support slices survive <code>slicePost</code> while anchor slices are removed.</li>
+<li>Pass an enabled widget with <code>slices = []</code> into <code>slicePost</code> and confirm it does not throw.</li>
+<li>Verify a programmatic 2-widget job where one widget omits <code>anno.extruder</code> and the other sets <code>extruder: 1</code> counts both extruders (<code>ext.length === 2</code>).</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-13-fdm-range-overrides-silently.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-13-fdm-range-overrides-silently</span></a>
+  <a class="pager-card right" href="fdm-24-fdmarcenabled-emits-arcs-seek.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-24-fdmarcenabled-emits-arcs-seek</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

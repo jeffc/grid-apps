@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>laser-14-exportsvg-ctoutzcolor-renders-fina - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">exportSVG ctOutZColor renders final/single layer in invisible #ffffff</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>laser-14-exportsvg-ctoutzcolor-renders-fina</code></span>
+    <span class="badge badge-neutral">Laser/2D</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: LASER, DRAG, WJET</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LASER-03">Plan: PR-LASER-03</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-laser-svg-and-dxf-export.html"><code>mass-fix-laser-svg-and-dxf-export</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-laser-svg-and-dxf-export" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/7e7e34f015bac37713a8b21cc8e056a4e8be58dd" target="_blank" rel="noopener noreferrer"><code>7e7e34f0</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-laser-svg-and-dxf-export.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-laser-svg-and-dxf-export" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-laser-svg-and-dxf-export">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/laser-14-exportsvg-ctoutzcolor-renders-fina.kmz" download>Download laser-14-exportsvg-ctoutzcolor-renders-fina.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When <code>ctOutZColor</code> (&quot;layer color&quot;) is enabled during SVG export, <code>exportSVG</code> assigns pure white (<code>#ffffff</code>) to the final layer--and to the only layer in single-layer exports. On white backgrounds in browsers and SVG tools, that layer appears completely missing. Kiri:Moto should map layer indices across a visible color range that never reaches <code>#ffffff</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/laser-14-exportsvg-ctoutzcolor-renders-fina.png" alt="SVG layer stroke swatches showing single-layer export rendered in invisible #ffffff and 3-layer export ending in #ffffff" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>A <code>1</code>-layer export gets <code>stroke=&quot;#ffffff&quot;</code>, and a <code>3</code>-layer export renders its final layer (<code>#ffffff</code>) invisibly against a white canvas.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/laser-14-exportsvg-ctoutzcolor-renders-fina.kmz">laser-14-exportsvg-ctoutzcolor-renders-fina.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In LASER mode (or DRAG/WJET), leave <code>ctOutMerged: false</code> (since <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-menu.js#L64" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-menu.js:64</code></a> hides <code>ctOutZColor</code> when <code>ctOutMerged</code> is checked) and enable <code>ctOutZColor: true</code>.</li>
+<li>Slice a single-layer part (or a multi-layer part) and export SVG.</li>
+<li>Inspect the <code>stroke</code> attribute on the <code>&lt;polyline&gt;</code> (or <code>&lt;path&gt;</code> in non-Shaper <code>ctOutStack</code> mode): the sole layer of a 1-layer export and the last layer of an N-layer export both have <code>stroke=&quot;#ffffff&quot;</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>exportSVG</code>, <code>zcolor</code> is initialized to <code>1</code> when <code>process.ctOutZColor</code> is enabled (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L688" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:688</code></a>). For each output element, <code>exportElements</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L526-L528" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:526-528</code></a>) invokes <code>onlayer(index, point.z, out.thick, output.length)</code>. The <code>onlayer</code> callback at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L766-L771" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:766-771</code></a> scales <code>0xffffff</code> by <code>(layer + 1) / layers</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="kd">function</span><span class="p">(</span><span class="nx">layer</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">thick</span><span class="p">,</span><span class="w"> </span><span class="nx">layers</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">zcolor</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">zcolor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">round</span><span class="p">(((</span><span class="nx">layer</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">layers</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mh">0xffffff</span><span class="p">).</span><span class="nx">toString</span><span class="p">(</span><span class="mf">16</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">zcolor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`#</span><span class="si">${</span><span class="nx">zcolor</span><span class="p">.</span><span class="nx">padStart</span><span class="p">(</span><span class="mf">6</span><span class="p">,</span><span class="mf">0</span><span class="p">)</span><span class="si">}</span><span class="sb">`</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>Whenever <code>layer === layers - 1</code>, <code>(layer + 1) / layers</code> equals <code>1</code>, so <code>zcolor</code> becomes <code>#ffffff</code>. Because that string is truthy, <code>let cout = zcolor || colors[...]</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L727" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:727</code></a> always picks it instead of a fallback stroke color. The same formula applies to both <code>&lt;polyline&gt;</code> (<code>ctOutStack: false</code>) and <code>&lt;path&gt;</code> (<code>ctOutStack: true &amp;&amp; !ctOutShaper</code>). (See also <a href="laser-02-export-svg-viewbox-clip.html"><code>laser-02-export-svg-viewbox-clip</code></a>.)</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>strokes1</code> (1-layer export): <code>[&quot;#ffffff&quot;]</code></li>
+<li><code>strokes3</code> (3-layer export): <code>[&quot;#555555&quot;, &quot;#aaaaaa&quot;, &quot;#ffffff&quot;]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug (PRs #493 and #494 edit <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js</code></a> for concentric fill and arrange-view translation, not <code>exportSVG</code>).</p>
+<p>Replace the raw <code>0xffffff</code> scaling at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L766-L771" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:766-771</code></a> with either a bounded grayscale/HSL ramp that avoids white (for example, scaling <code>0</code> to <code>0xcccccc</code> across <code>layers</code>, or sampling evenly spaced hue values at fixed saturation and lightness like <code>hsl(${Math.round((layer / layers) * 300)}, 80%, 40%)</code>).</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export a 1-layer SVG with <code>ctOutZColor: true</code> and verify the stroke is dark and visible on a white background (not <code>#ffffff</code>).</li>
+<li>Export a 3-layer SVG with <code>ctOutZColor: true</code> and verify all 3 layers receive distinct, visible stroke colors.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="laser-09-shadowed-slices-variable-laser.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">laser-09-shadowed-slices-variable-laser</span></a>
+  <a class="pager-card right" href="laser-15-exportdxf-hardcodes-closed-flag.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">laser-15-exportdxf-hardcodes-closed-flag</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

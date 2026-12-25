@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-37-centers-marks-short-open - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">centers() marks short open thin-wall centerlines as closed loops</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-37-centers-marks-short-open</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-16">Plan: PR-FDM-16</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-thin-wall-detection-and-trace.html"><code>mass-fix-fdm-thin-wall-detection-and-trace</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-thin-wall-detection-and-trace" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/bf134d8f6ac522b2c75bd1d24cbbdee16f110e51" target="_blank" rel="noopener noreferrer"><code>bf134d8f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-thin-wall-detection-and-trace.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-thin-wall-detection-and-trace" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-thin-wall-detection-and-trace">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-37-centers-marks-short-open.kmz" download>Download fdm-37-centers-marks-short-open.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>centers()</code> marks any open thin-wall centerline whose start-to-end distance is <code>&lt;= max</code> (<code>4 x extrusion width</code>) as a closed polygon. That turns nearly every short open thin-wall segment into a closed loop, causing FDM legacy thin-wall type 1 to double-extrude back over the same centerline. Kiri:Moto should compare endpoints against a small closure epsilon instead of the <code>max</code> wall-width filter.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-37-centers-marks-short-open.png" alt="Thin-wall centerline returned by centers() marked closed despite being a 3-point open path" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Calling <code>thin.centers(0.2, 0, 0.3, 1.6)</code> returns <code>1</code> centerline with <code>firstOpen: false</code> and endpoints <code>(0, 0)</code> and <code>(-0.15, 0)</code>, turning a short open segment into a closed loop.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-37-centers-marks-short-open.kmz">fdm-37-centers-marks-short-open.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>With a <code>globalThis.THREE</code> shim (or in the browser bundle, since importing <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js</code></a> directly in bare Node throws <code>THREE is not defined</code>), create <code>thin = newPolygon().centerRectangle({x:0,y:0,z:0}, 0.5, 1.0)</code>.</li>
+<li>Call <code>thin.centers(0.2, 0, 0.3, 1.6)</code>.</li>
+<li>Inspect the returned polygon array: it contains a single 3-point open centerline falsely marked closed (<code>open: false</code>).</li>
+<li>In FDM mode with thin-wall detection set to <code>&quot;legacy 1&quot;</code>, short thin-wall features shorter than <code>4 x nozzle</code> emit closed extrusion loops doubling back over themselves.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>centers()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/path.js#L224-L237" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/path.js:224-237</code></a>, line <code>231</code> compares the endpoint gap against <code>max</code> before calling <code>np.setClosed()</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">polys</span>
+<span class="w">        </span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">polyPoints</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">polyPoints</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span>
+<span class="w">        </span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">polyPoints</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">np</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPolygon</span><span class="p">().</span><span class="nx">setOpen</span><span class="p">();</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">polyPoints</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">np</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">p</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">np</span><span class="p">.</span><span class="nx">last</span><span class="p">().</span><span class="nx">distTo2D</span><span class="p">(</span><span class="nx">np</span><span class="p">.</span><span class="nx">first</span><span class="p">())</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="nx">max</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">np</span><span class="p">.</span><span class="nx">setClosed</span><span class="p">();</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">np</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">np</span><span class="p">.</span><span class="nx">clean</span><span class="p">();</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nx">np</span><span class="p">;</span>
+<span class="w">        </span><span class="p">});</span>
+</code></pre></div>
+<p><code>max</code> is the maximum wall-thickness parameter (<code>off * 4</code> in <code>thin_type_1</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/post.js#L223-L230" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/post.js:223-230</code></a>), not an endpoint-closure tolerance. Because <code>outputSparse()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1396" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1396</code></a>) passes <code>!poly.open</code> into <code>forEachPoint</code>, FDM <code>&quot;legacy 1&quot;</code> thin walls (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/post.js#L731-L732" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/post.js:731-732</code></a>) extrude a closing move straight back over the centerline. This is distinct from <code>geo-12</code>, which covers <code>Polygon.clean()</code> corrupting open polylines.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>count</code>: <code>1</code></li>
+<li><code>firstOpen</code>: <code>false</code></li>
+<li><code>firstPts</code>: <code>[[0, 0], [0, 0.2], [-0.15, 0]]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Replace <code>max</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/path.js#L224-L237" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/path.js:224-237</code></a> (line <code>231</code>) with a small closure tolerance (or <code>step</code>-based tolerance such as <code>Math.min(step, 0.01)</code> / an explicit <code>closeTol</code> parameter), and require at least 3 distinct points before closing:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">np</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">np</span><span class="p">.</span><span class="nx">last</span><span class="p">().</span><span class="nx">distTo2D</span><span class="p">(</span><span class="nx">np</span><span class="p">.</span><span class="nx">first</span><span class="p">())</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mf">0.01</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">np</span><span class="p">.</span><span class="nx">setClosed</span><span class="p">();</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Re-run <code>thin.centers(0.2, 0, 0.3, 1.6)</code> and confirm the returned centerline keeps <code>open: true</code>.</li>
+<li>Verify a true closed ring thin wall (whose start and end meet within <code>0.01 mm</code>) still returns <code>open: false</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-35-manual-support-painting-crashes.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-35-manual-support-painting-crashes</span></a>
+  <a class="pager-card right" href="fdm-39-gyroid-slice-builds-rez.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-39-gyroid-slice-builds-rez</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

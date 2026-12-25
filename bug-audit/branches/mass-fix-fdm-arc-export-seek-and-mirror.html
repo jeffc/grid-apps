@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-fdm-arc-export-seek-and-mirror - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-FDM-08</code></span>
+    <span class="badge prio-P1">P1 High</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">FDM</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/7d679a38a9cf1621c28263062dc9f037af62de5e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>7d679a38</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-fdm-arc-export-seek-and-mirror</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(fdm): fix G2/G3 arc export bookkeeping, mirroring, seek speed, and travel</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-fdm-arc-export-seek-and-mirror &amp;&amp; git checkout -b mass-fix-fdm-arc-export-seek-and-mirror FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-arc-export-seek-and-mirror" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-fdm-arc-export-seek-and-mirror" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-fdm-arc-export-seek-and-mirror &amp;&amp; git checkout -b mass-fix-fdm-arc-export-seek-and-mirror FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-FDM-08">PR-FDM-08 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/fdm-arc-export.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (3)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/7d679a38a9cf1621c28263062dc9f037af62de5e/src/kiri/mode/fdm/work/export.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/export.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/7d679a38a9cf1621c28263062dc9f037af62de5e/src/kiri/mode/fdm/work/prepare.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/prepare.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/7d679a38a9cf1621c28263062dc9f037af62de5e/src/kiri/core/print.js" target="_blank" rel="noopener noreferrer">src/kiri/core/print.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Both bugs break FDM arc output across prepare.js and export.js; fixing them together ensures arc moves update position state, mirror correctly, and never extrude during travel.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Add a Node test following test/fdm-belt-loop.mjs and inspect exported G-code from fdm-07 and fdm-24 .kmz files with X/Y mirror and fdmArcEnabled on.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (2)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="fdm-07-arc-export-seek-and-travel"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/fdm-07-arc-export-seek-and-travel.html">fdm-07-arc-export-seek-and-travel</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: FDM</span><a class="badge badge-plan" href="../bugs/fdm-07-arc-export-seek-and-travel.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">G2/G3 Arc Export Skips Post-Move Bookkeeping and Mishandles X/Y Mirroring</h3><p class="ba-bug-summary">After emitting a G2 or G3 arc move, fdm_export hits an early continue; and skips updating lastp, laste, retraction flags, print time, distance, and progress macros.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/fdm-07-arc-export-seek-and-travel.kmz" download>Download fdm-07-arc-export-seek-and-travel.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/fdm-07-arc-export-seek-and-travel.png" alt="Before (b5858e7e) visual for fdm-07-arc-export-seek-and-travel" loading="lazy"><div class="ba-caption">outputInvertX kept identical G2/G3 direction, omitted feedrate, and skipped post-arc bookkeeping.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-fdm-arc-export-seek-and-mirror</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/fdm-07-arc-export-seek-and-travel.png" alt="After (mass-fix-fdm-arc-export-seek-and-mirror) visual for fdm-07-arc-export-seek-and-travel" loading="lazy"><div class="ba-caption">Normal G2 flipped to Invert X G3 (40 arcs, hasFeed=true).</div></div></div></article><article class="ba-bug-card" id="fdm-24-fdmarcenabled-emits-arcs-seek"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/fdm-24-fdmarcenabled-emits-arcs-seek.html">fdm-24-fdmarcenabled-emits-arcs-seek</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: FDM</span><a class="badge badge-plan" href="../bugs/fdm-24-fdmarcenabled-emits-arcs-seek.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">fdmArcEnabled emits arcs at seek speed and extrudes during travel onto an arc-start polygon</h3><p class="ba-bug-summary">When fdmArcEnabled is enabled in FDM mode, Print.polyPrintPath() passes moveSpeed (rapid travel speed) instead of printSpeed for both arc start points and G2/G3 arc end points.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/fdm-24-fdmarcenabled-emits-arcs-seek.kmz" download>Download fdm-24-fdmarcenabled-emits-arcs-seek.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/fdm-24-fdmarcenabled-emits-arcs-seek.png" alt="Before (b5858e7e) visual for fdm-24-fdmarcenabled-emits-arcs-seek" loading="lazy"><div class="ba-caption">All 14 emitted G2/G3 arcs used modal seek speed F7200 instead of print feedrate F2400.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-fdm-arc-export-seek-and-mirror</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/fdm-24-fdmarcenabled-emits-arcs-seek.png" alt="After (mass-fix-fdm-arc-export-seek-and-mirror) visual for fdm-24-fdmarcenabled-emits-arcs-seek" loading="lazy"><div class="ba-caption">0 of 14 arcs used seek F7200; sample arc: G2 X92.8007 Y87.5307 I17.5309 J22.8452 E3.6131 F1800 ; arc [F180.</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">3 files &middot; 7 chunks &middot; 74 lines</span></summary><div class="rg-body"><p class="rg-intro">Avoid extruding on the opening travel move of arc-led polygons, emit arc moves at printSpeed instead of moveSpeed, update distance and position without mutating out.center, and flip G2/G3 handedness under single-axis mirroring. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-arc-export-seek-and-mirror" target="_blank" rel="noopener noreferrer"><code>mass-fix-fdm-arc-export-seek-and-mirror</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/7d679a38a9cf1621c28263062dc9f037af62de5e" target="_blank" rel="noopener noreferrer"><code>7d679a38</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/fdm-arc-export.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8103 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/core/print.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Emit non-extruding travel speed for the first point and printSpeed for arc and seam-close segments.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/7d679a38a9cf1621c28263062dc9f037af62de5e/src/kiri/core/print.js#L213-L218" target="_blank" rel="noopener noreferrer">src/kiri/core/print.js#L213-L218</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/7d679a38a9cf1621c28263062dc9f037af62de5e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 7d679a38</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">213
+214
+215
+216
+217
+218</pre><pre class="rg-pre highlight"><code><span class="w">                </span><span class="nx">arcInfo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">arc</span><span class="p">;</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">first</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">onfirst</span><span class="p">)</span><span class="w"> </span><span class="nx">onfirst</span><span class="p">(</span><span class="nx">point</span><span class="p">,</span><span class="w"> </span><span class="nx">output</span><span class="p">);</span>
+<span class="w">                </span><span class="c1">// Do not extrude on the initial travel move when a polygon begins on an arc vertex.</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">scope</span><span class="p">.</span><span class="nx">addOutput</span><span class="p">(</span><span class="nx">output</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">,</span><span class="w"> </span><span class="nx">first</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">shellMult</span><span class="p">,</span><span class="w"> </span><span class="nx">first</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">moveSpeed</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">printSpeed</span><span class="p">,</span><span class="w"> </span><span class="nx">tool</span><span class="p">);</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">first</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">onfirstout</span><span class="p">)</span><span class="w"> </span><span class="nx">onfirstout</span><span class="p">(</span><span class="nx">out</span><span class="p">);</span>
+<span class="w">                </span><span class="c1">// arc center is relative to first point</span></code></pre></div></td><td class="rg-why-cell">When a polygon started on an arc vertex, the initial travel point inherited shellMult and print extrusion instead of 0 extrusion at moveSpeed.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/7d679a38a9cf1621c28263062dc9f037af62de5e/src/kiri/core/print.js#L226-L235" target="_blank" rel="noopener noreferrer">src/kiri/core/print.js#L226-L235</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/7d679a38a9cf1621c28263062dc9f037af62de5e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 7d679a38</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">226
+227
+228
+229
+230
+231
+232
+233
+234
+235</pre><pre class="rg-pre highlight"><code><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">--</span><span class="nx">arcInfo</span><span class="p">.</span><span class="nx">skip</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">arcInfo</span><span class="p">.</span><span class="nx">distance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">arcDist</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">scope</span><span class="p">.</span><span class="nx">addOutput</span><span class="p">(</span><span class="nx">output</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">,</span><span class="w"> </span><span class="nx">shellMult</span><span class="p">,</span><span class="w"> </span><span class="nx">printSpeed</span><span class="p">,</span><span class="w"> </span><span class="nx">tool</span><span class="p">,</span><span class="w"> </span><span class="nx">arcInfo</span><span class="p">);</span>
+<span class="w">                    </span><span class="nx">arcInfo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">arcDist</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="c1">// non-emit arc points get -1 for rendering</span>
+<span class="w">                    </span><span class="nx">scope</span><span class="p">.</span><span class="nx">addOutput</span><span class="p">(</span><span class="nx">output</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">printSpeed</span><span class="p">,</span><span class="w"> </span><span class="nx">tool</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="nx">last</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">Arc extrusion moves and seam-close segments passed moveSpeed (travel speed) instead of printSpeed, outputting G2/G3 arcs at rapid travel feedrate.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/mode/fdm/work/export.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Stop short-circuiting arc bookkeeping, clone arc center before mirroring, and invert G2/G3 on single-axis mirror.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/7d679a38a9cf1621c28263062dc9f037af62de5e/src/kiri/mode/fdm/work/export.js#L669-L673" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/export.js#L669-L673</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/7d679a38a9cf1621c28263062dc9f037af62de5e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 7d679a38</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">669
+670
+671
+672
+673</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">outputInvertY</span><span class="p">)</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">y</span><span class="p">;</span>
+
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">center</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">emit</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="o">-</span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// drop display only</span>
+<span class="w">                </span><span class="k">continue</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">The early arc branch returned via continue, skipping distance, time, lastp, progress, and retraction bookkeeping for every arc move.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/7d679a38a9cf1621c28263062dc9f037af62de5e/src/kiri/mode/fdm/work/export.js#L675-L679" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/export.js#L675-L679</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/7d679a38a9cf1621c28263062dc9f037af62de5e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 7d679a38</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">675
+676
+677
+678
+679</pre><pre class="rg-pre highlight"><code>
+<span class="w">            </span><span class="c1">// distance to last point for accumulation and emit calc</span>
+<span class="w">            </span><span class="nx">dist</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">center</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">(</span><span class="nx">out</span><span class="p">.</span><span class="nx">distance</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">lastp</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">lastp</span><span class="p">.</span><span class="nx">distTo2D</span><span class="p">(</span><span class="nx">point</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+
+<span class="w">            </span><span class="c1">// re-engage post-retraction before new extrusion</span></code></pre></div></td><td class="rg-why-cell">Use the true arc length out.distance rather than chord distTo2D so extrusion time and progress tracking match the curved path.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/7d679a38a9cf1621c28263062dc9f037af62de5e/src/kiri/mode/fdm/work/export.js#L693-L713" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/export.js#L693-L713</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/7d679a38a9cf1621c28263062dc9f037af62de5e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 7d679a38</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">693
+694
+695
+696
+697
+698
+699
+700
+701
+702
+703
+704
+705
+706
+707
+708
+709
+710
+711
+712
+713</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="p">}</span>
+
+<span class="w">            </span><span class="c1">// G2,G3 arcs</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">center</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// Clone center so repeated exports do not mutate out.center in place.</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">arcCenter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">outputInvertX</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">-</span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">outputInvertY</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">-</span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span>
+<span class="w">                </span><span class="p">};</span>
+<span class="w">                </span><span class="c1">// Single-axis mirroring reverses arc handedness (G2 &lt;-&gt; G3).</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">flipDir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Boolean</span><span class="p">(</span><span class="nx">outputInvertX</span><span class="p">)</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="nb">Boolean</span><span class="p">(</span><span class="nx">outputInvertY</span><span class="p">);</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">clockwise</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">flipDir</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">!</span><span class="nx">out</span><span class="p">.</span><span class="nx">clockwise</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">clockwise</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">emitMM</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">extrudeMM</span><span class="p">(</span><span class="nx">out</span><span class="p">.</span><span class="nx">distance</span><span class="p">,</span><span class="w"> </span><span class="nx">emitPerMM</span><span class="p">,</span><span class="w"> </span><span class="nx">emit</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">moveTo</span><span class="p">({</span><span class="w"> </span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">e</span><span class="o">:</span><span class="w"> </span><span class="nx">emitMM</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">speedMMM</span><span class="p">,</span><span class="w"> </span><span class="s1">'arc'</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">clockwise</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">center</span><span class="o">:</span><span class="w"> </span><span class="nx">arcCenter</span>
+<span class="w">                </span><span class="p">});</span>
+<span class="w">                </span><span class="nx">emitted</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">emitMM</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">lastp</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">emit</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// emitMM = emitPerMM * emit * dist;</span>
+<span class="w">                </span><span class="nx">emitMM</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">extrudeMM</span><span class="p">(</span><span class="nx">dist</span><span class="p">,</span><span class="w"> </span><span class="nx">emitPerMM</span><span class="p">,</span><span class="w"> </span><span class="nx">emit</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Mirrored exports previously negated out.center in place (corrupting a second export) and kept clockwise unchanged. Cloning center and flipping clockwise when exactly one axis is mirrored preserves G2/G3 geometry on repeated exports.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/fdm-arc-export.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Regression test for arc initial travel, printSpeed, distance bookkeeping, and single/dual-axis mirroring.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/7d679a38a9cf1621c28263062dc9f037af62de5e/test/fdm-arc-export.mjs#L84-L100" target="_blank" rel="noopener noreferrer">test/fdm-arc-export.mjs#L84-L100</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/7d679a38a9cf1621c28263062dc9f037af62de5e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 7d679a38</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">84
+85
+86
+87
+88
+89
+90
+91
+92
+93
+94
+95
+96
+97
+98
+99
+100</pre><pre class="rg-pre highlight"><code>
+<span class="kd">const</span><span class="w"> </span><span class="nx">normalGcode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">runExport</span><span class="p">();</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">normalGcode</span><span class="p">,</span><span class="w"> </span><span class="sr">/^G2 X105\.0000 Y105\.0000 I5\.0000 J0\.0000 E0\.7854/m</span><span class="p">);</span>
+<span class="c1">// Retract on arc endpoint must fire before the next linear move, and the linear move must extrude 2mm (0.2), not chord (5.385mm).</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">normalGcode</span><span class="p">,</span><span class="w"> </span><span class="sr">/; e-retract 1/</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">normalGcode</span><span class="p">,</span><span class="w"> </span><span class="sr">/^G1 X107\.0000 E0\.2000/m</span><span class="p">);</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">mirrorLayer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">buildArcLayer</span><span class="p">();</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">mirX1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">runExport</span><span class="p">({</span><span class="w"> </span><span class="nx">invertX</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">layers</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="nx">mirrorLayer</span><span class="p">]</span><span class="w"> </span><span class="p">});</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">mirX2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">runExport</span><span class="p">({</span><span class="w"> </span><span class="nx">invertX</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">layers</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="nx">mirrorLayer</span><span class="p">]</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">mirX1</span><span class="p">,</span><span class="w"> </span><span class="sr">/^G3 X-105\.0000 Y105\.0000 I-5\.0000 J0\.0000/m</span><span class="p">,</span><span class="w"> </span><span class="s1">'single-axis X mirror must flip G2 to G3'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">mirX2</span><span class="p">,</span><span class="w"> </span><span class="sr">/^G3 X-105\.0000 Y105\.0000 I-5\.0000 J0\.0000/m</span><span class="p">,</span><span class="w"> </span><span class="s1">'repeated X mirror export must not mutate out.center'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">arcCenter</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="mf">5</span><span class="p">,</span><span class="w"> </span><span class="s1">'out.center.x must remain unchanged'</span><span class="p">);</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">mirXY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">runExport</span><span class="p">({</span><span class="w"> </span><span class="nx">invertX</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">invertY</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">mirXY</span><span class="p">,</span><span class="w"> </span><span class="sr">/^G2 X-105\.0000 Y-105\.0000 I-5\.0000 J0\.0000/m</span><span class="p">,</span><span class="w"> </span><span class="s1">'dual-axis mirror must preserve G2'</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Checks polyPrintPath speeds/extrude on arc starts, verifies non-mutated arc centers across repeated exports, and asserts G2&lt;-&gt;G3 flipping under X-only vs X+Y mirror.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/7d679a38a9cf1621c28263062dc9f037af62de5e/test/fdm-arc-export.mjs#L139-L148" target="_blank" rel="noopener noreferrer">test/fdm-arc-export.mjs#L139-L148</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/7d679a38a9cf1621c28263062dc9f037af62de5e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 7d679a38</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">139
+140
+141
+142
+143
+144
+145
+146
+147
+148</pre><pre class="rg-pre highlight"><code><span class="kd">const</span><span class="w"> </span><span class="nx">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="nx">printer</span><span class="p">.</span><span class="nx">polyPrintPath</span><span class="p">(</span><span class="nx">poly</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.2</span><span class="p">),</span><span class="w"> </span><span class="nx">out</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">open</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">rate</span><span class="o">:</span><span class="w"> </span><span class="mf">40</span><span class="p">,</span><span class="w"> </span><span class="nx">extrude</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">tool</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">out</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">out</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">emit</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="s1">'initial travel move to arc start must not extrude'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">out</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">speed</span><span class="p">,</span><span class="w"> </span><span class="mf">120</span><span class="p">,</span><span class="w"> </span><span class="s1">'initial travel move to arc start uses seek speed'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">out</span><span class="p">[</span><span class="mf">1</span><span class="p">].</span><span class="nx">emit</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="s1">'intermediate arc point is display-only'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">out</span><span class="p">[</span><span class="mf">1</span><span class="p">].</span><span class="nx">speed</span><span class="p">,</span><span class="w"> </span><span class="mf">40</span><span class="p">,</span><span class="w"> </span><span class="s1">'intermediate arc point uses print speed'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">out</span><span class="p">[</span><span class="mf">2</span><span class="p">].</span><span class="nx">emit</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="s1">'arc end point extrudes'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">out</span><span class="p">[</span><span class="mf">2</span><span class="p">].</span><span class="nx">speed</span><span class="p">,</span><span class="w"> </span><span class="mf">40</span><span class="p">,</span><span class="w"> </span><span class="s1">'arc end point uses print speed, not seek speed'</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Additional assertions covering the remaining edge cases in this PR.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-fdm-range-override-fields.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-fdm-range-override-fields</span></a>
+  <a class="pager-card right" href="mass-fix-fdm-retract-zhop-and-scarf-seams.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-fdm-retract-zhop-and-scarf-seams</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

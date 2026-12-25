@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-31-ctb-goo-pw-headers - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">CTB, GOO, and PW headers write volume in mm^3 instead of mL (1000x error) and CTB omits total height</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-31-ctb-goo-pw-headers</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-12">Plan: PR-SLA-12</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-ctb-goo-pw-rsla-headers-and-z.html"><code>mass-fix-sla-ctb-goo-pw-rsla-headers-and-z</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-ctb-goo-pw-rsla-headers-and-z" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/7a5f823bd1804f9deb185a05e42c4156b6ea711f" target="_blank" rel="noopener noreferrer"><code>7a5f823b</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-ctb-goo-pw-rsla-headers-and-z.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-ctb-goo-pw-rsla-headers-and-z" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-ctb-goo-pw-rsla-headers-and-z">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-31-ctb-goo-pw-headers.kmz" download>Download sla-31-ctb-goo-pw-headers.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The CTB, GOO, and PW exporters all write raw resin volume in cubic millimeters (<code>mm^3</code>) directly into header fields that printers expect in milliliters (<code>mL</code>), making reported resin usage <code>1000x</code> too large. In addition, the CTB header skips offset <code>0x1c</code> (<code>TotalHeightMillimeter</code>), leaving total print height at <code>0</code>. All three headers should divide <code>volume</code> by <code>1000</code>, and CTB should write <code>layers.length * process.slaSlice</code> at offset <code>0x1c</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-31-ctb-goo-pw-headers.png" alt="Table showing header fields for a 3-layer mock print (100 mm^2 x 0.05 mm = 15 mm^3 = 0.015 mL): CTB, GOO, and PW all report volume 15 instead of 0.015 mL, and CTB header height at 0x1c is 0 instead of 0.15 mm" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>For a <code>15 mm^3</code> (<code>0.015 mL</code>), <code>0.15 mm</code> tall mock print, all three exporters write <code>15</code> for volume (<code>1000x</code> too high) and CTB writes <code>0</code> for total height.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-31-ctb-goo-pw-headers.kmz">sla-31-ctb-goo-pw-headers.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Encode a 3-layer mock print with <code>area = 100 mm^2</code> and <code>slaSlice = 0.05 mm</code> (total volume <code>15 mm^3 = 0.015 mL</code>, total height <code>0.15 mm</code>) using <code>CTB.encode</code>, <code>GOO.encode</code>, and <code>PW.encode</code>.</li>
+<li>Inspect the parsed header volume fields: all three report <code>15</code> instead of <code>0.015</code>.</li>
+<li>Read the <code>float32</code> at CTB header offset <code>0x1c</code>: it is <code>0</code> instead of <code>0.15</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>renderRasterLayers</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/raster.js#L63" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/raster.js:63</code></a>) accumulates <code>volume += rendered.area * process.slaSlice</code> in <code>mm^3</code>. The SLA UI converts that value to milliliters by dividing by <code>1000</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/app/init-ui.js#L63" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/app/init-ui.js:63</code></a>).</p>
+<p>The three binary exporters omit that division, and <code>x_ctb.js</code> also skips offset <code>0x1c</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// x_ctb.js:201-203</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="nx">device</span><span class="p">.</span><span class="nx">maxHeight</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">device</span><span class="p">.</span><span class="nx">bedHeight</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">skip</span><span class="p">(</span><span class="mf">12</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">slaSlice</span><span class="p">);</span>
+<span class="c1">// x_ctb.js:245</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="nx">volume</span><span class="p">);</span>
+<span class="c1">// x_goo.js:156</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="nx">round</span><span class="p">(</span><span class="nx">volume</span><span class="p">));</span>
+<span class="c1">// x_pw.js:275</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="nx">volume</span><span class="p">);</span>
+</code></pre></div>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_ctb.js#L245" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_ctb.js:245</code></a> (<code>writePrintParams</code>), <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_goo.js#L156" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_goo.js:156</code></a> (<code>writeHeader</code>), and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L275" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_pw.js:275</code></a> (<code>writeHeader</code>) all write <code>volume</code> directly in <code>mm^3</code> instead of <code>volume / 1000</code> (whereas GridSpace's RSLA/VSLA manifests declare <code>units: 'mm'</code>).</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_ctb.js#L202-L203" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_ctb.js:202-203</code></a> calls <code>writer.skip(12)</code> across offsets <code>0x14..0x1f</code>, leaving offset <code>0x1c</code> (<code>TotalHeightMillimeter</code>) at <code>0</code> instead of <code>layers.length * process.slaSlice</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>ctbVol</code>: <code>15</code> (expected <code>0.015</code> mL)</li>
+<li><code>ctbHeight</code> (float32 at <code>0x1c</code>): <code>0</code> (expected <code>0.15</code> mm)</li>
+<li><code>gooVol</code>: <code>15</code> (expected <code>0.015</code> mL)</li>
+<li><code>pwVol</code>: <code>15</code> (expected <code>0.015</code> mL)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <code>x_ctb.js</code>, <code>x_goo.js</code>, or <code>x_pw.js</code>. Divide <code>volume</code> by <code>1000</code> in all three header writers (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_ctb.js#L245" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_ctb.js:245</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_goo.js#L156" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_goo.js:156</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L275" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_pw.js:275</code></a>), checking that <code>round()</code> in GOO preserves sub-milliliter precision (<code>volume / 1000</code> instead of rounding small volumes down to <code>0</code>). In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_ctb.js#L202-L203" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_ctb.js:202-203</code></a>, replace <code>writer.skip(12)</code> with <code>writer.skip(8)</code> followed by <code>writer.writeF32(layers.length * process.slaSlice)</code>.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Re-encode the 3-layer mock print (<code>area = 100 mm^2</code>, <code>slaSlice = 0.05 mm</code>) and confirm CTB, GOO, and PW headers report <code>0.015</code> mL.</li>
+<li>Read CTB header <code>float32</code> at offset <code>0x1c</code> and confirm it reports <code>0.15</code> mm.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-30-ctb-pw-exporters-fail.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-30-ctb-pw-exporters-fail</span></a>
+  <a class="pager-card right" href="sla-32-ctb-readlayerrecord-reads-inside.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-32-ctb-readlayerrecord-reads-inside</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

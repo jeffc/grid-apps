@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-07-drag-p-ctoutstack-true - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">drag.p.ctOutStack: true hides DRAG layout options and exposes obj export</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-07-drag-p-ctoutstack-true</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: DRAG</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-17">Plan: PR-UI-17</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-2d-drag-and-wedm-controls.html"><code>mass-fix-ui-2d-drag-and-wedm-controls</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-2d-drag-and-wedm-controls" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/d32e558991bc573edacb8423b9bdd341763b3e2d" target="_blank" rel="noopener noreferrer"><code>d32e5589</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-2d-drag-and-wedm-controls.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-2d-drag-and-wedm-controls" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-2d-drag-and-wedm-controls">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-07-drag-p-ctoutstack-true.kmz" download>Download ui-07-drag-p-ctoutstack-true.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In DRAG mode, <code>defaults.drag.p.ctOutStack</code> defaults to <code>true</code>, even though the <code>ctOutStack</code> (&quot;3d stack&quot;) checkbox is only shown in LASER mode. Because the UI still binds that hidden checkbox to <code>true</code>, DRAG mode hides four layout/output checkboxes (<code>merged</code>, <code>grouped</code>, <code>layer order</code>, and <code>layer marking</code>) with no way to reveal them, and shows the <code>obj</code> export button even though <code>laser_prepare</code> forces <code>ctOutStack</code> off outside LASER mode. Kiri:Moto should default <code>drag.p.ctOutStack</code> to <code>false</code> and guard the menu visibility and export checks by mode.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-07-drag-p-ctoutstack-true.gif" alt="Animated capture of DRAG mode defaults showing ctOutStack enabled while hidden from view" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>DRAG defaults set <code>ctOutStack</code> to <code>true</code> even though the <code>3d stack</code> toggle is restricted to LASER mode.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-07-drag-p-ctoutstack-true.kmz">ui-07-drag-p-ctoutstack-true.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch Kiri:Moto to DRAG mode with default settings.</li>
+<li>Open the left-side layout/output panels and check the visibility of <code>merged</code>, <code>grouped</code>, <code>layer order</code>, and <code>layer marking</code>, noting there is no <code>3d stack</code> checkbox in DRAG mode.</li>
+<li>Slice, preview, and open the export dialog: the <code>obj</code> button is shown and exports flat Z=0 extruded paths.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L740-L740" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:740-740</code></a> sets <code>ctOutStack: true</code> under <code>drag.p</code>, whereas the defaults for <code>laser</code>, <code>wjet</code>, and <code>wedm</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L688-L689" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:688-689</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L782-L782" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:782-782</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L824-L824" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:824-824</code></a>) all use <code>false</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/app/conf/defaults.js:739-741</span>
+<span class="w">                </span><span class="nx">ctOutKnifeTip</span><span class="o">:</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">ctOutStack</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">            </span><span class="p">},</span>
+<span class="c1">// src/kiri/mode/laser/init-menu.js:51-52,65-66,69</span>
+<span class="w">    </span><span class="nx">ctOutMerged</span><span class="o">:</span><span class="w">         </span><span class="nx">newBoolean</span><span class="p">(</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">ou_mrgd_s</span><span class="p">,</span><span class="w"> </span><span class="nx">onBooleanClick</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="nx">title</span><span class="o">:</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">ou_mrgd_l</span><span class="p">,</span><span class="w"> </span><span class="nx">modes</span><span class="o">:</span><span class="nx">TWONED</span><span class="p">,</span><span class="w"> </span><span class="nx">show</span><span class="o">:</span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="o">!</span><span class="nx">ui</span><span class="p">.</span><span class="nx">ctOutStack</span><span class="p">.</span><span class="nx">checked</span><span class="w"> </span><span class="p">}),</span>
+<span class="w">    </span><span class="nx">ctOutGroup</span><span class="o">:</span><span class="w">          </span><span class="nx">newBoolean</span><span class="p">(</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">ou_grpd_s</span><span class="p">,</span><span class="w"> </span><span class="nx">onBooleanClick</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="nx">title</span><span class="o">:</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">ou_grpd_l</span><span class="p">,</span><span class="w"> </span><span class="nx">show</span><span class="o">:</span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="o">!</span><span class="p">(</span><span class="nx">ui</span><span class="p">.</span><span class="nx">ctOutMark</span><span class="p">.</span><span class="nx">checked</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">ui</span><span class="p">.</span><span class="nx">ctOutStack</span><span class="p">.</span><span class="nx">checked</span><span class="p">)</span><span class="w"> </span><span class="p">}),</span>
+<span class="w">    </span><span class="nx">ctOutLayer</span><span class="o">:</span><span class="w">          </span><span class="nx">newBoolean</span><span class="p">(</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">ou_layr_s</span><span class="p">,</span><span class="w"> </span><span class="nx">onBooleanClick</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">title</span><span class="o">:</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">ou_layr_l</span><span class="p">,</span><span class="w"> </span><span class="nx">modes</span><span class="o">:</span><span class="nx">TWONED</span><span class="p">,</span><span class="w"> </span><span class="nx">show</span><span class="o">:</span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="o">!</span><span class="nx">ui</span><span class="p">.</span><span class="nx">ctOutStack</span><span class="p">.</span><span class="nx">checked</span><span class="w"> </span><span class="p">}),</span>
+<span class="w">    </span><span class="nx">ctOutMark</span><span class="o">:</span><span class="w">           </span><span class="nx">newBoolean</span><span class="p">(</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">ou_lays_s</span><span class="p">,</span><span class="w"> </span><span class="nx">onBooleanClick</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">title</span><span class="o">:</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">ou_lays_l</span><span class="p">,</span><span class="w"> </span><span class="nx">modes</span><span class="o">:</span><span class="nx">TWONED</span><span class="p">,</span><span class="w"> </span><span class="nx">show</span><span class="o">:</span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="o">!</span><span class="nx">ui</span><span class="p">.</span><span class="nx">ctOutStack</span><span class="p">.</span><span class="nx">checked</span><span class="w"> </span><span class="p">}),</span>
+<span class="w">    </span><span class="nx">ctOutStack</span><span class="o">:</span><span class="w">          </span><span class="nx">newBoolean</span><span class="p">(</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">ou_stak_s</span><span class="p">,</span><span class="w"> </span><span class="nx">onBooleanClick</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">title</span><span class="o">:</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">ou_stak_l</span><span class="p">,</span><span class="w"> </span><span class="nx">modes</span><span class="o">:</span><span class="nx">LASER</span><span class="w"> </span><span class="p">}),</span>
+</code></pre></div>
+<p><code>updateFieldsFromSettings</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L263-L264" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:263-264</code></a>) still sets <code>uie.checked = val</code> on checkboxes hidden by <code>modes: LASER</code>, leaving <code>ui.ctOutStack.checked === true</code> in DRAG mode with no visible toggle to clear it. The four <code>show</code> guards in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-menu.js#L51-L52" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-menu.js:51-52</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-menu.js#L65-L69" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-menu.js:65-69</code></a> check <code>!ui.ctOutStack.checked</code> without checking whether the active mode is LASER (and <code>ctOutGroup</code> has no <code>modes</code> filter at all).</p>
+<p>Downstream, <code>laser_prepare</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L225-L225" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:225-225</code></a>) forces <code>ctOutStack = ctOutStack &amp;&amp; isLaser</code> and passes <code>z: 0</code> to <code>render.path</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L428-L428" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:428-428</code></a>). Yet <code>exportLaserDialog</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/export.js#L138-L142" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/export.js:138-142</code></a>) reads raw <code>process.ctOutStack</code> so <code>#print-obj</code> is unhidden, and <code>exportOBJ</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L550-L593" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:550-593</code></a>) receives all <code>Z = 0</code> points and extrudes every layer flat at <code>zadd = 0</code> with height <code>ctSliceHeight</code>. Similarly, <code>exportSVG</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L686-L686" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:686-686</code></a>, plus lines 728 and 756) reads raw <code>process.ctOutStack</code> without an <code>isLaser</code> guard, emitting <code>&lt;path&gt;</code> elements instead of <code>&lt;polyline&gt;</code> in DRAG mode.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>defaultCtOutStack</code>: <code>true</code></li>
+<li><code>currentCtOutStack</code>: <code>true</code></li>
+<li><code>checked</code>: <code>true</code></li>
+<li><code>mergedVisible</code>: <code>true</code></li>
+<li><code>groupVisible</code>: <code>true</code></li>
+<li><code>layerVisible</code>: <code>true</code></li>
+<li><code>markVisible</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<ul>
+<li><strong>Forum thread <a href="https://forum.grid.space/t/drag-knife-offset-not-working/2449" target="_blank" rel="noopener noreferrer">Drag knife offset not working</a> (topic, 2025-03-25, <code>related</code>):</strong> Stewart traced broken drag-knife offset behavior to Laser 3D Stack (<code>ctOutStack</code>) state leaking into Drag Knife mode, matching the <code>ctOutStack</code>-in-DRAG interaction here.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Overlapping PRs (#492, #493, #494, #518, #519, #523, #526, #534) touch shared files (<code>defaults.js</code>, <code>export.js</code>, laser init files) for unrelated features; none change <code>drag.p.ctOutStack</code> or the menu <code>show</code> guards.</p>
+<ol>
+<li>Set <code>ctOutStack: false</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L740-L740" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:740-740</code></a>.</li>
+<li>Guard <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-menu.js#L51-L52" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-menu.js:51-52</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-menu.js#L65-L69" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-menu.js:65-69</code></a> so <code>!ui.ctOutStack.checked</code> only hides those options when the active mode is <code>LASER</code> (and add <code>modes: TWONED</code> to <code>ctOutGroup</code> if intended).</li>
+<li>Gate <code>process.ctOutStack</code> checks in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/export.js#L138-L142" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/export.js:138-142</code></a> and <code>exportSVG</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L686-L686" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:686-686</code></a>, lines 728 and 756) on <code>isLaser</code>.</li>
+</ol>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Reset or open DRAG mode with fresh defaults and confirm <code>process.ctOutStack</code> is <code>false</code> and <code>#print-obj</code> is hidden on export.</li>
+<li>Load an older workspace where <code>drag.p.ctOutStack</code> was saved as <code>true</code>, and confirm the four checkboxes stay visible and SVG export emits <code>&lt;polyline&gt;</code> elements.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-38-orbit-onmousewheel-ignores-standar.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-38-orbit-onmousewheel-ignores-standar</span></a>
+  <a class="pager-card right" href="ui-08-wireedm-ctadaptive-adaptive-speed.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-08-wireedm-ctadaptive-adaptive-speed</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

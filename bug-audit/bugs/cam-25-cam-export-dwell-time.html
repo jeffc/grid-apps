@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-25-cam-export-dwell-time - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">cam_export divides dwell milliseconds by 60 instead of 1000 when totaling time</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-25-cam-export-dwell-time</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-10">Plan: PR-CAM-10</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-export-header-dwell-and-rml.html"><code>mass-fix-cam-export-header-dwell-and-rml</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-export-header-dwell-and-rml" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/86ed3cd3e56aa2398f2ae004b2538cd6b1396ff5" target="_blank" rel="noopener noreferrer"><code>86ed3cd3</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-export-header-dwell-and-rml.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-export-header-dwell-and-rml" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-export-header-dwell-and-rml">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-25-cam-export-dwell-time.kmz" download>Download cam-25-cam-export-dwell-time.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When <code>cam_export</code> processes a dwell record (<code>!newpos</code>), it converts <code>out.speed</code> (milliseconds) to seconds by dividing by <code>60</code> instead of <code>1000</code>, inflating the dwell contribution to <code>print.time</code> by about <code>16.7x</code>. Right below that line, <code>consts.time_sec</code> correctly divides by <code>1000</code>, so the emitted <code>G4 P0.25</code> command is right while the reported machining time and op-end duration comments are wrong.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-25-cam-export-dwell-time.png" alt="Drill dwell accounting inflating 10 seconds of actual dwell to 166.67 seconds" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Forty <code>250 ms</code> dwells emit <code>G4 P0.25</code> (<code>10 s</code> total), yet <code>time += out.speed / 60</code> reports <code>166.67</code> seconds.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-25-cam-export-dwell-time.kmz">cam-25-cam-export-dwell-time.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, load a plate with 10 holes.</li>
+<li>Add a <code>drill</code> op with <code>dwell: 250</code> ms (default <code>camDrillDwell: 250</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L483" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:483</code></a>) and peck <code>down: 2</code> through 10 mm depth (40 dwells = <code>10</code> s actual dwell).</li>
+<li>Slice, prepare, and export G-code.</li>
+<li>Check <code>print.time</code> and the <code>; ending drill op after ... seconds</code> comment: dwells add <code>40 * 250 / 60 = 166.67</code> s instead of <code>10</code> s.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L200-L209" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:200-209</code></a>, the dwell branch explicitly notes that <code>out.speed</code> is in milliseconds (matching <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L293" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:293</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L351-L358" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:351-358</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L483" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:483</code></a>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="c1">// no point == dwell</span>
+<span class="w">        </span><span class="c1">// out.speed = time to dwell in ms</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">newpos</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">time</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">speed</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">60</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">consts</span><span class="p">.</span><span class="nx">time_sec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">speed</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">1000</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">consts</span><span class="p">.</span><span class="nx">time_ms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">speed</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">consts</span><span class="p">.</span><span class="nx">time</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">consts</span><span class="p">.</span><span class="nx">time_sec</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">filterEmit</span><span class="p">(</span><span class="nx">cmdDwell</span><span class="p">,</span><span class="w"> </span><span class="nx">consts</span><span class="p">);</span>
+<span class="w">            </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>Everywhere else in <code>cam_export</code>, <code>time</code> is tracked in seconds: <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L386-L388" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:386-388</code></a> adds <code>(dist / (pos.f || 1000)) * 60</code>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L514" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:514</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L545" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:545</code></a> print <code>Math.round(time) + &quot; seconds&quot;</code>. Dividing milliseconds by <code>60</code> on line 203 adds <code>4.1667</code> s per <code>250 ms</code> dwell instead of <code>0.25</code> s.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>g4Line</code>: <code>&quot;G4 P0.25&quot;</code></li>
+<li><code>reportedTimeSec</code>: <code>166.67</code></li>
+<li><code>expectedTimeSec</code>: <code>10</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Change <code>/ 60</code> to <code>/ 1000</code> on <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L203" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:203</code></a> (or reuse <code>consts.time_sec</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">newpos</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">consts</span><span class="p">.</span><span class="nx">time_sec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">speed</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">1000</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">time</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">consts</span><span class="p">.</span><span class="nx">time_sec</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">consts</span><span class="p">.</span><span class="nx">time_ms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">speed</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">consts</span><span class="p">.</span><span class="nx">time</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">consts</span><span class="p">.</span><span class="nx">time_sec</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">filterEmit</span><span class="p">(</span><span class="nx">cmdDwell</span><span class="p">,</span><span class="w"> </span><span class="nx">consts</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>PR #548 touches <code>export.js</code> only for helical/arc <code>G2</code>/<code>G3</code> handling, not dwell time accounting.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export 40 dwells of <code>250 ms</code> each; confirm <code>print.time</code> adds <code>10</code> s instead of <code>166.67</code> s.</li>
+<li>Confirm the emitted <code>G4 P0.25</code> command stays unchanged.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-24-cam-export-header-tool.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-24-cam-export-header-tool</span></a>
+  <a class="pager-card right" href="cam-26-cam-export-g20-g21.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-26-cam-export-g20-g21</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

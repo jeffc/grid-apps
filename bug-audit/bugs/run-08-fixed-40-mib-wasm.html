@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-08-fixed-40-mib-wasm - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Fixed 40 MiB WASM heap leaves ~5 MiB for Clipper and writePolys lacks bounds checks</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-08-fixed-40-mib-wasm</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-01">Plan: PR-GEO-01</a> <span class="badge badge-skipped">Skipped (WASM)</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Status:</strong> Skipped (WASM -- emcc not installed) (<a href="../pr-plan.html#PR-GEO-01">PR-GEO-01</a>)</span></div>
+  
+  <h2 id="summary">Summary</h2>
+<p><code>kiri-geo.wasm</code> is compiled with a fixed 40 MiB linear memory instead of allowing memory growth. At startup, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/wasm.js" target="_blank" rel="noopener noreferrer"><code>src/geo/wasm.js</code></a> allocates a 30 MiB shared buffer out of that 40 MiB pool (with ~5 MiB already used by stack and statics), leaving only ~5.0 MiB for Clipper's C++ allocations--even <code>mem_get(5 MiB)</code> fails and returns <code>0</code>. On top of that, <code>writePolys</code> writes output immediately past the input data with no bounds check against the 30 MiB shared buffer.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-08-fixed-40-mib-wasm.png" alt="Allocation table for run-08 showing fixed 41,943,040 byte memory with mem_get returning 5248488 for 30 MiB and 0 for both 5 MiB and 12 MiB" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>After reserving the <code>30 MiB</code> shared buffer at offset <code>5248488</code>, both <code>mem_get(5 MiB)</code> and <code>mem_get(12 MiB)</code> return <code>0</code> while linear memory stays fixed at <code>41,943,040</code> bytes (<code>40 MiB</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> None (API/Node-only reproduction).</li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Instantiate <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.wasm" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.wasm</code></a> in Node.</li>
+<li>Call <code>exports.mem_get(1024 * 1024 * 30)</code>. It returns <code>5248488</code>.</li>
+<li>Call <code>exports.mem_get(1024 * 1024 * 5)</code> or <code>exports.mem_get(1024 * 1024 * 12)</code>. Both return <code>0</code> (<code>NULL</code>), and <code>memory.buffer.byteLength</code> stays fixed at <code>41943040</code>.</li>
+<li>Passing layers whose Clipper internal allocations exceed ~5 MiB fails allocation, and layers where input plus output bytes exceed 30 MiB overwrite adjacent WASM heap memory.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/makefile#L7" target="_blank" rel="noopener noreferrer"><code>src/wasm/makefile:7</code></a> builds <code>kiri-geo.wasm</code> with <code>-s TOTAL_MEMORY=40mb</code> (unlike <code>kiri-sla.wasm</code> on line 4 of the same makefile, which enables <code>-s ALLOW_MEMORY_GROWTH=1</code>). At initialization, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/wasm.js#L179-L184" target="_blank" rel="noopener noreferrer"><code>src/geo/wasm.js:179-184</code></a> allocates a 30 MiB shared buffer with no <code>NULL</code> check:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                </span><span class="nx">memmax</span><span class="o">:</span><span class="w"> </span><span class="nx">exports</span><span class="p">.</span><span class="nx">memory</span><span class="p">.</span><span class="nx">buffer</span><span class="p">.</span><span class="nx">byteLength</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">malloc</span><span class="o">:</span><span class="w"> </span><span class="nx">exports</span><span class="p">.</span><span class="nx">mem_get</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">free</span><span class="o">:</span><span class="w"> </span><span class="nx">exports</span><span class="p">.</span><span class="nx">mem_clr</span>
+<span class="w">            </span><span class="p">};</span>
+<span class="w">            </span><span class="nx">wasm</span><span class="p">.</span><span class="nx">shared</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">wasm</span><span class="p">.</span><span class="nx">malloc</span><span class="p">(</span><span class="mf">1024</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">1024</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">30</span><span class="p">),</span>
+<span class="w">            </span><span class="nx">wasm</span><span class="p">.</span><span class="nx">fn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<p>On the C++ side, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.cpp#L69-L85" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.cpp:69-85</code></a> (<code>writePolys</code>) and its callers at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.cpp#L114" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.cpp:114</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.cpp#L137" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.cpp:137</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.cpp#L168" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.cpp:168</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.cpp#L184" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.cpp:184</code></a> (<code>poly_diff</code> calls <code>writePolys</code> twice), plus the JS marshaling code in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/wasm.js#L23-L52" target="_blank" rel="noopener noreferrer"><code>src/geo/wasm.js:23-52</code></a>, perform no bounds checks against the 30 MiB shared buffer capacity.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<p>Measured live in Node against <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.wasm" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.wasm</code></a>:</p>
+<ul>
+<li><code>totalBytes</code>: <code>41943040</code> (40 MiB)</li>
+<li><code>ptr30</code>: <code>5248488</code> (leaving <code>5237272</code> bytes, ~4.995 MiB, before the end of linear memory)</li>
+<li><code>ptr5</code>: <code>0</code> (also <code>mem_get(6 * 1024 * 1024)</code> returns <code>0</code>)</li>
+<li><code>ptr12</code>: <code>0</code></li>
+<li><code>afterBytes</code>: <code>41943040</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/wasm.js" target="_blank" rel="noopener noreferrer"><code>src/geo/wasm.js</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.cpp" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.cpp</code></a>, or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/makefile" target="_blank" rel="noopener noreferrer"><code>src/wasm/makefile</code></a>.</p>
+<ol>
+<li>Rebuild <code>kiri-geo.wasm</code> with <code>-s ALLOW_MEMORY_GROWTH=1</code> (matching <code>kiri-sla.wasm</code>) and refresh the JS typed-array views whenever <code>exports.memory.buffer</code> detaches after growth.</li>
+<li>Check that <code>wasm.shared</code> is non-zero after allocation in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/wasm.js#L179-L184" target="_blank" rel="noopener noreferrer"><code>src/geo/wasm.js:179-184</code></a>.</li>
+<li>Pass the shared buffer capacity into <code>writePolys</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.cpp#L69-L85" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.cpp:69-85</code></a> and return an error code (or grow/reallocate the buffer) rather than writing past the end.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Repeat <code>mem_get(30 MiB)</code> followed by <code>mem_get(12 MiB)</code> in Node and verify the second allocation succeeds and linear memory grows.</li>
+<li>Test an oversized output case against <code>writePolys</code> and verify it fails cleanly or resizes instead of corrupting adjacent memory.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-07-laser-export-never-streams.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-07-laser-export-never-streams</span></a>
+  <a class="pager-card right" href="run-09-slicer-slice-returns-zero.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-09-slicer-slice-returns-zero</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

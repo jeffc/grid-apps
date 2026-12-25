@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-50-topo3-contour-deadlocks-concurrent - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Topo3 contour deadlocks when concurrent &gt; 0 and no scanlines intersect topo.box</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-50-topo3-contour-deadlocks-concurrent</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-25">Plan: PR-CAM-25</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-topo3-cpu-trace-and-slicer-bounds.html"><code>mass-fix-cam-topo3-cpu-trace-and-slicer-bounds</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-topo3-cpu-trace-and-slicer-bounds" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/ba1a5823e8fabb833143e83e1af95045236bcebd" target="_blank" rel="noopener noreferrer"><code>ba1a5823</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-topo3-cpu-trace-and-slicer-bounds.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-topo3-cpu-trace-and-slicer-bounds" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-topo3-cpu-trace-and-slicer-bounds">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-50-topo3-contour-deadlocks-concurrent.kmz" download>Download cam-50-topo3-contour-deadlocks-concurrent.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>Topo.contour</code> hangs forever when minion workers are running (<code>concurrent &gt; 0</code>) and every scanline falls outside <code>topo.box</code>, such as when all part geometry sits below <code>zMin</code>. Because the promise only resolves when a minion callback calls <code>dec()</code> (or when <code>concurrent</code> is falsy), skipping every scanline leaves <code>await promise</code> stuck indefinitely. Kiri:Moto should resolve immediately whenever zero tasks were dispatched (<code>pcount === 0</code>).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-50-topo3-contour-deadlocks-concurrent.png" alt="Comparison card summarizing the 5 mm box with camZBottom=10 test: single-threaded slice finished with alerts=[] while concurrent &gt; 0 leaves await promise unresolved when pcount === 0" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On a <code>5 mm</code> box with <code>camZBottom=10</code> and <code>bottom=true</code>, the single-threaded run returns <code>finished</code> with <code>alerts: []</code>, while <code>topo3.js</code> leaves <code>await promise</code> unresolved whenever <code>concurrent &gt; 0</code> and <code>pcount === 0</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-50-topo3-contour-deadlocks-concurrent.kmz">cam-50-topo3-contour-deadlocks-concurrent.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open Kiri:Moto in a browser with <code>SharedArrayBuffer</code> enabled and minion workers active (<code>concurrent &gt; 0</code>).</li>
+<li>Load a 5 mm-tall box in CAM mode.</li>
+<li>Set <code>camZBottom: 10</code> (above the part) and add a CPU <code>contour</code> operation with <code>bottom: true</code>.</li>
+<li>Slice: <code>raster_slice</code> skips every segment, <code>topo.box</code> stays empty, zero minion tasks are dispatched, and the slice worker hangs on <code>await promise</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L172-L174" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:172-174</code></a> only calls <code>alert(...)</code> when <code>zMin &gt;= bounds.max.z</code> without returning or throwing, so slicing continues into <code>Topo.contour</code>. During rasterization, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L1004" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:1004</code></a> skips every segment below <code>zMin</code>, leaving <code>topo.box</code> as an empty <code>THREE.Box2</code> (<code>min = +Infinity</code>, <code>max = -Infinity</code>). Expanding an empty box stays empty.</p>
+<p>Inside <code>Topo.contour</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L564" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:564</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L573-L587" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:573-587</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L601-L672" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:601-672</code></a>), <code>stepsTotal</code> is computed from the widget <code>bounds</code>, not <code>params.box</code>, and the resolver only fires from <code>dec()</code> or <code>if (!concurrent) resolver()</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">inc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">pcount</span><span class="o">++</span><span class="w"> </span><span class="p">};</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">dec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">--</span><span class="nx">pcount</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">concurrent</span><span class="p">)</span><span class="w"> </span><span class="nx">resolver</span><span class="p">()</span><span class="w"> </span><span class="p">};</span>
+
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">contourY</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">onupdate</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">stepsTotal</span><span class="p">,</span><span class="w"> </span><span class="s2">"contour y"</span><span class="p">);</span>
+<span class="w">            </span><span class="c1">// emit slice per X</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">minX</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">partOff</span><span class="p">;</span><span class="w"> </span><span class="nx">x</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="nx">maxX</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">partOff</span><span class="p">;</span><span class="w"> </span><span class="nx">x</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">toolStep</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">x</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">box</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">x</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">box</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="p">)</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">gridx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">round</span><span class="p">(((</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">minX</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">boundsX</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">stepsX</span><span class="p">);</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">gridy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">gridDelta</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">inc</span><span class="p">();</span>
+</code></pre></div>
+<p>When <code>concurrent &gt; 0</code> (<code>hasSharedArrays &amp;&amp; minions.running &gt; 0</code>), every loop iteration hits <code>if (x &lt; box.min.x || x &gt; box.max.x) continue;</code> or the matching <code>y</code> check, so <code>inc()</code> and <code>dec()</code> never run, <code>pcount</code> stays <code>0</code>, the <code>!concurrent</code> branch is skipped, and <code>await promise</code> hangs forever.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<p>In a single-threaded run (without concurrent minion workers), the slice returned cleanly with no alert emitted:</p>
+<ul>
+<li><code>outcome</code>: <code>&quot;finished&quot;</code></li>
+<li><code>alerts</code>: <code>[]</code></li>
+</ul>
+<p>With <code>concurrent &gt; 0</code>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L601-L672" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:601-672</code></a> skips every scanline without calling <code>inc()</code> or <code>dec()</code> and only calls <code>resolver()</code> when <code>!concurrent</code>, leaving <code>await promise</code> unresolved. <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L172-L174" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:172-174</code></a> also omits an early return after alerting invalid <code>zMin &gt;= bounds.max.z</code>.</p>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Neither PR #546 nor PR #547 modifies <code>Topo.contour</code>'s concurrent minion dispatch or resolver logic.</p>
+<p>Minimal fix in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L601-L672" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:601-672</code></a>:</p>
+<ul>
+<li>Change the final resolver check from <code>if (!concurrent) resolver();</code> to <code>if (!concurrent || pcount === 0) resolver();</code> (or return early when <code>box.isEmpty()</code>).</li>
+<li>Optionally return early after alerting invalid <code>zMin &gt;= bounds.max.z</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L172-L174" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:172-174</code></a>.</li>
+</ul>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>With <code>SharedArrayBuffer</code> and active minions (<code>concurrent &gt; 0</code>), slice a 5 mm box with <code>camZBottom: 10</code> and <code>contour.bottom: true</code> and verify the worker resolves cleanly with empty slices.</li>
+<li>Verify normal contour jobs with <code>concurrent &gt; 0</code> still wait for all dispatched minion tasks to complete.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-43-opoutline-outside-only-cuts.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-43-opoutline-outside-only-cuts</span></a>
+  <a class="pager-card right" href="cam-53-topo4-slicegpu-mismatches-boundsov.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-53-topo4-slicegpu-mismatches-boundsov</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

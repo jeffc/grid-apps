@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-geo-mesh-extrude-chamfers-and-insets - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-GEO-11</code></span>
+    <span class="badge prio-P1">P1 High</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">Geometry</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/e0c8687d4d795f274466f4864aded309113f3481" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>e0c8687d</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-geo-mesh-extrude-chamfers-and-insets</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(geo): fix mesh.extrude() large chamfers, zadd offset, and split-inset gaps</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-geo-mesh-extrude-chamfers-and-insets &amp;&amp; git checkout -b mass-fix-geo-mesh-extrude-chamfers-and-insets FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-mesh-extrude-chamfers-and-insets" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-geo-mesh-extrude-chamfers-and-insets" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-geo-mesh-extrude-chamfers-and-insets &amp;&amp; git checkout -b mass-fix-geo-mesh-extrude-chamfers-and-insets FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-GEO-11">PR-GEO-11 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/geo-mesh-extrude.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (5)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/e0c8687d4d795f274466f4864aded309113f3481/src/geo/poly/mesh.js" target="_blank" rel="noopener noreferrer">src/geo/poly/mesh.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/e0c8687d4d795f274466f4864aded309113f3481/src/add/array.js" target="_blank" rel="noopener noreferrer">src/add/array.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/e0c8687d4d795f274466f4864aded309113f3481/src/mesh/sketch.js" target="_blank" rel="noopener noreferrer">src/mesh/sketch.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/e0c8687d4d795f274466f4864aded309113f3481/src/mesh/api.js" target="_blank" rel="noopener noreferrer">src/mesh/api.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/e0c8687d4d795f274466f4864aded309113f3481/src/mesh/work.js" target="_blank" rel="noopener noreferrer">src/mesh/work.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Standalone fix inside src/geo/poly/mesh.js (used by mesh:tool extrude/sketch workflows) so it can be reviewed independently of Kiri:Moto slicers.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Run mesh extrude checks on geo-13 .kmz / mesh fixture with large chamfer, non-zero zadd, and split inset profiles.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (1)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="geo-13-mesh-extrude-crashes-large"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/geo-13-mesh-extrude-crashes-large.html">geo-13-mesh-extrude-crashes-large</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: UI/Workspace, Geometry</span><a class="badge badge-plan" href="../bugs/geo-13-mesh-extrude-crashes-large.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">mesh.extrude() crashes on large chamfers, breaks Z with zadd, and leaves gaps on split insets</h3><p class="ba-bug-summary">mesh.extrude() has three chamfer defects affecting Mesh:Tool sketch extrusions and direct Polygon.extrude() calls.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/geo-13-mesh-extrude-crashes-large.kmz" download>Download geo-13-mesh-extrude-crashes-large.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/geo-13-mesh-extrude-crashes-large.png" alt="Before (b5858e7e) visual for geo-13-mesh-extrude-crashes-large" loading="lazy"><div class="ba-caption">mesh.extrude threw on chamfer&gt;size, emitted Z=0 with zadd=5 ([0,5,6,9,14,15]), and left a wall gap [0,8.5,10] on split insets.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-geo-mesh-extrude-chamfers-and-insets</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/geo-13-mesh-extrude-crashes-large.png" alt="After (mass-fix-geo-mesh-extrude-chamfers-and-insets) visual for geo-13-mesh-extrude-crashes-large" loading="lazy"><div class="ba-caption">Completes without error (floats=108), zadd Zs=[5,6,14,15], split Zs=[0,10].</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 5 chunks &middot; 46 lines</span></summary><div class="rg-body"><p class="rg-intro">Fix mesh.extrude() chamfer handling by guarding null/split insets, honoring zadd on z_side_top and bottom chamfers, removing the duplicate z_side_top decrement, and tracking applied chamfer heights for side walls. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-mesh-extrude-chamfers-and-insets" target="_blank" rel="noopener noreferrer"><code>mass-fix-geo-mesh-extrude-chamfers-and-insets</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/e0c8687d4d795f274466f4864aded309113f3481" target="_blank" rel="noopener noreferrer"><code>e0c8687d</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/geo-mesh-extrude.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8102 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/geo/poly/mesh.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Fix chamfer inset guards, zadd offsets, and side-wall height tracking in extrude().</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/e0c8687d4d795f274466f4864aded309113f3481/src/geo/poly/mesh.js#L208-L216" target="_blank" rel="noopener noreferrer">src/geo/poly/mesh.js#L208-L216</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/e0c8687d4d795f274466f4864aded309113f3481" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ e0c8687d</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">208
+209
+210
+211
+212
+213
+214
+215
+216</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">z_top</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">zadd</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">z_bottom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zadd</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">z_side_top</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">zadd</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">z_side_bottom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">z_bottom</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">// Track only the chamfers actually emitted so side walls never shrink when an inset collapses or splits</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">applied_top</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">applied_bottom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+
+<span class="w">    </span><span class="c1">// chamfer bottom only on negative chamfer</span></code></pre></div></td><td class="rg-why-cell">z_side_top omitted zadd and side-wall height subtracted requested chamfers even when an inset collapsed or split into multiple islands. Tracking applied_top/applied_bottom keeps wall heights flush.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/e0c8687d4d795f274466f4864aded309113f3481/src/geo/poly/mesh.js#L223-L230" target="_blank" rel="noopener noreferrer">src/geo/poly/mesh.js#L223-L230</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/e0c8687d4d795f274466f4864aded309113f3481" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ e0c8687d</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">223
+224
+225
+226
+227
+228
+229
+230</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">chamfer_top</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">inset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">offset</span><span class="p">(</span><span class="nx">chamfer_top</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">inset</span><span class="o">?</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">inset</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">z_top</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">top_face</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">earcut</span><span class="p">(</span><span class="nx">inset</span><span class="p">[</span><span class="mf">0</span><span class="p">]);</span>
+<span class="w">            </span><span class="nx">applied_top</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">chamfer_top</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">z_side_top</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="nx">chamfer_top</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">renest</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">POLY</span><span class="p">.</span><span class="nx">renest</span><span class="p">([</span><span class="nx">poly</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="kc">true</span><span class="p">).</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">z_side_top</span><span class="p">),</span><span class="w"> </span><span class="nx">inset</span><span class="p">[</span><span class="mf">0</span><span class="p">]]);</span></code></pre></div></td><td class="rg-why-cell">Using inset?.length guards null/undefined offset results, and recording applied_top only runs when the chamfer ring is actually emitted.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/e0c8687d4d795f274466f4864aded309113f3481/src/geo/poly/mesh.js#L237-L244" target="_blank" rel="noopener noreferrer">src/geo/poly/mesh.js#L237-L244</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/e0c8687d4d795f274466f4864aded309113f3481" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ e0c8687d</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">237
+238
+239
+240
+241
+242
+243
+244</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">chamfer_bottom</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">inset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">offset</span><span class="p">(</span><span class="nx">chamfer_bottom</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">inset</span><span class="o">?</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">inset</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">z_bottom</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">bottom_face</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">earcut</span><span class="p">(</span><span class="nx">inset</span><span class="p">[</span><span class="mf">0</span><span class="p">]);</span>
+<span class="w">            </span><span class="nx">applied_bottom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">chamfer_bottom</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">z_side_bottom</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">chamfer_bottom</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">renest</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">POLY</span><span class="p">.</span><span class="nx">renest</span><span class="p">([</span><span class="nx">poly</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="kc">true</span><span class="p">).</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">z_side_bottom</span><span class="p">),</span><span class="w"> </span><span class="nx">inset</span><span class="p">[</span><span class="mf">0</span><span class="p">]]);</span></code></pre></div></td><td class="rg-why-cell">Bottom chamfer previously pinned z to 0 (ignoring zadd) and subtracted from z_side_top a second time. Setting z_bottom and applied_bottom fixes both.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/e0c8687d4d795f274466f4864aded309113f3481/src/geo/poly/mesh.js#L263-L267" target="_blank" rel="noopener noreferrer">src/geo/poly/mesh.js#L263-L267</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/e0c8687d4d795f274466f4864aded309113f3481" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ e0c8687d</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">263
+264
+265
+266
+267</pre><pre class="rg-pre highlight"><code>
+<span class="w">    </span><span class="c1">// outside wall</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">rib</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">applied_top</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">applied_bottom</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">obj</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">ribbonZ</span><span class="p">(</span><span class="nx">poly</span><span class="p">,</span><span class="w"> </span><span class="nx">rib</span><span class="p">,</span><span class="w"> </span><span class="nx">z_side_bottom</span><span class="p">));</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">inner</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">inner</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">[])</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">Uses applied_top and applied_bottom so a skipped chamfer leaves full wall height with no gap.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/geo-mesh-extrude.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node VM test covering collapsing chamfers, zadd offsets, and split insets.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/e0c8687d4d795f274466f4864aded309113f3481/test/geo-mesh-extrude.mjs#L60-L75" target="_blank" rel="noopener noreferrer">test/geo-mesh-extrude.mjs#L60-L75</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/e0c8687d4d795f274466f4864aded309113f3481" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ e0c8687d</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">60
+61
+62
+63
+64
+65
+66
+67
+68
+69
+70
+71
+72
+73
+74
+75</pre><pre class="rg-pre highlight"><code><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">tinyVerts</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="s1">'collapsing chamfer must still emit unchamfered extrusion'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">uniqueZs</span><span class="p">(</span><span class="nx">tinyVerts</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">5</span><span class="p">]);</span>
+
+<span class="c1">// 2. Non-zero zadd keeps top and bottom chamfers at [5, 6, 14, 15]</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">box</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPolygon</span><span class="p">().</span><span class="nx">centerRectangle</span><span class="p">({</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="mf">20</span><span class="p">,</span><span class="w"> </span><span class="mf">20</span><span class="p">);</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">zaddVerts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">box</span><span class="p">.</span><span class="nx">extrude</span><span class="p">(</span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">zadd</span><span class="o">:</span><span class="w"> </span><span class="mf">5</span><span class="p">,</span><span class="w"> </span><span class="nx">chamfer_top</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">chamfer_bottom</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">uniqueZs</span><span class="p">(</span><span class="nx">zaddVerts</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="mf">5</span><span class="p">,</span><span class="w"> </span><span class="mf">6</span><span class="p">,</span><span class="w"> </span><span class="mf">14</span><span class="p">,</span><span class="w"> </span><span class="mf">15</span><span class="p">],</span><span class="w"> </span><span class="s1">'zadd chamfers must stay within [5, 6, 14, 15]'</span><span class="p">);</span>
+
+<span class="c1">// 3. Split inset on dumbbell skips top chamfer without shortening side wall</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">dumbbell</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPolygon</span><span class="p">()</span>
+<span class="w">    </span><span class="p">.</span><span class="nx">add</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">).</span><span class="nx">add</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">).</span><span class="nx">add</span><span class="p">(</span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">).</span><span class="nx">add</span><span class="p">(</span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="mf">6</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span>
+<span class="w">    </span><span class="p">.</span><span class="nx">add</span><span class="p">(</span><span class="mf">12</span><span class="p">,</span><span class="w"> </span><span class="mf">6</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">).</span><span class="nx">add</span><span class="p">(</span><span class="mf">12</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">).</span><span class="nx">add</span><span class="p">(</span><span class="mf">22</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">).</span><span class="nx">add</span><span class="p">(</span><span class="mf">22</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span>
+<span class="w">    </span><span class="p">.</span><span class="nx">add</span><span class="p">(</span><span class="mf">12</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">).</span><span class="nx">add</span><span class="p">(</span><span class="mf">12</span><span class="p">,</span><span class="w"> </span><span class="mf">4</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">).</span><span class="nx">add</span><span class="p">(</span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="mf">4</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">).</span><span class="nx">add</span><span class="p">(</span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">splitVerts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">dumbbell</span><span class="p">.</span><span class="nx">extrude</span><span class="p">(</span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">chamfer_top</span><span class="o">:</span><span class="w"> </span><span class="mf">1.5</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">uniqueZs</span><span class="p">(</span><span class="nx">splitVerts</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">],</span><span class="w"> </span><span class="s1">'split inset must keep full [0, 10] wall height with no gap'</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Verifies collapsing chamfers emit [0, 5], zadd chamfers stay inside [5, 6, 14, 15], and split insets keep full [0, 10] walls.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-geo-polygons-fillarea-and-unionfaces.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-geo-polygons-fillarea-and-unionfaces</span></a>
+  <a class="pager-card right" href="mass-fix-geo-polygons-clipper-inset-offset-xor.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-geo-polygons-clipper-inset-offset-xor</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

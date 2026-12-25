@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-43-setorigin-false-leaves-grid - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">setOrigin(..., false) leaves grid/rulers at old origin and setGridZOff() never redraws</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-43-setorigin-false-leaves-grid</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-10">Plan: PR-UI-10</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-moto-space-camera-grid-and-drag.html"><code>mass-fix-moto-space-camera-grid-and-drag</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-space-camera-grid-and-drag" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/b26fa3792dabe37105149daf313321ff5775b14e" target="_blank" rel="noopener noreferrer"><code>b26fa379</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-moto-space-camera-grid-and-drag.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-space-camera-grid-and-drag" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-moto-space-camera-grid-and-drag">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-43-setorigin-false-leaves-grid.kmz" download>Download ui-43-setorigin-false-leaves-grid.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Two platform helper functions in <code>space.js</code> skip redrawing the grid and rulers after changing their inputs. <code>setOrigin(x, y, z, false)</code> returns early without calling <code>updateDraws()</code> (leaving X/Y axes and ruler zero ticks at the old origin and leaving a stale <code>grid.origin</code> reference behind if the marker had been shown). Meanwhile, <code>Space.platform.setGridZOff()</code> calls <code>updatePlatformPosition()</code> instead of <code>updateDraws()</code>, even though <code>updatePlatformPosition()</code> never reads <code>gridZOff</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-43-setorigin-false-leaves-grid.png" alt="Side-by-side comparison showing setOrigin(false) and setGridZOff() failing to call updateDraws()" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Neither <code>setOrigin(..., false)</code> nor <code>setGridZOff()</code> calls <code>updateDraws()</code>, leaving grid lines and rulers stale until some unrelated redraw happens.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-43-setorigin-false-leaves-grid.kmz">ui-43-setorigin-false-leaves-grid.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Kiri:Moto, leave Preferences -&gt; Show Origin disabled (<code>controller.showOrigin</code> defaults to <code>false</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L990" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:990</code></a>, and SLA forces it <code>false</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L136-L140" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:136-140</code></a>).</li>
+<li>Change the origin offset (for example, CAM origin offset or <code>originCenter</code>): <code>setOrigin(x, y, oz, false)</code> updates <code>origin</code>, removes any prior origin marker, and returns without calling <code>updateDraws()</code>, leaving axis lines and ruler zero ticks at the old location.</li>
+<li>Call <code>space.platform.setGridZOff(10)</code>: <code>updatePlatformPosition()</code> runs, leaving grid lines and rulers at the old Z offset until another redraw occurs.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>setOrigin(x, y, z, show)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L887-L902" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:887-902</code></a>), line 900 exits before redrawing whenever <code>show</code> is falsy:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">setOrigin</span><span class="p">(</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">show</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">grid</span><span class="p">.</span><span class="nx">origin</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">or</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">origin</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">unchanged</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">x</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">or</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">or</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">or</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">show</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">or</span><span class="p">.</span><span class="nx">show</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">unchanged</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">Space</span><span class="p">.</span><span class="nx">scene</span><span class="p">.</span><span class="nx">remove</span><span class="p">(</span><span class="nx">grid</span><span class="p">.</span><span class="nx">origin</span><span class="p">.</span><span class="nx">group</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">unchanged</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">updateDraws</span><span class="p">();</span>
+<span class="w">            </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="nx">origin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">show</span><span class="p">};</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">show</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Three specific issues occur across <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js</code></a>:</p>
+<ul>
+<li><strong>Stale grid/rulers on <code>setOrigin(..., false)</code>:</strong> <code>updateDraws()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L966-L973" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:966-973</code></a>, line 972) is never called after updating <code>origin</code> when <code>show</code> is <code>false</code>. Ironically, calling <code>setOrigin(x, y, z, false)</code> a <em>second</em> time with identical coordinates hits <code>unchanged === true</code> at line 890 (when <code>grid.origin</code> is set) and calls <code>updateDraws()</code> at line 895.</li>
+<li><strong>Dangling <code>grid.origin</code> reference:</strong> When toggling <code>show</code> from <code>true</code> to <code>false</code>, line 892 removes (and disposes) <code>grid.origin.group</code>, yet never clears <code>grid.origin = null</code>. As a result, <code>grid.origin.scale()</code> continues to run on the detached group on every zoom (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1360-L1363" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1360-1363</code></a>, lines 1361-1362) and inside <code>setProjection()</code> (<code>line 2067-2068</code>).</li>
+<li><strong><code>setGridZOff()</code> calls the wrong updater:</strong> <code>Space.platform.setGridZOff</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1549-L1551" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1549-1551</code></a>, line 1550) invokes <code>updatePlatformPosition()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L575-L582" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:575-582</code></a>), which only sets <code>platform.position.y</code> from <code>platformZOff</code> and never reads <code>gridZOff</code>. Only <code>updateGrid()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L827" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:827</code></a>) and <code>updateRulers()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L702" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:702</code></a>) read <code>gridZOff</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>setOrigin(..., false)</code> returns at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L900" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:900</code></a> without calling <code>updateDraws()</code>.</li>
+<li><code>Space.platform.setGridZOff()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1550" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1550</code></a> calls <code>updatePlatformPosition()</code> instead of <code>updateDraws()</code> (<code>callsUpdateDraws</code>: <code>false</code>).</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js</code></a>.</p>
+<ol>
+<li>In <code>setOrigin()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L887-L902" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:887-902</code></a>), clear <code>grid.origin = undefined</code> (or <code>null</code>) after removing <code>grid.origin.group</code>, and call <code>updateDraws()</code> before returning when <code>!show</code>:<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">unchanged</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">Space</span><span class="p">.</span><span class="nx">scene</span><span class="p">.</span><span class="nx">remove</span><span class="p">(</span><span class="nx">grid</span><span class="p">.</span><span class="nx">origin</span><span class="p">.</span><span class="nx">group</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">grid</span><span class="p">.</span><span class="nx">origin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="p">}</span>
+<span class="p">...</span>
+<span class="nx">origin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">show</span><span class="p">};</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">show</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">updateDraws</span><span class="p">();</span>
+<span class="w">    </span><span class="k">return</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+</li>
+<li>In <code>Space.platform.setGridZOff()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1549-L1551" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1549-1551</code></a>), call <code>updateDraws()</code> instead of <code>updatePlatformPosition()</code>.</li>
+</ol>
+<p>Quick checks to verify:</p>
+<ol>
+<li>With Show Origin disabled, change the origin offset and confirm grid axes and ruler zero ticks move immediately on the first call.</li>
+<li>Enable Show Origin, then disable it, zoom the camera, and confirm <code>grid.origin</code> is cleared so <code>scale()</code> is no longer called on a detached group.</li>
+<li>Call <code>space.platform.setGridZOff(10)</code> and confirm both the grid and rulers shift to the new Z offset right away.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-42-text3d-ruler-atlas-omits.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-42-text3d-ruler-atlas-omits</span></a>
+  <a class="pager-card right" href="ui-13-utils-avgc-uses-wrong.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-13-utils-avgc-uses-wrong</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

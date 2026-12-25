@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-27-travel-moves-cancel-z - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Travel moves cancel Z-hop height when scarf seams (outputScarfLength &gt; 0) are enabled</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-27-travel-moves-cancel-z</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-09">Plan: PR-FDM-09</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-retract-zhop-and-scarf-seams.html"><code>mass-fix-fdm-retract-zhop-and-scarf-seams</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-retract-zhop-and-scarf-seams" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/667a589f8730899901502e664971d1f153da52d3" target="_blank" rel="noopener noreferrer"><code>667a589f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-retract-zhop-and-scarf-seams.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-retract-zhop-and-scarf-seams" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-retract-zhop-and-scarf-seams">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-27-travel-moves-cancel-z.kmz" download>Download fdm-27-travel-moves-cancel-z.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When scarf seams (<code>outputScarfLength &gt; 0</code>) and Z-hop (<code>zHopDistance &gt; 0</code>) are both enabled, non-extruding travel moves force Z straight back down to layer height instead of keeping the nozzle at <code>zpos + zhop</code>. The travel move also runs at <code>speedMMM</code> rather than <code>seekMMM</code>, cancelling Z-hop clearance across the entire gap until the move finishes. Kiri:Moto should keep Z at the lifted Z-hop height and use <code>seekMMM</code> on travel moves while retracted with Z-hop active.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-27-travel-moves-cancel-z.png" alt="FDM scarf-seam and Z-hop travel move setup showing the source path where non-extruding travel cancels Z-hop height" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>With <code>outputScarfLength &gt; 0</code> and <code>zHopDistance &gt; 0</code>, the non-extruding branch in <code>fdm_export</code> unconditionally sends Z back down to <code>z + path.height/2</code> at <code>speedMMM</code> instead of holding Z-hop height.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-27-travel-moves-cancel-z.kmz">fdm-27-travel-moves-cancel-z.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch to FDM mode and place two <code>20 mm</code> cubes separated by <code>20 mm</code>.</li>
+<li>Set <code>outputScarfLength: 5</code> and <code>zHopDistance: 0.4</code>.</li>
+<li>Slice, prepare, and export G-code.</li>
+<li>Look at a retract between the two cubes: after <code>retract(zhop)</code> lifts Z to <code>zpos + 0.4</code>, the immediately following non-extruding travel move (<code>emit === 0</code>) passes <code>z: z + path.height/2</code> and <code>speedMMM</code> to <code>moveTo()</code>, ramping Z diagonally down across the travel instead of staying at <code>zpos + 0.4</code> until <code>unretract()</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L60" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:60</code></a>, <code>scarfZ</code> is set to <code>process.outputScarfLength ? true : false</code>. <code>retract(zhop)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L407-L417" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:407-417</code></a>) lifts Z to <code>zpos + zhop</code>, and <code>unretract()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L417" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:417</code></a>) only runs when <code>emit &amp;&amp; retracted</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L690-L693" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:690-693</code></a>).</p>
+<p>However, inside the non-extruding <code>else</code> branch at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L706-L726" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:706-726</code></a> (specifically lines <code>715-720</code>), <code>scarfZ</code> unconditionally passes <code>z: z + path.height/2</code> and <code>speedMMM</code> to <code>moveTo()</code> without checking whether <code>retracted &amp;&amp; zhop</code> is active:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">scarfZ</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">moveTo</span><span class="p">({</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">path</span><span class="p">.</span><span class="nx">height</span><span class="o">/</span><span class="mf">2</span><span class="p">},</span><span class="w"> </span><span class="nx">speedMMM</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">moveTo</span><span class="p">({</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">},</span><span class="w"> </span><span class="nx">seekMMM</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+</code></pre></div>
+<p>That overrides the Z-hop lift on the very first travel move and travels at the print speed (<code>speedMMM</code>) instead of the travel speed (<code>seekMMM</code>). This is distinct from <code>fdm-08-retract-zero-stuck-zhop</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li>Verified directly in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L60" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:60</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L407-L417" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:407-417</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L690-L693" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:690-693</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L706-L726" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:706-726</code></a> (the <code>scarfZ</code> travel branch emits <code>z: z + path.height/2</code> at <code>speedMMM</code> without checking <code>retracted &amp;&amp; zhop</code>).</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>Forum thread <a href="https://forum.grid.space/t/printing-x-and-y-skip-due-to-z-plunging/2782" target="_blank" rel="noopener noreferrer">Printing x and y skip due to z plunging</a> (topic, 2025-10-10, <code>related</code>):</strong> User hit nozzle Z plunging at layer starts (persisting with Z-hop on or set to 0); setting scarf length from 5 to 0 stopped it, pointing to the same <code>scarfZ</code> travel-move Z behavior.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Only pass <code>z: z + path.height/2</code> on a non-extruding move when not holding a Z-hop lift, and use <code>seekMMM</code> for non-extruding travel moves:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">scarfZ</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="p">(</span><span class="nx">retracted</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">zhop</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">moveTo</span><span class="p">({</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">path</span><span class="p">.</span><span class="nx">height</span><span class="o">/</span><span class="mf">2</span><span class="p">},</span><span class="w"> </span><span class="nx">seekMMM</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">moveTo</span><span class="p">({</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">},</span><span class="w"> </span><span class="nx">seekMMM</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p>If a scarf seam still needs to lower to <code>z + path.height/2</code> right after <code>unretract()</code>, apply that Z target on the subsequent extruding move instead of during travel.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export two <code>20 mm</code> cubes separated by <code>20 mm</code> with <code>outputScarfLength: 5</code> and <code>zHopDistance: 0.4</code>, and confirm the travel move after <code>; z-hop start</code> omits a Z drop and uses the travel feedrate (<code>seekMMM</code>).</li>
+<li>Confirm <code>outputScarfLength: 5</code> with <code>zHopDistance: 0</code> still resets Z to the scarf seam start height cleanly.</li>
+<li>Confirm <code>outputScarfLength: 0</code> with <code>zHopDistance: 0.4</code> behaves identically to before.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-19-belt-manual-painted-supports.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-19-belt-manual-painted-supports</span></a>
+  <a class="pager-card right" href="fdm-28-per-segment-fan-changes.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-28-per-segment-fan-changes</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

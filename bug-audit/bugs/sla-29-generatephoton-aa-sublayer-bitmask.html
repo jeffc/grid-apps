@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-29-generatephoton-aa-sublayer-bitmask - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">generatePhoton AA sublayer bitmasking inverts grayscale exposure weights</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-29-generatephoton-aa-sublayer-bitmask</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-04">Plan: PR-SLA-04</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-photon-sublayer-headers-and-aa.html"><code>mass-fix-sla-photon-sublayer-headers-and-aa</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-photon-sublayer-headers-and-aa" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/8cc0c9a680abb51116406daff04361fbf40f5b19" target="_blank" rel="noopener noreferrer"><code>8cc0c9a6</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-photon-sublayer-headers-and-aa.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-photon-sublayer-headers-and-aa" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-photon-sublayer-headers-and-aa">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-29-generatephoton-aa-sublayer-bitmask.kmz" download>Download sla-29-generatephoton-aa-sublayer-bitmask.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When anti-aliasing is enabled (<code>slaAntiAlias &gt; 1</code>), <code>generatePhoton</code> splits each grayscale pixel into binary AA sublayers using bitwise AND masks instead of intensity thresholds. Because dim non-power-of-two values can have more low bits set than bright powers of two, dark pixels end up exposing more sublayers than brighter ones. At <code>AA = 4</code>, brightness <code>16</code> (<code>6%</code>) exposes <code>3/4</code> sublayers while <code>64</code> (<code>25%</code>) and <code>128</code> (<code>50%</code>) expose only <code>2/4</code>. Kiri:Moto should compare pixel intensity against ordered thresholds instead of bitmasks.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-29-generatephoton-aa-sublayer-bitmask.png" alt="Table comparing lit AA sublayer counts for pixel intensities [16, 64, 128, 255]: AA=4 lights [3, 2, 2, 4] instead of monotonic [0, 1, 2, 4], and AA=8 lights [7, 5, 4, 8] instead of [0, 2, 4, 8]" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Pixel <code>16</code> (<code>6%</code> bright) lights more sublayers than <code>64</code> (<code>25%</code>) and <code>128</code> (<code>50%</code>) at both <code>AA = 4</code> (<code>[3, 2, 2, 4]</code>) and <code>AA = 8</code> (<code>[7, 5, 4, 8]</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-29-generatephoton-aa-sublayer-bitmask.kmz">sla-29-generatephoton-aa-sublayer-bitmask.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Call <code>photon.generatePhoton</code> with a single small layer (keep the layer count small to avoid hitting <code>sla-26-generatephoton-under-allocates-sub</code>), <code>line = new Uint8Array([16, 64, 128, 255])</code>, and <code>slaAntiAlias = 4</code> or <code>8</code>.</li>
+<li>Decode the RLE sublayers and count how many sublayers turn on each pixel.</li>
+<li>With <code>AA = 4</code>, pixels <code>[16, 64, 128, 255]</code> light <code>[3, 2, 2, 4]</code> sublayers; with <code>AA = 8</code>, they light <code>[7, 5, 4, 8]</code> sublayers (with <code>AA = 2</code>, <code>[2, 1, 1, 2]</code>).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/export.js#L90-L104" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/export.js:90-104</code></a>, line 90 forces <code>legacyMode = SLA.legacy || alias &gt; 1</code> whenever <code>slaAntiAlias &gt; 1</code>. Inside <code>generatePhoton</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L20-L48" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:20-48</code></a>), the sublayer conversion loop builds contiguous low-bit masks and tests <code>(dv / subcount) &amp; mask</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">SLA</span><span class="p">.</span><span class="nx">legacy</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">subcount</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">8</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">subcount</span><span class="p">;</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">&lt;</span><span class="nx">subcount</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">masks</span><span class="p">.</span><span class="nx">push</span><span class="p">((</span><span class="mf">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="p">(</span><span class="mf">8</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">d</span><span class="p">))</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="p">...</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">s</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">s</span><span class="o">&lt;</span><span class="nx">subcount</span><span class="p">;</span><span class="w"> </span><span class="nx">s</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">view</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">subs</span><span class="p">[</span><span class="nx">s</span><span class="p">].</span><span class="nx">view</span><span class="p">;</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">mask</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">masks</span><span class="p">[</span><span class="nx">s</span><span class="p">];</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">count</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">dv</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lineDV</span><span class="p">.</span><span class="nx">getUint8</span><span class="p">(</span><span class="nx">i</span><span class="p">);</span>
+<span class="w">                    </span><span class="nx">view</span><span class="p">.</span><span class="nx">setUint8</span><span class="p">(</span><span class="nx">i</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="nx">dv</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">subcount</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="nx">mask</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="nx">progress</span><span class="p">((</span><span class="nx">ccl</span><span class="o">++</span><span class="err">/tcl) * 0.4, `layer_convert`);</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p>For <code>AA = 4</code>, <code>masks</code> are <code>[0xff, 0x3f, 0x0f, 0x03]</code>. Dividing <code>dv = 16</code> by <code>4</code> gives <code>4</code> (<code>0b0100</code>), which passes masks <code>0xff</code>, <code>0x3f</code>, and <code>0x0f</code> (<code>3</code> sublayers). Dividing <code>dv = 128</code> by <code>4</code> gives <code>32</code> (<code>0b100000</code>), which only passes <code>0xff</code> and <code>0x3f</code> (<code>2</code> sublayers). For <code>AA = 8</code>, <code>masks</code> are <code>[0xff, 0x7f, 0x3f, 0x1f, 0x0f, 0x07, 0x03, 0x01]</code>, lighting <code>7</code> sublayers for <code>dv = 16</code> (<code>16 / 8 = 2 = 0b10</code>) versus only <code>4</code> for <code>dv = 128</code> (<code>128 / 8 = 16 = 0b10000</code>).</p>
+<p>Note that <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/export.js#L90-L104" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/export.js:90-104</code></a> (lines 98-102) and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-sla.c#L197-L204" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-sla.c:197-204</code></a> share the same bitmask pattern, though the WASM path only runs at <code>alias === 1</code> and emits <code>0</code>/<code>255</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>input</code>: <code>[16, 64, 128, 255]</code></li>
+<li><code>aa4</code> (sublayers lit): <code>[3, 2, 2, 4]</code></li>
+<li><code>aa8</code> (sublayers lit): <code>[7, 5, 4, 8]</code></li>
+<li><code>AA = 2</code> (sublayers lit, noted during verification): <code>[2, 1, 1, 2]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <code>x_photon.js</code>. Replace the bitwise mask test in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L20-L48" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:20-48</code></a> with a monotonic intensity threshold (and update the matching logic in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/export.js#L90-L104" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/export.js:90-104</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-sla.c#L197-L204" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-sla.c:197-204</code></a> if kept in sync):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">threshold</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">s</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="mf">255</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">subcount</span><span class="p">);</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">count</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">dv</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lineDV</span><span class="p">.</span><span class="nx">getUint8</span><span class="p">(</span><span class="nx">i</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">view</span><span class="p">.</span><span class="nx">setUint8</span><span class="p">(</span><span class="nx">i</span><span class="p">,</span><span class="w"> </span><span class="nx">dv</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="nx">threshold</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>generatePhoton</code> with <code>[16, 64, 128, 255]</code> at <code>AA = 4</code> and verify lit sublayer counts are <code>[0, 1, 2, 4]</code>.</li>
+<li>Repeat at <code>AA = 8</code> and verify lit sublayer counts are <code>[0, 2, 4, 8]</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-28-generatephoton-wraps-negative-prin.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-28-generatephoton-wraps-negative-prin</span></a>
+  <a class="pager-card right" href="sla-30-ctb-pw-exporters-fail.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-30-ctb-pw-exporters-fail</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-29-outputfills-compares-squared-dista - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">outputFills() compares squared distances (distToSq2D) against linear mm thresholds</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-29-outputfills-compares-squared-dista</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-10">Plan: PR-FDM-10</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-prepare-travel-and-routing.html"><code>mass-fix-fdm-prepare-travel-and-routing</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-prepare-travel-and-routing" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/f0bfe0a1c1f0f434619a262a14dc9a734cd0d326" target="_blank" rel="noopener noreferrer"><code>f0bfe0a1</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-prepare-travel-and-routing.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-prepare-travel-and-routing" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-prepare-travel-and-routing">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-29-outputfills-compares-squared-dista.kmz" download>Download fdm-29-outputfills-compares-squared-dista.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>outputFills()</code> computes squared 2D distances (<code>distToSq2D</code>, in mm^2) and compares them directly against linear mm thresholds (<code>retractDist</code> and <code>thinDist</code>). That shifts retraction, anti-backlash, bridging, and short-segment midpoint-collapse cutoffs to the square root of their intended values for every nozzle size. Kiri:Moto should either call <code>distTo2D()</code> or compare against squared thresholds (<code>retractDist * retractDist</code> and <code>thinDist * thinDist</code>).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-29-outputfills-compares-squared-dista.png" alt="Distance unit mismatch check in outputFills comparing squared mm^2 values against linear mm thresholds" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>For a <code>0.4 mm</code> nozzle, a <code>1.5 mm</code> gap squares to <code>2.25</code> (exceeding <code>retractDist = 2.0</code>) and a <code>0.8 mm</code> gap squares to <code>0.64</code> (falling below <code>thinDist = 0.7</code>), flipping both checks.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-29-outputfills-compares-squared-dista.kmz">fdm-29-outputfills-compares-squared-dista.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In FDM mode with a <code>0.4 mm</code> nozzle (<code>thinDist = 0.7 mm</code>, <code>retractDist = 2.0 mm</code>), slice and prepare a model whose solid infill contains both a <code>1.5 mm</code> gap between fill segments and a <code>0.8 mm</code> gap/segment length.</li>
+<li>For the <code>1.5 mm</code> gap, <code>distToSq2D</code> returns <code>2.25</code>, which is <code>&gt; 2.0</code> (<code>retractDist</code>), triggering retraction/anti-backlash early (before <code>2.0 mm</code>).</li>
+<li>For the <code>0.8 mm</code> gap or segment, <code>distToSq2D</code> returns <code>0.64</code>, which is <code>&lt;= 0.7</code> (<code>thinDist</code>), bridging or collapsing segments longer than <code>0.7 mm</code>.</li>
+<li>With a <code>0.8 mm</code> nozzle (<code>thinDist = 1.4</code>, <code>retractDist = 4.0</code>), <code>thinDist</code> collapses only up to <code>1.18 mm</code> and <code>retractDist</code> triggers at <code>2.0 mm</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L997-L998" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:997-998</code></a>, both thresholds are linear distances in mm: <code>thinWall = nozzleSize * (opt.thinWall || 1.75)</code> (<code>0.7</code> for a <code>0.4 mm</code> nozzle; <code>1.4</code> for <code>0.8 mm</code>) and <code>retractDist = opt.retractOver || (nozzleSize * 5)</code> (<code>2.0</code> for <code>0.4 mm</code>; <code>4.0</code> for <code>0.8 mm</code>), with <code>thinDist = near ? thinWall : thinWall</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1461" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1461</code></a>.</p>
+<p>Inside <code>outputFills()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1540-L1581" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1540-1581</code></a>), lines <code>1540-1541</code> assign squared Euclidean distances from <code>distToSq2D</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js#L784-L788" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js:784-788</code></a>), and lines <code>1544</code>, <code>1565</code>, <code>1571</code>, <code>1576</code>, and <code>1581</code> compare those squared values directly against unsquared <code>retractDist</code> and <code>thinDist</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="nx">dist</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">startPoint</span><span class="p">.</span><span class="nx">distToSq2D</span><span class="p">(</span><span class="nx">p1</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p1</span><span class="p">.</span><span class="nx">distToSq2D</span><span class="p">(</span><span class="nx">p2</span><span class="p">);</span>
+
+<span class="w">            </span><span class="c1">// go back to start when dist &gt; retractDist</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">near</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">fast</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">skip</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">dist</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">retractDist</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">skip</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">start</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">lastIndex</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="mf">1</span><span class="p">;</span>
+<span class="w">                </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p>With a <code>0.4 mm</code> nozzle, <code>dist &gt; retractDist</code> fires at <code>sqrt(2.0) = 1.414 mm</code> instead of <code>2.0 mm</code>, and <code>&lt;= thinDist</code> bridges or collapses up to <code>sqrt(0.7) = 0.837 mm</code> instead of <code>0.7 mm</code>. (By contrast, lines <code>1477-1478</code> compare <code>distToSq2D</code> against <code>mindist</code>, which is fine because it only orders candidates.)</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>matches</code>:
+<ul>
+<li><code>distToSq2D(startPoint);</code></li>
+<li><code>distToSq2D(startPoint);</code></li>
+<li><code>distToSq2D(p1);</code></li>
+<li><code>distToSq2D(p2);</code></li>
+</ul>
+</li>
+<li><code>sq15</code>: <code>2.25</code></li>
+<li><code>sq08</code>: <code>0.64</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Switch lines <code>1540-1541</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1540-L1581" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1540-1581</code></a> from <code>distToSq2D</code> to <code>distTo2D</code>, or precompute squared thresholds (<code>retractDistSq = retractDist * retractDist</code> and <code>thinDistSq = thinDist * thinDist</code>) and compare against those so <code>dist</code> and <code>len</code> avoid <code>Math.sqrt</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="nx">dist</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">startPoint</span><span class="p">.</span><span class="nx">distTo2D</span><span class="p">(</span><span class="nx">p1</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p1</span><span class="p">.</span><span class="nx">distTo2D</span><span class="p">(</span><span class="nx">p2</span><span class="p">);</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>With a <code>0.4 mm</code> nozzle, verify a <code>1.5 mm</code> infill gap does not trigger <code>dist &gt; retractDist</code> (<code>2.0 mm</code>), while a <code>2.1 mm</code> gap does.</li>
+<li>Verify a <code>0.8 mm</code> gap/segment is not treated as <code>&lt;= thinDist</code> (<code>0.7 mm</code>), while a <code>0.6 mm</code> gap/segment is.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-28-per-segment-fan-changes.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-28-per-segment-fan-changes</span></a>
+  <a class="pager-card right" href="fdm-30-routearound-never-resets-poly.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-30-routearound-never-resets-poly</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

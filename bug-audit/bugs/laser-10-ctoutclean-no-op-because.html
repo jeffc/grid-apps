@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>laser-10-ctoutclean-no-op-because - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">ctOutClean is a no-op because tops.map(top =&gt; top.clean(true)) is discarded</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>laser-10-ctoutclean-no-op-because</code></span>
+    <span class="badge badge-neutral">Laser/2D</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: LASER</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LASER-04">Plan: PR-LASER-04</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-laser-slice-clean-filter-and-cut-order.html"><code>mass-fix-laser-slice-clean-filter-and-cut-order</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-laser-slice-clean-filter-and-cut-order" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/b5f0047f10eb4fdce5981affd5884185f7be1b3d" target="_blank" rel="noopener noreferrer"><code>b5f0047f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-laser-slice-clean-filter-and-cut-order.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-laser-slice-clean-filter-and-cut-order" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-laser-slice-clean-filter-and-cut-order">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/laser-10-ctoutclean-no-op-because.kmz" download>Download laser-10-ctoutclean-no-op-because.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In LASER mode, turning on the <code>clean</code> option (<code>ctOutClean: true</code>) has no effect at all. <code>laser_slice</code> runs <code>tops.map(top =&gt; top.clean(true))</code>, which creates a new array of cleaned polygons and immediately throws it away. Because <code>Polygon.clean()</code> returns a new <code>Polygon</code> rather than mutating the original, slice polygons keep all collinear and micro-duplicate vertices. Kiri:Moto should assign the cleaned result back to <code>tops</code> (while watching out for open polylines if <code>clean()</code> is called on them).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/laser-10-ctoutclean-no-op-because.png" alt="Comparison showing LASER slice polygon vertices unchanged with ctOutClean enabled versus cleaned polygons" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Because the <code>tops.map(...)</code> result is discarded, all <code>7</code> original vertices remain on the flat edge instead of collapsing to the <code>4</code> corner vertices.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/laser-10-ctoutclean-no-op-because.kmz">laser-10-ctoutclean-no-op-because.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch to LASER mode and enable <code>ctOutStack: true</code> so the <code>clean</code> checkbox is visible (or set <code>ctOutClean: true</code> directly via workspace/API).</li>
+<li>Check <code>clean</code> (<code>ctOutClean: true</code>).</li>
+<li>Slice a part whose flat outer edge includes collinear intermediate vertices (such as a <code>20x20</code> square with extra vertices at <code>(5, 0)</code>, <code>(10, 0)</code>, and <code>(15, 0)</code>).</li>
+<li>Inspect the resulting slice polygon vertices: they are identical whether <code>ctOutClean</code> is <code>true</code> or <code>false</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Inside <code>laser_slice</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L168-L171" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:168-171</code></a>, the <code>ctOutClean</code> branch calls <code>.map()</code> for side effects and never saves its return value:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ctOutClean</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">tops</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">top</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">top</span><span class="p">.</span><span class="nx">clean</span><span class="p">(</span><span class="kc">true</span><span class="p">));</span>
+<span class="w">                </span><span class="nx">POLY</span><span class="p">.</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">tops</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p>Checking <code>Polygon.clean()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1276-L1312" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1276-1312</code></a> confirms it does not mutate <code>this</code> in place: it builds a new <code>Polygon</code> via <code>CleanPolygon(this.toClipper()[0], merge)</code> and <code>fromClipperPath(clean, this.getZ())</code>, and only returns <code>this</code> when the Clipper output is empty (<code>poly.length === 0</code>). As a result, <code>tops</code> still holds the untouched input polygons when <code>POLY.setZ(tops, z)</code> runs on the next line.</p>
+<p>Note that <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-menu.js#L72" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-menu.js:72</code></a> hides the <code>clean</code> checkbox unless <code>ctOutStack</code> is checked, though <code>laser_slice</code> still enters this branch whenever <code>proc.ctOutClean</code> is truthy.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>beforePts</code>: <code>7</code></li>
+<li><code>afterDiscarded</code>: <code>7</code></li>
+<li><code>afterKept</code>: <code>4</code></li>
+<li><code>discardedCoords</code> (actual output when return value is discarded): <code>[[0, 0], [5, 0], [10, 0], [15, 0], [20, 0], [20, 20], [0, 20]]</code></li>
+<li><code>keptCoords</code> (output when <code>top.clean(true)</code> result is kept): <code>[[0, 0], [20, 0], [20, 20], [0, 20]]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this bug (open PRs #493 and #494 edit <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js</code></a> for concentric fill and arrange-view translation, not <code>laser_slice</code> or <code>ctOutClean</code>).</p>
+<p>Assign the returned array back to <code>tops</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L168-L171" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:168-171</code></a>, and keep open polylines out of <code>clean()</code> so assigning the result does not expose open-polyline cleaning bugs (related non-duplicate <code>geo-12</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ctOutClean</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">tops</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tops</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">top</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">top</span><span class="p">.</span><span class="nx">isOpen</span><span class="p">()</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">top</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">top</span><span class="p">.</span><span class="nx">clean</span><span class="p">(</span><span class="kc">true</span><span class="p">));</span>
+<span class="w">    </span><span class="nx">POLY</span><span class="p">.</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">tops</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Slice the <code>20x20</code> test square with extra collinear points along <code>y = 0</code> and confirm <code>ctOutClean: true</code> reduces <code>7</code> vertices to <code>4</code> while <code>ctOutClean: false</code> keeps <code>7</code>.</li>
+<li>Confirm <code>z</code> is still applied to every cleaned polygon via <code>POLY.setZ(tops, z)</code>.</li>
+<li>Confirm open polylines (if present) are not corrupted or closed when <code>ctOutClean</code> is enabled.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="laser-08-exportelements-initializes-min-max.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">laser-08-exportelements-initializes-min-max</span></a>
+  <a class="pager-card right" href="laser-11-hidden-ctoutfilter-default-1.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">laser-11-hidden-ctoutfilter-default-1</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

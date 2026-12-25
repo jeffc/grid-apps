@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-30-settingsimportzip-hangs-alert-sett - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">settingsImportZip() hangs alert and settingsImport() drops saves, races data.name, and ignores cdev</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-30-settingsimportzip-hangs-alert-sett</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Medium</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, LASER, DRAG, WJET, WEDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-14">Plan: PR-UI-14</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-conf-settings-import-and-zip.html"><code>mass-fix-conf-settings-import-and-zip</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-conf-settings-import-and-zip" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/90605617413911df04dfae90b1e0ce513ed7fe5e" target="_blank" rel="noopener noreferrer"><code>90605617</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-conf-settings-import-and-zip.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-conf-settings-import-and-zip" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-conf-settings-import-and-zip">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-30-settingsimportzip-hangs-alert-sett.kmz" download>Download ui-30-settingsimportzip-hangs-alert-sett.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Config and workspace import in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js</code></a> has four separate bugs. <code>settingsImportZip()</code> has no error handling or missing-file fallback, leaving <code>&quot;Importing Workspace&quot;</code> stuck on screen for corrupt zip bytes or <code>.kmz</code> archives missing <code>workspace.json</code> (and throwing an unhandled rejection with no error message for invalid JSON inside <code>workspace.json</code>). In addition, <code>devset()</code>, <code>procset()</code>, <code>isTools</code>, and <code>settingsPrusaConvert()</code> do not call <code>api.conf.save()</code>, <code>settingsImport()</code> renames <code>data.name</code> after synchronous <code>devset()</code>, and <code>filterWorkspaceImport()</code> fails to restore <code>imported.cdev</code> when machine definitions are unchecked. Kiri:Moto should add error handling and alert cleanup in <code>settingsImportZip()</code>, persist imported settings with <code>api.conf.save()</code>, compute <code>data.name</code> before <code>devset()</code>, and preserve <code>cdev</code> when filtering devices out.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-30-settingsimportzip-hangs-alert-sett.png" alt="Side-by-side comparison showing settingsImportZip() leaving the Importing Workspace alert stuck and filterWorkspaceImport() dropping cdev" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Actual vs. expected import behavior: a corrupt archive leaves <code>&quot;Importing Workspace&quot;</code> stuck with no hidden alerts, and filtering out devices lets <code>cdev</code> be overwritten to <code>&quot;Any.Generic.Marlin&quot;</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-30-settingsimportzip-hangs-alert-sett.kmz">ui-30-settingsimportzip-hangs-alert-sett.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Import a <code>.kmz</code> containing corrupt bytes or lacking <code>workspace.json</code>: <code>&quot;Importing Workspace&quot;</code> stays visible forever with no error message.</li>
+<li>Import a <code>.km</code> containing tools or a process profile, then reload without editing another field: the imported tools or process profile are not persisted.</li>
+<li>Import a new device <code>.km</code> whose embedded <code>process.processName</code> is <code>'default'</code>: <code>devset()</code> runs before <code>data.name = data.device || data.name</code>, leaving <code>settings.devproc[data.device]</code> pointing to <code>'default'</code> instead of the renamed process.</li>
+<li>Import a <code>.kmz</code> with &quot;Machine definitions&quot; unchecked: <code>filterWorkspaceImport()</code> restores <code>device</code>, <code>devices</code>, <code>devproc</code>, and <code>filter</code>, but leaves <code>imported.cdev</code> overwritten.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>settingsImportZip()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L684-L696" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:684-696</code></a>) has no <code>.catch()</code> handler, no check for missing <code>workspace.json</code>, and no <code>try/catch</code> around <code>JSON.parse(json)</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">settingsImportZip</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">ask</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">alert</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="s2">"Importing Workspace"</span><span class="p">);</span>
+<span class="w">    </span><span class="ow">new</span><span class="w"> </span><span class="nx">JSZip</span><span class="p">().</span><span class="nx">loadAsync</span><span class="p">(</span><span class="nx">data</span><span class="p">).</span><span class="nx">then</span><span class="p">(</span><span class="nx">zip</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="p">[</span><span class="nx">key</span><span class="p">,</span><span class="nx">value</span><span class="p">]</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nb">Object</span><span class="p">.</span><span class="nx">entries</span><span class="p">(</span><span class="nx">zip</span><span class="p">.</span><span class="nx">files</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">key</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"workspace.json"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">value</span><span class="p">.</span><span class="k">async</span><span class="p">(</span><span class="s2">"string"</span><span class="p">).</span><span class="nx">then</span><span class="p">(</span><span class="nx">json</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">api</span><span class="p">.</span><span class="nx">hide</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="nx">alert</span><span class="p">);</span>
+<span class="w">                    </span><span class="nx">settingsImportWorkspace</span><span class="p">(</span><span class="nb">JSON</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">json</span><span class="p">),</span><span class="w"> </span><span class="nx">ask</span><span class="p">);</span>
+<span class="w">                </span><span class="p">});</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Details across all four defects on <code>rel-next</code>:</p>
+<ol>
+<li><strong>Corrupt / incomplete <code>.kmz</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L684-L696" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:684-696</code></a>):</strong> Corrupt zip bytes or a zip archive without <code>workspace.json</code> leave the <code>&quot;Importing Workspace&quot;</code> alert stuck indefinitely. Precision note: for invalid JSON <em>inside</em> an existing <code>workspace.json</code>, line 690 calls <code>api.hide.alert(alert)</code> right before <code>JSON.parse(json)</code> throws on line 691, so the progress alert is dismissed while an unhandled rejection fires with no error alert shown.</li>
+<li><strong>Missing <code>api.conf.save()</code>:</strong> <code>devset()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L572-L608" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:572-608</code></a>, specifically lines 573-577), <code>procset()</code> (lines 578-583), <code>isTools</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L641-L650" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:641-650</code></a>), and <code>settingsPrusaConvert()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L922-L932" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:922-932</code></a>) never call <code>api.conf.save()</code>. Neither <code>api.show.tools()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js#L250-L253" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/tools.js:250-253</code></a>), <code>api.conf.show()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L98-L104" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:98-104</code></a>), nor <code>api.show.devices()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js#L42-L49" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js:42-49</code></a>) calls <code>save()</code> either.</li>
+<li><strong><code>data.name</code> race (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L572-L608" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:572-608</code></a>):</strong> For a new device <code>.km</code> with <code>process.processName === 'default'</code>, <code>devset()</code> executes synchronously at line 595 and writes <code>settings.devproc[data.device] = 'default'</code>, and only afterward does line 600 mutate <code>data.name = data.device || data.name</code> before calling <code>procset()</code>. (Replacing an existing device awaits <code>uc.confirm</code>, so line 600 runs first in that branch.)</li>
+<li><strong><code>cdev</code> dropped (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L806-L852" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:806-852</code></a>):</strong> When <code>options.devices === false</code>, lines 823-828 restore <code>device</code>, <code>devices</code>, <code>devproc</code>, and <code>filter</code>, but omit <code>imported.cdev = current.cdev</code>.</li>
+</ol>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>corruptAlertStuck</code>: <code>true</code></li>
+<li><code>confirmCalled</code>: <code>true</code></li>
+<li><code>cdevClobberedTo</code>: <code>&quot;Any.Generic.Marlin&quot;</code></li>
+<li><code>filterDropsCdev</code>: <code>true</code></li>
+<li><code>alertsShown</code>: <code>[&quot;Importing Workspace&quot;]</code></li>
+<li><code>alertsHidden</code>: <code>[]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js</code></a>.</p>
+<p>Minimal fix:</p>
+<ol>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L684-L696" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:684-696</code></a>, handle missing <code>workspace.json</code>, wrap <code>JSON.parse(json)</code> in <code>try/catch</code>, add <code>.catch()</code> handlers to <code>loadAsync()</code> and <code>value.async(&quot;string&quot;)</code>, always hide <code>alert</code>, and display an error message on failure.</li>
+<li>Call <code>api.conf.save()</code> in <code>devset()</code>, <code>procset()</code>, <code>isTools</code>, and <code>settingsPrusaConvert()</code>.</li>
+<li>Compute <code>data.name</code> before invoking <code>devset()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L572-L608" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:572-608</code></a>.</li>
+<li>Copy <code>imported.cdev = current.cdev;</code> when <code>options.devices === false</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L806-L852" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:806-852</code></a>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Import a corrupt <code>.kmz</code>, a zip lacking <code>workspace.json</code>, and a <code>.kmz</code> with broken JSON; verify the progress alert closes and an error alert appears in all three cases.</li>
+<li>Import a tools/process <code>.km</code>, reload immediately, and verify the imported items remain saved.</li>
+<li>Import a <code>.kmz</code> with &quot;Machine definitions&quot; unchecked and confirm <code>settings.cdev</code> is preserved.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-29-slicedone-marks-slice-complete.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-29-slicedone-marks-slice-complete</span></a>
+  <a class="pager-card right" href="ui-31-modal-show-fails-cancel.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-31-modal-show-fails-cancel</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

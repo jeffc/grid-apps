@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-37-trackball-setposition-compounds-or - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Trackball.setPosition() compounds orthographic zoom when loading saved view state</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-37-trackball-setposition-compounds-or</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: Void</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-09">Plan: PR-UI-09</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom.html"><code>mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/996cfec208bccfe31bf88887b1fc342e8bdcbfe6" target="_blank" rel="noopener noreferrer"><code>996cfec2</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-37-trackball-setposition-compounds-or.kmz" download>Download ui-37-trackball-setposition-compounds-or.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In orthographic Trackball mode (used by default in Void), <code>Trackball.getPosition(true)</code> saves an absolute scale (<code>1 / camera.zoom</code>), but <code>Trackball.setPosition()</code> treats <code>set.scale</code> as a relative divisor (<code>camera.zoom = camera.zoom / set.scale</code>). Loading a saved view onto an already-zoomed camera multiplies the zoom by itself--turning zoom <code>3</code> into <code>9</code>, then <code>27</code> on the next load. Kiri:Moto should distinguish absolute saved snapshots from relative scale ratios used by camera tweens and view-fit animations.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-37-trackball-setposition-compounds-or.png" alt="Table showing orthographic camera.zoom compounding from 3 to 9 on first space.view.load(s) call and to 27 on the second call" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Starting from <code>camera.zoom = 3</code> (<code>scale = 0.3333</code>), calling <code>space.view.load(s)</code> once jumps to <code>9</code>, and calling it again jumps to <code>27</code> (note the card's bottom caption writes <code>never *=</code>, whereas the source divides by <code>set.scale</code>, which multiplies zoom by <code>1 / set.scale</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-37-trackball-setposition-compounds-or.kmz">ui-37-trackball-setposition-compounds-or.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open Void (which defaults to orthographic projection with Trackball controls in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/main/void.js#L146" target="_blank" rel="noopener noreferrer"><code>src/main/void.js:146</code></a> and restores camera state via <code>space.view.load()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/main/void.js#L209-L224" target="_blank" rel="noopener noreferrer"><code>src/main/void.js:209-224</code></a>).</li>
+<li>Zoom in so <code>camera.zoom === 3</code>.</li>
+<li>Capture the view with <code>const s = space.view.save();</code> (<code>s.scale</code> is <code>0.3333</code>).</li>
+<li>Call <code>space.view.load(s)</code> once: <code>camera.zoom</code> becomes <code>9</code> (<code>3 / (1/3)</code>). Call it again: <code>camera.zoom</code> becomes <code>27</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>Trackball.getPosition(true)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/trackball.js#L296-L315" target="_blank" rel="noopener noreferrer"><code>src/moto/trackball.js:296-315</code></a>, line 313) returns the absolute orthographic scale <code>1 / this.object.zoom</code>. However, <code>Trackball.setPosition()</code> applies <code>set.scale</code> relatively in both the <code>hasCamPos</code> branch (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/trackball.js#L243-L251" target="_blank" rel="noopener noreferrer"><code>src/moto/trackball.js:243-251</code></a>, line 248) and the spherical branch (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/trackball.js#L285-L293" target="_blank" rel="noopener noreferrer"><code>src/moto/trackball.js:285-293</code></a>, line 290):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">set</span><span class="p">.</span><span class="nx">scale</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">isFinite</span><span class="p">(</span><span class="nx">set</span><span class="p">.</span><span class="nx">scale</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">scale</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">isPerspectiveCamera</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">eye</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">position</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">sub</span><span class="p">(</span><span class="nx">t</span><span class="p">).</span><span class="nx">multiplyScalar</span><span class="p">(</span><span class="nx">set</span><span class="p">.</span><span class="nx">scale</span><span class="p">);</span>
+<span class="w">                    </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">position</span><span class="p">.</span><span class="nx">copy</span><span class="p">(</span><span class="nx">t</span><span class="p">).</span><span class="nx">add</span><span class="p">(</span><span class="nx">eye</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">isOrthographicCamera</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">zoom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">zoom</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">scale</span><span class="p">;</span>
+<span class="w">                    </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">updateProjectionMatrix</span><span class="p">();</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p>Wait--not every caller passes an absolute snapshot. In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js</code></a>:</p>
+<ul>
+<li><strong>Relative callers:</strong> <code>tweenCam()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L257-L264" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:257-264</code></a>) and <code>Space.view.fit()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1749-L1775" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1749-1775</code></a>) intentionally pass relative <code>scaleStep</code> / <code>fitScaleRatio</code> values into <code>viewControl.setPosition()</code>.</li>
+<li><strong>Absolute callers:</strong> <code>Space.view.load()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1584-L1590" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1584-1590</code></a>), <code>setCtrl()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1807" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1807</code></a>), and <code>Space.setProjection()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L2058" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:2058</code></a>) pass absolute snapshots returned by <code>getPosition(true)</code>.</li>
+</ul>
+<p>Because both kinds of caller go through the same <code>set.scale</code> division, absolute loads compound zoom every time they run on a zoomed orthographic camera.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>savedScale</code>: <code>0.3333</code> (from <code>space.view.save()</code> at <code>camera.zoom = 3</code>)</li>
+<li><code>z1</code>: <code>9</code> (<code>camera.zoom</code> after the first <code>space.view.load(s)</code>)</li>
+<li><code>z2</code>: <code>27</code> (<code>camera.zoom</code> after the second <code>space.view.load(s)</code>)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/trackball.js" target="_blank" rel="noopener noreferrer"><code>src/moto/trackball.js</code></a> or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js</code></a>.</p>
+<p>Do <strong>not</strong> blindly replace <code>this.object.zoom / set.scale</code> with <code>1 / set.scale</code>, because <code>tweenCam()</code> and <code>Space.view.fit()</code> expect relative scaling. Instead, distinguish absolute vs. relative scale explicitly--for example, add an <code>absoluteScale</code> flag (or separate <code>set.zoom</code> field for absolute snapshots) in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/trackball.js#L243-L251" target="_blank" rel="noopener noreferrer"><code>src/moto/trackball.js:243-251</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/trackball.js#L285-L293" target="_blank" rel="noopener noreferrer"><code>src/moto/trackball.js:285-293</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">isOrthographicCamera</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">zoom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">absoluteScale</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">(</span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">scale</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">zoom</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">scale</span><span class="p">);</span>
+<span class="w">    </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">updateProjectionMatrix</span><span class="p">();</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Then pass <code>absoluteScale: true</code> (or emit it from <code>getPosition(true)</code>) for <code>Space.view.load()</code>, <code>setCtrl()</code>, and <code>Space.setProjection()</code>, while leaving <code>tweenCam()</code> and <code>Space.view.fit()</code> relative.</p>
+<p>Quick checks to verify:</p>
+<ol>
+<li>In Void at <code>camera.zoom = 3</code>, call <code>space.view.load(space.view.save())</code> twice and confirm <code>camera.zoom</code> stays <code>3</code> both times.</li>
+<li>Trigger <code>Space.view.fit()</code> and a camera tween animation in orthographic mode and confirm both still zoom cleanly to the target framing.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-36-orbit-getposition-true-drops.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-36-orbit-getposition-true-drops</span></a>
+  <a class="pager-card right" href="ui-39-orbit-touch-pinch-checks.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-39-orbit-touch-pinch-checks</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

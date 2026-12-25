@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-22-embossbeltpooch-mis-indexes-slices - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">embossBeltPooch mis-indexes slices after anchor prepending and hardcodes 45 deg geometry</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-22-embossbeltpooch-mis-indexes-slices</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-11">Plan: PR-FDM-11</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-belt-support-slices-and-bounds.html"><code>mass-fix-fdm-belt-support-slices-and-bounds</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-belt-support-slices-and-bounds" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/bfbe88da5e5a03f520878317d1b2f2242f78d45f" target="_blank" rel="noopener noreferrer"><code>bfbe88da</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-belt-support-slices-and-bounds.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-belt-support-slices-and-bounds" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-belt-support-slices-and-bounds">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-22-embossbeltpooch-mis-indexes-slices.kmz" download>Download fdm-22-embossbeltpooch-mis-indexes-slices.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The experimental belt text-embossing feature (<code>process.pooch</code>, JSON/API-only) indexes directly into <code>slices</code> using <code>slice.index</code>, even though <code>generateBeltAnchor()</code> has already prepended anchor slices with <code>index = -1</code> at the front of the array. That shifts embossed support lines backward onto earlier slices (including anchor slices). It also ignores the configured belt <code>slope</code> and hardcodes <code>45 deg</code> geometry (<code>Math.sqrt(2)</code>).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-22-embossbeltpooch-mis-indexes-slices.png" alt="Screenshot highlighting embossBeltPooch indexing slices with firstI + x + 1 after anchor prepending" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em><code>embossBeltPooch()</code> writes embossed support lines to <code>slices[firstI + x + 1]</code>, shifted backward by any prepended belt anchor slices.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-22-embossbeltpooch-mis-indexes-slices.kmz">fdm-22-embossbeltpooch-mis-indexes-slices.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Run <code>sliceOne</code> in belt mode (browser/Chromium context with <code>self.OffscreenCanvas</code> available) with <code>process.firstLayerBeltLead: 10</code> so anchor slices are prepended to <code>slices</code>.</li>
+<li>Pass a <code>process.pooch</code> configuration matching the flat underside of a <code>45 deg</code> belt part.</li>
+<li>Inspect the slices receiving embossed support polygons: lines are written to <code>slices[firstI + x + 1]</code>, offset backward by the number of prepended anchor slices.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1004-L1032" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1004-1032</code></a>, line 1006 calls <code>generateBeltAnchor()</code> before line 1025 calls <code>embossBeltPooch()</code>. <code>generateBeltAnchor()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/belt.js#L119-L125" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/belt.js:119-125</code></a>) prepends anchor slices via <code>slices.splice(0, 0, addto)</code> with <code>addto.index = -1</code>.</p>
+<p>Inside <code>embossBeltPooch()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/belt.js#L186-L289" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/belt.js:186-289</code></a>, gated on <code>self.OffscreenCanvas</code> at line 187):</p>
+<ul>
+<li><code>slope</code> is destructured at line 192 and never used. Lines 207-208 compute <code>z - p0.y</code> / <code>z - p1.y</code> (hardcoding <code>slope = 1</code> / <code>45 deg</code>), and lines 231-232 hardcode <code>Math.sqrt(2)</code>.</li>
+<li>Line 216 stores <code>slice.index</code> in <code>firstI</code> (which also suffers a falsy check bug if <code>slice.index === 0</code>).</li>
+<li>Line 275 writes directly to <code>slices[firstI + x + 1]</code> instead of tracking the array position in <code>slices</code>:</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">lines</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">slice</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slices</span><span class="p">[</span><span class="nx">firstI</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">];</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">supps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">supports</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">supports</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">smin</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="p">(</span><span class="nx">lineWidth</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">);</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">line</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">lines</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">supps</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">newPolygon</span><span class="p">()</span>
+<span class="w">                        </span><span class="p">.</span><span class="nx">add</span><span class="p">(</span><span class="nx">minX</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">line</span><span class="p">.</span><span class="nx">start</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">)</span>
+<span class="w">                        </span><span class="p">.</span><span class="nx">add</span><span class="p">(</span><span class="nx">minX</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">line</span><span class="p">.</span><span class="nx">end</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">)</span>
+<span class="w">                        </span><span class="p">.</span><span class="nx">setOpen</span><span class="p">()</span>
+<span class="w">                    </span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>matched</code>: <code>true</code></li>
+<li><code>hit</code>: <code>slices[firstI + x + 1]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/belt.js#L186-L289" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/belt.js:186-289</code></a>, store the actual array index into <code>slices</code> (e.g., via <code>slices.indexOf(slice)</code> or iterating with an explicit index initialized to <code>null</code>/<code>-1</code> instead of testing truthiness), check bounds before indexing <code>slices[firstI + x + 1]</code>, and use the destructured <code>slope</code> / <code>angle</code> instead of hardcoding <code>1</code> and <code>Math.sqrt(2)</code> in lines 207-208 and 231-232.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>embossBeltPooch</code> with <code>firstLayerBeltLead: 10</code> and <code>firstLayerBeltLead: 0</code> and confirm embossed support segments land on the same part slices in both cases.</li>
+<li>Confirm a part starting at <code>slice.index === 0</code> is handled properly (not skipped as falsy).</li>
+<li>Verify embossed coordinates track <code>widget.belt.slope</code> when <code>sliceAngle</code> is not <code>45 deg</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-21-fillcubic-has-step-math.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-21-fillcubic-has-step-math</span></a>
+  <a class="pager-card right" href="fdm-23-sliceone-mutates-process-slicesupp.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-23-sliceone-mutates-process-slicesupp</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

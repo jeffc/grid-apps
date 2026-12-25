@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-56-3d-animation-crashes-dwell - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">3D animation crashes on dwell/gcode records (including every OpLathe) due to unguarded line emission</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-56-3d-animation-crashes-dwell</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-28">Plan: PR-CAM-28</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-anim-3d-worker-crashes-and-tool.html"><code>mass-fix-cam-anim-3d-worker-crashes-and-tool</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-anim-3d-worker-crashes-and-tool" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/2b4535655056db83309628c2299f09d782848fad" target="_blank" rel="noopener noreferrer"><code>2b453565</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-anim-3d-worker-crashes-and-tool.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-anim-3d-worker-crashes-and-tool" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-anim-3d-worker-crashes-and-tool">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-56-3d-animation-crashes-dwell.kmz" download>Download cam-56-3d-animation-crashes-dwell.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>3D CAM animation crashes with a <code>TypeError</code> whenever it reaches a dwell or raw <code>gcode</code> record -- which includes the trailing <code>addGCode</code> emitted by every <code>OpLathe</code> operation. <code>renderPath</code> sends <code>{ line: [lp, np] }</code> before checking <code>if (!np || !lp)</code>, so the client reads <code>.x</code> on <code>undefined</code>. Moving the <code>send.data</code> call below the guard (and defaulting <code>p.a ?? 0</code> in <code>lineTracker.xro</code>) stops both the crash and <code>NaN</code> line vertices.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-56-3d-animation-crashes-dwell.gif" alt="Animated Kiri:Moto workspace showing an indexed cylindrical part (cam56-anim3d.stl) where work/anim-3d.js emits a line pair before checking whether both points exist" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Indexed CAM job (<code>cam56-anim3d.stl</code>): <code>work/anim-3d.js</code> emits <code>{ line: [lp, np] }</code> before checking for non-motion dwell, <code>gcode</code>, or trailing <code>OpLathe</code> records (<code>emitsLinePair: true</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-56-3d-animation-crashes-dwell.kmz">cam-56-3d-animation-crashes-dwell.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In indexed CAM mode (<code>camStockIndexed: true</code>), add a <code>lathe</code> op (or a <code>drill</code> op with <code>dwell &gt; 0</code>, or a <code>gcode</code> op).</li>
+<li>Slice, preview, and launch 3D Animate.</li>
+<li>When playback reaches the trailing <code>ops.addGCode(['G0 Z...', 'G92.4 A0 R0'])</code> emitted by <code>OpLathe.prepare</code>, <code>np</code> is <code>undefined</code>, the worker sends <code>{ line: [lp, undefined] }</code>, and the client throws <code>TypeError: Cannot read properties of undefined (reading 'x')</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Records without <code>point</code> come from dwell ops (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L351-L358" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:351-358</code></a>), <code>gcode</code> ops, and the trailing <code>addGCode</code> at the end of every <code>OpLathe</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-lathe.js#L82" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-lathe.js:82</code></a>). In <code>renderPath</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/anim-3d.js#L172-L183" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/anim-3d.js:172-183</code></a>, <code>send.data({ line: [ lp, np ]})</code> runs above the <code>if (!np || !lp)</code> guard:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">last</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// console.log(last.point, next.point);</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">lp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">last</span><span class="p">.</span><span class="nx">point</span><span class="p">,</span><span class="w"> </span><span class="nx">np</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">next</span><span class="p">.</span><span class="nx">point</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">last</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">next</span><span class="p">;</span>
+
+<span class="w">        </span><span class="c1">// render move line on client</span>
+<span class="w">        </span><span class="nx">send</span><span class="p">.</span><span class="nx">data</span><span class="p">({</span><span class="w"> </span><span class="nx">line</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="nx">lp</span><span class="p">,</span><span class="w"> </span><span class="nx">np</span><span class="w"> </span><span class="p">]});</span>
+
+<span class="w">        </span><span class="c1">// dwell ops have no point</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">np</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">!</span><span class="nx">lp</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nx">renderPath</span><span class="p">(</span><span class="nx">send</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>On the client side, <code>handleUpdate</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/anim-3d.js#L332-L334" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/anim-3d.js:332-334</code></a>) passes <code>...data.line</code> straight to <code>lineTracker.add</code>, and <code>lineTracker.xro</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/anim-3d.js#L143-L146" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/anim-3d.js:143-146</code></a>) dereferences <code>p.x</code> immediately, throwing <code>TypeError</code>. Separately, <code>lineTracker.xro</code> computes <code>vec.applyAxisAngle(ang, p.a * A2R)</code> without defaulting <code>p.a ?? 0</code>, which writes <code>NaN</code> into the path line buffer whenever a point omits <code>a</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>unguardedX</code>: <code>false</code></li>
+<li><code>emitsLinePair</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>PR #548 only modifies <code>toolUpdate</code> in <code>anim-3d.js</code> and does not touch <code>renderPath</code> or <code>op-lathe.js</code>.</p>
+<p>Minimal fix:</p>
+<ul>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/anim-3d.js#L172-L183" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/anim-3d.js:172-183</code></a>, move <code>send.data({ line: [ lp, np ]});</code> below the <code>if (!np || !lp) { return renderPath(send); }</code> guard.</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/anim-3d.js#L143-L146" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/anim-3d.js:143-146</code></a>, guard missing points and default <code>(p.a ?? 0) * A2R</code> to avoid <code>NaN</code> vertices.</li>
+</ul>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Run 3D Animate on an indexed <code>lathe</code> job through the trailing <code>addGCode</code> record and verify playback completes without a <code>TypeError</code>.</li>
+<li>Repeat with a <code>drill</code> op (<code>dwell &gt; 0</code>) and a standalone <code>gcode</code> op.</li>
+<li>Confirm path lines remain finite when a point omits <code>a</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-55-3d-animation-shifts-tapermill.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-55-3d-animation-shifts-tapermill</span></a>
+  <a class="pager-card right" href="cam-57-3d-animation-interpolates-nan.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-57-3d-animation-interpolates-nan</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-18-polygon-boolean-ops-return - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Polygon boolean ops return mask Z / ignore holes, and tip2tipJoin creates closed 2-point bridges</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-18-polygon-boolean-ops-return</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM, FDM, SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-10">Plan: PR-GEO-10</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-path-emit-booleans-and-distance.html"><code>mass-fix-geo-path-emit-booleans-and-distance</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-path-emit-booleans-and-distance" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/836ca67e4e496cad3809eac1ac78deb9f1077f20" target="_blank" rel="noopener noreferrer"><code>836ca67e</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-path-emit-booleans-and-distance.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-path-emit-booleans-and-distance" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-path-emit-booleans-and-distance">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-18-polygon-boolean-ops-return.kmz" download>Download geo-18-polygon-boolean-ops-return.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Four <code>Polygon</code> boolean methods (<code>diff</code>, <code>xor</code>, <code>intersect</code>, and <code>union</code>) stamp the output with the argument polygon's Z height (<code>poly.getZ()</code>) instead of the subject's Z height (<code>this.getZ()</code>). In addition, <code>intersect()</code> takes an <code>isInside()</code> shortcut that ignores holes in <code>poly.inner</code>, and <code>tip2tipJoin()</code> creates 2-point connector bridges without calling <code>.setOpen()</code>. Kiri:Moto should preserve <code>this.getZ()</code> across these boolean ops, account for <code>poly.inner</code> holes in the <code>intersect()</code> shortcut, and mark <code>tip2tipJoin()</code> bridge polygons as open.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-18-polygon-boolean-ops-return.png" alt="Table comparing actual vs expected Z heights, hole intersection length, and bridge open flag for Polygon boolean operations and tip2tipJoin" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em><code>diff</code>, <code>xor</code>, <code>intersect</code>, and <code>union</code> all return the mask's <code>Z = 99</code> instead of subject <code>Z = 5</code> (unlike <code>mask()</code>, which returns <code>5</code>). <code>insideHole.intersect(ring)</code> returns length <code>1</code> instead of <code>0</code>, and <code>tip2tipJoin()</code> produces a 2-point bridge with <code>open = false</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-18-polygon-boolean-ops-return.kmz">geo-18-polygon-boolean-ops-return.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node, build <code>subj = newPolygon().centerRectangle({x:0,y:0,z:5}, 10, 10)</code> and <code>mask = newPolygon().centerRectangle({x:2,y:0,z:99}, 10, 10)</code>.</li>
+<li>Check <code>.getZ()</code> on <code>subj.diff(mask)[0]</code>, <code>subj.xor(mask)[0]</code>, <code>subj.intersect(mask)[0]</code>, and <code>subj.union(mask)</code> -- all return <code>99</code> instead of <code>5</code> (control <code>subj.mask(mask)[0].getZ()</code> returns <code>5</code>).</li>
+<li>Build <code>bigWithHole = newPolygon().centerRectangle({x:0,y:0,z:0}, 40, 40).addInner(newPolygon().centerRectangle({x:0,y:0,z:0}, 20, 20))</code> and <code>insideHole = newPolygon().centerRectangle({x:0,y:0,z:0}, 5, 5)</code>. Call <code>insideHole.intersect(bigWithHole)</code> -- it returns <code>[insideHole]</code> (length <code>1</code>) instead of <code>[]</code>.</li>
+<li>Call <code>tip2tipJoin([newPolygon().setOpen().add(0,0,0).add(10,0,0), newPolygon().setOpen().add(10,1,0).add(0,1,0)], newPoint(0,0,0), 5)</code>. The inserted middle bridge polygon has <code>{ open: false, len: 2 }</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Three separate small defects exist in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js</code></a>:</p>
+<ol>
+<li><strong>Wrong Z passed to Clipper tree rebuild:</strong> <code>diff()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1472-L1476" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1472-1476</code></a>), <code>xor()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1495-L1499" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1495-1499</code></a>), <code>intersect()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1581-L1600" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1581-1600</code></a>), and <code>union()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1665-L1668" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1665-1668</code></a>) all pass <code>poly.getZ()</code> instead of <code>this.getZ()</code> to <code>fromClipperTree*</code>. By contrast, <code>mask()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1521" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1521</code></a> passes <code>this.getZ()</code>.</li>
+<li><strong>Hole-blind <code>intersect()</code> fast-path:</strong> At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1581-L1600" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1581-1600</code></a>, <code>intersect()</code> returns <code>[this]</code> whenever <code>this.isInside(poly)</code> is true, even though <code>isInside()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1045-L1072" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1045-1072</code></a>) only checks <code>inPolygon(poly)</code> / <code>nearPolygon(poly, neardist)</code> and ignores <code>poly.inner</code> holes:</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">isInside</span><span class="p">(</span><span class="nx">poly</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="p">[</span><span class="k">this</span><span class="p">];</span>
+<span class="w">        </span><span class="p">}</span>
+
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">clip</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Clipper</span><span class="p">(),</span>
+<span class="w">            </span><span class="nx">tree</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">PolyTree</span><span class="p">(),</span>
+<span class="w">            </span><span class="nx">sp1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">toClipper</span><span class="p">(),</span>
+<span class="w">            </span><span class="nx">sp2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">toClipper</span><span class="p">(),</span>
+<span class="w">            </span><span class="nx">minarea</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">min</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">min</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0.1</span><span class="p">;</span>
+
+<span class="w">        </span><span class="nx">clip</span><span class="p">.</span><span class="nx">AddPaths</span><span class="p">(</span><span class="nx">sp1</span><span class="p">,</span><span class="w"> </span><span class="nx">PathSubject</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">clip</span><span class="p">.</span><span class="nx">AddPaths</span><span class="p">(</span><span class="nx">sp2</span><span class="p">,</span><span class="w"> </span><span class="nx">PathClip</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">clip</span><span class="p">.</span><span class="nx">Execute</span><span class="p">(</span><span class="nx">ClipIntersect</span><span class="p">,</span><span class="w"> </span><span class="nx">tree</span><span class="p">,</span><span class="w"> </span><span class="nx">FillNonZero</span><span class="p">,</span><span class="w"> </span><span class="nx">FillNonZero</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">inter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">POLY</span>
+<span class="w">                </span><span class="p">.</span><span class="nx">fromClipperTreeUnion</span><span class="p">(</span><span class="nx">tree</span><span class="p">,</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">getZ</span><span class="p">(),</span><span class="w"> </span><span class="nx">minarea</span><span class="p">)</span>
+<span class="w">                </span><span class="c1">// .filter(p =&gt; p.isEquivalent(this) || p.isInside(this))</span>
+<span class="w">                </span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">isInside</span><span class="p">(</span><span class="k">this</span><span class="p">));</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nx">inter</span><span class="p">;</span>
+</code></pre></div>
+<ol start="3">
+<li><strong>Closed 2-point bridge in <code>tip2tipJoin()</code>:</strong> At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js#L59-L79" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js:59-79</code></a>, lines 71-74 push <code>newPolygon().addPoints([lastpath.last(), next.path.first()])</code> without calling <code>.setOpen()</code>, leaving <code>open === false</code> on a 2-point polygon. Its sole in-repo caller (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L436-L455" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:436-455</code></a>) reads only <code>.points</code> at line 455, though any caller checking <code>.open</code> or <code>POLY.verify()</code> sees an invalid closed 2-point polygon.</li>
+</ol>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>diffZ</code>: <code>99</code></li>
+<li><code>xorZ</code>: <code>99</code></li>
+<li><code>intersectZ</code>: <code>99</code></li>
+<li><code>unionZ</code>: <code>99</code></li>
+<li><code>maskZ</code>: <code>5</code></li>
+<li><code>holeIntersectLen</code>: <code>1</code></li>
+<li><code>bridgeOpen</code>: <code>false</code></li>
+<li><code>bridgePts</code>: <code>2</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js</code></a> or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js</code></a> to fix these boolean Z, hole, or <code>tip2tipJoin</code> bugs.</p>
+<ol>
+<li>Replace <code>poly.getZ()</code> with <code>this.getZ()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1473" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1473</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1496" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1496</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1596" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1596</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1666" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1666</code></a>.</li>
+<li>In <code>intersect()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1581-L1583" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1581-1583</code></a>), guard the fast-path so it skips when <code>poly.inner</code> is non-empty (or check that <code>this</code> does not overlap any hole).</li>
+<li>In <code>tip2tipJoin()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js#L71-L74" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js:71-74</code></a>), chain <code>.setOpen()</code> onto the newly created 2-point bridge polygon.</li>
+</ol>
+<p>Verification checks:</p>
+<ol>
+<li><code>diff</code>, <code>xor</code>, <code>intersect</code>, and <code>union</code> all return Z <code>5</code> matching <code>subj.mask(mask)</code>.</li>
+<li><code>insideHole.intersect(bigWithHole)</code> returns <code>[]</code>.</li>
+<li>The bridge inserted by <code>tip2tipJoin()</code> reports <code>open === true</code> and <code>length === 2</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-17-poly2polyemit-reverses-unchosen-op.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-17-poly2polyemit-reverses-unchosen-op</span></a>
+  <a class="pager-card right" href="geo-21-wasm-poly-diff-iterates.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-21-wasm-poly-diff-iterates</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

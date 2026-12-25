@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-76-widget-shadow-cache-stays - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Widget shadow cache stays stale on clearShadows(), drops 1-on-Z triangles, and misses overhangs &gt;1mm above Z</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-76-widget-shadow-cache-stays</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-08">Plan: PR-CAM-08</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-widget-shadow-cache-and-overhangs.html"><code>mass-fix-cam-widget-shadow-cache-and-overhangs</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-widget-shadow-cache-and-overhangs" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/ae57adc4daadae961375be77f2494e4b05f3c819" target="_blank" rel="noopener noreferrer"><code>ae57adc4</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-widget-shadow-cache-and-overhangs.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-widget-shadow-cache-and-overhangs" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-widget-shadow-cache-and-overhangs">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-76-widget-shadow-cache-stays.kmz" download>Download cam-76-widget-shadow-cache-stays.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Widget shadow generation has three bugs that produce wrong CAM shadows. <code>clearShadows()</code> forgets to delete <code>this.cache.shadow_stack</code>, so re-indexed or transformed widgets keep serving stale shadow layers. <code>#computeShadowAt()</code> drops straddling triangles that have one vertex on the slicing Z plane, and when called without <code>computeShadowStack()</code> prefill it only scans Z buckets <code>[floor(z), ceil(z)]</code>, missing overhangs more than 1 mm above Z. Kiri:Moto should clear <code>shadow_stack</code>, handle the 1-on-Z triangle case, and scan all buckets above Z when no upper cached shadow is present.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-76-widget-shadow-cache-stays.png" alt="Diagnostic output verifying widget.cache.shadow_stack survives clearShadows and axis re-indexing" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Calling <code>clearShadows()</code> after axis indexing leaves <code>widget.cache.shadow_stack</code> populated (<code>stackKeptAfterAxis: true</code>, <code>clearsStack: false</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-76-widget-shadow-cache-stays.kmz">cam-76-widget-shadow-cache-stays.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li><strong>Stale <code>shadow_stack</code>:</strong> Run CAM slicing (populating <code>widget.cache.shadow_stack</code> via <code>OpShadow</code>), then re-index the widget through <code>cam_surfaces</code> (which calls <code>setAxisIndex</code> -&gt; <code>setModified('axis')</code> -&gt; <code>clearShadows()</code>). Inspect <code>widget.cache.shadow_stack</code>: old entries remain and are served by <code>#computeShadowAt</code>.</li>
+<li><strong>Dropped 1-on-Z triangle:</strong> Build a triangle with vertices at <code>z=0</code>, <code>z=5</code>, and <code>z=10</code> and call <code>widget.shadowAt(5.005)</code> (slicing plane <code>z=5.0</code>). The upper half is dropped because <code>where.on.length === 1</code>.</li>
+<li><strong>Missed overhang:</strong> Build a part with a circular hole at <code>z=2</code> and a roof at <code>z=10</code>, then run CAM hole detection without <code>OpShadow</code>. <code>shadowAt(slice.z)</code> only inspects buckets <code>[1, 2]</code>, missing the roof in bucket <code>10</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Three defects sit in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js</code></a>:</p>
+<ul>
+<li><strong>Stale <code>shadow_stack</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L714-L718" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:714-718</code></a>):</strong> <code>clearShadows()</code> deletes <code>shadow</code> and <code>shadows</code> but skips <code>shadow_stack</code>. Axis changes through <code>setAxisIndex</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L389-L397" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:389-397</code></a>) call <code>setModified('axis')</code> -&gt; <code>clearShadows()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L192-L196" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:192-196</code></a>), triggered by <code>dispatch.cam_surfaces</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/init-work.js#L33-L47" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/init-work.js:33-47</code></a>), while <code>#computeShadowAt</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L829-L880" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:829-880</code></a>) continues returning stale <code>shadow_stack[z]</code> populated by <code>computeShadowStack</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L812" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:812</code></a>).</li>
+<li><strong>Dropped 1-on-Z triangle (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L829-L880" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:829-880</code></a>):</strong> Line 866 requires <code>where.on.length === 0 &amp;&amp; (where.over.length === 2 || where.under.length === 2)</code>, dropping triangles with one vertex on Z, one above, and one below (unlike <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js</code></a>, which handles <code>where.on.length === 1</code>). Calling <code>widget.shadowAt(5.005)</code> passes <code>z = 5.0</code> to <code>#computeShadowAt</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L725-L738" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:725-738</code></a>), triggering <code>where.on.length === 1</code>.</li>
+<li><strong>Overhangs &gt; 1 mm above Z (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L829-L880" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:829-880</code></a>):</strong> Lines 838-843 only scan buckets <code>[Math.floor(z), Math.ceil(z)]</code> even when <code>ztop</code> is <code>Infinity</code>. In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L745" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:745</code></a>, <code>holes()</code> calls <code>widget.shadowAt(slice.z)</code> without <code>OpShadow</code>, so at <code>slice.z = 2</code> (<code>z - 0.005 = 1.995</code>, buckets <code>[1, 2]</code>), geometry at <code>z = 10</code> is missed.</li>
+</ul>
+<p>Additional observations in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L762-L791" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:762-791</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L725-L738" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:725-738</code></a>: <code>#ensureShadowCache</code> increments <code>i += 3</code> while <code>ip</code> advances by 9 (reading <code>undefined</code> for two thirds of iterations, skipped because <code>Math.floor(NaN) &lt;= Math.ceil(NaN)</code> is false), and neither <code>shadowAt</code> nor <code>#ensureShadowCache</code> keys its cache by <code>pocket</code>.</p>
+<p>Excerpt from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L714-L718" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:714-718</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">clearShadows</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="ow">delete</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">cache</span><span class="p">.</span><span class="nx">shadow</span><span class="p">;</span>
+<span class="w">        </span><span class="ow">delete</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">cache</span><span class="p">.</span><span class="nx">shadows</span><span class="p">;</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>stackKeptAfterAxis</code>: <code>true</code></li>
+<li><code>clearsStack</code>: <code>false</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies widget shadow caching in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js</code></a> (PRs #517, #518, #538, #544, and #548 touch <code>slice.js</code> or <code>init-work.js</code> only for drill, stock, and threading changes).</p>
+<p>Minimal fix in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js</code></a>:</p>
+<ol>
+<li>Add <code>delete this.cache.shadow_stack;</code> inside <code>clearShadows()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L714-L718" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:714-718</code></a>).</li>
+<li>Handle the <code>(1 on, 1 over, 1 under)</code> triangle case in <code>#computeShadowAt</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L829-L880" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:829-880</code></a>).</li>
+<li>When no cached upper shadow bounds the search (<code>ztop === Infinity</code>), scan all Z buckets from <code>Math.floor(z)</code> through the widget's top bucket instead of stopping at <code>Math.ceil(z)</code>.</li>
+<li>Optionally key shadow caches by <code>pocket</code> and fix the <code>i += 3</code> vs <code>ip += 9</code> stride mismatch in <code>#ensureShadowCache</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L762-L791" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:762-791</code></a>).</li>
+</ol>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Confirm <code>widget.cache.shadow_stack</code> is <code>undefined</code> after calling <code>clearShadows()</code> or changing axis index.</li>
+<li>Confirm a triangle spanning <code>z=0, 5, 10</code> contributes its upper shadow when queried via <code>widget.shadowAt(5.005)</code>.</li>
+<li>Confirm hole detection at <code>z=2</code> detects an overhanging roof at <code>z=10</code> without running <code>OpShadow</code> first.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-73-calccirclecenter-crashes-collinear.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-73-calccirclecenter-crashes-collinear</span></a>
+  <a class="pager-card right" href="cam-20-roland-rml-export-checks.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-20-roland-rml-export-checks</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

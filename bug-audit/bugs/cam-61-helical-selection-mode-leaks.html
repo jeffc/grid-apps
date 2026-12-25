@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-61-helical-selection-mode-leaks - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Helical selection mode leaks mouse handler and cannot exit after hovering/deleting another op</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-61-helical-selection-mode-leaks</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-05">Plan: PR-CAM-05</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-helical-selection-state.html"><code>mass-fix-cam-helical-selection-state</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-helical-selection-state" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/67e6a4a6e880a591e674548dcc9e7b1e7c664ce3" target="_blank" rel="noopener noreferrer"><code>67e6a4a6</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-helical-selection-state.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-helical-selection-state" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-helical-selection-state">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-61-helical-selection-mode-leaks.kmz" download>Download cam-61-helical-selection-mode-leaks.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>CAM's operation-list hover and drag handlers guard against leaving <code>surface</code> and <code>trace</code> selection modes, but omit <code>helicalOn</code> (and <code>holeSelOn</code>). Hovering another operation while in helical cylinder selection replaces <code>env.poppedRec</code> with an op that has no <code>.cylinders</code> property, so <code>helicalDone()</code> returns early and never cleans up the mouse-up handler, alert, <code>.editing</code> state, or face highlights. Kiri:Moto should guard <code>onEnter</code> against <code>helicalOn</code> and <code>holeSelOn</code>, clean up helical/hole selection on drag start, and allow <code>helicalDone()</code> to finish cleanup even if <code>env.poppedRec.cylinders</code> is missing.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-61-helical-selection-mode-leaks.gif" alt="Animated reproduction showing helical selection mode failing to exit after hovering another operation" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>After entering helical selection mode and hovering another operation, <code>env.poppedRec</code> changes and pressing Escape can no longer exit or unbind <code>api.feature.on_mouse_up</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-61-helical-selection-mode-leaks.kmz">cam-61-helical-selection-mode-leaks.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, add an <code>outline</code> operation and a <code>helical</code> operation.</li>
+<li>Hover the <code>helical</code> operation and click <code>select</code> to enter helical cylinder selection mode.</li>
+<li>Move the cursor over the <code>outline</code> operation in the operation list, then press Escape.</li>
+<li>Notice the alert, highlighted cylinder faces, and <code>.editing</code> class remain stuck, and clicking the mesh still invokes <code>CAM.cylinderToggle</code> against the original helical op's <code>cylinders</code> object.</li>
+<li>(Note on direct delete: clicking the <code>x</code> delete button on the active helical or drill op without hovering another op first calls <code>opDel(rec)</code> -&gt; <code>clearPops()</code>, which does call <code>helicalDone()</code> and <code>selectHolesDone()</code>, so direct delete cleans up as long as <code>env.poppedRec</code> has not changed.)</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-ui.js#L398-L405" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/init-ui.js:398-405</code></a>, <code>onEnter</code> only checks <code>surfaceOn || traceOn</code>, leaving out <code>helicalOn</code> (and <code>holeSelOn</code>), and <code>onDown</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-ui.js#L443-L451" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/init-ui.js:443-451</code></a>) only calls <code>surfaceDone(); traceDone();</code> when starting a drag. Meanwhile, <code>helicalDone()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-helical.js#L49-L66" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-helical.js:49-66</code></a> returns immediately when <code>env.poppedRec.cylinders</code> is missing:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/cam/app/init-ui.js:398-405</span>
+<span class="w">        </span><span class="kd">function</span><span class="w"> </span><span class="nx">onEnter</span><span class="p">(</span><span class="nx">ev</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">((</span><span class="nx">clock</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">surfaceOn</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">traceOn</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">env</span><span class="p">.</span><span class="nx">poppedRec</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nx">rec</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">popped</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">env</span><span class="p">.</span><span class="nx">poppedRec</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nx">rec</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">surfaceDone</span><span class="p">();</span>
+<span class="w">                </span><span class="nx">traceDone</span><span class="p">();</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="c1">// src/kiri/mode/cam/app/cl-helical.js:49-52</span>
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">helicalDone</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="p">(</span><span class="nx">helicalOn</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">env</span><span class="p">.</span><span class="nx">poppedRec</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">env</span><span class="p">.</span><span class="nx">poppedRec</span><span class="p">.</span><span class="nx">cylinders</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Once hovering another operation switches <code>env.poppedRec</code> away from the helical op, pressing Escape (or deleting the newly hovered op) enters <code>helicalDone()</code>, hits the <code>!env.poppedRec.cylinders</code> guard, and returns without unbinding <code>api.feature.on_mouse_up</code>, clearing highlights, hiding the alert, or resetting <code>helicalOn</code>. Future clicks still mutate the old helical op's <code>cylinders</code> closure. For reference, <code>opDel</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-ui.js#L359-L366" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/init-ui.js:359-366</code></a>) calls <code>clearPops()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-ui.js#L286-L296" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/init-ui.js:286-296</code></a>), which does call <code>helicalDone()</code> and <code>selectHolesDone()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-ui.js#L64-L75" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/init-ui.js:64-75</code></a>) when <code>env.poppedRec</code> still points to the helical/drill op.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>onEnterHasHelical</code>: <code>false</code></li>
+<li><code>onDownHasHelical</code>: <code>false</code></li>
+<li><code>guardsCylinders</code>: <code>false</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes helical hover, drag, or Escape cleanup (PR #548 only adds <code>threadDone</code> calls alongside <code>helicalDone</code> in <code>init-ui.js</code>).</p>
+<ol>
+<li>Include <code>helicalOn || holeSelOn</code> in the <code>onEnter</code> guard at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-ui.js#L399" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/init-ui.js:399</code></a> and call <code>helicalDone(); selectHolesDone();</code> in both <code>onEnter</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-ui.js#L402-L405" target="_blank" rel="noopener noreferrer"><code>init-ui.js:402-405</code></a>) and <code>onDown</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-ui.js#L449-L450" target="_blank" rel="noopener noreferrer"><code>init-ui.js:449-450</code></a>).</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-helical.js#L49-L66" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-helical.js:49-66</code></a>, guard only <code>if (!helicalOn) return;</code>, and check <code>env.poppedRec?.cylinders</code> only around the cylinder-state writeback so alert hiding, highlight clearing, <code>api.feature.on_mouse_up</code> removal, and <code>helicalOn = false</code> always run.</li>
+</ol>
+<p>Quick verification checks:</p>
+<ol>
+<li>Enter helical selection, hover another op, and confirm <code>env.poppedRec</code> stays locked to the helical op and Escape exits cleanly.</li>
+<li>Start dragging the active helical or drill op while in selection mode and confirm selection mode exits cleanly.</li>
+<li>Click the mesh after exiting and verify <code>CAM.cylinderToggle</code> is no longer called.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-59-tool-editor-preview-over.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-59-tool-editor-preview-over</span></a>
+  <a class="pager-card right" href="cam-62-hole-origin-selection-cleanup.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-62-hole-origin-selection-cleanup</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

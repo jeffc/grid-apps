@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-10-open-trace-paths - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Open trace paths crash or emit NaN on length-2 segments and empty outs</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-10-open-trace-paths</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-pr-Partial">Partial PR #511</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-16">Plan: PR-CAM-16</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-trace-open-paths-and-offz.html"><code>mass-fix-cam-trace-open-paths-and-offz</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-trace-open-paths-and-offz" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/d2c09c1e85dfae46f7504cf2ebccf5191eb3d79c" target="_blank" rel="noopener noreferrer"><code>d2c09c1e</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-trace-open-paths-and-offz.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-trace-open-paths-and-offz" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-trace-open-paths-and-offz">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-10-open-trace-paths.kmz" download>Download cam-10-open-trace-paths.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Open trace paths--especially 2-point segments--can throw a <code>TypeError</code>, produce <code>NaN</code> XY coordinates, or drop travel boundaries during offsetting and shadow generation in <code>OpArea</code>. Length-2 paths with equal endpoints or zero XY length slip past the filter, <code>POLY.offset</code> reads <code>p.right</code> without checking for an empty <code>{}</code> return value, and <code>op-area.js</code> reads <code>outs[0].clone()</code> without checking whether <code>outs</code> is empty (or iterating past index <code>0</code>). <code>OpArea</code> and the path/offset helpers should guard zero-length 2D segments, handle empty <code>pointsToPath</code> results, check <code>outs.length</code>, and include all open offset segments in <code>tool_shadow</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-10-open-trace-paths.png" alt="Open trace path offset behavior showing right-side offset coordinates for a 2-point segment" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>A 2-point open segment (<code>[0,0]</code> to <code>[20,0]</code>) offset with <code>POLY.offset</code> reads <code>p.right</code>, shifting Y to <code>+2</code> and extending X beyond both endpoints.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-10-open-trace-paths.kmz">cam-10-open-trace-paths.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<p>In CAM mode, add an <code>area</code> operation (<code>mode: 'trace'</code>) or a <code>trace</code> operation with any of these inputs:</p>
+<ol>
+<li>A vertical 2-point edge segment <code>[1, 0,0,0, 0,0,10]</code> with <code>offset: 'outside'</code>: <code>calc_normal</code> divides by 2D <code>len = 0</code>, producing <code>NaN</code> XY coordinates.</li>
+<li>A duplicate-endpoint 2-point segment <code>[1, 5,5,10, 5,5,10]</code> with <code>offset: 'outside'</code>: <code>pointsToPath</code> returns <code>{}</code> and <code>POLY.offset</code> throws calling <code>addPoints(undefined)</code>.</li>
+<li>An open trace with <code>omitouter: true</code> or <code>drape: true</code> that produces empty <code>outs</code>: <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L370" target="_blank" rel="noopener noreferrer"><code>op-area.js:370</code></a> throws a <code>TypeError</code> reading <code>clone</code> of <code>undefined</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Three places combine to cause these failures:</p>
+<ol>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L169" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:169</code></a> allows any open trace path with <code>length &gt;= 2</code>, without checking that it has non-zero 2D length:</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="c1">// filter out invalid polys</span>
+<span class="w">        </span><span class="nx">polys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">polys</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">isOpen</span><span class="p">()</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">mode</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'trace'</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">3</span><span class="p">));</span>
+</code></pre></div>
+<ol start="2">
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L703-L708" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:703-708</code></a> unconditionally reads <code>p.right</code>, even though <code>pointsToPath</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js#L267-L269" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js:267-269</code></a>) returns <code>{}</code> for two equal endpoints, and <code>calc_normal</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js#L156-L164" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js:156-164</code></a>) divides by <code>len = 0</code> for vertical segments:</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">offset</span><span class="p">(</span><span class="nx">polys</span><span class="p">,</span><span class="w"> </span><span class="nx">dist</span><span class="p">,</span><span class="w"> </span><span class="nx">opts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">open</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">opts</span><span class="p">.</span><span class="nx">open</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">polys</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">open</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">open</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">open</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">open</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">paths</span><span class="p">.</span><span class="nx">pointsToPath</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">points</span><span class="p">,</span><span class="w"> </span><span class="nb">Array</span><span class="p">.</span><span class="nx">isArray</span><span class="p">(</span><span class="nx">dist</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">dist</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">dist</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">));</span>
+<span class="w">        </span><span class="nx">open</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">open</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">newPolygon</span><span class="p">().</span><span class="nx">setOpen</span><span class="p">().</span><span class="nx">addPoints</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">right</span><span class="p">));</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">opts</span><span class="p">.</span><span class="nx">z</span><span class="p">)</span><span class="w"> </span><span class="nx">open</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">opts</span><span class="p">.</span><span class="nx">z</span><span class="p">));</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">calc_normal</span><span class="p">(</span><span class="nx">p1</span><span class="p">,</span><span class="w"> </span><span class="nx">p2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">dx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p2</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p1</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">dy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p2</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p1</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">sqrt</span><span class="p">(</span><span class="nx">dx</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">dx</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">dy</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">dy</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">mn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">len</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">dx</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="nx">mn</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">dy</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="nx">mn</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">({</span><span class="w"> </span><span class="nx">dx</span><span class="o">:</span><span class="w"> </span><span class="nx">dy</span><span class="p">,</span><span class="w"> </span><span class="nx">dy</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">dx</span><span class="p">,</span><span class="w"> </span><span class="nx">p1</span><span class="p">,</span><span class="w"> </span><span class="nx">p2</span><span class="p">,</span><span class="w"> </span><span class="nx">len</span><span class="w"> </span><span class="p">});</span>
+<span class="p">}</span>
+</code></pre></div>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">points</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">isEqual</span><span class="p">(</span><span class="nx">points</span><span class="p">[</span><span class="mf">1</span><span class="p">]))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<ol start="3">
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L368-L371" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:368-371</code></a> assumes <code>outs</code> has at least one polygon (even though lines 351-364 allow empty <code>outs</code> when <code>op.drape</code>, <code>op.omitouter</code>, <code>op.omitinner</code>, or <code>tabs.length</code> runs) and ignores <code>outs.slice(1)</code>:</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">tool_shadow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">tool_shadow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">shadow</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">area</span><span class="p">.</span><span class="nx">isOpen</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">tool_shadow</span><span class="p">.</span><span class="nx">push</span><span class="p">(...</span><span class="nx">outs</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">clone</span><span class="p">().</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">z</span><span class="p">).</span><span class="nx">offset_open</span><span class="p">(</span><span class="nx">toolDiam</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="s1">'round'</span><span class="p">));</span>
+<span class="w">                    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>inputPts</code>: <code>[[0, 0], [20, 0]]</code></li>
+<li><code>offsetRightY</code>: <code>[[-1.98, 2], [21.98, 2]]</code></li>
+<li><code>offsetLen</code>: <code>1</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>Forum thread <a href="https://forum.grid.space/t/4-5-trace-open-path-weirdness/2872" target="_blank" rel="noopener noreferrer">4.5 trace open path weirdness</a> (2025-12-14, forum.grid.space):</strong> Reports open trace path bugs including a crash in 4.4.1, empty output in early 4.5, and arbitrary inside/outside flipping when adding an extra segment to an open polyline.</li>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/510" target="_blank" rel="noopener noreferrer">#510</a> (Open, 2026-08-29) -- calc_normal returns negative normal vector (CW, not CCW):</strong> Points out that calc_normal in src/geo/paths.js returns the CW normal instead of CCW, touching the same helper involved in open-path trace offsetting.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/pull/511" target="_blank" rel="noopener noreferrer">PR #511</a> (<em>Fix broken trace behavior for non-closed paths</em>) touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js</code></a>:</p>
+<ul>
+<li>Switches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L706" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:706</code></a> from <code>p.right</code> to <code>p.left</code> (referencing issue #510).</li>
+<li>Adds open-polyline winding alignment in <code>op-area.js</code> using <code>shadowAt(mid.z + 0.01)</code> (falling back to <code>shadowAt(mid.z)</code>), skipping segments whose XY <code>distSq &lt;= base.config.precision_merge_sq</code> during that orientation check.</li>
+</ul>
+<p><strong>Remaining gaps not covered by PR #511:</strong></p>
+<ol>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L169" target="_blank" rel="noopener noreferrer"><code>op-area.js:169</code></a> still admits length-2 vertical or duplicate-endpoint segments into <code>POLY.offset</code>.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L705-L706" target="_blank" rel="noopener noreferrer"><code>polygons.js:705-706</code></a> does not skip <code>{}</code> returns from <code>pointsToPath</code>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js#L156-L164" target="_blank" rel="noopener noreferrer"><code>paths.js:156-164</code></a> still divides by <code>len = 0</code> on vertical segments.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L369-L370" target="_blank" rel="noopener noreferrer"><code>op-area.js:369-370</code></a> still crashes on <code>outs[0].clone()</code> when <code>outs</code> is empty (reachable via <code>op.drape</code>, <code>op.omitouter</code>, <code>op.omitinner</code>, or <code>cutTabs</code>), and ignores <code>outs.slice(1)</code> when building <code>tool_shadow</code>.</li>
+<li>Note that PR #511's comment in <code>op-area.js</code> says it aligns the right side to point outward, while its <code>polygons.js</code> change switches from <code>p.right</code> to <code>p.left</code>--double-check the resulting offset direction on both sides before merging.</li>
+</ol>
+<p>Tests to verify:</p>
+<ol>
+<li>Trace a vertical 2-point segment and a duplicate-endpoint 2-point segment without throwing or emitting <code>NaN</code>.</li>
+<li>Trace an open path with <code>omitouter: true</code> or <code>drape: true</code> when <code>outs</code> becomes empty and confirm no <code>TypeError</code>.</li>
+<li>Trace an open path split by tabs (so <code>outs.length &gt; 1</code>) and confirm every segment enters <code>tool_shadow</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-08-oplaseroff-zna.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-08-oplaseroff-zna</span></a>
+  <a class="pager-card right" href="cam-11-oprough-inverts-omitthru.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-11-oprough-inverts-omitthru</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

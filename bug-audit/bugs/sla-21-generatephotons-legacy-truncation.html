@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-21-generatephotons-legacy-truncation - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">generatePhotons truncates SLA.legacy layers to 1/4 size and ignores byteOffset</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-21-generatephotons-legacy-truncation</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-03">Plan: PR-SLA-03</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-photons-rle-aa-and-speeds.html"><code>mass-fix-sla-photons-rle-aa-and-speeds</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-photons-rle-aa-and-speeds" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/6b1b477eaf3baf6102fe466f9b893879e9f98a37" target="_blank" rel="noopener noreferrer"><code>6b1b477e</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-photons-rle-aa-and-speeds.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-photons-rle-aa-and-speeds" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-photons-rle-aa-and-speeds">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-21-generatephotons-legacy-truncation.kmz" download>Download sla-21-generatephotons-legacy-truncation.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When <code>SLA.legacy = true</code>, <code>generatePhotons</code> assumes 4-byte RGBA input even though <code>renderLayer</code> already stripped each pixel down to 1 byte, discarding 75% of every layer bitmap. It also constructs <code>new DataView(line.buffer)</code> without <code>line.byteOffset</code> or <code>line.byteLength</code>, reading from the start of the backing <code>ArrayBuffer</code> if <code>line</code> is a subarray view. (See also <a href="sla-02-photons-rle-aa-corrupt.html"><code>sla-02-photons-rle-aa-corrupt</code></a> for the <code>slaAntiAlias &gt; 1</code> crash in the same function.)</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-21-generatephotons-legacy-truncation.png" alt="Side-by-side comparison showing an 8x6 filled legacy layer (48 bytes at 1 byte per pixel) encoded with layer bits=40 covering only 12 pixels instead of all 48 pixels" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On an 8x6 filled layer (<code>48</code> pixels), <code>SLA.legacy = true</code> writes <code>bits = 40</code> (only <code>12</code> pixels encoded, 1/4 of the layer) because <code>generatePhotons</code> divides <code>line.length</code> by <code>4</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-21-generatephotons-legacy-truncation.kmz">sla-21-generatephotons-legacy-truncation.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Set <code>SLA.legacy = true</code> and call <code>photon.generatePhotons</code> with <code>width = 8</code>, <code>height = 6</code>, and <code>lines = [new Uint8Array(48).fill(200)]</code>.</li>
+<li>Inspect the layer header bit count at offset <code>75366 + 20</code>: it reports <code>40</code> (<code>5</code> encoded bytes covering <code>12</code> pixels instead of <code>48</code>).</li>
+<li>Alternatively, pass a <code>Uint8Array</code> subarray with a non-zero <code>byteOffset</code>: <code>new DataView(line.buffer)</code> reads bytes starting at offset <code>0</code> of the backing buffer instead of the subarray.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/export.js#L89-L134" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/export.js:89-134</code></a>, line 90 sets <code>legacyMode = SLA.legacy || alias &gt; 1</code> and chooses <code>photon.renderLayer</code>, which returns <code>{ image, end, area }</code> without a <code>layers</code> property, so <code>undefined</code> entries get pushed into <code>conf.slices</code>. Meanwhile, <code>SLA.legacy</code> defaults to <code>false</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/init-work.js#L7-L13" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/init-work.js:7-13</code></a> (line 9), though it is mutable at runtime and in tests.</p>
+<p>Inside <code>generatePhotons</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L164-L203" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:164-203</code></a>, line 175 only checks <code>if (SLA.legacy)</code> instead of checking whether <code>conf.slices</code> entries exist, so with <code>SLA.legacy = false</code> and <code>slaAntiAlias &gt; 1</code> it falls into the <code>else</code> branch and calls <code>l.reduce(...)</code> on <code>undefined</code> at line 195.</p>
+<p>When <code>SLA.legacy = true</code>, lines 176-184 read the 1-byte-per-pixel buffer produced by <code>renderLayer</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L522-L529" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:522-529</code></a>, which strips RGBA to <code>red = new Uint8ClampedArray(data.length / 4)</code>) as if it were still 4-byte RGBA:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">SLA</span><span class="p">.</span><span class="nx">legacy</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">converted</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">conf</span><span class="p">.</span><span class="nx">lines</span><span class="p">.</span><span class="nx">map</span><span class="p">((</span><span class="nx">line</span><span class="p">,</span><span class="w"> </span><span class="nx">index</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">line</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">4</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">bits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="p">(</span><span class="nx">line</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">4</span><span class="p">);</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">bitsDV</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">DataView</span><span class="p">(</span><span class="nx">bits</span><span class="p">.</span><span class="nx">buffer</span><span class="p">);</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">lineDV</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">DataView</span><span class="p">(</span><span class="nx">line</span><span class="p">.</span><span class="nx">buffer</span><span class="p">);</span>
+<span class="w">            </span><span class="c1">// reduce RGB to R = 0||1</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">count</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// defeat anti-aliasing for the moment</span>
+<span class="w">                </span><span class="nx">bitsDV</span><span class="p">.</span><span class="nx">setUint8</span><span class="p">(</span><span class="nx">i</span><span class="p">,</span><span class="w"> </span><span class="nx">lineDV</span><span class="p">.</span><span class="nx">getUint8</span><span class="p">(</span><span class="nx">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">4</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p>Line 180 also constructs <code>new DataView(line.buffer)</code> without passing <code>line.byteOffset</code> and <code>line.byteLength</code>, which reads from the start of the backing <code>ArrayBuffer</code> if <code>line</code> is a subarray view. (See also <a href="sla-02-photons-rle-aa-corrupt.html"><code>sla-02-photons-rle-aa-corrupt</code></a> for the <code>slaAntiAlias &gt; 1</code> crash when <code>SLA.legacy</code> is <code>false</code>.)</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>totalPixels</code>: <code>48</code> (8x6 filled layer)</li>
+<li><code>bitsAtLayer</code>: <code>40</code> (at offset <code>75366 + 20</code>, matching 12 encoded pixels instead of 48)</li>
+<li><code>encodedBytes</code>: <code>5</code></li>
+<li>With <code>SLA.legacy = false</code> and <code>slaAntiAlias &gt; 1</code>, <code>generatePhotons</code> throws <code>TypeError: Cannot read properties of undefined (reading 'reduce')</code> at line 195.</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L164-L203" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:164-203</code></a>:</p>
+<ol>
+<li>Guard the legacy conversion branch on missing slice arrays as well (for example, <code>if (SLA.legacy || !conf.slices?.[0])</code>), matching <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/export.js#L90" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/export.js:90</code></a>.</li>
+<li>Read 1 byte per pixel (<code>let count = line.byteLength;</code>) and respect view bounds (<code>new DataView(line.buffer, line.byteOffset, line.byteLength)</code>), indexing <code>lineDV.getUint8(i)</code> instead of <code>i * 4</code> (or read <code>line[i]</code> directly).</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Call <code>generatePhotons</code> with <code>SLA.legacy = true</code>, <code>width = 8</code>, <code>height = 6</code>, and a 48-byte filled layer; verify all 48 pixels are encoded instead of 12.</li>
+<li>Pass a <code>Uint8Array</code> subarray with a non-zero <code>byteOffset</code> and verify it reads the slice rather than offset <code>0</code> of the backing buffer.</li>
+<li>Export <code>.photons</code> with <code>slaAntiAlias = 2</code> and <code>SLA.legacy = false</code> and confirm it no longer throws reading <code>'reduce'</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-18-tall-sla-rafts-shrink.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-18-tall-sla-rafts-shrink</span></a>
+  <a class="pager-card right" href="sla-23-cxdlp-write-passes-raw.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-23-cxdlp-write-passes-raw</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

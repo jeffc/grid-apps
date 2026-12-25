@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-08-polygons-inset-broken-threshold - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">polygons.inset() broken threshold formula silently drops thin-wall gaps under ~1 mm^2</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-08-polygons-inset-broken-threshold</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-09">Plan: PR-GEO-09</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-polygons-clipper-inset-offset-xor.html"><code>mass-fix-geo-polygons-clipper-inset-offset-xor</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-polygons-clipper-inset-offset-xor" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/393c5178afab44802b296613db6d7908f03adbc5" target="_blank" rel="noopener noreferrer"><code>393c5178</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-polygons-clipper-inset-offset-xor.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-polygons-clipper-inset-offset-xor" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-polygons-clipper-inset-offset-xor">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-08-polygons-inset-broken-threshold.kmz" download>Download geo-08-polygons-inset-broken-threshold.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The area-delta guard in <code>polygons.inset()</code> intends to skip subtraction unless the area changes by more than <code>0.1%</code>, but the formula compares absolute area difference in <code>mm^2</code> against <code>1 - (Math.abs(aref / cref) / 1000)</code>. That right-hand side stays near <code>0.999 mm^2</code> regardless of polygon size, so real thin-wall gaps under ~<code>1 mm^2</code> get dropped while sub-<code>0.1%</code> noise on large polygons passes through, and <code>cref === 0</code> yields <code>-Infinity</code> or <code>NaN</code>. Kiri:Moto should test <code>Math.abs(aref - cref) &gt; aref * 0.001</code> instead.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-08-polygons-inset-broken-threshold.png" alt="Diagram showing polygons.inset dropping thin-wall gap regions under 1 square mm due to a broken threshold formula" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The broken threshold in <code>polygons.inset()</code> compares absolute area loss in <code>mm^2</code> against roughly <code>0.999</code>, rather than <code>0.1%</code> of <code>aref</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-08-polygons-inset-broken-threshold.kmz">geo-08-polygons-inset-broken-threshold.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node, build a tabbed polygon with area <code>100.7</code>: <code>(0,0,0), (10,0,0), (10,10,0), (0,10,0), (0,5,0), (-0.7,5,0), (-0.7,4,0), (0,4,0)</code>.</li>
+<li>Call <code>POLY.inset([poly], 0.4, 1, 0, false)</code> and inspect <code>aref</code>, <code>cref</code>, and <code>gap.length</code>.</li>
+<li>Inspect the threshold expression at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L824" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:824</code></a>: <code>Math.abs(aref - cref) &gt;  1 - (Math.abs(aref / cref) / 1000)</code>.</li>
+<li>In FDM mode with thin wall type <code>&quot;legacy 1&quot;</code>, <code>thin_type_1</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/post.js#L213-L233" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/post.js:213-233</code></a> (reached from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/post.js#L731-L732" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/post.js:731-732</code></a>) calls <code>POLY.inset(top_poly, offsetN, count, z, true)</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L810-L840" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:810-840</code></a>, the inline comment explicitly says to keep area deltas above <code>0.1%</code>, yet <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L824" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:824</code></a> writes the wrong formula:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">aref</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ref</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">areaDeep</span><span class="p">()).</span><span class="nx">reduce</span><span class="p">((</span><span class="nx">a</span><span class="p">,</span><span class="nx">p</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">a</span><span class="w"> </span><span class="o">+</span><span class="nx">p</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">cref</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">cmp</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">cmp</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">areaDeep</span><span class="p">()).</span><span class="nx">reduce</span><span class="p">((</span><span class="nx">a</span><span class="p">,</span><span class="nx">p</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">a</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">p</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">        </span><span class="c1">// threshold subtraction to area deltas &gt; 0.1 % to filter out false</span>
+<span class="w">        </span><span class="c1">// positives where inset/outset are identical floating point error</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">aref</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">cref</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w">  </span><span class="mf">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">aref</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">cref</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">1000</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">subtract</span><span class="p">(</span><span class="nx">ref</span><span class="p">,</span><span class="w"> </span><span class="nx">cmp</span><span class="p">,</span><span class="w"> </span><span class="nx">gap</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>How the formula behaves:</p>
+<ul>
+<li>For small relative losses, <code>aref / cref</code> is close to <code>1</code>, so <code>1 - (Math.abs(aref / cref) / 1000)</code> stays near <code>0.999</code> regardless of polygon scale. For example, with <code>aref = 100.7</code> and <code>cref = 100</code> (a <code>0.7%</code> loss, seven times larger than <code>0.1%</code>), <code>0.7 &gt; 1 - (100.7 / 100) / 1000</code> (<code>0.998993</code>) is <code>false</code>, so <code>subtract()</code> is skipped.</li>
+<li>For large polygons, sub-<code>0.1%</code> noise is not filtered. With <code>aref = 10000</code> and <code>cref = 9998</code> (a <code>0.02%</code> delta), <code>2 &gt; 0.999</code> is <code>true</code>, so <code>subtract()</code> still runs.</li>
+<li>When <code>cref === 0</code>, <code>aref / 0</code> becomes <code>Infinity</code> (<code>1 - Infinity = -Infinity</code>, so <code>subtract()</code> runs if <code>aref &gt; 0</code>), or <code>NaN</code> when <code>aref === 0</code>.</li>
+</ul>
+<p>On the live tested input on <code>rel-next</code>, the <code>aref</code> and <code>cref</code> values both printed <code>100.7</code> (<code>pctDelta: 0</code>, <code>gapCount: 0</code>, <code>tinyInsetLen: 1</code>), so the live run itself showed zero measured area delta on that exact input while the code at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L824" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:824</code></a> still contains the broken threshold formula above.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>aref</code>: <code>100.7</code></li>
+<li><code>cref</code>: <code>100.7</code></li>
+<li><code>pctDelta</code>: <code>0</code></li>
+<li><code>gapCount</code>: <code>0</code></li>
+<li><code>tinyInsetLen</code>: <code>1</code></li>
+</ul>
+<p>On this input, <code>aref</code> and <code>cref</code> both printed <code>100.7</code>, so the formula at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L824" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:824</code></a> (<code>Math.abs(aref - cref) &gt; 1 - (Math.abs(aref / cref) / 1000)</code>) did not trigger a nonzero delta here, though it fails to implement the <code>0.1%</code> relative threshold described in the comment directly above it.</p>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>PR #511 edits <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js</code></a> only to change <code>p.right</code> to <code>p.left</code> in <code>offset()</code>; it does not touch <code>inset()</code> or <code>thin_type_1()</code>.</p>
+<p>Replace line 824 in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L810-L840" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:810-840</code></a> with a relative threshold that also avoids dividing by zero:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">aref</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">cref</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">aref</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">0.001</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">subtract</span><span class="p">(</span><span class="nx">ref</span><span class="p">,</span><span class="w"> </span><span class="nx">cmp</span><span class="p">,</span><span class="w"> </span><span class="nx">gap</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Verify <code>aref = 100.7, cref = 100</code> (<code>0.7%</code> delta) triggers <code>subtract()</code> instead of returning <code>false</code>.</li>
+<li>Verify <code>aref = 10000, cref = 9998</code> (<code>0.02%</code> delta) skips <code>subtract()</code>, and <code>cref = 0</code> runs cleanly with no <code>Infinity</code> or <code>NaN</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-07-cleanclippertree-never-cleans-hole.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-07-cleanclippertree-never-cleans-hole</span></a>
+  <a class="pager-card right" href="geo-09-unionfaces-crashes-nan-grid.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-09-unionfaces-crashes-nan-grid</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

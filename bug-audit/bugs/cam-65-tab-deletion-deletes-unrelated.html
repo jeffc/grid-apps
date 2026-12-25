@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-65-tab-deletion-deletes-unrelated - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Tab deletion deletes unrelated tab 0 on repeat click and Z-rotate crashes after reload</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-65-tab-deletion-deletes-unrelated</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-30">Plan: PR-CAM-30</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-tab-deletion-and-mirror.html"><code>mass-fix-cam-tab-deletion-and-mirror</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-tab-deletion-and-mirror" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/13e4cbe841e1d34f92b50a8346397a515765cb7d" target="_blank" rel="noopener noreferrer"><code>13e4cbe8</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-tab-deletion-and-mirror.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-tab-deletion-and-mirror" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-tab-deletion-and-mirror">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-65-tab-deletion-deletes-unrelated.kmz" download>Download cam-65-tab-deletion-deletes-unrelated.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Two bugs live in CAM's tab handling in <code>cl-tab.js</code>. First, deleting a hovered tab does not clear <code>lastTab</code>, so clicking again without moving the mouse silently deletes tab index <code>0</code> from <code>widget.anno.tab</code> while leaving its box visible until reload or slice. Second, <code>restoreTabs</code> clones each record before converting <code>rec.rot</code> into a <code>THREE.Quaternion</code>, leaving plain deserialized objects in <code>widget.anno.tab</code> that make <code>rotateTabs</code> throw <code>TypeError: ...toArray is not a function</code> when rotating a part around Z after reload.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-65-tab-deletion-deletes-unrelated.gif" alt="Animated reproduction showing CAM tab deletion leaving lastTab set and Z-rotate failing on deserialized tab quaternions" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Deleting a tab leaves <code>lastTab</code> set (allowing a second click to remove tab <code>0</code>), and Z-rotating a reloaded part with a tab fails calling <code>.toArray()</code> on a plain object.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-65-tab-deletion-deletes-unrelated.kmz">cam-65-tab-deletion-deletes-unrelated.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Add two manual tabs (A and B) in CAM mode.</li>
+<li>Hover tab B, click once to delete B, then click a second time without moving the mouse: tab A's record (index <code>0</code>) is silently deleted from <code>widget.anno.tab</code> while remaining visible until reload or slice.</li>
+<li>Save and reload a workspace containing a manual tab on a part, then rotate the part <code>90 deg</code> around Z: <code>rotateTabs</code> throws a <code>TypeError</code> because <code>rot.toArray</code> is not a function.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Both defects are in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-tab.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-tab.js</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/cam/app/cl-tab.js:34-38</span>
+<span class="w">    </span><span class="nx">tabs</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">rec</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">id</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="p">,</span><span class="w"> </span><span class="nx">rot</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">rec</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nb">Array</span><span class="p">.</span><span class="nx">isArray</span><span class="p">(</span><span class="nx">rot</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">rot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">rot</span><span class="p">.</span><span class="nx">toArray</span><span class="p">();</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="c1">// src/kiri/mode/cam/app/cl-tab.js:170-185</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">lastTab</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">widget</span><span class="p">,</span><span class="w"> </span><span class="nx">box</span><span class="p">,</span><span class="w"> </span><span class="nx">id</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lastTab</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">widget</span><span class="p">.</span><span class="nx">adds</span><span class="p">.</span><span class="nx">remove</span><span class="p">(</span><span class="nx">box</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">widget</span><span class="p">.</span><span class="nx">mesh</span><span class="p">.</span><span class="nx">remove</span><span class="p">(</span><span class="nx">box</span><span class="p">);</span>
+<span class="w">        </span><span class="ow">delete</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">tabs</span><span class="p">[</span><span class="nx">id</span><span class="p">];</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">ta</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">widgets</span><span class="p">.</span><span class="nx">annotate</span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">id</span><span class="p">).</span><span class="nx">tab</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">ix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">ta</span><span class="p">.</span><span class="nx">forEach</span><span class="p">((</span><span class="nx">rec</span><span class="p">,</span><span class="w"> </span><span class="nx">i</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">rec</span><span class="p">.</span><span class="nx">id</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">id</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">ix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">i</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">        </span><span class="nx">ta</span><span class="p">.</span><span class="nx">splice</span><span class="p">(</span><span class="nx">ix</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">save</span><span class="p">();</span>
+<span class="w">        </span><span class="nx">widget</span><span class="p">.</span><span class="nx">saveState</span><span class="p">();</span>
+<span class="w">        </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong>Repeat-click deletion (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-tab.js#L168-L187" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-tab.js:168-187</code></a>):</strong> <code>tabHoverUp</code> removes <code>lastTab</code> from <code>widget.adds</code>, <code>widget.mesh</code>, <code>widget.tabs</code>, and <code>widget.anno.tab</code>, then returns without resetting <code>lastTab = null</code>. On a second click without an intervening <code>tabHover</code>, <code>lastTab</code> is still truthy, <code>ta.forEach</code> finds no matching <code>id</code>, <code>ix</code> stays <code>0</code>, and <code>ta.splice(0, 1)</code> deletes unrelated tab index <code>0</code> from <code>widget.anno.tab</code> (leaving its mesh visible).</li>
+<li><strong>Z-rotate crash after reload (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-tab.js#L32-L56" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-tab.js:32-56</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-tab.js#L97-L114" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-tab.js:97-114</code></a>):</strong> <code>restoreTabs</code> calls <code>rec = Object.clone(rec)</code> before converting <code>rec.rot</code> into a <code>THREE.Quaternion</code>, so <code>widget.anno.tab[i].rot</code> remains a plain <code>{ isQuaternion: true, _x, _y, _z, _w }</code> object with no <code>.toArray()</code>. <code>rotateTabs</code> only checks <code>if (!Array.isArray(rot))</code>, then calls <code>rot.toArray()</code>, throwing <code>TypeError</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>callsToArray</code>: <code>true</code></li>
+<li><code>clearsHoverOnDel</code>: <code>false</code></li>
+<li><code>rotErr</code>: <code>&quot;TypeError: {(intermediate value)(intermediate value)(intermediate value)(intermediate value)(intermediate value)}.toArray is not a function&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <code>cl-tab.js</code>.</p>
+<ol>
+<li>In <code>tabHoverUp</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-tab.js#L170-L185" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-tab.js:170-185</code></a>), initialize <code>let ix = -1;</code>, only call <code>ta.splice(ix, 1)</code> when <code>ix &gt;= 0</code>, and set <code>lastTab = null;</code> right after removing the tab.</li>
+<li>In <code>rotateTabs</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-tab.js#L34-L38" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-tab.js:34-38</code></a>), handle plain deserialized quaternion objects cleanly:</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nb">Array</span><span class="p">.</span><span class="nx">isArray</span><span class="p">(</span><span class="nx">rot</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">rot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">typeof</span><span class="w"> </span><span class="nx">rot</span><span class="p">.</span><span class="nx">toArray</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'function'</span>
+<span class="w">        </span><span class="o">?</span><span class="w"> </span><span class="nx">rot</span><span class="p">.</span><span class="nx">toArray</span><span class="p">()</span>
+<span class="w">        </span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="nx">rot</span><span class="p">.</span><span class="nx">_x</span><span class="p">,</span><span class="w"> </span><span class="nx">rot</span><span class="p">.</span><span class="nx">_y</span><span class="p">,</span><span class="w"> </span><span class="nx">rot</span><span class="p">.</span><span class="nx">_z</span><span class="p">,</span><span class="w"> </span><span class="nx">rot</span><span class="p">.</span><span class="nx">_w</span><span class="p">];</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Quick verification checks:</p>
+<ol>
+<li>Add two tabs, delete tab B, click again without moving the mouse, and verify tab A remains in <code>widget.anno.tab</code>.</li>
+<li>Reload a <code>.kmz</code> workspace with a manual tab, rotate <code>90 deg</code> around Z, and verify no <code>TypeError</code> occurs and the tab rotates with the part.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-64-cam-widget-mirror-handler.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-64-cam-widget-mirror-handler</span></a>
+  <a class="pager-card right" href="cam-73-calccirclecenter-crashes-collinear.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-73-calccirclecenter-crashes-collinear</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

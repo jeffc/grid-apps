@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-12-duplicate-sparse-infill-double - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Duplicate sparse infill (double extrusion) for islands nested inside holes</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-12-duplicate-sparse-infill-double</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-04">Plan: PR-FDM-04</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-infill-cache-and-nested-islands.html"><code>mass-fix-fdm-infill-cache-and-nested-islands</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-infill-cache-and-nested-islands" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/add32bdea5249fd51338184ac5cb38cc21d2c15d" target="_blank" rel="noopener noreferrer"><code>add32bde</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-infill-cache-and-nested-islands.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-infill-cache-and-nested-islands" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-infill-cache-and-nested-islands">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-12-duplicate-sparse-infill-double.kmz" download>Download fdm-12-duplicate-sparse-infill-double.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When a layer has an island nested inside a hole of a surrounding outer ring (for example, a solid pin inside a concentric hollow tube), sparse infill clipped to the island is appended to <em>both</em> the outer ring's <code>fill_sparse</code> and the island's <code>fill_sparse</code>. Both tops then emit the exact same infill segments, double-extruding filament in the island region. The same unguarded loop exists in both <code>layerSparseFill</code> and the concurrent minion clip handler. Kiri:Moto should assign each clipped infill polygon only to its smallest enclosing top (respecting inner holes).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-12-duplicate-sparse-infill-double.png" alt="Sparse infill diagnostic showing all 7 island infill segments duplicated in both topA and topB" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On a concentric tube and center pin (<code>topCount: 2</code>, <code>rawTotal: 38</code>), the center pin's <code>7</code> infill segments appear in both tops (<code>innerCounts: [7, 7]</code>, <code>sparseTotals: [7, 38]</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-12-duplicate-sparse-infill-double.kmz">fdm-12-duplicate-sparse-infill-double.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Model or load a concentric hollow tube (outer radius 20 mm, inner radius 12 mm) surrounding a coaxial solid pin (radius 8 mm).</li>
+<li>Slice in FDM mode with <code>sliceFillSparse: 0.25</code> and <code>sliceFillType: &quot;hex&quot;</code>.</li>
+<li>Inspect middle layers where <code>POLY.nest</code> places the tube as <code>topA</code> (with inner hole) and the pin as <code>topB</code> (depth-2 top).</li>
+<li>Compare <code>topA.fill_sparse</code> and <code>topB.fill_sparse</code>: all 7 segments inside the pin are present in both arrays and printed twice at identical coordinates.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1482-L1492" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1482-1492</code></a>, <code>layerSparseFill</code> appends every clipped infill polygon to every <code>top</code> where <code>poly.isInside(top.poly)</code> is true, without breaking or selecting the smallest enclosing top:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">clip</span><span class="p">.</span><span class="nx">Execute</span><span class="p">(</span><span class="nx">ctyp</span><span class="p">.</span><span class="nx">ctIntersection</span><span class="p">,</span><span class="w"> </span><span class="nx">ctre</span><span class="p">,</span><span class="w"> </span><span class="nx">cfil</span><span class="p">.</span><span class="nx">pftNonZero</span><span class="p">,</span><span class="w"> </span><span class="nx">cfil</span><span class="p">.</span><span class="nx">pftEvenOdd</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">node</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">ctre</span><span class="p">.</span><span class="nx">m_AllPolys</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">poly</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">POLY</span><span class="p">.</span><span class="nx">fromClipperNode</span><span class="p">(</span><span class="nx">node</span><span class="p">,</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">top</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">tops</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// use only polygons inside this top</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">poly</span><span class="p">.</span><span class="nx">isInside</span><span class="p">(</span><span class="nx">top</span><span class="p">.</span><span class="nx">poly</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">top</span><span class="p">.</span><span class="nx">fill_sparse</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">poly</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><code>Polygon.isInside</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1045-L1072" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1045-1072</code></a>) relies on <code>Point.inPolygon</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js#L508-L525" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js:508-525</code></a>), which explicitly ignores <code>poly.inner</code> holes and checks only the outer boundary.</li>
+<li>Because <code>POLY.nest</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L295-L301" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:295-301</code></a>) emits depth-2 islands as their own top entries, an infill segment inside <code>topB</code> (the inner pin) passes <code>poly.isInside</code> for <em>both</em> <code>topA</code> (outer ring) and <code>topB</code> (pin).</li>
+<li>Cloned layers above inherit the duplicates via <code>_clone_sparse</code>.</li>
+<li>The exact same unguarded loop exists in the threaded/minion clip callback at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L401-L407" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:401-407</code></a>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>topCount</code>: <code>2</code></li>
+<li><code>innerCounts</code>: <code>[7, 7]</code></li>
+<li><code>sparseTotals</code>: <code>[7, 38]</code></li>
+<li><code>rawTotal</code>: <code>38</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug.</p>
+<p>Minimal fix in both <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1482-L1492" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1482-1492</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L401-L407" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:401-407</code></a>:</p>
+<p>Select the single smallest-area enclosing top (or check <code>poly.isInside(top.poly)</code> while excluding <code>top.poly.inner</code> holes) and push the clipped infill polygon to that one <code>top.fill_sparse</code> only.</p>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Slice the concentric tube-and-pin workspace and confirm <code>innerCounts</code> shows <code>[7, 0]</code> (or <code>[0, 7]</code>) with <code>sum(sparseTotals) === rawTotal === 38</code>.</li>
+<li>Verify multi-layer prints with cloned sparse infill emit no overlapping infill moves in exported G-code.</li>
+<li>Repeat with worker/minion concurrency enabled to verify <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L401-L407" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:401-407</code></a> matches.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-11-top-sentinel-slice-uses.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-11-top-sentinel-slice-uses</span></a>
+  <a class="pager-card right" href="fdm-13-fdm-range-overrides-silently.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-13-fdm-range-overrides-silently</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

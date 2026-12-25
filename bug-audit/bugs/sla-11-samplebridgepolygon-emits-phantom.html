@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-11-samplebridgepolygon-emits-phantom - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">sampleBridgePolygon emits phantom SLA support contacts in the middle of empty holes</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-11-samplebridgepolygon-emits-phantom</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-06">Plan: PR-SLA-06</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-support-bridges-and-tall-rafts.html"><code>mass-fix-sla-support-bridges-and-tall-rafts</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-support-bridges-and-tall-rafts" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/afa6cc152388a847261603ec9562b9b71f6febec" target="_blank" rel="noopener noreferrer"><code>afa6cc15</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-support-bridges-and-tall-rafts.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-support-bridges-and-tall-rafts" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-support-bridges-and-tall-rafts">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-11-samplebridgepolygon-emits-phantom.kmz" download>Download sla-11-samplebridgepolygon-emits-phantom.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When generating SLA supports on an overhang polygon that contains a hole (such as a floating ring or flange), <code>sampleBridgePolygon</code> flattens the polygon without discarding inner hole rings. Each hole is then treated as its own solid polygon, placing a phantom support contact right at the center of the empty hole with positive area (often larger than a thin ring's real material area) and routing a support pillar straight into empty air.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-11-samplebridgepolygon-emits-phantom.png" alt="Visualization showing a phantom SLA support contact placed at the empty center of a hollow ring overhang" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Flattening the ring exposes its inner hole as a standalone polygon, so <code>isInPolygon()</code> accepts the empty center <code>(0, 0)</code> with positive hole area (<code>112.8</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-11-samplebridgepolygon-emits-phantom.kmz">sla-11-samplebridgepolygon-emits-phantom.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In SLA mode, load a floating hollow ring or flange overhang (for example, outer radius 10 mm, inner hole radius 6 mm, raised to Z = 5 mm).</li>
+<li>Enable supports with <code>slaSupportEnable = true</code>, <code>slaSupportLayers = 5</code>, and <code>slaSupportDensity = 0.2</code>.</li>
+<li>Slice and inspect the candidate bridge support points emitted by <code>sampleBridgePolygon</code>.</li>
+<li>A contact point appears at the empty hole center <code>(0, 0)</code> with <code>supportArea</code> equal to the hole's area, rather than only on solid ring material.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L561-L597" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:561-597</code></a>, line <code>562</code> calls <code>poly.clone(true).flattenTo([])</code> without passing <code>crush = true</code>. Per <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1427-L1445" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1427-1445</code></a>, that pushes both the outer polygon (with its inner ring attached) and each inner hole polygon as separate entries into <code>flats</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">sampleBridgePolygon</span><span class="p">(</span><span class="nx">poly</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">spacing</span><span class="p">,</span><span class="w"> </span><span class="nx">points</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">flats</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="kc">true</span><span class="p">).</span><span class="nx">flattenTo</span><span class="p">([]),</span>
+<span class="w">        </span><span class="nx">emitted</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+
+<span class="w">    </span><span class="nx">flats</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">flat</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">area</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">flat</span><span class="p">.</span><span class="nx">areaDeep</span><span class="p">(),</span>
+<span class="w">            </span><span class="nx">center</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">flat</span><span class="p">.</span><span class="nx">center</span><span class="p">();</span>
+
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">center</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">isInPolygon</span><span class="p">(</span><span class="nx">flat</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">center</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">z</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">center</span><span class="p">.</span><span class="nx">supportArea</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">area</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">points</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">center</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">emitted</span><span class="o">++</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>For each standalone inner hole entry, <code>flat.inner</code> is <code>undefined</code>, so three checks all misfire:</p>
+<ul>
+<li><code>flat.areaDeep()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1216-L1226" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1216-1226</code></a>) falls back to <code>flat.area()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1195-L1208" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1195-1208</code></a>), which returns <code>Math.abs(this.area2 / 2)</code> -- always positive.</li>
+<li><code>flat.center()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L326-L327" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:326-327</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/bounds.js#L188-L190" target="_blank" rel="noopener noreferrer"><code>src/geo/bounds.js:188-190</code></a>) returns the bounding-box center of the hole -- empty air.</li>
+<li><code>center.isInPolygon(flat)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js#L533-L550" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js:533-550</code></a>) returns <code>true</code> because <code>flat</code> carries no inner hole list of its own.</li>
+</ul>
+<p>Lines <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L569-L574" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:569-574</code></a> therefore emit a phantom contact at the hole center with <code>supportArea</code> equal to the hole's area. On thin rings, that area can exceed the real overhang's area, giving the phantom point priority during sorting in <code>dedupePoints</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L1414" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:1414</code></a>) and <code>computeSupports</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L303" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:303</code></a>). Lines <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L576-L588" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:576-588</code></a> also re-sample the hole perimeter redundantly.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>outerArea</code>: <code>313.3</code></li>
+<li><code>innerArea</code>: <code>112.8</code></li>
+<li><code>centerInOuter</code>: <code>true</code> (when testing the hole ring as a standalone polygon with no <code>inner</code> holes)</li>
+<li><code>centerInRing</code>: <code>false</code> (testing the same center against the full outer-plus-hole ring)</li>
+<li><code>srcCheck</code>: <code>true</code></li>
+<li><code>srcFound</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Do not flatten inner hole rings into standalone entries in <code>sampleBridgePolygon</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L561-L597" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:561-597</code></a>). Either iterate only outer polygons (passing <code>crush = true</code> or skipping <code>poly.inner</code> entries as standalone solids while preserving <code>flat.inner</code> on each outer polygon for <code>isInPolygon</code> and <code>areaDeep</code>), and make sure any perimeter sampling stays strictly inside the solid ring (not inside <code>flat.inner</code>).</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Slice a floating hollow ring (outer radius 10 mm, inner radius 6 mm) and confirm no support contact lies inside the inner hole (<code>centerInRing === false</code> points are rejected).</li>
+<li>Confirm a nested island <em>inside</em> a hole (solid outer ring, hole, solid inner island) still receives supports on both the outer ring and the inner island.</li>
+<li>Confirm total perimeter sampling does not duplicate hole boundary points.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-10-multi-widget-photon-photons.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-10-multi-widget-photon-photons</span></a>
+  <a class="pager-card right" href="sla-22-rasterizers-mutate-slice-unioned.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-22-rasterizers-mutate-slice-unioned</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

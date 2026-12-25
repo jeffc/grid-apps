@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-06-wedm-prepare-does-return - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">WEDM.prepare does not return or await LASER.prepare, swallowing errors</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-06-wedm-prepare-does-return</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: WEDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-RUN-09">Plan: PR-RUN-09</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-2d-mode-worker-prepare-and-export-stream.html"><code>mass-fix-2d-mode-worker-prepare-and-export-stream</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-2d-mode-worker-prepare-and-export-stream" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/71605f4f1c4b3db2ef5b82f7728ae8d71c5ad577" target="_blank" rel="noopener noreferrer"><code>71605f4f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-2d-mode-worker-prepare-and-export-stream.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-2d-mode-worker-prepare-and-export-stream" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-2d-mode-worker-prepare-and-export-stream">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/run-06-wedm-prepare-does-return.kmz" download>Download run-06-wedm-prepare-does-return.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>WEDM.prepare</code> calls <code>LASER.prepare(widgets, settings, update)</code> without <code>return</code> or <code>await</code>. Its <code>async</code> wrapper resolves right away before <code>LASER.prepare</code> finishes, so <code>worker.js</code> sends <code>{ done: true }</code> early and any rejection escapes as an unhandled promise rejection. Separately, <code>dispatch.prepare</code> in <code>worker.js</code> lacks <code>.catch(...)</code>, so even after fixing <code>WEDM.prepare</code>, rejections still will not be forwarded as <code>{ error }</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-06-wedm-prepare-does-return.png" alt="Comparison card for run-06 showing WEDM.prepare resolving before the inner LASER.prepare promise rejects 40 ms later" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em><code>WEDM.prepare</code> lacks <code>return</code>/<code>await</code>, so the wrapper resolves immediately before the inner promise rejects <code>40 ms</code> later and <code>worker.js</code> sends <code>{ done: true }</code> with no <code>.catch()</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/run-06-wedm-prepare-does-return.kmz">run-06-wedm-prepare-does-return.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In WEDM mode, trigger a <code>prepare</code> call where <code>LASER.prepare</code> rejects--for instance, a tile containing a degenerate 0-point polygon that hits <code>throw &quot;no closest found&quot;</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L402" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:402</code></a>.</li>
+<li>Watch the worker: <code>WEDM.prepare</code> resolves immediately, <code>dispatch.prepare</code> sends <code>{ done: true, minSpeed, maxSpeed }</code>, and the inner rejection escapes unhandled instead of sending <code>{ error }</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/wedm/init-work.js#L11-L14" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/wedm/init-work.js:11-14</code></a>, <code>prepare</code> is declared <code>async</code> but invokes <code>LASER.prepare</code> fire-and-forget:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">prepare</span><span class="p">(</span><span class="nx">widgets</span><span class="p">,</span><span class="w"> </span><span class="nx">settings</span><span class="p">,</span><span class="w"> </span><span class="nx">update</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">widgets</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widgets</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">w</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="o">!</span><span class="nx">w</span><span class="p">.</span><span class="nx">track</span><span class="p">.</span><span class="nx">ignore</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">w</span><span class="p">.</span><span class="nx">meta</span><span class="p">.</span><span class="nx">disabled</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">LASER</span><span class="p">.</span><span class="nx">prepare</span><span class="p">(</span><span class="nx">widgets</span><span class="p">,</span><span class="w"> </span><span class="nx">settings</span><span class="p">,</span><span class="w"> </span><span class="nx">update</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Because nothing is returned or awaited, the returned Promise settles immediately before <code>LASER.prepare</code> finishes, and any failure (such as <code>throw &quot;no closest found&quot;</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L402" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:402</code></a>) becomes an unhandled promise rejection.</p>
+<p>One nuance on the worker side: <code>dispatch.prepare</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L677-L705" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:677-705</code></a> is a non-async function, so <code>is_async(run)</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L901-L903" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:901-903</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L938-L957" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:938-957</code></a> does not <code>await</code> it, and the <code>.then(...)</code> chain at lines 692-704 has no <code>.catch(...)</code>. Returning or awaiting <code>LASER.prepare</code> fixes the premature <code>{ done: true }</code> response, while adding <code>.catch(...)</code> (or making <code>dispatch.prepare</code> async) is also needed to forward rejections as <code>{ error }</code> to the client.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>wrapperOutcome</code>: <code>resolved_before_inner_rejected=true</code></li>
+<li><code>innerRejected</code>: <code>true</code></li>
+<li><code>hasReturnAwait</code>: <code>false</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. PR #548 only adds helical/thread fields to animation record helpers in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js</code></a> and does not touch <code>dispatch.prepare</code> or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/wedm/init-work.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/wedm/init-work.js</code></a>.</p>
+<ol>
+<li>Change line 13 of <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/wedm/init-work.js#L11-L14" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/wedm/init-work.js:11-14</code></a> to <code>return await LASER.prepare(widgets, settings, update);</code> (or <code>return LASER.prepare(...)</code>).</li>
+<li>Add a <code>.catch(err =&gt; send.done({ error: String(err) }))</code> handler on the promise chain in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L677-L705" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:677-705</code></a> so errors reach the caller.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Verify <code>WEDM.prepare</code> stays pending until <code>LASER.prepare</code> settles.</li>
+<li>Trigger a rejection inside <code>LASER.prepare</code> and verify <code>dispatch.prepare</code> emits <code>{ error }</code> instead of <code>{ done: true }</code> and leaves no unhandled rejection.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-24-moto-client-js-drops.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-24-moto-client-js-drops</span></a>
+  <a class="pager-card right" href="run-07-laser-export-never-streams.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-07-laser-export-never-streams</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

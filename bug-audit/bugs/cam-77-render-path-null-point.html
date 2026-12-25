@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-77-render-path-null-point - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">render.path null-point crash on tool change/retract, cross-level currentLaser leak, and color4light blue override</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-77-render-path-null-point</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-38">Plan: PR-CAM-38</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-render-path-null-point-and-laser-state.html"><code>mass-fix-render-path-null-point-and-laser-state</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-render-path-null-point-and-laser-state" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/ca24f1ca623e89c98ddcd9c3723a981d10d22bb1" target="_blank" rel="noopener noreferrer"><code>ca24f1ca</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-render-path-null-point-and-laser-state.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-render-path-null-point-and-laser-state" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-render-path-null-point-and-laser-state">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-77-render-path-null-point.kmz" download>Download cam-77-render-path-null-point.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Three defects exist in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/render.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/render.js</code></a>: <code>render.path</code> appends <code>outPoint</code> to <code>changes</code> and <code>retracts</code> before checking <code>if (!outPoint) return;</code>, <code>currentLaser</code> persists across levels so consecutive laser levels with the same emit power merge into the prior level, and <code>color4light</code> assigns <code>rgb.b = 0.4</code> instead of scaling it. Moving the null guard up, resetting/checking level boundaries for <code>currentLaser</code>, and multiplying <code>rgb.b</code> instead of overwriting it fixes all three.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-77-render-path-null-point.png" alt="Diagnostic summary showing color4light blue assignment and currentLaser declared outside levels.forEach" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Checks against <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/render.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/render.js</code></a> confirm <code>currentLaser</code> is scoped outside <code>levels.forEach</code> (<code>currentLaserOutside: true</code>) and <code>color4light</code> assigns <code>rgb.b = 0.4</code> (<code>hasBlueAssign: true</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-77-render-path-null-point.kmz">cam-77-render-path-null-point.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li><strong>Null point on tool change/retract:</strong> Call <code>render.path([[{ point: null, emit: 0, speed: 100, tool: 1 }]], () =&gt; {})</code>. <code>changes.push(null)</code> runs before the <code>!outPoint</code> return, causing a <code>TypeError</code> later when reading <code>point.z</code>. (Normal CAM <code>emitDrill</code> output does not currently trigger this directly; see Technical Details.)</li>
+<li><strong>Cross-level <code>currentLaser</code> leak:</strong> Pass two levels where level 0 ends with <code>{ emit: 1, type: 'laser' }</code> and level 1 starts with <code>{ emit: 1, type: 'laser' }</code>. Level 1's points are pushed onto level 0's <code>currentLaser</code> polygon instead of level 1's <code>lasers</code> array.</li>
+<li><strong><code>color4light</code> blue override:</strong> In light theme CAM mode, <code>color4light</code> sets <code>rgb.b = 0.4</code> on every speed color.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>All three defects are in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/render.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/render.js</code></a>:</p>
+<ul>
+<li><strong>Push before null guard (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/render.js#L171-L183" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/render.js:171-183</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/render.js#L254-L268" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/render.js:254-268</code></a>):</strong> <code>changes.push(outPoint)</code> (line 173) and <code>retracts.push(outPoint)</code> (line 176) run before <code>if (!outPoint) return;</code> (line 180). Later loops at lines 258 and 266 read <code>point.z</code>. Note that in current CAM <code>emitDrill</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L288-L297" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:288-297</code></a>), <code>camOut(point)</code> (which sets <code>lastOp</code> and emits safe-Z moves on op change at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L545-L551" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:545-551</code></a> with the same <code>tool</code>) always runs before <code>camDwell(dwell)</code>, and <code>camDwell</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L351-L358" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:351-358</code></a>) passes no <code>retract</code> flag. As a result, this crash is directly triggerable through <code>render.path(...)</code> rather than typical <code>emitDrill</code> output.</li>
+<li><strong>Cross-level <code>currentLaser</code> leak (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/render.js#L111" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/render.js:111</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/render.js#L207-L219" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/render.js:207-219</code></a>):</strong> <code>currentLaser</code> is declared outside <code>levels.forEach</code> at line 111, and line 210 only checks <code>if (!lastOut.emit || out.emit !== lastOut.emit)</code> without checking <code>lastEnd</code>, so matching truthy <code>emit</code> values across level boundaries append into the previous level's polygon.</li>
+<li><strong>Hardcoded blue channel (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/render.js#L424-L427" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/render.js:424-427</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/render.js#L336-L345" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/render.js:336-345</code></a>):</strong> <code>color4light</code> executes <code>rgb.b = 0.4;</code> instead of scaling (<code>rgb.b *= 0.8;</code>, matching <code>rgb.r</code> and <code>rgb.g</code>). Because <code>colorFunctions.light_cam</code> uses <code>color4light</code> with <code>seg: 2</code>, <code>rgb.b</code> starts at <code>0</code> for all <code>h in [0, 1]</code>, so every light-mode CAM speed color receives constant blue <code>0.4</code> (and <code>colorFunctions.light</code> with <code>seg: 4</code> loses blue variation).</li>
+</ul>
+<p>Excerpt from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/render.js#L171-L183" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/render.js:171-183</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">out</span><span class="p">.</span><span class="nx">tool</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="nx">lastTool</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">lastTool</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">tool</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">changes</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">outPoint</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">out</span><span class="p">.</span><span class="nx">retract</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">retracts</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">outPoint</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">retracted</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">retractz</span><span class="o">++</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">outPoint</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// in cam mode, these are drilling or dwell ops</span>
+<span class="w">                </span><span class="k">return</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>nullErr</code>: <code>null</code> (did not throw in the live workspace check; see note above regarding <code>emitDrill</code> vs direct <code>render.path</code> calls)</li>
+<li><code>hasBlueAssign</code>: <code>true</code></li>
+<li><code>currentLaserOutside</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/render.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/render.js</code></a>.</p>
+<p>Minimal fix in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/render.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/render.js</code></a>:</p>
+<ol>
+<li>Move <code>if (!outPoint) return;</code> above the <code>changes.push(outPoint)</code> and <code>retracts.push(outPoint)</code> blocks (or guard both pushes with <code>if (outPoint)</code>).</li>
+<li>Include <code>lastEnd</code> in the laser segment split condition at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/render.js#L207-L219" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/render.js:207-219</code></a> (or reset <code>currentLaser</code> per level).</li>
+<li>Replace <code>rgb.b = 0.4;</code> with <code>rgb.b *= 0.8;</code> in <code>color4light</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/render.js#L424-L427" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/render.js:424-427</code></a>).</li>
+</ol>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Call <code>render.path([[{ point: null, emit: 0, speed: 100, tool: 1 }]], () =&gt; {})</code> and confirm no <code>TypeError</code> is thrown.</li>
+<li>Render two laser levels ending and starting with <code>emit: 1</code> and confirm level 1's points land in level 1's <code>lasers</code> array.</li>
+<li>Verify light-mode CAM speed colors show no constant <code>b = 0.4</code> floor.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-75-round-v-0-number.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-75-round-v-0-number</span></a>
+  <a class="pager-card right" href="cam-70-z-plane-picker-writes.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-70-z-plane-picker-writes</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-cam-oplathe-prepare-gcode - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-CAM-34</code></span>
+    <span class="badge prio-P2">P2 Medium</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">CAM</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/dff468326659ddacfba804264822b38972e4addd" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>dff46832</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-cam-oplathe-prepare-gcode</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(cam): scale OpLathe G0 Z, fix gcodeResetA fallback, and skip filtered slices</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-cam-oplathe-prepare-gcode &amp;&amp; git checkout -b mass-fix-cam-oplathe-prepare-gcode FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-oplathe-prepare-gcode" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-cam-oplathe-prepare-gcode" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-cam-oplathe-prepare-gcode &amp;&amp; git checkout -b mass-fix-cam-oplathe-prepare-gcode FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-CAM-34">PR-CAM-34 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/cam-oplathe.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (4)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/dff468326659ddacfba804264822b38972e4addd/src/kiri/mode/cam/work/op-lathe.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/op-lathe.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/dff468326659ddacfba804264822b38972e4addd/src/kiri/mode/cam/work/export.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/export.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/dff468326659ddacfba804264822b38972e4addd/src/kiri/app/conf/defaults.js" target="_blank" rel="noopener noreferrer">src/kiri/app/conf/defaults.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/dff468326659ddacfba804264822b38972e4addd/src/kiri/mode/cam/work/prepare.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/prepare.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Focused prepare-stage fix for OpLathe output distinct from topo4 generation and filter eval changes.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Export cam-41-oplathe-prepare-emits-unscaled.kmz with scaling, custom gcodeResetA, and filtered slices; inspect emitted G0 Z and slice transitions.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (1)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="cam-41-oplathe-prepare-emits-unscaled"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/cam-41-oplathe-prepare-emits-unscaled.html">cam-41-oplathe-prepare-emits-unscaled</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: CAM</span><a class="badge badge-plan" href="../bugs/cam-41-oplathe-prepare-emits-unscaled.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">OpLathe.prepare emits unscaled raw G0 Z, breaks gcodeResetA fallback, and cuts across filtered slices</h3><p class="ba-bug-summary">OpLathe.prepare writes a raw hardcoded millimeter G0 Z line via ops.addGCode, bypassing imperial (G20) scaling, origin offsets, axis inversion, camOriginTop, and RML formatting.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/cam-41-oplathe-prepare-emits-unscaled.kmz" download>Download cam-41-oplathe-prepare-emits-unscaled.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/cam-41-oplathe-prepare-emits-unscaled.png" alt="Before (b5858e7e) visual for cam-41-oplathe-prepare-emits-unscaled" loading="lazy"><div class="ba-caption">OpLathe.prepare emitted raw hardcoded &quot;G0 Z&lt;mm&gt;&quot; strings, omitted reset when gcodeResetA=[], and bridged filtered slice gaps with G1.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-cam-oplathe-prepare-gcode</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/cam-41-oplathe-prepare-emits-unscaled.png" alt="After (mass-fix-cam-oplathe-prepare-gcode) visual for cam-41-oplathe-prepare-emits-unscaled" loading="lazy"><div class="ba-caption">Fixed OpLathe retracts via camOut (z=25, a=90, emit=0), falls back to [&quot;G92.4 A0 R0&quot;], and emits emit=0 rapid across slice gaps.</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 4 chunks &middot; 46 lines</span></summary><div class="rg-body"><p class="rg-intro">Route OpLathe&#x27;s final safe-Z retract through camOut() so unit scaling and transforms apply, emit gcodeResetA lines separately with a fallback when empty, and rapid before each lathe path so filtered slice gaps do not bridge with G1. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-oplathe-prepare-gcode" target="_blank" rel="noopener noreferrer"><code>mass-fix-cam-oplathe-prepare-gcode</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/dff468326659ddacfba804264822b38972e4addd" target="_blank" rel="noopener noreferrer"><code>dff46832</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/cam-oplathe.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8102 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/mode/cam/work/op-lathe.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Rapid per path, retract via camOut(), and normalize gcodeResetA emission.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/dff468326659ddacfba804264822b38972e4addd/src/kiri/mode/cam/work/op-lathe.js#L61-L65" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/op-lathe.js#L61-L65</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/dff468326659ddacfba804264822b38972e4addd" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ dff46832</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">61
+62
+63
+64
+65</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="nx">camOut</span><span class="p">(</span><span class="nx">newPoint</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">zSafe</span><span class="p">).</span><span class="nx">setA</span><span class="p">(</span><span class="mf">0</span><span class="p">),</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">setContouring</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">lastPoint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">slice</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">slices</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">Tracks lastPoint so the final retract lifts straight above the last cut position instead of plunging diagonally across the part.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/dff468326659ddacfba804264822b38972e4addd/src/kiri/mode/cam/work/op-lathe.js#L69-L78" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/op-lathe.js#L69-L78</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/dff468326659ddacfba804264822b38972e4addd" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ dff46832</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">69
+70
+71
+72
+73
+74
+75
+76
+77
+78</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="p">}</span>
+
+<span class="w">            </span><span class="c1">// Rapid before each path so filtered slice gaps and disconnected paths never bridge with G1</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">path</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">camLines</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">setNextIsMove</span><span class="p">();</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">point</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">path</span><span class="p">.</span><span class="nx">points</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">camOut</span><span class="p">(</span><span class="nx">point</span><span class="p">);</span>
+<span class="w">                    </span><span class="nx">lastPoint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Calling setNextIsMove() once before the outer loop left transitions after filtered or disconnected slices as cutting G1 moves.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/dff468326659ddacfba804264822b38972e4addd/src/kiri/mode/cam/work/op-lathe.js#L81-L93" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/op-lathe.js#L81-L93</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/dff468326659ddacfba804264822b38972e4addd" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ dff46832</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">81
+82
+83
+84
+85
+86
+87
+88
+89
+90
+91
+92
+93</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="p">}</span>
+
+<span class="w">        </span><span class="c1">// Move to safe height through camOut so unit scaling, offsets, and RML transforms apply</span>
+<span class="w">        </span><span class="nx">newLayer</span><span class="p">();</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">retract</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lastPoint</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">lastPoint</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">zSafe</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">zSafe</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">camOut</span><span class="p">(</span><span class="nx">retract</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">        </span><span class="c1">// Emit gcodeResetA lines separately and fall back when missing or empty</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">resetLines</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">gcodeResetA</span><span class="o">?</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">?</span>
+<span class="w">            </span><span class="nx">gcodeResetA</span><span class="p">.</span><span class="nx">flatMap</span><span class="p">(</span><span class="nx">line</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">String</span><span class="p">(</span><span class="nx">line</span><span class="p">).</span><span class="nx">split</span><span class="p">(</span><span class="s1">'\n'</span><span class="p">))</span><span class="w"> </span><span class="o">:</span>
+<span class="w">            </span><span class="p">[</span><span class="s2">"G92.4 A0 R0"</span><span class="p">];</span>
+<span class="w">        </span><span class="nx">ops</span><span class="p">.</span><span class="nx">addGCode</span><span class="p">(</span><span class="nx">resetLines</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Raw addGCode(&#x27;G0 Z...&#x27;) bypassed unit scaling, work offsets, and RML transforms; [].join(&#x27;\n&#x27;) returns &#x27;&#x27; (not nullish), skipping the fallback. Splitting lines and checking .length fixes both.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/cam-oplathe.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node VM test checking retract camOut, rapid moves between slices, and gcodeResetA fallbacks.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/dff468326659ddacfba804264822b38972e4addd/test/cam-oplathe.mjs#L60-L77" target="_blank" rel="noopener noreferrer">test/cam-oplathe.mjs#L60-L77</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/dff468326659ddacfba804264822b38972e4addd" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ dff46832</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">60
+61
+62
+63
+64
+65
+66
+67
+68
+69
+70
+71
+72
+73
+74
+75
+76
+77</pre><pre class="rg-pre highlight"><code><span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">gcodeBlocks</span><span class="p">,</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nx">kind</span><span class="o">:</span><span class="w"> </span><span class="s1">'gcode'</span><span class="p">,</span><span class="w"> </span><span class="nx">lines</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s1">'G92.4 A0 R0'</span><span class="p">]</span><span class="w"> </span><span class="p">}]);</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">moves</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">eventsEmpty</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">e</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">e</span><span class="p">.</span><span class="nx">kind</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'move'</span><span class="p">);</span>
+<span class="c1">// Last move is safe-Z retract at z=25 via camOut with emit=0 and preserved A angle</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">moves</span><span class="p">.</span><span class="nx">at</span><span class="p">(</span><span class="o">-</span><span class="mf">1</span><span class="p">),</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">kind</span><span class="o">:</span><span class="w"> </span><span class="s1">'move'</span><span class="p">,</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">11</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">25</span><span class="p">,</span><span class="w"> </span><span class="nx">a</span><span class="o">:</span><span class="w"> </span><span class="mf">90</span><span class="p">,</span><span class="w"> </span><span class="nx">emit</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">});</span>
+<span class="c1">// First point of second (filtered-gap) slice must be a rapid (emit=0)</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">secondSliceFirst</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">moves</span><span class="p">.</span><span class="nx">find</span><span class="p">(</span><span class="nx">m</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">m</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">10</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">secondSliceFirst</span><span class="p">.</span><span class="nx">emit</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="s1">'transition into second slice must be a rapid move'</span><span class="p">);</span>
+
+<span class="c1">// 2. undefined gcodeResetA does not throw and falls back to ["G92.4 A0 R0"]</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">eventsUndef</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">runPrepare</span><span class="p">(</span><span class="kc">undefined</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">eventsUndef</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">e</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">e</span><span class="p">.</span><span class="nx">kind</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'gcode'</span><span class="p">),</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nx">kind</span><span class="o">:</span><span class="w"> </span><span class="s1">'gcode'</span><span class="p">,</span><span class="w"> </span><span class="nx">lines</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s1">'G92.4 A0 R0'</span><span class="p">]</span><span class="w"> </span><span class="p">}]);</span>
+
+<span class="c1">// 3. Multi-line custom gcodeResetA emits separate entries with no embedded newline</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">eventsCustom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">runPrepare</span><span class="p">([</span><span class="s1">'G92 A0 ; reset'</span><span class="p">,</span><span class="w"> </span><span class="s1">'G0 A0'</span><span class="p">]);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">eventsCustom</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">e</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">e</span><span class="p">.</span><span class="nx">kind</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'gcode'</span><span class="p">),</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nx">kind</span><span class="o">:</span><span class="w"> </span><span class="s1">'gcode'</span><span class="p">,</span><span class="w"> </span><span class="nx">lines</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s1">'G92 A0 ; reset'</span><span class="p">,</span><span class="w"> </span><span class="s1">'G0 A0'</span><span class="p">]</span><span class="w"> </span><span class="p">},</span>
+<span class="p">]);</span>
+</code></pre></div></td><td class="rg-why-cell">Verifies empty/undefined gcodeResetA falls back to G92.4 A0 R0, custom lines split cleanly, final retract emits through camOut, and slice transitions rapid.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-cam-surface-trace-selection-guards.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-cam-surface-trace-selection-guards</span></a>
+  <a class="pager-card right" href="mass-fix-cam-oplevel-stepover-and-rapids.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-cam-oplevel-stepover-and-rapids</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

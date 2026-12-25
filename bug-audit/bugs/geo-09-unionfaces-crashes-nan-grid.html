@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-09-unionfaces-crashes-nan-grid - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">unionFaces() crashes with NaN grid index on &gt;1000 polygons with zero X or Y span</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-09-unionfaces-crashes-nan-grid</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM, FDM, SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-08">Plan: PR-GEO-08</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-polygons-fillarea-and-unionfaces.html"><code>mass-fix-geo-polygons-fillarea-and-unionfaces</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-polygons-fillarea-and-unionfaces" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/86e73cc590318f6618d9c8b036f1084c2e8b75f2" target="_blank" rel="noopener noreferrer"><code>86e73cc5</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-polygons-fillarea-and-unionfaces.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-polygons-fillarea-and-unionfaces" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-polygons-fillarea-and-unionfaces">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-09-unionfaces-crashes-nan-grid.kmz" download>Download geo-09-unionfaces-crashes-nan-grid.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When <code>polygons.unionFaces()</code> receives more than <code>1000</code> polygons that all share the same X or Y extent, it divides by a zero cell width or cell height while bucketing them into a <code>3x3</code> grid. That produces <code>0 / 0 = NaN</code>, which <code>Math.max</code> and <code>Math.min</code> pass straight through as the grid index, throwing a <code>TypeError</code>. Kiri:Moto should guard against zero <code>cellWidth</code> and <code>cellHeight</code> (falling back to index <code>0</code> on that axis).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-09-unionfaces-crashes-nan-grid.png" alt="Error output showing unionFaces crashing with TypeError on NaN grid indices for zero-span polygon sets" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Passing <code>1001</code> co-linear polygons with zero X span throws on <code>grid[NaN][gy]</code>, and zero Y span throws on <code>grid[gx][NaN].push(poly)</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-09-unionfaces-crashes-nan-grid.kmz">geo-09-unionfaces-crashes-nan-grid.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node, build <code>1001</code> vertical triangles all sharing <code>x = 5</code>: <code>Array.from({length: 1001}, () =&gt; newPolygon().add(5,0,0).add(5,1,0).add(5,2,0))</code>.</li>
+<li>Call <code>POLY.unionFaces(sameX)</code>.</li>
+<li>Observe <code>TypeError: Cannot read properties of undefined (reading '1')</code>.</li>
+<li>Build <code>1001</code> horizontal polygons sharing the same Y coordinate and call <code>POLY.unionFaces(...)</code>: observe <code>TypeError: Cannot read properties of undefined (reading 'push')</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L528-L564" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:528-564</code></a>, when <code>depth &lt; 5 &amp;&amp; polys.length &gt; 1000</code>, <code>unionFaces()</code> computes grid cell sizes without checking whether <code>maxX === minX</code> or <code>maxY === minY</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">cellWidth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">maxX</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">minX</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">gridSize</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">cellHeight</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">maxY</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">minY</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">gridSize</span><span class="p">;</span>
+<span class="w">        </span><span class="c1">// ...</span>
+<span class="w">            </span><span class="c1">// Clamp to grid bounds</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">gx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">floor</span><span class="p">((</span><span class="nx">cx</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">minX</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">cellWidth</span><span class="p">);</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">gy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">floor</span><span class="p">((</span><span class="nx">cy</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">minY</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">cellHeight</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">gx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">gridSize</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">gx</span><span class="p">));</span>
+<span class="w">            </span><span class="nx">gy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">gridSize</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">gy</span><span class="p">));</span>
+
+<span class="w">            </span><span class="nx">grid</span><span class="p">[</span><span class="nx">gx</span><span class="p">][</span><span class="nx">gy</span><span class="p">].</span><span class="nx">push</span><span class="p">(</span><span class="nx">poly</span><span class="p">);</span>
+</code></pre></div>
+<p>When <code>maxX === minX</code>, <code>cellWidth</code> is <code>0</code>, so <code>(cx - minX) / cellWidth</code> evaluates to <code>0 / 0 = NaN</code>. Because <code>Math.max(0, Math.min(2, NaN))</code> stays <code>NaN</code>, <code>grid[NaN][gy]</code> throws <code>TypeError: Cannot read properties of undefined (reading '1')</code>. When <code>maxY === minY</code>, <code>gy</code> becomes <code>NaN</code> and <code>grid[gx][NaN].push(poly)</code> throws <code>TypeError: Cannot read properties of undefined (reading 'push')</code>.</p>
+<p>The sole external caller in the repository is <code>shadowAt</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L892" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:892</code></a> (<code>polys = POLY.unionFaces(polys)</code>).</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>errX</code>: <code>&quot;TypeError: Cannot read properties of undefined (reading '1')&quot;</code></li>
+<li><code>errY</code>: <code>&quot;TypeError: Cannot read properties of undefined (reading 'push')&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>PR #511 edits <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js</code></a> only to change <code>p.right</code> to <code>p.left</code> in <code>offset()</code>; it does not touch <code>unionFaces()</code> or <code>shadowAt()</code>.</p>
+<p>Guard against zero cell spans in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L528-L564" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:528-564</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">gx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">cellWidth</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">floor</span><span class="p">((</span><span class="nx">cx</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">minX</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">cellWidth</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">gy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">cellHeight</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">floor</span><span class="p">((</span><span class="nx">cy</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">minY</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">cellHeight</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>POLY.unionFaces</code> on <code>1001</code> polygons with identical X coordinates and verify no <code>TypeError</code> is thrown.</li>
+<li>Repeat with <code>1001</code> polygons sharing identical Y coordinates and with all polygons at a single point.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-08-polygons-inset-broken-threshold.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-08-polygons-inset-broken-threshold</span></a>
+  <a class="pager-card right" href="geo-10-polygons-offset-crashes-collapsed.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-10-polygons-offset-crashes-collapsed</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

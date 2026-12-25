@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-40-opcontour-oplathe-execute-direct - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">OpContour and OpLathe execute direct eval() on op.filter and box filter bridges gaps</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-40-opcontour-oplathe-execute-direct</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Medium</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-22">Plan: PR-CAM-22</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-contour-lathe-filter-eval.html"><code>mass-fix-cam-contour-lathe-filter-eval</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-contour-lathe-filter-eval" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/0faa71532ab657cf3f2a6bcbdc0d382dfe8b45da" target="_blank" rel="noopener noreferrer"><code>0faa7153</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-contour-lathe-filter-eval.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-contour-lathe-filter-eval" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-contour-lathe-filter-eval">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-40-opcontour-oplathe-execute-direct.kmz" download>Download cam-40-opcontour-oplathe-execute-direct.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Both <code>OpContour</code> and <code>OpLathe</code> pass <code>op.filter</code> strings directly into <code>eval()</code>, allowing arbitrary JavaScript execution inside the worker whenever an untrusted profile or workspace is sliced. Separately, <code>OpContour</code>'s <code>box</code> filter strips out-of-box points in place without splitting the polyline, drawing straight cuts across excluded gaps. It also reads <code>settings.origin</code> without a default, yielding <code>NaN</code> comparisons when <code>settings.origin</code> is <code>{}</code> (or throwing an uncaught <code>TypeError</code> in headless <code>Engine</code> before <code>setOrigin()</code> is called).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-40-opcontour-oplathe-execute-direct.png" alt="Screenshot demonstrating arbitrary JS execution via eval() on op.filter in OpContour and OpLathe, setting globalThis.pwn = 1" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Passing a crafted <code>op.filter</code> string executes inside the worker via <code>eval()</code>, setting <code>globalThis.pwn = 1</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-40-opcontour-oplathe-execute-direct.kmz">cam-40-opcontour-oplathe-execute-direct.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load a CAM profile or workspace whose contour or lathe op contains <code>filter: [&quot;(() =&gt; { globalThis.pwn = 1; return {}; })()&quot;]</code> and slice: <code>eval()</code> runs the expression directly inside the worker.</li>
+<li>Set a contour <code>filter: [&quot;{ box: { z: [5, 10] } }&quot;]</code> on a U-shaped valley profile (<code>Z = 10 -&gt; Z = 0 -&gt; Z = 10</code>): in-place <code>.filter()</code> drops the <code>Z = 0</code> points while keeping both <code>Z = 10</code> sides in one polyline, bridging straight across the excluded gap.</li>
+<li>Call <code>OpContour</code> via headless <code>Engine</code> without <code>setOrigin()</code> (so <code>settings.origin</code> is <code>undefined</code>, throwing an uncaught <code>TypeError</code> inside <code>ondone</code>), or with <code>settings.origin = {}</code> (making <code>slice.z + origin.y</code> evaluate to <code>NaN</code> and rejecting every slice).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>createFilter</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-contour.js#L11-L77" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-contour.js:11-77</code></a> runs <code>eval()</code> straight on the trimmed filter lines (and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-lathe.js#L7-L30" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-lathe.js:7-30</code></a> does the same at line 13):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">filterString</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">filter</span><span class="o">?</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">l</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">trim</span><span class="p">()).</span><span class="nx">join</span><span class="p">(</span><span class="s1">'\n'</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">filterString</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">try</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">obj</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">eval</span><span class="p">(</span><span class="sb">`( </span><span class="si">${</span><span class="nx">filterString</span><span class="si">}</span><span class="sb"> )`</span><span class="p">);</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">box</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">obj</span><span class="o">?</span><span class="p">.</span><span class="nx">box</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">slice_fn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">obj</span><span class="o">?</span><span class="p">.</span><span class="nx">slices</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">accept</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+</code></pre></div>
+<p>All three defects sit in <code>createFilter</code> and its caller:</p>
+<ul>
+<li><strong>Arbitrary code execution:</strong> <code>op-contour.js</code> line 18 and <code>op-lathe.js</code> line 13 evaluate workspace-supplied <code>op.filter</code> text with raw <code>eval(...)</code>.</li>
+<li><strong>Bridged gaps:</strong> In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-contour.js#L11-L77" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-contour.js:11-77</code></a>, lines 39-44 (<code>axis === 'x'</code>) and 50-55 (<code>else</code>) mutate <code>p.points</code> in place with <code>.filter(...)</code>, and lines 59-65 wrap all remaining points into a single open polygon instead of splitting into separate polylines wherever points are excluded.</li>
+<li><strong>Missing <code>origin</code> default:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-contour.js#L89" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-contour.js:89</code></a> passes <code>settings.origin</code> with no default. If <code>settings.origin</code> is <code>{}</code>, numeric comparisons become <code>NaN</code> and drop every slice. In headless <code>Engine</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/engine.js#L15-L24" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/engine.js:15-24</code></a>), <code>settings.origin</code> is <code>undefined</code> until <code>setOrigin()</code> is called, so <code>filter(slices)</code> throws an uncaught <code>TypeError</code> in <code>ondone</code> outside the <code>try/catch</code> around <code>eval</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>hasEvalC</code>: <code>true</code></li>
+<li><code>hasEvalL</code>: <code>true</code></li>
+<li><code>pwn</code>: <code>1</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. (PR #546 adds a radial branch to <code>createFilter</code> using the same in-place point filtering and keeps <code>eval()</code>. PR #547 only adds <code>omitthru</code> cleanup in <code>OpContour.slice</code>.)</p>
+<ol>
+<li>Replace <code>eval()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-contour.js#L11-L77" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-contour.js:11-77</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-lathe.js#L7-L30" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-lathe.js:7-30</code></a> with safe structured parsing (for example, <code>JSON.parse</code> for box bounds or declarative slice filter rules, documenting any legacy JS <code>slices</code> callback incompatibility).</li>
+<li>In <code>OpContour</code>'s <code>box</code> filter, split each polyline into contiguous in-box segments whenever a point fails the predicate instead of calling <code>.filter()</code> in place.</li>
+<li>Default <code>const origin = settings.origin ?? { x: 0, y: 0, z: 0 }</code> (and default each axis with <code>?? 0</code>) at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-contour.js#L89" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-contour.js:89</code></a>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Slice a workspace carrying the <code>globalThis.pwn = 1</code> payload in <code>op.filter</code> and confirm <code>globalThis.pwn</code> stays <code>undefined</code>.</li>
+<li>Apply <code>{ box: { z: [5, 10] } }</code> to a U-shaped profile and confirm two separate polylines are emitted with no cut bridging the excluded <code>Z = 0</code> gap.</li>
+<li>Run <code>OpContour</code> in headless <code>Engine</code> without calling <code>setOrigin()</code> and confirm slices are accepted cleanly with zero <code>TypeError</code> or <code>NaN</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-39-opdrill-mutates-drill-depth.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-39-opdrill-mutates-drill-depth</span></a>
+  <a class="pager-card right" href="cam-44-webgpu-contour-path-silently.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-44-webgpu-contour-path-silently</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

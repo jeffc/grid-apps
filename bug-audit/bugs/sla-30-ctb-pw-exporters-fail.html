@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-30-ctb-pw-exporters-fail - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">CTB and PW exporters fail to rescale JS-fallback pixels (200 -&gt; 255), under-exposing layers and bloating PW0</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-30-ctb-pw-exporters-fail</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-11">Plan: PR-SLA-11</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-raster-antialias-and-js-fallback.html"><code>mass-fix-sla-raster-antialias-and-js-fallback</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-raster-antialias-and-js-fallback" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/6ca3f253a6cf321c9577d0dfb2982350edc86001" target="_blank" rel="noopener noreferrer"><code>6ca3f253</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-raster-antialias-and-js-fallback.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-raster-antialias-and-js-fallback" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-raster-antialias-and-js-fallback">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-30-ctb-pw-exporters-fail.kmz" download>Download sla-30-ctb-pw-exporters-fail.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When WASM memory growth fails and <code>renderRasterLayers</code> falls back to the JS canvas renderer, cured pixels are painted with red value <code>200</code> instead of <code>255</code>. GOO rescales <code>200</code> back up to <code>255</code> via <code>normalizePixel</code>, but CTB and PW pass the raw <code>200</code> straight into their encoders. As a result, CTB under-exposes layers at <code>~79%</code>, and PW encodes <code>~80%</code> grayscale runs capped at <code>15</code> pixels per byte instead of 2-byte white runs of up to <code>4095</code> pixels.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-30-ctb-pw-exporters-fail.png" alt="Table comparing encoder outputs for JS-fallback pixel value 200 vs normalized 255: CTB.encodeRLE outputs [100] (~79% exposure) instead of [127] (100%), and PW.encodePW0 outputs 67 bytes (33x bloat) instead of 2 bytes" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On <code>1000</code> solid cured pixels painted as <code>200</code>, CTB outputs level <code>100</code> (<code>78.8%</code>) instead of <code>127</code>, and PW0 expands <code>2</code> bytes into <code>67</code> bytes (<code>33x</code> larger).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-30-ctb-pw-exporters-fail.kmz">sla-30-ctb-pw-exporters-fail.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Call <code>CTB.encodeRLE(new Uint8Array([200]))</code> and compare against <code>CTB.encodeRLE(new Uint8Array([255]))</code> (or force an <code>SLA_WASM_MEMORY</code> fallback in <code>raster.js</code> so <code>renderLayer</code> paints <code>rgb(200, 0, 0)</code>).</li>
+<li>Observe CTB returns <code>[100]</code> (which decodes to <code>201/255 = 78.8%</code>) instead of <code>[127]</code> (<code>255/255</code>).</li>
+<li>Call <code>PW.encodePW0(new Uint8Array(1000).fill(200))</code> and compare against <code>fill(255)</code>: PW returns <code>67</code> bytes (<code>66</code> bytes of <code>0xcf</code> runs of <code>15</code> plus <code>1</code> trailing byte <code>0xca</code> for the remaining <code>10</code> pixels, decoding to <code>0xcc = 204/255 = 80%</code>) instead of <code>2</code> white bytes <code>[0xf3, 0xe8]</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>The JS fallback <code>renderLayer</code> paints cured regions with <code>rgb(200, 0, 0)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L494" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:494</code></a>), and <code>renderRasterLayers</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/raster.js#L47-L60" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/raster.js:47-60</code></a>) switches from <code>renderLayerWasm</code> to <code>renderLayer</code> on <code>SLA_WASM_MEMORY</code>.</p>
+<p><code>x_goo.js</code> handles this by passing <code>normalizePixel</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_goo.js#L375-L384" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_goo.js:375-384</code></a>) into <code>imageToRowMajor</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_goo.js#L46" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_goo.js:46</code></a>). Both CTB and PW skip that normalization:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">renderToCTBPixels</span><span class="p">(</span><span class="nx">image</span><span class="p">,</span><span class="w"> </span><span class="nx">width</span><span class="p">,</span><span class="w"> </span><span class="nx">height</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">imageToRowMajor</span><span class="p">(</span><span class="nx">image</span><span class="p">,</span><span class="w"> </span><span class="nx">width</span><span class="p">,</span><span class="w"> </span><span class="nx">height</span><span class="p">);</span>
+<span class="p">}</span>
+<span class="p">...</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">quantize</span><span class="p">(</span><span class="nx">value</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">value</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="mh">0x7f</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">round</span><span class="p">(</span><span class="nx">value</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">)))</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="p">}</span>
+<span class="c1">// x_pw.js:70-71:</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">raster</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">imageToRowMajor</span><span class="p">(</span><span class="nx">rendered</span><span class="p">.</span><span class="nx">image</span><span class="p">,</span><span class="w"> </span><span class="nx">width</span><span class="p">,</span><span class="w"> </span><span class="nx">height</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">encoded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">encodePW0</span><span class="p">(</span><span class="nx">raster</span><span class="p">);</span>
+</code></pre></div>
+<ul>
+<li>In CTB (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_ctb.js#L36-L37" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_ctb.js:36-37</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_ctb.js#L597-L599" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_ctb.js:597-599</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_ctb.js#L646-L648" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_ctb.js:646-648</code></a>), <code>quantize(200)</code> produces <code>100</code>, which decodes via <code>(code &lt;&lt; 1) | 1</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_ctb.js#L663" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_ctb.js:663</code></a>) to <code>201/255</code> (<code>78.8%</code>).</li>
+<li>In PW (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L70-L71" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_pw.js:70-71</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L452-L475" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_pw.js:452-475</code></a>), <code>200 &gt;&gt; 4</code> becomes <code>0xC</code> (<code>0xCC = 204/255 = 80%</code>), missing the <code>0xF</code> full-white fast path that packs up to <code>4095</code> pixels into <code>2</code> bytes and falling back to 4-bit grayscale runs capped at <code>15</code> pixels per byte.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>ctb200</code>: <code>[100]</code> (decodes to <code>201/255 = 78.8%</code>)</li>
+<li><code>ctb255</code>: <code>[127]</code> (<code>255/255</code>)</li>
+<li><code>pw200Len</code>: <code>67</code> (<code>66</code> bytes of <code>0xcf</code> + <code>1</code> byte of <code>0xca</code>)</li>
+<li><code>pw255Len</code>: <code>2</code> (<code>[0xf3, 0xe8]</code>)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <code>x_ctb.js</code>, <code>x_pw.js</code>, or <code>x_goo.js</code>. Share <code>normalizePixel</code> (from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_goo.js#L375-L384" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_goo.js:375-384</code></a>) or rescale cured JS-fallback pixels from <code>200</code> to <code>255</code> in both <code>renderToCTBPixels</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_ctb.js#L597-L599" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_ctb.js:597-599</code></a>) and <code>encodeAnycubic</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L70-L71" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_pw.js:70-71</code></a>), or paint <code>rgb(255, 0, 0)</code> when rendering raster fallback layers.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Trigger the JS fallback path for a solid cured layer and confirm CTB encodes <code>127</code> instead of <code>100</code>.</li>
+<li>On a <code>1000</code>-pixel solid fallback layer, confirm <code>PW0</code> emits <code>2</code> bytes (<code>[0xf3, 0xe8]</code>) instead of <code>67</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-29-generatephoton-aa-sublayer-bitmask.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-29-generatephoton-aa-sublayer-bitmask</span></a>
+  <a class="pager-card right" href="sla-31-ctb-goo-pw-headers.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-31-ctb-goo-pw-headers</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-44-paint-js-creates-0 - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">paint.js creates a 0 x NaN DataTexture when the paint list is empty</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-44-paint-js-creates-0</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-12">Plan: PR-FDM-12</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-manual-support-painting-and-paint.html"><code>mass-fix-fdm-manual-support-painting-and-paint</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-manual-support-painting-and-paint" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/636efbd83fd5d478c78670bcb09222f1e6d246f5" target="_blank" rel="noopener noreferrer"><code>636efbd8</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-manual-support-painting-and-paint.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-manual-support-painting-and-paint" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-manual-support-painting-and-paint">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-44-paint-js-creates-0.kmz" download>Download fdm-44-paint-js-creates-0.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When manual support painting starts on a model with no painted points yet--or when the user erases the last painted point--<code>paint.js</code> divides <code>0 / 0</code> while sizing its overlay texture. That creates a <code>THREE.DataTexture</code> with dimensions <code>(0, NaN)</code> and sets the <code>paintTexSize</code> shader uniform to <code>(0, NaN)</code>. Kiri:Moto should fall back to a valid <code>1 x 1</code> texture and <code>(1, 1)</code> uniform whenever <code>pointCount === 0</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-44-paint-js-creates-0.png" alt="Screenshot showing paint.js creating a 0 by NaN DataTexture and paintTexSize uniform when paintCount is 0" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>With <code>paintCount = 0</code>, <code>texWidth</code> becomes <code>0</code> and <code>texHeight</code> becomes <code>NaN</code>, producing an invalid <code>DataTexture</code> and <code>(0, NaN)</code> <code>paintTexSize</code> uniform.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-44-paint-js-creates-0.kmz">fdm-44-paint-js-creates-0.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In FDM mode, load a model that has no painted supports (<code>w.anno.paint</code> starts as <code>[]</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/app/init-ui.js#L324-L331" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/app/init-ui.js:324-331</code></a>).</li>
+<li>Enter manual support painting, which immediately calls <code>addPaintOverlayTexture</code> with an empty list.</li>
+<li>Inspect the overlay texture and shader uniforms: <code>paintCount</code> is <code>0</code>, <code>texWidth</code> is <code>0</code>, <code>texHeight</code> is <code>NaN</code>, and <code>paintTexSize</code> is <code>(0, NaN)</code>.</li>
+<li>Erasing the last painted point triggers the same calculation via <code>updatePaintOverlayTexture</code> (called from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/app/init-ui.js#L365" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/app/init-ui.js:365</code></a>).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Neither <code>addPaintOverlayTexture</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/paint.js#L274-L277" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/paint.js:274-277</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/paint.js#L290-L302" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/paint.js:290-302</code></a>) nor <code>updatePaintOverlayTexture</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/paint.js#L515-L518" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/paint.js:515-518</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/paint.js#L530-L547" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/paint.js:530-547</code></a>) guards against <code>pointCount === 0</code> before computing texture dimensions:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">pointCount</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">validPoints</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">texWidth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">ceil</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">sqrt</span><span class="p">(</span><span class="nx">pointCount</span><span class="p">));</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">texHeight</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">ceil</span><span class="p">(</span><span class="nx">pointCount</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">texWidth</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Float32Array</span><span class="p">(</span><span class="nx">texWidth</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">texHeight</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">4</span><span class="p">);</span>
+<span class="p">...</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">texture</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">DataTexture</span><span class="p">(</span>
+<span class="w">            </span><span class="nx">data</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">texWidth</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">texHeight</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">RGBAFormat</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">FloatType</span>
+<span class="w">        </span><span class="p">);</span>
+<span class="p">...</span>
+<span class="w">        </span><span class="nx">shader</span><span class="p">.</span><span class="nx">uniforms</span><span class="p">.</span><span class="nx">paintTexture</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">value</span><span class="o">:</span><span class="w"> </span><span class="nx">texture</span><span class="w"> </span><span class="p">};</span>
+<span class="w">        </span><span class="nx">shader</span><span class="p">.</span><span class="nx">uniforms</span><span class="p">.</span><span class="nx">paintCount</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">value</span><span class="o">:</span><span class="w"> </span><span class="nx">pointCount</span><span class="w"> </span><span class="p">};</span>
+<span class="w">        </span><span class="nx">shader</span><span class="p">.</span><span class="nx">uniforms</span><span class="p">.</span><span class="nx">paintTexSize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">value</span><span class="o">:</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Vector2</span><span class="p">(</span><span class="nx">texWidth</span><span class="p">,</span><span class="w"> </span><span class="nx">texHeight</span><span class="p">)</span><span class="w"> </span><span class="p">};</span>
+</code></pre></div>
+<p>When <code>validPoints.length === 0</code>, <code>Math.ceil(Math.sqrt(0))</code> is <code>0</code>, <code>Math.ceil(0 / 0)</code> is <code>NaN</code>, and <code>new Float32Array(0 * NaN * 4)</code> produces a zero-length buffer. Three.js and WebGL then receive a <code>DataTexture</code> of size <code>(0, NaN)</code> along with <code>paintTexSize = (0, NaN)</code>. The fragment shader loop at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/paint.js#L368-L374" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/paint.js:368-374</code></a> exits immediately when <code>i &gt;= paintCount</code> (<code>0 &gt;= 0</code>), so it avoids sampling the texture while empty, though the invalid texture and uniform are still attached.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>hasUniforms</code>: <code>true</code></li>
+<li><code>paintCount</code>: <code>0</code></li>
+<li><code>texW</code>: <code>0</code></li>
+<li><code>texH</code>: <code>&quot;NaN&quot;</code></li>
+<li><code>texSizeX</code>: <code>0</code></li>
+<li><code>texSizeY</code>: <code>&quot;NaN&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/paint.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/paint.js</code></a>.</p>
+<p>Clamp both dimensions to at least <code>1</code> in both <code>addPaintOverlayTexture</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/paint.js#L274-L277" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/paint.js:274-277</code></a>) and <code>updatePaintOverlayTexture</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/paint.js#L515-L518" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/paint.js:515-518</code></a>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">const</span><span class="w"> </span><span class="nx">pointCount</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">validPoints</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">texWidth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">ceil</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">sqrt</span><span class="p">(</span><span class="nx">pointCount</span><span class="p">)));</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">texHeight</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">ceil</span><span class="p">(</span><span class="nx">pointCount</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">texWidth</span><span class="p">));</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Enter support painting on a fresh model with no painted points and confirm the created <code>DataTexture</code> and <code>paintTexSize</code> uniform are both <code>(1, 1)</code> with <code>paintCount = 0</code>.</li>
+<li>Paint a point and erase it; confirm <code>updatePaintOverlayTexture</code> also produces <code>(1, 1)</code> instead of <code>(0, NaN)</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-43-belt-mode-layout-skips.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-43-belt-mode-layout-skips</span></a>
+  <a class="pager-card right" href="fdm-20-finalizebeltbounds-ignores-support.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-20-finalizebeltbounds-ignores-support</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

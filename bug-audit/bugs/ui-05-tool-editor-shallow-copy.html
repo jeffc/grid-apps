@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-05-tool-editor-shallow-copy - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">CAM tool editor saves edits to existing tools even when you abandon changes</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-05-tool-editor-shallow-copy</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-pr-Partial">Partial PR #527</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-03">Plan: PR-UI-03</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-tool-editor-deep-copy-on-cancel.html"><code>mass-fix-ui-tool-editor-deep-copy-on-cancel</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-tool-editor-deep-copy-on-cancel" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/688d2377109484ad47ba43ce222c4c14f0df4f0f" target="_blank" rel="noopener noreferrer"><code>688d2377</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-tool-editor-deep-copy-on-cancel.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-tool-editor-deep-copy-on-cancel" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-tool-editor-deep-copy-on-cancel">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-05-tool-editor-shallow-copy.kmz" download>Download ui-05-tool-editor-shallow-copy.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>If you open the CAM Tools dialog, edit an existing tool, click close, and confirm &quot;abandon changes?&quot;, your edits are still there. <code>editTools</code> only copies the outer array, so every edit modifies the live tool object inside <code>settings().tools</code> right away. On top of that, closing the dialog with Escape or the modal <code>X</code> button skips the confirmation prompt altogether.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-05-tool-editor-shallow-copy.gif" alt="Animated four-step CAM Tools dialog sequence renaming ball 1/8 to ACCIDENTAL_EDIT_TEST, closing without Save, and reopening to show the edit persisted" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Opening <code>Setup -&gt; Tools</code>, renaming <code>&quot;ball 1/8&quot;</code> to <code>&quot;ACCIDENTAL_EDIT_TEST&quot;</code>, blurring the input, and closing the dialog without clicking Save still leaves <code>&quot;ACCIDENTAL_EDIT_TEST&quot;</code> in the live tool list when you reopen it.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-05-tool-editor-shallow-copy.kmz">ui-05-tool-editor-shallow-copy.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch to CAM mode and open the Tools dialog.</li>
+<li>Select an existing tool (such as <code>ball 1/8</code>).</li>
+<li>Change a field (for example, rename it to <code>ACCIDENTAL_EDIT_TEST</code> or change its flute diameter) and blur the input so <code>updateTool()</code> runs.</li>
+<li>Click Done (<code>ui.toolsClose</code>) and confirm &quot;abandon changes?&quot; (or press Escape / click <code>#mod-x</code>).</li>
+<li>Reopen the Tools dialog or inspect <code>api.conf.get().tools</code>: the edit is still present even though Save was never clicked.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js#L255-L267" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/tools.js:255-267</code></a> (<code>_showTools</code>), <code>editTools</code> is built with <code>.slice()</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">editTools</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">settings</span><span class="p">().</span><span class="nx">tools</span><span class="p">.</span><span class="nx">slice</span><span class="p">().</span><span class="nx">sort</span><span class="p">((</span><span class="nx">a</span><span class="p">,</span><span class="nx">b</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">a</span><span class="p">.</span><span class="nx">name</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">b</span><span class="p">.</span><span class="nx">name</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="mf">1</span><span class="p">;</span>
+<span class="w">    </span><span class="p">});</span>
+
+<span class="w">    </span><span class="nx">setToolChanged</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+
+<span class="w">    </span><span class="nx">ui</span><span class="p">.</span><span class="nx">toolsClose</span><span class="p">.</span><span class="nx">onclick</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">editTools</span><span class="p">.</span><span class="nx">changed</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">confirm</span><span class="p">(</span><span class="s2">"abandon changes?"</span><span class="p">))</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">dialog</span><span class="p">.</span><span class="nx">hide</span><span class="p">();</span>
+<span class="w">    </span><span class="p">};</span>
+</code></pre></div>
+<p><code>.slice()</code> creates a new array, but every element inside it still points to the same object stored in <code>settings().tools</code>. That causes two problems:</p>
+<ol>
+<li><strong>In-place edits survive closing without Save:</strong> <code>updateTool()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js#L105-L134" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/tools.js:105-134</code></a>) writes every field straight onto <code>selectedTool</code>, and <code>selectTool()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js#L62-L71" target="_blank" rel="noopener noreferrer"><code>tools.js:62-71</code></a>) also overwrites <code>selectedTool.taper_angle</code> just by clicking a tool in the list. Confirming &quot;abandon changes?&quot; only closes the dialog; <code>settings().tools</code> already has the mutated object, so the next <code>api.conf.save()</code> persists it. (Only clicking Save at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js#L317-L327" target="_blank" rel="noopener noreferrer"><code>tools.js:317-327</code></a> reassigns the array itself, which only matters for adds, copies, or deletes.)</li>
+<li><strong>Other close paths skip the prompt:</strong> Escape in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/keyboard.js#L117-L126" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/keyboard.js:117-126</code></a> calls <code>this.#api.modal.hide()</code> (line 121) and <code>this.#api.dialog.hide()</code> (line 125), and clicking <code>#mod-x</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/sync.js#L432" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/sync.js:432</code></a> calls <code>api.modal.hide</code> directly. Both bypass <code>ui.toolsClose.onclick</code>.</li>
+</ol>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>origName</code>: <code>&quot;ball 1/8&quot;</code></li>
+<li><code>afterMutate</code>: <code>&quot;ACCIDENTAL_EDIT_TEST&quot;</code></li>
+<li><code>afterClose</code>: <code>&quot;ACCIDENTAL_EDIT_TEST&quot;</code></li>
+<li><code>persistedWithoutSave</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/pull/527" target="_blank" rel="noopener noreferrer">PR #527</a> (<em>&quot;prompt for unsaved tool changes on all dialog exits&quot;</em>, base <code>rel-next</code>) partially addresses the exit-path problem:</p>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/modal.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/modal.js</code></a>: adds a <code>#guard</code> hook via <code>setGuard(fn)</code> (cleared on <code>show()</code> and <code>hide()</code>) and checks it in <code>hide(force)</code>.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/sync.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/sync.js</code></a>: wraps <code>$('mod-x').onclick = () =&gt; api.modal.hide();</code> so the click event is not passed as the <code>force</code> flag.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/tools.js</code></a>: routes <code>ui.toolsClose.onclick</code> through <code>api.modal.hide()</code> and registers a guard after <code>api.dialog.show('tools')</code> that shows <code>api.uc.confirm(&quot;abandon changes?&quot;)</code> and calls <code>api.modal.hide(true)</code> if confirmed.</li>
+</ul>
+<p><strong>Remaining gaps after PR #527:</strong></p>
+<ol>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js#L258" target="_blank" rel="noopener noreferrer"><code>tools.js:258</code></a> still uses the shallow <code>settings().tools.slice()</code> copy, so edits made in <code>updateTool()</code> (and <code>taper_angle</code> updates in <code>selectTool()</code>) still mutate live tool objects in <code>settings().tools</code>. Choosing to abandon changes still fails to revert edits to existing tools.</li>
+<li>On Escape, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/keyboard.js#L121" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/keyboard.js:121</code></a> calls <code>this.#api.modal.hide()</code> and line 125 immediately calls <code>this.#api.dialog.hide()</code>, which itself calls <code>modal.hide()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/api.js#L157" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/api.js:157</code></a>). When <code>#guard</code> returns <code>false</code> without clearing itself, one Escape press with unsaved edits can trigger the confirm prompt twice.</li>
+</ol>
+<p>To finish fixing this, deep-copy each tool object in <code>_showTools()</code> (since tool records are plain data objects, <code>settings().tools.map(t =&gt; ({ ...t }))</code> or <code>structuredClone(settings().tools)</code> works), and let Save replace <code>settings().tools</code> with those clones. On <code>keyboard.js</code>, remove the redundant second <code>hide()</code> call when <code>modal.hide()</code> handles dialogs.</p>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-03-set-focus-uncalled-isarray.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-03-set-focus-uncalled-isarray</span></a>
+  <a class="pager-card right" href="ui-06-local-getboolean-broken.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-06-local-getboolean-broken</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

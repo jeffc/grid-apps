@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-06-coastlinemove-rapid-feed - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">coastlineMove emits cutting moves at camFastFeed rapid speed</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-06-coastlinemove-rapid-feed</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Both</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-11">Plan: PR-CAM-11</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-prepare-coastline-and-retracts.html"><code>mass-fix-cam-prepare-coastline-and-retracts</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-prepare-coastline-and-retracts" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/1fba11e50eb10c48abb4c57de6001452841c2b82" target="_blank" rel="noopener noreferrer"><code>1fba11e5</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-prepare-coastline-and-retracts.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-prepare-coastline-and-retracts" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-prepare-coastline-and-retracts">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-06-coastlinemove-rapid-feed.kmz" download>Download cam-06-coastlinemove-rapid-feed.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When contouring routes between endpoints along a coastline boundary, <code>coastlineMove</code> emits <code>G1</code> cutting moves with <code>speed = 0</code>. In <code>cam_export</code>, a <code>0</code> speed is treated as unset and replaced with <code>camFastFeed</code> (the machine's rapid XY speed), so the tool cuts along the boundary at rapid speed. On Roland RML devices, <code>speed = 0</code> emits a pen-up rapid (<code>PU</code>) instead of a cutting move. <code>coastlineMove</code> should pass the operation's <code>feedRate</code> (or <code>plungeRate</code> when descending).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-06-coastlinemove-rapid-feed.png" alt="Contouring G-code showing coastline G1 moves emitted at F6000 instead of F800" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>With an operation feedrate of <code>800</code> and <code>camFastFeed</code> set to <code>6000</code>, coastline <code>G1</code> cutting moves run at <code>F6000</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-06-coastlinemove-rapid-feed.kmz">cam-06-coastlinemove-rapid-feed.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, load a 3D contoured part (such as a dome or pocketed block).</li>
+<li>Set <code>camFastFeed: 6000</code> and add a <code>contour</code> operation (or an <code>area</code> operation in <code>surface</code> mode) with <code>rate: 800</code>, using a setup that produces a <code>coastline</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L188" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:188</code></a> or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L520" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:520</code></a>).</li>
+<li>Slice, prepare, and export G-code.</li>
+<li>Check the <code>G1</code> moves emitted by <code>coastlineMove</code>: they carry <code>F6000</code> instead of <code>F800</code> (or <code>PU</code> on Roland RML output).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>coastlineMove</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L415-L419" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:415-419</code></a> pushes each route point with <code>emit = 1</code> (cut) and a hardcoded <code>speed = 0</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">point</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">route</span><span class="p">.</span><span class="nx">points</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">cp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">clone</span><span class="p">();</span>
+<span class="w">            </span><span class="nx">cp</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">minz</span><span class="p">,</span><span class="w"> </span><span class="nx">cp</span><span class="p">.</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">layerPush</span><span class="p">(</span><span class="nx">toWorkCoords</span><span class="p">(</span><span class="nx">cp</span><span class="p">),</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">tool</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>In <code>moveTo</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L306-L307" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:306-307</code></a>), <code>speed || maxf</code> replaces <code>0</code> with <code>maxf</code> (<code>camFastFeed</code>, clamped for Z descent if <code>dz &lt; 0</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="nx">maxf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zDown</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">zMaxFeed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">maxXYd</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">zMaxFeed</span><span class="p">,</span><span class="w"> </span><span class="nx">zMaxFeed</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">maxXYd</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">speed</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">feed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">speed</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">maxf</span><span class="p">,</span><span class="w"> </span><span class="nx">maxf</span><span class="p">),</span>
+</code></pre></div>
+<p>For Roland RML output (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L353-L362" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:353-362</code></a>), <code>if (speed)</code> is falsy when <code>speed === 0</code>, so it emits <code>PU</code> (pen-up move) instead of a <code>Z</code> cutting move:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isRML</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">speed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">newFeed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">append</span><span class="p">(</span><span class="sb">`VS</span><span class="si">${</span><span class="nx">feed</span><span class="si">}</span><span class="sb">;`</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="nx">nl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="nx">axis</span><span class="p">.</span><span class="nx">Z</span><span class="p">,</span><span class="w"> </span><span class="nx">add0</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">),</span><span class="w"> </span><span class="s2">","</span><span class="p">,</span><span class="w"> </span><span class="nx">add0</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">),</span><span class="w"> </span><span class="s2">","</span><span class="p">,</span><span class="w"> </span><span class="nx">add0</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">),</span><span class="w"> </span><span class="s2">";"</span><span class="p">];</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">nl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"PU"</span><span class="p">,</span><span class="w"> </span><span class="nx">add0</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">),</span><span class="w"> </span><span class="s2">","</span><span class="p">,</span><span class="w"> </span><span class="nx">add0</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">),</span><span class="w"> </span><span class="s2">";"</span><span class="p">];</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>opFeed</code>: <code>800</code></li>
+<li><code>camFastFeed</code>: <code>6000</code></li>
+<li><code>cutsAtFastFeedCount</code>: <code>115</code></li>
+<li>Sample exported lines (<code>sample</code>):</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-gcode">G1 X13.2842 Y-13.2842 F6000
+G1 X13.9224 Y-12.5370
+G1 X14.2185 Y-12.1902
+G1 X-14.5605 Y-11.7898 F6000
+G1 X-15.1987 Y-11.0426
+</code></pre></div>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>Yes -- this issue was previously reported:</p>
+<ul>
+<li><strong>Forum thread <a href="https://forum.grid.space/t/unexpected-high-feed-g1-move-injected-into-finishing-pass/2932" target="_blank" rel="noopener noreferrer">Unexpected High-Feed G1 Move Injected Into Finishing Pass</a> (2026-02-04, forum.grid.space):</strong> Reports a G1 move injected with rapid feedrate F6000 inside a contour finishing pass, which also stays modal for following G1 cuts with no F word.</li>
+</ul>
+<h3 id="related-discussions">Related discussions</h3>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/250" target="_blank" rel="noopener noreferrer">#250</a> (Closed, 2023-06-10) -- CAM designs using tabs use the default machine camFastFeed and camFastFeedZ for operations on tab layers:</strong> Reports cutting moves on tab layers falling back to camFastFeed and camFastFeedZ instead of the op feedrate, an older case of the same rapid-speed fallback in prepare/export.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L415-L419" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:415-419</code></a>, pass <code>feedRate</code> (or <code>plungeRate</code> if the segment drops in Z) instead of <code>0</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">prevZ</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kr">from</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">point</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">route</span><span class="p">.</span><span class="nx">points</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">cp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">clone</span><span class="p">();</span>
+<span class="w">            </span><span class="nx">cp</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">minz</span><span class="p">,</span><span class="w"> </span><span class="nx">cp</span><span class="p">.</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">moveRate</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">cp</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">prevZ</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">plungeRate</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">feedRate</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">layerPush</span><span class="p">(</span><span class="nx">toWorkCoords</span><span class="p">(</span><span class="nx">cp</span><span class="p">),</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">moveRate</span><span class="p">,</span><span class="w"> </span><span class="nx">tool</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">prevZ</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">cp</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>Tests to verify:</p>
+<ol>
+<li>Re-export the same workspace with <code>opFeed = 800</code> and <code>camFastFeed = 6000</code>: zero <code>G1</code> coastline moves should carry <code>F6000</code>.</li>
+<li>Export a descending coastline segment and confirm it uses <code>plungeRate</code> rather than <code>camFastFeed</code>.</li>
+<li>Export with an RML device extension and confirm coastline cuts emit <code>Z</code> moves rather than <code>PU</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-05-forcezmax-ignored.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-05-forcezmax-ignored</span></a>
+  <a class="pager-card right" href="cam-07-print-addoutput-a-equals-z.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-07-print-addoutput-a-equals-z</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

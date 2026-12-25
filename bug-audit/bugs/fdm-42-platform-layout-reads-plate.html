@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-42-platform-layout-reads-plate - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">platform.layout() reads plate thickness as bed depth on round beds and fails to sort blocks</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-42-platform-layout-reads-plate</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-13">Plan: PR-FDM-13</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-platform-layout-round-bed-and-belt-groups.html"><code>mass-fix-platform-layout-round-bed-and-belt-groups</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-platform-layout-round-bed-and-belt-groups" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/ae3ffd3f603cf1edfceca3e20f11a3622104490a" target="_blank" rel="noopener noreferrer"><code>ae3ffd3f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-platform-layout-round-bed-and-belt-groups.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-platform-layout-round-bed-and-belt-groups" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-platform-layout-round-bed-and-belt-groups">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-42-platform-layout-reads-plate.kmz" download>Download fdm-42-platform-layout-reads-plate.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When arranging parts on a round bed (such as a Delta printer), <code>platform.layout()</code> reads <code>space.platform.size().y</code>, which holds the bed plate thickness (around <code>5 mm</code>) instead of the bed depth. That skews the bin packer into a roughly <code>60:1</code> strip and lines parts up straight off the edges of the bed. In the same function, <code>Widget.Groups.blocks().sort()</code> has no comparator function, so it leaves blocks unsorted on every bed shape and mode that takes the non-belt branch.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-42-platform-layout-reads-plate.gif" alt="Animation showing six 50x50x20 mm cubes arranged in a single horizontal line hanging off a 250 mm round bed" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Arranging six <code>50x50x20 mm</code> cubes on a <code>250 mm</code> round bed packs them into one horizontal row along <code>y = 0</code>, stretching from <code>x = -127.5</code> to <code>x = 127.5</code> (edge-to-edge <code>305 mm</code>) past both sides of the circular plate.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-42-platform-layout-reads-plate.kmz">fdm-42-platform-layout-reads-plate.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In FDM mode, choose a round-bed device with <code>bedWidth = 250</code>, <code>bedDepth = 250</code>, <code>bedHeight = 5</code>, and <code>bedRound = true</code>.</li>
+<li>Load six <code>50x50x20 mm</code> cubes.</li>
+<li>Press <code>a</code> to run auto-layout (<code>platform.layout()</code>).</li>
+<li>Notice all six cubes are placed along a single row at <code>y = 0</code>, hanging off the <code>250 mm</code> round bed.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>For round beds (<code>CylinderGeometry</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L980" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:980</code></a>), <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L591-L595" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:591-595</code></a> stores the dimensions with <code>height</code> on the Y axis: <code>platform.scale.set(width, height, depth)</code> (versus <code>(width, depth, height)</code> for rectangular beds). <code>space.platform.size()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1559" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1559</code></a> returns <code>platform.scale</code> directly.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L924-L934" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:924-934</code></a>, <code>layout()</code> reads <code>sz.y</code> unconditionally without checking <code>bedRound</code> (or reading <code>device.bedWidth</code> and <code>device.bedDepth</code>), and calls <code>.sort()</code> on block objects with no comparator:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="p">,</span><span class="w"> </span><span class="nx">m</span><span class="p">,</span><span class="w"> </span><span class="nx">sz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">space</span><span class="p">.</span><span class="nx">platform</span><span class="p">.</span><span class="nx">size</span><span class="p">(),</span>
+<span class="w">            </span><span class="nx">mp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="nx">sz</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">sz</span><span class="p">.</span><span class="nx">y</span><span class="p">],</span>
+<span class="w">            </span><span class="nx">ms</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="nx">mp</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="nx">mp</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">],</span>
+<span class="w">            </span><span class="nx">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">Widget</span><span class="p">.</span><span class="nx">Groups</span><span class="p">.</span><span class="nx">blocks</span><span class="p">().</span><span class="nx">sort</span><span class="p">(),</span>
+<span class="w">            </span><span class="nx">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Packer</span><span class="p">(</span><span class="nx">ms</span><span class="p">[</span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="nx">ms</span><span class="p">[</span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="nx">gap</span><span class="p">).</span><span class="nx">fit</span><span class="p">(</span><span class="nx">c</span><span class="p">);</span>
+
+<span class="w">        </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">p</span><span class="p">.</span><span class="nx">packed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">ms</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="mf">1.1</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">ms</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="mf">1.1</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Packer</span><span class="p">(</span><span class="nx">ms</span><span class="p">[</span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="nx">ms</span><span class="p">[</span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="nx">gap</span><span class="p">).</span><span class="nx">fit</span><span class="p">(</span><span class="nx">c</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>With <code>bedWidth = 250</code>, <code>bedDepth = 250</code>, <code>bedHeight = 5</code>, and <code>gap = 1</code>, <code>ms</code> starts at <code>[125, 2.5]</code>. Scaling both axes by <code>1.1x</code> until a <code>50 mm</code> cube fits grows <code>ms</code> to <code>[2639.22, 52.78]</code>, yielding <code>p.max = { w: 305, h: 50 }</code> with all six cubes lined up along <code>y = 0</code> (<code>x = 0, 51, 102, 153, 204, 255</code> before centering).</p>
+<p>At line 927, <code>Array.prototype.sort()</code> with no comparator compares <code>&quot;[object Object]&quot;</code> strings and leaves object arrays untouched (verified in Node: <code>[{w:10,h:10},{w:100,h:100},{w:50,h:50}].sort()</code> returns <code>[10, 100, 50]</code> unchanged), reducing packing efficiency on all bed shapes.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>platformSize</code>: <code>{ &quot;x&quot;: 250, &quot;y&quot;: 5, &quot;z&quot;: 250 }</code></li>
+<li><code>xs</code>: <code>[127.5, 76.5, 25.5, -25.5, -76.5, -127.5]</code></li>
+<li><code>ys</code>: <code>[0, 0, 0, 0, 0, 0]</code></li>
+<li><code>maxAbsX</code>: <code>127.5</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Open PRs #521 and #538 touch <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js</code></a> only in unrelated functions (<code>loadDXFDialog</code> and <code>platformUpdateStock</code>).</p>
+<p>Read bed depth from <code>device.bedRound ? sz.z : sz.y</code> (or directly from <code>device.bedWidth</code> and <code>device.bedDepth</code>) in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L924-L926" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:924-926</code></a>, and pass a numeric comparator to <code>Widget.Groups.blocks().sort(...)</code> (for example sorting descending by <code>Math.max(b.w, b.h)</code> or area <code>b.w * b.h</code>).</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Arrange six <code>50x50x20 mm</code> cubes on a <code>250 mm</code> round bed (<code>bedHeight = 5</code>) and confirm they pack into a compact 2D grid inside the circle instead of a single row along <code>y = 0</code>.</li>
+<li>Arrange mixed-size blocks on both round and rectangular beds and confirm larger blocks are placed first.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-38-slicer-slice-z-bucketing.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-38-slicer-slice-z-bucketing</span></a>
+  <a class="pager-card right" href="fdm-09-temp-bed-macro-overwrite.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-09-temp-bed-macro-overwrite</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

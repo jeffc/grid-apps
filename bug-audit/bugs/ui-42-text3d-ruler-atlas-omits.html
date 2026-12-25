@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-42-text3d-ruler-atlas-omits - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Text3D ruler atlas omits &#x27;Z&#x27; and &#x27;.&#x27;, dropping belt axis label and decimals</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-42-text3d-ruler-atlas-omits</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-10">Plan: PR-UI-10</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-moto-space-camera-grid-and-drag.html"><code>mass-fix-moto-space-camera-grid-and-drag</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-space-camera-grid-and-drag" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/b26fa3792dabe37105149daf313321ff5775b14e" target="_blank" rel="noopener noreferrer"><code>b26fa379</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-moto-space-camera-grid-and-drag.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-space-camera-grid-and-drag" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-moto-space-camera-grid-and-drag">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-42-text3d-ruler-atlas-omits.kmz" download>Download ui-42-text3d-ruler-atlas-omits.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The <code>Text3D</code> character atlas used for 3D platform rulers only contains <code>'0123456789-XY'</code>, leaving out <code>'Z'</code> and <code>'.'</code>. Because <code>Text3D._emit()</code> silently skips characters missing from its UV map (while still advancing character spacing), belt printers lose their <code>'Z'</code> axis label entirely, and fractional ruler tick values like <code>'12.5'</code> render with a blank gap (<code>'12 5'</code>). Both characters should be added to the glyph atlas string in <code>space.js</code> and the default in <code>text3d.js</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-42-text3d-ruler-atlas-omits.png" alt="Side-by-side comparison showing Text3D atlas '0123456789-XY' missing 'Z' (blank belt axis) and '.' (12.5 renders as '12 5')" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The <code>Text3D</code> glyph atlas <code>'0123456789-XY'</code> lacks <code>'Z'</code> (dropping the belt axis label) and <code>'.'</code> (turning <code>12.5</code> into <code>12 5</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-42-text3d-ruler-atlas-omits.kmz">ui-42-text3d-ruler-atlas-omits.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Kiri:Moto FDM mode, select a belt printer (<code>device.bedBelt = true</code>) with platform rulers enabled (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/visuals.js#L39-L41" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/visuals.js:39-41</code></a>). <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L132" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:132</code></a> and <code>187</code> call <code>space.platform.setRulers(ruler, ruler, 1 / api.view.unit_scale(), 'X', 'Z')</code>, yet the <code>'Z'</code> label is invisible.</li>
+<li>Call <code>space.platform.setRulers(true, true, 0.5)</code>: tick labels such as <code>'2.5'</code>, <code>'7.5'</code>, and <code>'12.5'</code> omit the decimal point and display with a gap where <code>'.'</code> should be (<code>'12 5'</code>).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L669-L675" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:669-675</code></a> instantiates <code>Text3D</code> with a 13-character atlas string that excludes <code>'Z'</code> and <code>'.'</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">text3d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">self</span><span class="p">.</span><span class="nb">document</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Text3D</span><span class="p">({</span>
+<span class="w">    </span><span class="nx">chars</span><span class="o">:</span><span class="w"> </span><span class="s1">'0123456789-XY'</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">charSize</span><span class="o">:</span><span class="w"> </span><span class="mf">64</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">kerning</span><span class="o">:</span><span class="w"> </span><span class="mf">0.6</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">scaleX</span><span class="o">:</span><span class="w"> </span><span class="mf">0.7</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">fontFamily</span><span class="o">:</span><span class="w"> </span><span class="s2">"'Russo One', sans-serif"</span>
+<span class="p">})</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+</code></pre></div>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/text3d.js#L23-L25" target="_blank" rel="noopener noreferrer"><code>src/moto/text3d.js:23-25</code></a> (line 24) defines the same <code>'0123456789-XY'</code> default. Inside <code>Text3D._emit()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/text3d.js#L160-L176" target="_blank" rel="noopener noreferrer"><code>src/moto/text3d.js:160-176</code></a>), lines 170-175 check <code>if (!uv) { ... continue; }</code>, skipping any glyph not present in <code>uvMap</code>. However, <code>totalWidth</code> and <code>i * charSpacing</code> (lines 161 and 176) still count the skipped character, leaving a blank gap where <code>'.'</code> belonged.</p>
+<p>In <code>updateRulers()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L727-L762" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:727-762</code></a>):</p>
+<ul>
+<li>Lines 734, 737, 751, and 754 format tick numbers with <code>(i * factor).round(1).toString()</code>, which introduces <code>'.'</code> whenever <code>factor</code> produces non-integer values. (Standard CAM inch mode uses <code>gridMajor = 25.4</code> with <code>factor = 1 / 25.4</code>, rounding ticks to whole integers unless a non-integer <code>factor</code> or <code>gridMajor</code> is used.)</li>
+<li>Line 758 emits the secondary axis label passed from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L132" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:132</code></a> and <code>187</code>, which is <code>'Z'</code> on belt printers (<code>device.bedBelt</code>).</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>atlas</code>: <code>&quot;'0123456789-XY'&quot;</code></li>
+<li><code>hasZ</code>: <code>false</code></li>
+<li><code>hasDot</code>: <code>false</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this. PR #521 (DXF preview) and PR #538 (cylindrical stock) touch unrelated functions in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js</code></a> (<code>loadDXFDialog</code> and <code>platformUpdateStock</code>); neither modifies <code>Text3D</code> or ruler rendering.</p>
+<p>Include <code>'Z'</code> and <code>'.'</code> in both <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L669-L675" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:669-675</code></a> and the default in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/text3d.js#L23-L25" target="_blank" rel="noopener noreferrer"><code>src/moto/text3d.js:23-25</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="nx">chars</span><span class="o">:</span><span class="w"> </span><span class="s1">'0123456789.-XYZ'</span><span class="p">,</span>
+</code></pre></div>
+<p>Quick checks to verify:</p>
+<ol>
+<li>Enable rulers on a belt printer (<code>device.bedBelt = true</code>) and confirm the <code>'Z'</code> axis label renders clearly alongside <code>'X'</code>.</li>
+<li>Call <code>space.platform.setRulers(true, true, 0.5)</code> and confirm tick labels like <code>'2.5'</code> and <code>'12.5'</code> render with visible decimal points.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-41-space-js-onmouseup-treats.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-41-space-js-onmouseup-treats</span></a>
+  <a class="pager-card right" href="ui-43-setorigin-false-leaves-grid.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-43-setorigin-false-leaves-grid</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

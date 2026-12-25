@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-02-adaptive-slice-nan - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Adaptive Slicing Assigns slice.index = -1 and slice.height = undefined</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-02-adaptive-slice-nan</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Critical">Critical</span>
+    <span class="badge badge-neutral">Effort: Medium</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-01">Plan: PR-FDM-01</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-adaptive-slicing-indices.html"><code>mass-fix-fdm-adaptive-slicing-indices</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-adaptive-slicing-indices" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/0f98c225dcaa124233247955bf7a3ed46a449475" target="_blank" rel="noopener noreferrer"><code>0f98c225</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-adaptive-slicing-indices.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-adaptive-slicing-indices" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-adaptive-slicing-indices">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-02-adaptive-slice-nan.kmz" download>Download fdm-02-adaptive-slice-nan.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When adaptive layer height is turned on, Kiri:Moto's FDM slicer stores unrounded floating-point Z heights in its lookup array, while the shared geometry slicer rounds those same Z values to 3 decimal places before slicing. Most layers fail the exact <code>indexOf(z)</code> lookup and end up with <code>slice.index = -1</code> and <code>slice.height = undefined</code>. Kiri:Moto should keep the Z lookup list rounded the same way as the slicer output, compute adaptive step counts without raw floating-point modulo drift, and step with a fixed integer loop count so slices never overshoot <code>nextZ</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-02-adaptive-slice-nan.png" alt="Kiri:Moto preview of fdm02-adaptive.stl with Adaptive Height enabled and banner showing 81 of 114 slices got index = -1" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Look at the bottom banner: out of 114 adaptive slices generated for <code>fdm02-adaptive.stl</code> (<code>Layer Height: 0.2</code>, <code>Adaptive Height</code> checked), 81 got <code>index = -1</code> (starting as low as <code>z = 0.59</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-02-adaptive-slice-nan.kmz">fdm-02-adaptive-slice-nan.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open <a href="../workspaces/fdm-02-adaptive-slice-nan.kmz">fdm-02-adaptive-slice-nan.kmz</a> in FDM mode (or load a curved model such as a sphere/dome, or a 1.2 mm or 2.0 mm tall cube) with <code>sliceAdaptive</code> enabled, <code>sliceHeight: 0.2</code>, <code>firstSliceHeight: 0.2</code>, and <code>sliceMinHeight: 0.1</code>.</li>
+<li>Slice the model and inspect <code>slice.index</code> and <code>slice.height</code> across the generated slices.</li>
+<li>For a quick isolated check in Node, run the <code>zGen</code> math with <code>zInc = 0.2</code>, <code>zIncMin = 0.1</code>, <code>zIncFirst = 0.2</code>, and <code>zOrdered = [0, 1.2]</code>. After rounding Z positions to 3 decimals as <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L133" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:133</code></a> does (<code>[0.2, 0.367, 0.533, 0.7, 0.867, 1.033, 1.2]</code>), calling <code>indices.indexOf(z)</code> against the unrounded <code>indices</code> array produces <code>[0, -1, -1, 3, -1, -1, 6]</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L379-L429" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:379-429</code></a>, the adaptive branch of <code>zGen</code> inside <code>sliceOne</code> builds <code>zIndexes</code> (aliased to <code>indices</code>) and <code>zHeights</code> (aliased to <code>heights</code>) using unrounded JavaScript floats. Immediately after <code>zGen</code> returns, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L133" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:133</code></a> rounds every Z value to 3 decimals:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/geo/slicer.js:128-133</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">zGen</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">zIndexes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zGen</span><span class="p">({</span><span class="w"> </span><span class="nx">zMin</span><span class="p">,</span><span class="w"> </span><span class="nx">zMax</span><span class="p">,</span><span class="w"> </span><span class="nx">zLine</span><span class="p">,</span><span class="w"> </span><span class="nx">zFlat</span><span class="p">,</span><span class="w"> </span><span class="nx">zIndexes</span><span class="p">,</span><span class="w"> </span><span class="nx">options</span><span class="w"> </span><span class="p">});</span>
+<span class="p">}</span>
+
+<span class="c1">// ensure bucket aligmnent</span>
+<span class="nx">zIndexes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zIndexes</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">v</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">v</span><span class="p">.</span><span class="nx">round</span><span class="p">(</span><span class="mf">3</span><span class="p">));</span>
+</code></pre></div>
+<p>Later, <code>decodeSlices</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L455-L457" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:455-457</code></a> looks up each slice's rounded <code>z</code> inside the unrounded <code>indices</code> array:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/fdm/work/slice.js:455-457</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">slice</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newSlice</span><span class="p">(</span><span class="nx">z</span><span class="p">).</span><span class="nx">addTops</span><span class="p">(</span><span class="nx">data</span><span class="p">.</span><span class="nx">tops</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">minArea</span><span class="o">:</span><span class="w"> </span><span class="nx">CONSTANTS</span><span class="p">.</span><span class="nx">MIN_POLY_AREA</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">slice</span><span class="p">.</span><span class="nx">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">indices</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="nx">z</span><span class="p">);</span>
+<span class="nx">slice</span><span class="p">.</span><span class="nx">height</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">heights</span><span class="p">[</span><span class="nx">slice</span><span class="p">.</span><span class="nx">index</span><span class="p">];</span>
+</code></pre></div>
+<p>Whenever the rounded value differs from the unrounded float, <code>indices.indexOf(z)</code> returns <code>-1</code>, which makes <code>heights[slice.index]</code> evaluate to <code>undefined</code>. That bad metadata flows downstream into several places:</p>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L724" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:724</code></a> checks <code>let isBottom = slice.index &lt; bottomLayers;</code>, so <code>-1</code> is treated as a bottom solid layer.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L689" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:689</code></a> computes <code>layerout.z = z + slice.height / 2;</code>, which yields <code>NaN</code>.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1801" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1801</code></a> computes <code>let vfr = nozzles[p.tool] * slice.height * p.speed;</code>, which yields <code>NaN</code> when volumetric flowrate capping (<code>maxFlowRate</code>) is active.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L527-L531" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:527-531</code></a> passes <code>path.height</code> into <code>extrudePerMM(...)</code> for every layer after layer 0, which can produce <code>NaN</code> extrusion values when <code>path.height</code> is <code>undefined</code>.</li>
+</ul>
+<p>On top of the rounding mismatch, <code>zGen</code> has two floating-point bugs in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L412-L428" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:412-428</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/fdm/work/slice.js:412-428</span>
+<span class="nx">zDivMin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">floor</span><span class="p">(</span><span class="nx">zDelta</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">zIncMin</span><span class="p">);</span>
+<span class="nx">zDivMax</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">floor</span><span class="p">(</span><span class="nx">zDelta</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">zInc</span><span class="p">);</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">zDivMax</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">zDivMax</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="nx">zDivMin</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">zDelta</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="nx">zInc</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">CONSTANTS</span><span class="p">.</span><span class="nx">ADAPTIVE_SLICE_TOLERANCE</span><span class="p">)</span><span class="w"> </span><span class="nx">zDivMax</span><span class="o">++</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">zStep</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zDelta</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">zDivMax</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">// console.log(`--- zDivMax &lt;= zDivMin ---`, zStep, zDelta % zInc)</span>
+<span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">zStep</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zDelta</span><span class="p">;</span>
+<span class="p">}</span>
+<span class="c1">// console.log({nextZ, zPos, zDelta, zStep, zDivMin, zDivMax})</span>
+<span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="nx">zPos</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">nextZ</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">zHeights</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">zStep</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">zIndexes</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">zPos</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">zStep</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">zPos</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">zStep</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">// console.log({D: zPos - lzp, zPos})</span>
+<span class="w">    </span><span class="c1">// lzp = zPos;</span>
+<span class="p">}</span>
+</code></pre></div>
+<ul>
+<li>Line 415 checks <code>zDelta % zInc &gt; CONSTANTS.ADAPTIVE_SLICE_TOLERANCE</code> (<code>0.01</code>, defined at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L28" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:28</code></a>). IEEE-754 remainder errors hit exact multiples--for example <code>1.0 % 0.2 === 0.19999999999999996 &gt; 0.01</code>, which bumps <code>zDivMax</code> from <code>5</code> to <code>6</code>. It also does not clamp <code>zStep &gt;= zIncMin</code>.</li>
+<li>Line 422 loops <code>while (zPos &lt; nextZ)</code>. If adding <code>zStep</code> stops just shy of <code>nextZ</code> because of float drift, the loop runs one extra time and pushes a slice past <code>nextZ</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><strong>Total adaptive slices:</strong> <code>114</code></li>
+<li><strong>Slices with <code>index: -1</code>:</strong> <code>81</code> (<code>badLayerInfo.negCount = 81</code>)</li>
+<li><strong>Sample failing slices:</strong><div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-json"><span class="p">[</span>
+<span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="nt">"z"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.59</span><span class="p">,</span><span class="w"> </span><span class="nt">"index"</span><span class="p">:</span><span class="w"> </span><span class="mi">-1</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="nt">"z"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.939</span><span class="p">,</span><span class="w"> </span><span class="nt">"index"</span><span class="p">:</span><span class="w"> </span><span class="mi">-1</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="nt">"z"</span><span class="p">:</span><span class="w"> </span><span class="mf">1.306</span><span class="p">,</span><span class="w"> </span><span class="nt">"index"</span><span class="p">:</span><span class="w"> </span><span class="mi">-1</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="nt">"z"</span><span class="p">:</span><span class="w"> </span><span class="mf">1.495</span><span class="p">,</span><span class="w"> </span><span class="nt">"index"</span><span class="p">:</span><span class="w"> </span><span class="mi">-1</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="nt">"z"</span><span class="p">:</span><span class="w"> </span><span class="mf">2.188</span><span class="p">,</span><span class="w"> </span><span class="nt">"index"</span><span class="p">:</span><span class="w"> </span><span class="mi">-1</span><span class="w"> </span><span class="p">}</span>
+<span class="p">]</span>
+</code></pre></div>
+</li>
+<li><strong>Exported <code>NaN</code> lines in this workspace run:</strong> <code>0</code> (<code>nanLineCount: 0</code>, <code>nanSample: []</code>)</li>
+<li><strong>Console/script errors:</strong> none (<code>spErrors: []</code>)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this bug.</p>
+<p>A minimal fix in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js</code></a>:</p>
+<ol>
+<li>Round every value pushed into <code>zIndexes</code> with <code>.round(3)</code> (matching <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L133" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:133</code></a>), or map <code>z</code> -&gt; height/index by keeping parallel rounded keys rather than relying on raw float equality in <code>indices.indexOf(z)</code>.</li>
+<li>Compute <code>zDivMax</code> with <code>Math.ceil((zDelta - CONSTANTS.ADAPTIVE_SLICE_TOLERANCE) / zInc)</code> (instead of <code>zDelta % zInc</code>) and clamp the step count against <code>zDivMin</code> so <code>zStep &gt;= zIncMin</code>.</li>
+<li>Replace <code>while (zPos &lt; nextZ)</code> with a fixed integer loop <code>for (let i = 0; i &lt; count; i++)</code> over the computed division count, setting the final Z directly to <code>nextZ</code> so floating-point drift cannot add an extra slice past <code>nextZ</code>.</li>
+</ol>
+<p><strong>Quick checks to verify:</strong></p>
+<ul>
+<li>Slice <code>fdm-02-adaptive-slice-nan.kmz</code> and confirm every slice has sequential <code>index</code> values (<code>0..N-1</code>) and a positive numeric <code>height</code> (zero <code>index === -1</code>).</li>
+<li>Slice a 1.2 mm cube with <code>zInc = 0.2</code>, <code>zIncMin = 0.1</code>, <code>zIncFirst = 0.2</code> and verify <code>1.0 / 0.2</code> stays at 5 steps instead of bumping to 6.</li>
+<li>Test <code>zOrdered = [0, 1.6]</code>, <code>[0, 1.8]</code>, and <code>[0, 2.0]</code> to verify the last slice lands on <code>nextZ</code> without overshooting.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-70-z-plane-picker-writes.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-70-z-plane-picker-writes</span></a>
+  <a class="pager-card right" href="fdm-03-belt-purge-tower-divzero.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-03-belt-purge-tower-divzero</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-29-dispatch-cam-surfaces-turns - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">dispatch.cam_surfaces turns off indexing at 0 deg and surface_prep reuses stale widget.tool across rotations</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-29-dispatch-cam-surfaces-turns</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-32">Plan: PR-CAM-32</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-surface-trace-selection-guards.html"><code>mass-fix-cam-surface-trace-selection-guards</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-surface-trace-selection-guards" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/7d9cf44193706c095de3bfa49e7937c8429ab292" target="_blank" rel="noopener noreferrer"><code>7d9cf441</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-surface-trace-selection-guards.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-surface-trace-selection-guards" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-surface-trace-selection-guards">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-29-dispatch-cam-surfaces-turns.kmz" download>Download cam-29-dispatch-cam-surfaces-turns.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In indexed 4th-axis CAM mode, opening surface selection at <code>0 deg</code> turns off widget indexing because <code>dispatch.cam_surfaces</code> checks the truthiness of <code>index</code> instead of <code>settings.process.camStockIndexed</code>. In addition, <code>surface_prep</code> caches <code>widget.tool</code> forever behind <code>if (!widget.tool)</code> without keying on the index angle, translation flag, or geometry version, so rotating to another angle (such as <code>90 deg</code>) keeps using stale unrotated geometry and normals. Kiri:Moto should drive <code>widget.setIndexed(...)</code> from <code>camStockIndexed</code> (defaulting the angle to <code>0</code> when omitted) and invalidate or rebuild <code>widget.tool</code> whenever the indexed angle, translation setting, or mesh version changes.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-29-dispatch-cam-surfaces-turns.gif" alt="Animated comparison showing dispatch.cam_surfaces disabling indexing at 0 degrees and surface_prep reusing stale cached widget.tool after rotating to 90 degrees" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>When <code>index</code> is <code>0</code>, <code>dispatch.cam_surfaces</code> calls <code>widget.setIndexed(false)</code> and caches <code>widget.tool</code> without translation, then reuses that stale mesh index after switching to <code>90 deg</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-29-dispatch-cam-surfaces-turns.kmz">cam-29-dispatch-cam-surfaces-turns.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode with <code>camStockIndexed: true</code>, load a part and open surface selection for a <code>pocket</code> or <code>trace</code> operation at <code>0 deg</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-surface.js#L22-L24" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-surface.js:22-24</code></a> sends <code>index: 0</code>).</li>
+<li>Inside the worker, <code>dispatch.cam_surfaces</code> hits the <code>else</code> branch and calls <code>widget.setIndexed(false)</code>, re-centering the worker widget mesh vertically, and <code>CAM.surface_prep(widget, 0)</code> caches <code>widget.tool</code> with <code>translate = false</code>.</li>
+<li>Add an <code>index</code> operation at <code>90 deg</code> and reopen surface selection: <code>dispatch.cam_surfaces</code> calls <code>widget.setAxisIndex(-90)</code> and <code>CAM.surface_prep(widget, 90)</code>, which skips rebuilding because <code>widget.tool</code> is already populated.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/init-work.js#L33-L47" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/init-work.js:33-47</code></a>, <code>dispatch.cam_surfaces</code> branches on <code>if (index)</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">dispatch</span><span class="p">.</span><span class="nx">cam_surfaces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">send</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">settings</span><span class="p">,</span><span class="w"> </span><span class="nx">index</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">data</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">widgets</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Object</span><span class="p">.</span><span class="nx">values</span><span class="p">(</span><span class="nx">worker</span><span class="p">.</span><span class="nx">cache</span><span class="p">);</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">widget</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">widgets</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">index</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">widget</span><span class="p">.</span><span class="nx">setIndexed</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">widget</span><span class="p">.</span><span class="nx">setAxisIndex</span><span class="p">(</span><span class="o">-</span><span class="nx">index</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">widget</span><span class="p">.</span><span class="nx">setIndexed</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">widget</span><span class="p">.</span><span class="nx">setAxisIndex</span><span class="p">(</span><span class="mf">0</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">CAM</span><span class="p">.</span><span class="nx">surface_prep</span><span class="p">(</span><span class="nx">widget</span><span class="p">,</span><span class="w"> </span><span class="nx">index</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">send</span><span class="p">.</span><span class="nx">done</span><span class="p">({});</span>
+<span class="w">    </span><span class="p">};</span>
+</code></pre></div>
+<p>Several connected pieces cause both failures:</p>
+<ul>
+<li>When <code>env.currentIndex === 0</code>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-surface.js#L22-L24" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-surface.js:22-24</code></a> sends <code>index: 0</code>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-helical.js#L17-L17" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-helical.js:17-17</code></a> sends <code>false</code>. Both are falsy, so line 41 runs <code>widget.setIndexed(false)</code>, which calls <code>this.center(false)</code> inside <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L381-L397" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:381-397</code></a> and shifts the worker widget mesh vertically by half its height.</li>
+<li><code>surface_prep</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/init-work.js#L13-L24" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/init-work.js:13-24</code></a> only checks <code>if (!widget.tool)</code> and passes <code>translate = Boolean(index)</code> (false at <code>0 deg</code>). Neither <code>setIndexed</code> nor <code>setAxisIndex</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L381-L397" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:381-397</code></a> or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L622-L626" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:622-626</code></a> clears <code>widget.tool</code>.</li>
+<li>Switching to <code>90 deg</code> therefore leaves the cached <code>0 deg</code> untranslated mesh index in <code>widget.tool</code>.</li>
+<li><code>surface_find</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/init-work.js#L13-L24" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/init-work.js:13-24</code></a> also calls <code>surface_prep(widget)</code> with <code>index = undefined</code>, disabling translation if called before <code>cam_surfaces</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>sendsIndexZero</code>: <code>false</code></li>
+<li><code>clearsToolOnAxis</code>: <code>false</code></li>
+<li><code>hasWidgetIndexedBug</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. (PR #548 only imports <code>cylinder_find_matching</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/init-work.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/init-work.js</code></a>; <code>surface_prep</code> and <code>dispatch.cam_surfaces</code> are untouched.)</p>
+<p>Change <code>dispatch.cam_surfaces</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/init-work.js#L33-L47" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/init-work.js:33-47</code></a> to branch on <code>settings?.process?.camStockIndexed</code> instead of the truthiness of <code>index</code>, calling <code>widget.setAxisIndex(-(index || 0))</code> when indexed and <code>widget.setIndexed(false)</code> only when indexed stock is disabled. In <code>surface_prep</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/init-work.js#L13-L24" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/init-work.js:13-24</code></a>), key the cached <code>widget.tool</code> on <code>translate</code>, <code>widget.track.indexRad</code>, and <code>widget.geomVersion</code> (or clear <code>widget.tool</code> inside <code>setIndexed</code> and <code>setAxisIndex</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js</code></a>). Pass <code>index</code> through <code>surface_find</code> instead of leaving it <code>undefined</code>.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Open surface selection with <code>camStockIndexed: true</code> at <code>0 deg</code> and confirm <code>widget.setIndexed(true)</code> stays active without vertical re-centering.</li>
+<li>Switch the index angle from <code>0 deg</code> to <code>90 deg</code> and confirm <code>widget.tool</code> rebuilds with the rotated vertices and normals.</li>
+<li>Call <code>surface_find</code> on an indexed part before <code>cam_surfaces</code> and verify translation still matches the active indexing state.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-28-tool-generateprofile-drill-z.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-28-tool-generateprofile-drill-z</span></a>
+  <a class="pager-card right" href="cam-32-oparea-aborts-remaining-flats.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-32-oparea-aborts-remaining-flats</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

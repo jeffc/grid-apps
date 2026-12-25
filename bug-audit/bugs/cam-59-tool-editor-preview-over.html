@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-59-tool-editor-preview-over - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Tool editor preview over-samples imperial tools by 25.4x (~6.5M loop iterations per edit)</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-59-tool-editor-preview-over</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-27">Plan: PR-CAM-27</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-tool-profile-and-editor.html"><code>mass-fix-cam-tool-profile-and-editor</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-tool-profile-and-editor" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/e955d0894f0abd05431dfb836fee1ab338276046" target="_blank" rel="noopener noreferrer"><code>e955d089</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-tool-profile-and-editor.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-tool-profile-and-editor" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-tool-profile-and-editor">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-59-tool-editor-preview-over.kmz" download>Download cam-59-tool-editor-preview-over.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When previewing an imperial tool in the CAM Tools dialog, <code>renderTool</code> divides <code>toolInst.maxDiameter()</code> by <code>toolInst.unitScale()</code> (<code>25.4</code>) before dividing by <code>100</code>. Because <code>maxDiameter()</code> already returns millimeters and <code>generateProfile(resolution)</code> divides millimeters by <code>resolution</code>, the preview grid gets 25.4x finer than intended--running roughly 6.46 million loop iterations, allocating ~60 MB, and emitting thousands of SVG lines (or throwing <code>RangeError: Invalid array length</code> when even finer). Kiri:Moto should drop the <code>/ toolInst.unitScale()</code> divisor so imperial and metric tool previews share the same ~100-pixel resolution.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-59-tool-editor-preview-over.gif" alt="Animated comparison of metric versus imperial tool preview rendering in the CAM tool editor" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Selecting or editing an imperial tool drives <code>resolution</code> down by a factor of <code>25.4</code>, freezing the preview or throwing <code>RangeError: Invalid array length</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-59-tool-editor-preview-over.kmz">cam-59-tool-editor-preview-over.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch to CAM mode and open the Tools dialog.</li>
+<li>Select or edit an imperial tool (<code>metric: false</code>, for example <code>flute_diam: 0.25</code>).</li>
+<li>Measure <code>resolution</code>, <code>toolInst.profile.length</code>, and <code>#tool-svg line</code> count (or watch for UI freeze / <code>RangeError: Invalid array length</code>).</li>
+<li>Compare with an equivalent <code>6.35 mm</code> metric tool (<code>resolution = 0.0635</code>, <code>profile.length = 23535</code>, ~202 SVG <code>&lt;line&gt;</code> elements).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/core/tool.js#L47-L65" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/core/tool.js:47-65</code></a>, <code>Tool.maxDiameter()</code> returns millimeters (<code>unitScale() * diameter</code>), and <code>Tool.generateProfile(resolution)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/core/tool.js#L136-L218" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/core/tool.js:136-218</code></a>) divides millimeter diameters by <code>resolution</code>. However, <code>renderTool</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js#L160-L243" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/tools.js:160-243</code></a> divides <code>maxDiameter()</code> by <code>toolInst.unitScale()</code> first:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/cam/app/tools.js:170-176</span>
+<span class="w">        </span><span class="c1">// Create Tool instance and generate profile</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">toolInst</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Tool</span><span class="p">(</span><span class="nx">settings</span><span class="p">(),</span><span class="w"> </span><span class="nx">tool</span><span class="p">.</span><span class="nx">id</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">resolution</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">toolInst</span><span class="p">.</span><span class="nx">maxDiameter</span><span class="p">()</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">toolInst</span><span class="p">.</span><span class="nx">unitScale</span><span class="p">())</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">100</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">toolInst</span><span class="p">.</span><span class="nx">generateProfile</span><span class="p">(</span><span class="nx">resolution</span><span class="p">);</span>
+
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">profile</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">toolInst</span><span class="p">.</span><span class="nx">profile</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">pix</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">toolInst</span><span class="p">.</span><span class="nx">profileDim</span><span class="p">;</span>
+</code></pre></div>
+<p>For a <code>0.25 in</code> (<code>6.35 mm</code>) imperial tool, dividing by <code>25.4</code> yields <code>resolution = 0.0025</code> instead of <code>0.0635</code>. That sets <code>pix_sh_dia_int = 2540</code> and <code>pix_profile_iter = 2541</code> (<code>6,456,681</code> loop iterations), creating ~5.07M points (~15.2M floats, or a ~60.8 MB <code>Float32Array</code> plus temporary JS array). In the SVG loop at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js#L213-L239" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/tools.js:213-239</code></a>, <code>crossSection</code> at <code>Math.abs(dy) &lt; 0.01</code> has ~2,541 points and emits two <code>&lt;line&gt;</code> elements per point (flute + shaft), producing ~5,082 <code>&lt;line&gt;</code> elements per render compared with ~202 for a <code>6.35 mm</code> metric tool.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>mRes</code> (metric): <code>0.0635</code></li>
+<li><code>iRes</code> (imperial test probe): <code>9.84251968503937e-05</code></li>
+<li><code>mProfLen</code>: <code>23535</code></li>
+<li><code>iProfLen</code>: <code>null</code></li>
+<li><code>iError</code>: <code>RangeError: Invalid array length</code></li>
+<li><code>ratio</code>: <code>&quot;CRASH&quot;</code></li>
+<li><code>svgLines</code>: <code>0</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this resolution formula (PR #527 only guards unsaved tool dialog exits, and PR #548 bypasses <code>generateProfile</code> for threadmills only).</p>
+<p>Remove the extra <code>toolInst.unitScale()</code> division in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js#L172" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/tools.js:172</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">const</span><span class="w"> </span><span class="nx">resolution</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">toolInst</span><span class="p">.</span><span class="nx">maxDiameter</span><span class="p">()</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">100</span><span class="p">;</span>
+</code></pre></div>
+<p>Quick verification checks:</p>
+<ol>
+<li>Open an imperial <code>0.25 in</code> tool and confirm <code>resolution</code> matches the equivalent <code>6.35 mm</code> metric tool (<code>0.0635</code>) with <code>profile.length === 23535</code>.</li>
+<li>Confirm <code>#tool-svg line</code> count drops from ~5,082 (or crashing) to ~202 lines, matching the metric preview.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-57-3d-animation-interpolates-nan.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-57-3d-animation-interpolates-nan</span></a>
+  <a class="pager-card right" href="cam-61-helical-selection-mode-leaks.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-61-helical-selection-mode-leaks</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

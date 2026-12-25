@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-10-polygons-offset-crashes-collapsed - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">polygons.offset() crashes on collapsed flat + open offset and mutates caller dist array</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-10-polygons-offset-crashes-collapsed</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM, FDM, SLA, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-09">Plan: PR-GEO-09</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-polygons-clipper-inset-offset-xor.html"><code>mass-fix-geo-polygons-clipper-inset-offset-xor</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-polygons-clipper-inset-offset-xor" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/393c5178afab44802b296613db6d7908f03adbc5" target="_blank" rel="noopener noreferrer"><code>393c5178</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-polygons-clipper-inset-offset-xor.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-polygons-clipper-inset-offset-xor" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-polygons-clipper-inset-offset-xor">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-10-polygons-offset-crashes-collapsed.kmz" download>Download geo-10-polygons-offset-crashes-collapsed.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>polygons.offset()</code> has two separate defects when handling offset options and retries. First, when <code>opts.flat</code> and <code>opts.open</code> are set and all closed polygons collapse to empty, <code>opts.outs</code> is never initialized, so <code>rez.appendAll(open)</code> throws a <code>TypeError</code>. Second, <code>dist.shift()</code> mutates the caller's <code>dist</code> array before the <code>try/catch</code> WASM fallback retry, so if WASM throws and retries in JS, the first offset distance is permanently lost.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-10-polygons-offset-crashes-collapsed.png" alt="Error output showing polygons.offset crashing on collapsed flat+open offset and mutating the caller dist array" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Collapsing closed polygons with <code>{ flat: true, open: true }</code> crashes at <code>rez.appendAll(open)</code>, and passing <code>dist = [1, 2]</code> mutates the caller's array to <code>[2]</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-10-polygons-offset-crashes-collapsed.kmz">geo-10-polygons-offset-crashes-collapsed.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node, run <code>POLY.offset([newPolygon().centerRectangle({x:0,y:0,z:0}, 1, 1), newPolygon().setOpen().add(0,0,0).add(10,0,0)], -5, { flat: true, open: true })</code>.</li>
+<li>Observe <code>TypeError: Cannot read properties of undefined (reading 'appendAll')</code>.</li>
+<li>Run <code>const d = [1, 2]; POLY.offset([newPolygon().centerRectangle({x:0,y:0,z:0}, 20, 20)], d, { count: 2 });</code>.</li>
+<li>Check <code>d</code>: it has been mutated to <code>[2]</code>. If <code>opts.wasm</code> is enabled and throws, the retry at line 741 runs with the shifted array and drops <code>1</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Both primary defects live in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L702-L803" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:702-803</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">offs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Array</span><span class="p">.</span><span class="nx">isArray</span><span class="p">(</span><span class="nx">dist</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">(</span><span class="nx">dist</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">dist</span><span class="p">.</span><span class="nx">shift</span><span class="p">()</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">dist</span><span class="p">[</span><span class="mf">0</span><span class="p">])</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">dist</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">mina</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">numOrDefault</span><span class="p">(</span><span class="nx">opts</span><span class="p">.</span><span class="nx">minArea</span><span class="p">,</span><span class="w"> </span><span class="mf">0.1</span><span class="p">),</span>
+<span class="w">        </span><span class="nx">zed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">opts</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">opts</span><span class="p">.</span><span class="nx">wasm</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">geo</span><span class="p">.</span><span class="nx">wasm</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">join</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">JoinType</span><span class="p">.</span><span class="nx">jtMiter</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">fill</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">FillNonZero</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">EndType</span><span class="p">.</span><span class="nx">etClosedPolygon</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">try</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">polys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">geo</span><span class="p">.</span><span class="nx">wasm</span><span class="p">.</span><span class="nx">js</span><span class="p">.</span><span class="nx">offset</span><span class="p">(</span><span class="nx">polys</span><span class="p">,</span><span class="w"> </span><span class="nx">offs</span><span class="p">,</span><span class="w"> </span><span class="nx">zed</span><span class="p">,</span><span class="w"> </span><span class="nx">clean</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">config</span><span class="p">.</span><span class="nx">clipperClean</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">simple</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">open</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="nx">polys</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">open</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="nx">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s1">'wasm error'</span><span class="p">,</span><span class="w"> </span><span class="nx">e</span><span class="p">.</span><span class="nx">message</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">e</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">opts</span><span class="p">.</span><span class="nx">wasm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nx">offset</span><span class="p">(</span><span class="nx">polys</span><span class="p">,</span><span class="w"> </span><span class="nx">dist</span><span class="p">,</span><span class="w"> </span><span class="nx">opts</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="c1">// ...</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">rez</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">opts</span><span class="p">.</span><span class="nx">flat</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">opts</span><span class="p">.</span><span class="nx">outs</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">polys</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">open</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="nx">rez</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">open</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">rez</span><span class="p">;</span>
+</code></pre></div>
+<ul>
+<li><strong>Uninitialized <code>opts.outs</code>:</strong> <code>opts.outs = opts.outs || []</code> at line 783 runs only inside <code>if (polys.length)</code> (line 781). When every closed polygon collapses and <code>opts.flat</code> is <code>true</code>, <code>rez</code> is <code>undefined</code>, so <code>rez.appendAll(open)</code> at line 801 crashes.</li>
+<li><strong>In-place mutation of <code>dist</code>:</strong> Line 730 calls <code>dist.shift()</code> straight on the caller's array before the <code>try/catch</code> WASM retry at line 741. Cloning <code>dist</code> (or passing an unshifted copy on retry) prevents losing the first offset distance.</li>
+<li><strong>Related notes in the same function:</strong> Line 707 (<code>if (opts.z)</code>) skips calling <code>setZ(0)</code> on open paths when <code>opts.z</code> is <code>0</code>. Separately, degenerate 2-point identical open paths cause <code>pointsToPath</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js#L267-L269" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js:267-269</code></a>) to return <code>{}</code>, so <code>addPoints(undefined)</code> throws at line 706 (that open-path case overlaps <code>cam-10-open-trace-paths</code>).</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>collapseErr</code>: <code>&quot;TypeError: Cannot read properties of undefined (reading 'appendAll')&quot;</code></li>
+<li><code>distAfterCall</code>: <code>[2]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>PR #511 edits <code>offset()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js</code></a> only to switch <code>p.right</code> to <code>p.left</code> for open paths; it does not initialize <code>opts.outs</code> or stop <code>dist</code> mutation.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L702-L803" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:702-803</code></a>:</p>
+<ol>
+<li>Initialize <code>let rez = opts.flat ? (opts.outs = opts.outs || []) : polys;</code> before <code>if (open.length) rez.appendAll(open);</code>.</li>
+<li>Copy <code>dist</code> before shifting (for example <code>let distCopy = Array.isArray(dist) ? dist.slice() : dist;</code>) and pass the original <code>dist</code> (or unshifted copy) to the WASM fallback retry.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run the collapsed <code>flat: true, open: true</code> offset test and confirm it returns the open polyline without throwing.</li>
+<li>Confirm a caller's <code>dist = [1, 2]</code> array remains <code>[1, 2]</code> after <code>POLY.offset(...)</code>, and confirm a forced WASM error retry still applies offset <code>1</code> first.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-09-unionfaces-crashes-nan-grid.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-09-unionfaces-crashes-nan-grid</span></a>
+  <a class="pager-card right" href="geo-11-polygons-xor-fails-xor.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-11-polygons-xor-fails-xor</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

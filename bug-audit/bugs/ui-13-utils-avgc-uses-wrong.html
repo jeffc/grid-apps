@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-13-utils-avgc-uses-wrong - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">utils.avgc uses wrong divisor w+2, utils.areEqual crashes on null, and utils.a2c copies red to blue</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-13-utils-avgc-uses-wrong</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-18">Plan: PR-UI-18</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-utils-and-index-css-polish.html"><code>mass-fix-ui-utils-and-index-css-polish</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-utils-and-index-css-polish" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/14195668fde6e03e2da783717183bdefcffa8e7b" target="_blank" rel="noopener noreferrer"><code>14195668</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-utils-and-index-css-polish.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-utils-and-index-css-polish" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-utils-and-index-css-polish">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-13-utils-avgc-uses-wrong.kmz" download>Download ui-13-utils-avgc-uses-wrong.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Three utility helpers in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/utils.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/utils.js</code></a> have small logic bugs: <code>avgc</code> divides by <code>w + 2</code> instead of <code>w + 1</code> (darkening disabled widget colors by 20%), <code>areEqual</code> treats <code>null</code> as an object (returning <code>true</code> for <code>areEqual(null, {})</code> and throwing on <code>areEqual(null, { a: 1 })</code>), and <code>a2c</code> copies the red byte <code>a[0]</code> into the blue channel instead of <code>a[2]</code>. Kiri:Moto should fix the divisor, guard against <code>null</code>, and read <code>a[2]</code> for blue.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-13-utils-avgc-uses-wrong.png" alt="Output showing avgc darkening white to 0xcccccc, a2c returning 0x112211, and areEqual failing on null" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em><code>avgc(0xffffff, 0xffffff, 3)</code> returns <code>0xcccccc</code>, <code>a2c</code> copies red into blue (<code>0x112211</code>), and <code>areEqual(null, { a: 1 })</code> throws a <code>TypeError</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-13-utils-avgc-uses-wrong.kmz">ui-13-utils-avgc-uses-wrong.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<p>Run in Node or the browser console:</p>
+<ol>
+<li>Call <code>avgc(0xffffff, 0xffffff, 3)</code> -- returns <code>0xcccccc</code> (204 per channel) instead of <code>0xffffff</code>.</li>
+<li>Call <code>areEqual(null, {})</code> -- returns <code>true</code>; call <code>areEqual(null, { a: 1 })</code> -- throws <code>TypeError: Cannot read properties of null (reading 'a')</code>.</li>
+<li>Call <code>a2c([0x11, 0x22, 0x33])</code> -- returns <code>0x112211</code> instead of <code>0x112233</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>All three bugs live in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/utils.js#L57-L69" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/utils.js:57-69</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/utils.js#L71-L92" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/utils.js:71-92</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/core/utils.js:57-69,82-89</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">a2c</span><span class="p">(</span><span class="nx">a</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="nx">a</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mf">16</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="p">(</span><span class="nx">a</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mf">8</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nx">a</span><span class="p">[</span><span class="mf">0</span><span class="p">];</span>
+<span class="p">}</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">avgc</span><span class="p">(</span><span class="nx">c1</span><span class="p">,</span><span class="w"> </span><span class="nx">c2</span><span class="p">,</span><span class="w"> </span><span class="nx">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">r1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">rgb</span><span class="p">(</span><span class="nx">c1</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">r2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">rgb</span><span class="p">(</span><span class="nx">c2</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">w</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">2</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">((</span><span class="nx">r1</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">w</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">r2</span><span class="p">[</span><span class="mf">0</span><span class="p">])</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">d</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mf">16</span>
+<span class="w">        </span><span class="o">|</span><span class="w"> </span><span class="p">((</span><span class="nx">r1</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">w</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">r2</span><span class="p">[</span><span class="mf">1</span><span class="p">])</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">d</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mf">8</span>
+<span class="w">        </span><span class="o">|</span><span class="w"> </span><span class="p">((</span><span class="nx">r1</span><span class="p">[</span><span class="mf">2</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">w</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">r2</span><span class="p">[</span><span class="mf">2</span><span class="p">])</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">d</span><span class="p">);</span>
+<span class="p">}</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="ow">typeof</span><span class="p">(</span><span class="nx">o1</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'object'</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="ow">typeof</span><span class="p">(</span><span class="nx">o2</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'object'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">keys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Object</span><span class="p">.</span><span class="nx">keys</span><span class="p">(</span><span class="nb">Object</span><span class="p">.</span><span class="nx">assign</span><span class="p">({},</span><span class="w"> </span><span class="nx">o1</span><span class="p">,</span><span class="w"> </span><span class="nx">o2</span><span class="p">));</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">key</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">keys</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">o1</span><span class="p">[</span><span class="nx">key</span><span class="p">]</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="nx">o2</span><span class="p">[</span><span class="nx">key</span><span class="p">])</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+</code></pre></div>
+<ul>
+<li><strong><code>avgc</code></strong> (line 65): uses <code>let d = (w + 2)</code> instead of <code>w + 1</code>, so weights <code>(w, 1)</code> are divided by <code>w + 2</code> -- making <code>avgc(0xffffff, 0xffffff, 3)</code> return <code>0xcccccc</code> (20% darker). It is actively called at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/widget.js#L132-L132" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/widget.js:132-132</code></a> for disabled widgets. By contrast, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/color/schemes.js#L61-L81" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/color/schemes.js:61-81</code></a> documents <code>Implements: avgc(0x888888, baseColor, 3)</code> and correctly divides by <code>4</code>.</li>
+<li><strong><code>areEqual</code></strong> (line 82): <code>typeof null === 'object'</code>, so missing <code>o1 !== null &amp;&amp; o2 !== null</code> sends <code>null</code> into <code>Object.assign({}, o1, o2)</code> and <code>o1[key] !== o2[key]</code>. It is actively called at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L221-L221" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:221-221</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L427-L427" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:427-427</code></a>.</li>
+<li><strong><code>a2c</code></strong> (line 58): reads <code>a[0]</code> instead of <code>a[2]</code> for the blue byte. <code>a2c</code> currently has zero callers in <code>src/</code> (it is only exported).</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>avgHex</code>: <code>&quot;0xcccccc&quot;</code></li>
+<li><code>a2cHex</code>: <code>&quot;0x112211&quot;</code></li>
+<li><code>eqNullEmpty</code>: <code>true</code></li>
+<li><code>eqNullErr</code>: <code>&quot;TypeError: Cannot read properties of null (reading 'a')&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/utils.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/utils.js</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/widget.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/widget.js</code></a>, or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js</code></a>.</p>
+<p>Fix all three lines in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/utils.js#L57-L69" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/utils.js:57-69</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/utils.js#L71-L92" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/utils.js:71-92</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">a2c</span><span class="p">(</span><span class="nx">a</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="nx">a</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mf">16</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="p">(</span><span class="nx">a</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mf">8</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="nx">a</span><span class="p">[</span><span class="mf">2</span><span class="p">];</span>
+<span class="p">}</span>
+<span class="c1">// in avgc:</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">w</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+<span class="c1">// in areEqual:</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">o1</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">o2</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="ow">typeof</span><span class="p">(</span><span class="nx">o1</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'object'</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="ow">typeof</span><span class="p">(</span><span class="nx">o2</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'object'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Confirm <code>avgc(0xffffff, 0xffffff, 3) === 0xffffff</code> and disabled widgets match the brightness formula in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/color/schemes.js#L61-L81" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/color/schemes.js:61-81</code></a>.</li>
+<li>Confirm <code>areEqual(null, {}) === false</code>, <code>areEqual(null, { a: 1 }) === false</code>, and <code>areEqual(null, null) === true</code>.</li>
+<li>Confirm <code>a2c([0x11, 0x22, 0x33]) === 0x112233</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-43-setorigin-false-leaves-grid.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-43-setorigin-false-leaves-grid</span></a>
+  <a class="pager-card right" href="ui-24-ctrl-w-toggle-edges.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-24-ctrl-w-toggle-edges</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

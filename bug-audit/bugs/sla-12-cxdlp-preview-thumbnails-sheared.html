@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-12-cxdlp-preview-thumbnails-sheared - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">.cxdlp preview thumbnails are sheared/corrupted for Halot Lite, CT-005 Pro, and custom CXDLP devices</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-12-cxdlp-preview-thumbnails-sheared</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-08">Plan: PR-SLA-08</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-cxdlp-export-layers-and-thumbnails.html"><code>mass-fix-sla-cxdlp-export-layers-and-thumbnails</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-cxdlp-export-layers-and-thumbnails" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/5a58c20434e9887512569ba5c98b2bb66ca98d80" target="_blank" rel="noopener noreferrer"><code>5a58c204</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-cxdlp-export-layers-and-thumbnails.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-cxdlp-export-layers-and-thumbnails" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-cxdlp-export-layers-and-thumbnails">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-12-cxdlp-preview-thumbnails-sheared.kmz" download>Download sla-12-cxdlp-preview-thumbnails-sheared.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Exporting <code>.cxdlp</code> files from <code>Creality.Halot.Lite</code>, <code>Creality.CT-005.Pro</code>, or any custom device that defaults to <code>cxdlp</code> produces sheared, garbled preview thumbnails. <code>sla_slice</code> only chooses <code>116x116</code> and <code>290x290</code> thumbnail dimensions for three hardcoded device names, so all other CXDLP devices generate <code>200x125</code> and <code>400x300</code> buffers that <code>export.js</code> reads using <code>116</code> and <code>290</code> pixel row strides.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-12-cxdlp-preview-thumbnails-sheared.png" alt="Side-by-side comparison showing a clean source preview image versus a sheared CXDLP thumbnail caused by reading a 200-pixel-wide buffer with a 116-pixel stride" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Reading a <code>200x125</code> buffer with a <code>116</code>-pixel row stride shifts each row by <code>84</code> pixels (<code>110</code> pixels per row on the <code>400x300</code> -&gt; <code>290x290</code> large preview).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-12-cxdlp-preview-thumbnails-sheared.kmz">sla-12-cxdlp-preview-thumbnails-sheared.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In SLA mode, select <code>Creality.Halot.Lite</code> or <code>Creality.CT-005.Pro</code> (or a custom SLA device without <code>slaFormat</code> set, which defaults to <code>'cxdlp'</code>).</li>
+<li>Load any model, slice it, and export <code>.cxdlp</code>.</li>
+<li>Decode the embedded <code>116x116</code> small thumbnail and <code>290x290</code> large preview RGB565 buffers: both appear sheared diagonally because they were sampled at <code>200x125</code> and <code>400x300</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L46-L60" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:46-60</code></a> switches on hardcoded <code>device.deviceName</code> strings instead of checking the resolved SLA export format from <code>getSLAFormat(device)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/core/formats.js#L250-L252" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/core/formats.js:250-252</code></a>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">smallDims</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">200</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">125</span><span class="w"> </span><span class="p">};</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">largeDims</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">400</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">300</span><span class="w"> </span><span class="p">};</span>
+
+<span class="w">    </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="nx">device</span><span class="p">.</span><span class="nx">deviceName</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="s1">'Anycubic.Photon'</span><span class="o">:</span>
+<span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="s1">'Anycubic.Photon.S'</span><span class="o">:</span>
+<span class="w">            </span><span class="c1">// defaults above</span>
+<span class="w">            </span><span class="k">break</span><span class="p">;</span>
+<span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="s1">'Creality.Halot.One'</span><span class="o">:</span>
+<span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="s1">'Creality.Halot.Max'</span><span class="o">:</span>
+<span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="s1">'Creality.Halot.Sky'</span><span class="o">:</span>
+<span class="w">            </span><span class="nx">smallDims</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">116</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">116</span><span class="w"> </span><span class="p">};</span>
+<span class="w">            </span><span class="nx">largeDims</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">290</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">290</span><span class="w"> </span><span class="p">};</span>
+<span class="w">            </span><span class="k">break</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Both <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/sla/Creality.Halot.Lite.json#L11-L12" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/sla/Creality.Halot.Lite.json:11-12</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/sla/Creality.CT-005.Pro.json#L11-L12" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/sla/Creality.CT-005.Pro.json:11-12</code></a> set <code>&quot;sla_format&quot;: &quot;cxdlp&quot;</code>, and <code>getSLAFormat</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/core/formats.js#L250-L252" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/core/formats.js:250-252</code></a>) defaults custom devices with no <code>slaFormat</code> to <code>'cxdlp'</code>. Those devices fall through the <code>switch</code> and keep <code>{ x: 200, y: 125 }</code> and <code>{ x: 400, y: 300 }</code>.</p>
+<p>Then <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/export.js#L155-L182" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/export.js:155-182</code></a> reads <code>SLA.previewSmall.data</code> and <code>SLA.previewLarge.data</code> with fixed strides <code>116</code> and <code>290</code> (<code>(x * 116 + y) * 4</code> and <code>(x * 290 + y) * 4</code>). No exception is thrown because the maximum byte offsets (<code>53,820</code> and <code>336,396</code>) still fit inside the <code>100,000</code>-byte (<code>200x125x4</code>) and <code>480,000</code>-byte (<code>400x300x4</code>) buffers.</p>
+<p>As a bonus issue in the same exporter loop, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/export.js#L158-L160" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/export.js:158-160</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/export.js#L171-L173" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/export.js:171-173</code></a> iterate <code>x</code> outer / <code>y</code> inner while <code>samplePNG</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L1592" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:1592</code></a>) writes row-major <code>y</code> outer / <code>x</code> inner, transposing the thumbnail orientation even on <code>Halot.One</code>, <code>Halot.Max</code>, and <code>Halot.Sky</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>srcW</code>: <code>200</code>, <code>srcH</code>: <code>125</code></li>
+<li><code>thumbW</code>: <code>116</code>, <code>thumbH</code>: <code>116</code> (<code>shearPerRow</code>: <code>84</code> pixels/row)</li>
+<li><code>previewW</code>: <code>290</code>, <code>previewH</code>: <code>290</code> (<code>previewShearPerRow</code>: <code>110</code> pixels/row)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Switch on <code>getSLAFormat(device) === 'cxdlp'</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L46-L60" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:46-60</code></a> instead of listing individual Halot device names, so every <code>.cxdlp</code> device gets <code>116x116</code> and <code>290x290</code> preview buffers. Also check the row/column loop order (<code>y</code> outer, <code>x</code> inner) in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/export.js#L158-L160" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/export.js:158-160</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/export.js#L171-L173" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/export.js:171-173</code></a> so thumbnails are not transposed.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export <code>.cxdlp</code> for <code>Creality.Halot.Lite</code>, <code>Creality.CT-005.Pro</code>, and a custom device with no <code>slaFormat</code>, then decode both preview buffers and confirm clean, un-sheared, upright thumbnails.</li>
+<li>Confirm <code>Anycubic.Photon</code> and <code>Anycubic.Photon.S</code> still generate <code>200x125</code> and <code>400x300</code> preview buffers.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-26-generatephoton-under-allocates-sub.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-26-generatephoton-under-allocates-sub</span></a>
+  <a class="pager-card right" href="sla-13-renderrasterlayers-ignores-process.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-13-renderrasterlayers-ignores-process</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

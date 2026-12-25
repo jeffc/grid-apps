@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>laser-13-generatedragknifepath-omits-corner - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">generateDragKnifePath omits corner overcut point and reverses open paths</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>laser-13-generatedragknifepath-omits-corner</code></span>
+    <span class="badge badge-neutral">Laser/2D</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: DRAG</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LASER-01">Plan: PR-LASER-01</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-dragknife-isknife-and-path-generation.html"><code>mass-fix-dragknife-isknife-and-path-generation</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-dragknife-isknife-and-path-generation" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/8cb6f032465325725255f61ff436ba8725e2dfc2" target="_blank" rel="noopener noreferrer"><code>8cb6f032</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-dragknife-isknife-and-path-generation.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-dragknife-isknife-and-path-generation" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-dragknife-isknife-and-path-generation">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/laser-13-generatedragknifepath-omits-corner.kmz" download>Download laser-13-generatedragknifepath-omits-corner.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In DRAG knife mode, <code>generateDragKnifePath</code> starts each corner swivel arc at <code>step = 1</code> instead of <code>step = 0</code>, skipping the exact tangent overcut point where the blade reaches the corner before turning. That cuts every straight edge short and skews it diagonally toward the first arc sample--up to about <code>0.87</code> mm at the maximum <code>10</code> mm blade offset. In addition, both <code>generateDragKnifePath</code> and <code>polyPrintPath</code> call <code>setClockwise()</code> on open paths without checking <code>!poly.open</code>, flipping intended travel direction on CCW open contours. Kiri:Moto should start the swivel loop at <code>step = 0</code> and guard <code>setClockwise()</code> behind <code>if (!poly.open)</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/laser-13-generatedragknifepath-omits-corner.png" alt="Diagram showing drag-knife path skipping the (0,12) corner overcut point and jumping to (0.1743, 11.9924)" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On a <code>10x10</code> mm CW square with <code>knifeOffset = 2</code>, the path jumps straight from <code>(0, 2)</code> to <code>(0.1743, 11.9924)</code>, skipping the <code>(0, 12)</code> overcut point.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/laser-13-generatedragknifepath-omits-corner.kmz">laser-13-generatedragknifepath-omits-corner.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Call <code>generateDragKnifePath</code> on a <code>10x10</code> mm CW square <code>(0,0) -&gt; (0,10) -&gt; (10,10) -&gt; (10,0)</code> with <code>knifeOffset = 2</code> (and default <code>arcSegmentAngle = 5</code>).</li>
+<li>Check the first vertices in the returned path: it jumps directly from <code>(0, 2)</code> to <code>(0.1743, 11.9924)</code>, skipping <code>(0, 12)</code>. (At <code>ctOutKnifeTip = 10</code>, the edge skews by <code>10 * sin(5 deg) = 0.8716</code> mm.)</li>
+<li>Pass an open CCW-winding path such as <code>(0,0) -&gt; (10,0) -&gt; (10,10)</code> into <code>generateDragKnifePath</code>: <code>setClockwise()</code> reverses the vertex order, starting at <code>(10, 8)</code> and ending at <code>(-2, 0)</code> instead of honoring the original start-to-end direction.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/drag/init-work.js#L88-L118" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/drag/init-work.js:88-118</code></a>, the swivel arc loop begins at <code>step = 1</code>, which omits the <code>t = 0</code> tangent overcut point <code>vertex + knifeOffset * (cos(seg.angle), sin(seg.angle))</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                </span><span class="c1">// Generate arc from current angle to next angle</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">step</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span><span class="w"> </span><span class="nx">step</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="nx">arcSteps</span><span class="p">;</span><span class="w"> </span><span class="nx">step</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">step</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">arcSteps</span><span class="p">;</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">angle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">seg</span><span class="p">.</span><span class="nx">angle</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">angleDiff</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">t</span><span class="p">;</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">arcX</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">vertex</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">cos</span><span class="p">(</span><span class="nx">angle</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">knifeOffset</span><span class="p">;</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">arcY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">vertex</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">sin</span><span class="p">(</span><span class="nx">angle</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">knifeOffset</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">output</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">arcX</span><span class="p">,</span><span class="w"> </span><span class="nx">arcY</span><span class="p">,</span><span class="w"> </span><span class="nx">vertex</span><span class="p">.</span><span class="nx">z</span><span class="p">));</span>
+<span class="w">                </span><span class="p">}</span>
+</code></pre></div>
+<p>Separately, neither <code>generateDragKnifePath</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/drag/init-work.js#L37" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/drag/init-work.js:37</code></a>) nor <code>polyPrintPath</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js#L113-L118" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js:113-118</code></a>) guards <code>setClockwise()</code> with <code>if (!poly.open)</code>. Under Kiri:Moto's winding convention (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L783-L795" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:783-795</code></a>), an open polyline whose closed shoelace area is negative gets reversed. Calling <code>setClockwise()</code> before computing offsets flips the user's intended start-to-end direction (the offsets still lead the reversed direction). Calling it later in <code>polyPrintPath</code> can put trailing offsets behind travel if an already-compensated open path happens to have negative closed shoelace area (for instance, with a negative <code>knifeOffset</code> or a direct <code>polyPrintPath</code> call).</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>hasOvercut12</code>: <code>false</code></li>
+<li><code>firstThree</code> (first four points returned for the <code>10x10</code> mm CW square, <code>knifeOffset = 2</code>): <code>[[0, 2], [0.1743, 11.9924], [0.3473, 11.9696], [0.5176, 11.9319]]</code></li>
+<li><code>openStart</code> (open CCW path after <code>generateDragKnifePath</code>): <code>[10, 8]</code></li>
+<li><code>openEnd</code>: <code>[-2, 0]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<ul>
+<li><strong>GitHub <a href="https://github.com/GridSpace/grid-apps/issues/497" target="_blank" rel="noopener noreferrer">#497</a></strong> -- <em>Drag Knife does not take into account the incoming angle of the blade</em> (<code>2026-07-11</code>, <code>open</code>, <code>related</code>): Separate defect in the same drag-knife offset and swivel path logic: describes missing blade-angle swivel at the start of subsequent shapes rather than the <code>step = 1</code> corner overcut omission or open-path reversal.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug (PR #548 only adds helical/thread properties to <code>Output</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js</code></a> and does not touch <code>polyPrintPath</code> or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/drag/init-work.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/drag/init-work.js</code></a>).</p>
+<ol>
+<li>Change the swivel loop in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/drag/init-work.js#L110" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/drag/init-work.js:110</code></a> from <code>for (let step = 1; step &lt;= arcSteps; step++)</code> to <code>for (let step = 0; step &lt;= arcSteps; step++)</code> (avoiding duplicate consecutive points if the previous segment already emitted that exact vertex).</li>
+<li>Guard <code>setClockwise()</code> with <code>if (!poly.open)</code> in both <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/drag/init-work.js#L37" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/drag/init-work.js:37</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js#L117" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js:117</code></a>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>generateDragKnifePath</code> on the <code>10x10</code> mm CW square with <code>knifeOffset = 2</code> and confirm <code>(0, 12)</code> is present immediately after <code>(0, 2)</code>.</li>
+<li>Run <code>generateDragKnifePath</code> on the open CCW path <code>(0,0) -&gt; (10,0) -&gt; (10,10)</code> and confirm it starts near <code>(2, 0)</code> and ends near <code>(10, 12)</code> without reversing direction.</li>
+<li>Confirm closed CCW shapes still normalize to CW as before.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="laser-12-drag-laser-prepare-mutates.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">laser-12-drag-laser-prepare-mutates</span></a>
+  <a class="pager-card right" href="laser-09-shadowed-slices-variable-laser.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">laser-09-shadowed-slices-variable-laser</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

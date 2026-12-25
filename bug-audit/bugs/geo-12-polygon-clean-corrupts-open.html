@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-12-polygon-clean-corrupts-open - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Polygon.clean() corrupts open polylines by treating them as closed and rotating vertices</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-12-polygon-clean-corrupts-open</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: Loaders, Laser/2D, FDM, CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-07">Plan: PR-GEO-07</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-polygon-rotate-clean-and-segment.html"><code>mass-fix-geo-polygon-rotate-clean-and-segment</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-polygon-rotate-clean-and-segment" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/d4fc796665ce9f0daa96d0047b5f333245281c58" target="_blank" rel="noopener noreferrer"><code>d4fc7966</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-polygon-rotate-clean-and-segment.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-polygon-rotate-clean-and-segment" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-polygon-rotate-clean-and-segment">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-12-polygon-clean-corrupts-open.kmz" download>Download geo-12-polygon-clean-corrupts-open.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>Polygon.clean()</code> sends open polylines through Clipper's closed-ring <code>CleanPolygon()</code>, which treats the gap between the last and first points as a closing edge and deletes valid endpoints. It then cyclically rotates the vertex array to bring the point nearest the old start to index <code>0</code>, fabricating a fake segment across the open gap and breaking connectivity. It also copies the old <code>this.area2</code> even after vertices change. Kiri:Moto should clean open polylines as open paths without rotating them, and recompute or clear <code>area2</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-12-polygon-clean-corrupts-open.png" alt="Diagram comparing an original open polyline with the corrupted rotated result produced by Polygon.clean" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Cleaning the 4-point open polyline <code>[[0,0], [5,0], [5,5], [-5,0]]</code> deletes <code>[0,0]</code> and wraps <code>[-5,0]</code> to the front, inventing an edge from <code>[-5,0]</code> to <code>[5,0]</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-12-polygon-clean-corrupts-open.kmz">geo-12-polygon-clean-corrupts-open.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node, run <code>newPolygon().setOpen().add(0,0,0).add(5,0,0).add(5,5,0).add(-5,0,0).clean()</code>.</li>
+<li>Observe the result is <code>[[-5,0], [5,0], [5,5]]</code>: <code>[0,0]</code> is gone, <code>[5,5] -&gt; [-5,0]</code> is lost, and a bogus edge <code>[-5,0] -&gt; [5,0]</code> appears.</li>
+<li>Repeat with open polyline <code>[[0,0],[0,1],[10,1],[10,0],[0.001,0]]</code>: it returns <code>[[0.001,0],[0,1],[10,1],[10,0]]</code>, shrinking from <code>5</code> points to <code>4</code> and rotating across the open gap.</li>
+<li>Open DXF polylines/splines (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L63-L88" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:63-88</code></a>) and SVG polylines (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/svg.js#L47-L49" target="_blank" rel="noopener noreferrer"><code>src/load/svg.js:47-49</code></a>) also hit the closed-loop <code>CleanPolygon</code> endpoint-deletion issue because they call <code>.clean()</code> before <code>.setOpen(true)</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1276-L1312" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1276-1312</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">clean</span><span class="p">(</span><span class="nx">deep</span><span class="p">,</span><span class="w"> </span><span class="nx">parent</span><span class="p">,</span><span class="w"> </span><span class="nx">merge</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">config</span><span class="p">.</span><span class="nx">clipperClean</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">clean</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">CleanPolygon</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">toClipper</span><span class="p">()[</span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="nx">merge</span><span class="p">),</span>
+<span class="w">            </span><span class="nx">poly</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fromClipperPath</span><span class="p">(</span><span class="nx">clean</span><span class="p">,</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">getZ</span><span class="p">());</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">poly</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">poly</span><span class="p">.</span><span class="nx">parent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">parent</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">parent</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">poly</span><span class="p">.</span><span class="nx">area2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">area2</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">poly</span><span class="p">.</span><span class="nx">open</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">open</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">open</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// ...</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">mi</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">nupoints</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">mi</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">nupoints</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">points</span><span class="p">[</span><span class="nx">i</span><span class="p">]);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">mi</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">nupoints</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">points</span><span class="p">[</span><span class="nx">i</span><span class="p">]);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="nx">poly</span><span class="p">.</span><span class="nx">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">nupoints</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong>Closed-ring cleaning:</strong> Clipper's <code>CleanPolygon()</code> always treats its input as a closed loop, checking collinearity and proximity across the implicit segment from <code>points[last]</code> back to <code>points[0]</code>. That drops valid start/end vertices on open polylines.</li>
+<li><strong>Cyclic rotation across the gap:</strong> When <code>this.open</code> is <code>true</code> (lines 1286-1310), <code>clean()</code> searches for the vertex closest to <code>this.points[0]</code> (<code>mi</code>, using strict <code>&lt;</code>) and rotates the array around <code>mi</code>, turning the old gap into a drawn edge.</li>
+<li><strong>Stale cached area:</strong> Line 1284 copies <code>this.area2</code> unconditionally onto the cleaned polygon even when vertices were dropped.</li>
+<li><strong>Loader call order:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L63-L88" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:63-88</code></a> (lines 65 and 81 before <code>setOpen(true)</code> at lines 70 and 87) and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/svg.js#L47-L49" target="_blank" rel="noopener noreferrer"><code>src/load/svg.js:47-49</code></a> (<code>.clean()</code> at line 47 before <code>setOpen(true)</code> at line 49; note line 48 also runs <code>if (poly.appearsClosed()) poly.points.pop()</code>) call <code>.clean()</code> before marking the polygon open, so they hit the closed-loop endpoint deletion while bypassing the rotation block at lines 1286-1310.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>origPts</code>: <code>[[0, 0], [5, 0], [5, 5], [-5, 0]]</code></li>
+<li><code>cleanedPts</code>: <code>[[-5, 0], [5, 0], [5, 5]]</code></li>
+<li><code>gapOrigLen</code>: <code>5</code></li>
+<li><code>gapCleanLen</code>: <code>4</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>PR #521 adds DXF layer listing and filtering in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js</code></a>; it does not touch <code>Polygon.clean()</code> or open-polyline handling.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1276-L1312" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1276-1312</code></a>, handle <code>this.open</code> with an open-polyline simplification pass (preserving the first and last endpoints verbatim, dropping only duplicate or interior collinear points within <code>merge</code>, and never rotating the array). Also clear or recompute <code>poly.area2</code> instead of copying stale <code>this.area2</code>. In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L63-L88" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:63-88</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/svg.js#L47-L49" target="_blank" rel="noopener noreferrer"><code>src/load/svg.js:47-49</code></a>, mark open paths with <code>.setOpen(true)</code> before calling <code>.clean()</code>.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>newPolygon().setOpen().add(0,0,0).add(5,0,0).add(5,5,0).add(-5,0,0).clean()</code> and confirm all <code>4</code> vertices stay in exact order starting at <code>[0,0]</code> and ending at <code>[-5,0]</code>.</li>
+<li>Run <code>.clean()</code> on <code>[[0,0],[0,1],[10,1],[10,0],[0.001,0]]</code> (open) and confirm it keeps <code>5</code> points without rotating <code>[0.001,0]</code> to index <code>0</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-05-fillarea-1000-cap.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-05-fillarea-1000-cap</span></a>
+  <a class="pager-card right" href="geo-13-mesh-extrude-crashes-large.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-13-mesh-extrude-crashes-large</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

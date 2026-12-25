@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-33-updatespeeds-checks-settings-mode - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">updateSpeeds() checks settings.mode function instead of settings.mode()</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-33-updatespeeds-checks-settings-mode</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: SLA, LASER</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-13">Plan: PR-UI-13</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-sync-preferences-and-speeds.html"><code>mass-fix-ui-sync-preferences-and-speeds</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-sync-preferences-and-speeds" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/944bf55dbaff3953659fd0a9f14d18af5920d755" target="_blank" rel="noopener noreferrer"><code>944bf55d</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-sync-preferences-and-speeds.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-sync-preferences-and-speeds" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-sync-preferences-and-speeds">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-33-updatespeeds-checks-settings-mode.kmz" download>Download ui-33-updatespeeds-checks-settings-mode.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>visuals.updateSpeeds()</code> tries to hide the speed legend bar in SLA and LASER modes, but it compares the <code>settings.mode</code> function reference against the strings <code>'SLA'</code> and <code>'LASER'</code> instead of calling <code>settings.mode()</code>. Because a function is never strictly equal to a string, both checks always evaluate to <code>true</code>. As a result, whenever <code>maxSpeed</code> is truthy in Preview mode with <code>showSpeeds</code> enabled, the speed legend is displayed even in SLA and LASER modes. Kiri:Moto should call <code>settings.mode()</code> so the mode guard works as intended.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-33-updatespeeds-checks-settings-mode.png" alt="Side-by-side comparison showing LASER mode leaving ui.speeds.style.display set to block because settings.mode is not called" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em><code>ui.speeds.style.display</code> stays <code>&quot;block&quot;</code> in LASER mode because <code>settings.mode</code> is compared as a function reference against <code>'SLA'</code> and <code>'LASER'</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-33-updatespeeds-checks-settings-mode.kmz">ui-33-updatespeeds-checks-settings-mode.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open Kiri:Moto in LASER mode (or SLA mode if a truthy <code>maxSpeed</code> value is supplied) and make sure <code>ui.showSpeeds.checked</code> is enabled.</li>
+<li>Enter Preview mode (<code>VIEWS.PREVIEW</code>) and trigger <code>api.view.update_speeds(maxSpeed, minSpeed)</code> (called from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L569-L573" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:569-573</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L677" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:677</code></a>).</li>
+<li>Check <code>ui.speeds.style.display</code>: it is set to <code>'block'</code> instead of <code>''</code> because <code>settings.mode</code> is a function rather than a mode string.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/visuals.js#L7" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/visuals.js:7</code></a> imports <code>settings</code> (<code>apiSet</code>) from <code>./conf/manager.js</code>. In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L953" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:953</code></a>, <code>mode</code> is defined as a method (<code>mode() { return settings.mode }</code>), not a string property.</p>
+<p>Inside <code>updateSpeeds()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/visuals.js#L52-L61" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/visuals.js:52-61</code></a>, lines 57-58 omit the parentheses when checking the current mode:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">updateSpeeds</span><span class="p">(</span><span class="nx">maxSpeed</span><span class="p">,</span><span class="w"> </span><span class="nx">minSpeed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ui</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">viewMode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">view</span><span class="p">.</span><span class="nx">get</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">ui</span><span class="p">.</span><span class="nx">speeds</span><span class="p">.</span><span class="nx">style</span><span class="p">.</span><span class="nx">display</span><span class="w"> </span><span class="o">=</span>
+<span class="w">        </span><span class="nx">maxSpeed</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">        </span><span class="nx">settings</span><span class="p">.</span><span class="nx">mode</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="s1">'SLA'</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">        </span><span class="nx">settings</span><span class="p">.</span><span class="nx">mode</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="s1">'LASER'</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">        </span><span class="nx">viewMode</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">VIEWS</span><span class="p">.</span><span class="nx">PREVIEW</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">        </span><span class="nx">ui</span><span class="p">.</span><span class="nx">showSpeeds</span><span class="p">.</span><span class="nx">checked</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s1">'block'</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s1">''</span><span class="p">;</span>
+</code></pre></div>
+<p>Because <code>settings.mode</code> is a function object, both <code>settings.mode !== 'SLA'</code> and <code>settings.mode !== 'LASER'</code> are always <code>true</code>. The two call sites that invoke <code>update_speeds</code> are <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L569-L573" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:569-573</code></a> (line 570) and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L677" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:677</code></a>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>display</code>: <code>&quot;block&quot;</code> (computed <code>ui.speeds.style.display</code> in LASER preview instead of <code>&quot;&quot;</code>)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/visuals.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/visuals.js</code></a>.</p>
+<p>Call <code>settings.mode()</code> on both lines in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/visuals.js#L52-L61" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/visuals.js:52-61</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">settings</span><span class="p">.</span><span class="nx">mode</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">ui</span><span class="p">.</span><span class="nx">speeds</span><span class="p">.</span><span class="nx">style</span><span class="p">.</span><span class="nx">display</span><span class="w"> </span><span class="o">=</span>
+<span class="w">        </span><span class="nx">maxSpeed</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">        </span><span class="nx">mode</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="s1">'SLA'</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">        </span><span class="nx">mode</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="s1">'LASER'</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">        </span><span class="nx">viewMode</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">VIEWS</span><span class="p">.</span><span class="nx">PREVIEW</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">        </span><span class="nx">ui</span><span class="p">.</span><span class="nx">showSpeeds</span><span class="p">.</span><span class="nx">checked</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s1">'block'</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s1">''</span><span class="p">;</span>
+</code></pre></div>
+<p>Quick checks to verify:</p>
+<ol>
+<li>In LASER and SLA preview with <code>showSpeeds</code> checked and a truthy <code>maxSpeed</code>, confirm <code>ui.speeds.style.display</code> remains <code>''</code>.</li>
+<li>In FDM and CAM preview with <code>showSpeeds</code> checked and a truthy <code>maxSpeed</code>, confirm <code>ui.speeds.style.display</code> is still <code>'block'</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-32-unitssave-speedsave-do-persist.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-32-unitssave-speedsave-do-persist</span></a>
+  <a class="pager-card right" href="ui-35-memory-local-fallback-removeitem.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-35-memory-local-fallback-removeitem</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

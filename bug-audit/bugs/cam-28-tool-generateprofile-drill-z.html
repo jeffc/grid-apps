@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-28-tool-generateprofile-drill-z - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Tool.generateProfile omits resolution scaling on drill bits</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-28-tool-generateprofile-drill-z</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-27">Plan: PR-CAM-27</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-tool-profile-and-editor.html"><code>mass-fix-cam-tool-profile-and-editor</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-tool-profile-and-editor" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/e955d0894f0abd05431dfb836fee1ab338276046" target="_blank" rel="noopener noreferrer"><code>e955d089</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-tool-profile-and-editor.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-tool-profile-and-editor" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-tool-profile-and-editor">Copy branch</button></span></div>
+  
+  <h2 id="summary">Summary</h2>
+<p>When <code>Tool.generateProfile(resolution)</code> builds the raster profile for a <code>drill</code> tool, it calculates <code>z_offset = -dist_from_center / 45</code> straight from pixel distance without multiplying by <code>resolution</code> or using a real drill point angle. Changing raster resolution therefore changes the drill cone's physical height and angle inversely -- a <code>5x</code> finer resolution creates a <code>5x</code> taller cone. Kiri:Moto should multiply by <code>resolution</code> and derive the cone slope from a physical drill point angle (such as <code>118 deg</code>).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-28-tool-generateprofile-drill-z.png" alt="Drill tool profile Z offset scaling 5x taller when raster resolution tightens from 0.05 to 0.01" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>For the same <code>6 mm</code> drill bit, <code>generateProfile(0.05)</code> gives a <code>-1.333 mm</code> tip offset while <code>generateProfile(0.01)</code> gives <code>-6.667 mm</code> (<code>5x</code> deeper).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> None (API/Node-only reproduction).</li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Create a <code>drill</code> tool with <code>flute_diam: 6</code> and <code>metric: true</code>.</li>
+<li>Call <code>tool.generateProfile(0.05)</code> and check the minimum Z offset: <code>-60 / 45 = -1.333</code> mm.</li>
+<li>Call <code>tool.generateProfile(0.01)</code> and check the minimum Z offset: <code>-300 / 45 = -6.667</code> mm.</li>
+<li>Any raster operation (<code>contour</code>, <code>area</code> surface, <code>lathe</code>, or 2D animation) using a drill tool gets a resolution-dependent shape.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>Tool.generateProfile(resolution)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/core/tool.js#L176-L197" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/core/tool.js:176-197</code></a>), the <code>ball</code> (line 179) and <code>taperball</code> (line 186) branches multiply pixel distances by <code>resolution</code>, and <code>taper</code> (line 193) normalizes pixel ratios before multiplying by <code>-flute_len</code>. The <code>drill</code> branch (lines 194-196) skips <code>* resolution</code> and divides raw pixel distance by the magic constant <code>45</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">taper</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">dist_from_center</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="nx">pix_tip_rad_float</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="c1">// if tapered and not in the flat tip radius</span>
+<span class="w">                        </span><span class="nx">z_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">((</span><span class="nx">dist_from_center</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">pix_tip_rad_float</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">tip_max_rad_offset</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="o">-</span><span class="nx">flute_len</span><span class="p">;</span>
+<span class="w">                    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">drill</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">z_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">dist_from_center</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">45</span><span class="p">;</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                    </span><span class="nx">toolOffset</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">dx</span><span class="p">,</span><span class="w"> </span><span class="nx">dy</span><span class="p">,</span><span class="w"> </span><span class="nx">z_offset</span><span class="p">);</span>
+</code></pre></div>
+<p>Because <code>pix_fl_rad</code> scales inversely with <code>resolution</code>, a <code>6 mm</code> drill gives <code>pix_fl_rad = 60</code> at <code>resolution = 0.05</code> (<code>-1.333 mm</code>) and <code>pix_fl_rad = 300</code> at <code>resolution = 0.01</code> (<code>-6.667 mm</code>).</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>mz05</code>: <code>-1.333</code></li>
+<li><code>mz01</code>: <code>-6.667</code></li>
+<li><code>ratio</code>: <code>5</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Scale <code>dist_from_center</code> by <code>resolution</code> and compute the cone slope from a physical drill point angle (for example, <code>118 deg</code>) in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/core/tool.js#L194-L196" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/core/tool.js:194-196</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">drill</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">halfAngleRad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mf">118</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">PI</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">180</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">z_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="p">(</span><span class="nx">dist_from_center</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">resolution</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">tan</span><span class="p">(</span><span class="nx">halfAngleRad</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>PR #548 leaves <code>z_offset = -dist_from_center / 45</code> unchanged in <code>Tool.generateProfile</code> (it only adds a comment for threadmills and separate threadmill helper methods).</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Call <code>generateProfile(0.05)</code> and <code>generateProfile(0.01)</code> on a <code>6 mm</code> drill tool; confirm both produce matching minimum Z offsets (about <code>-1.803 mm</code> for a <code>118 deg</code> point).</li>
+<li>Confirm <code>ball</code>, <code>taperball</code>, and <code>taper</code> profiles remain unchanged.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-27-slicer-topo-js-treats.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-27-slicer-topo-js-treats</span></a>
+  <a class="pager-card right" href="cam-29-dispatch-cam-surfaces-turns.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-29-dispatch-cam-surfaces-turns</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

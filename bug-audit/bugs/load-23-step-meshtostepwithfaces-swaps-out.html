@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-23-step-meshtostepwithfaces-swaps-out - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">STEP meshToSTEPWithFaces swaps outer bounds and holes on vertical faces</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-23-step-meshtostepwithfaces-swaps-out</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Medium</span>
+    <span class="badge badge-neutral">Mode: Mesh, Void</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-14">Plan: PR-LOAD-14</a> <span class="badge badge-deferred">Deferred (Large)</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Status:</strong> Deferred (Large scope) (<a href="../pr-plan.html#PR-LOAD-14">PR-LOAD-14</a>)</span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-23-step-meshtostepwithfaces-swaps-out.kmz" download>Download load-23-step-meshtostepwithfaces-swaps-out.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>meshToSTEPWithFaces()</code> decides which outline is a face's outer boundary and which outlines are inner holes by computing 2D shoelace area using only X and Y coordinates. On any vertical face parallel to the Z axis, every outline gets an area of <code>0</code>, so the sort preserves whatever order the outlines were discovered in. When a hole loop is discovered first, the STEP file marks the hole as <code>FACE_OUTER_BOUND</code> and the outer wall as <code>FACE_BOUND</code>. Kiri:Moto should compute 3D polygon area magnitude (or project outlines onto the face's own tangent plane).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-23-step-meshtostepwithfaces-swaps-out.png" alt="Comparison card showing vertical X=0 YZ face outlines on rel-next where XY shoelace area evaluates to 0 for both the (0,0)-(10,10) outer square and the (3,3)-(7,7) hole, versus projecting onto the face tangent plane" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On <code>rel-next</code>, XY shoelace area evaluates to <code>0</code> for both loops on an <code>X=0</code> vertical face, so discovery order alone determines which loop becomes <code>FACE_OUTER_BOUND</code> and which becomes <code>FACE_BOUND</code> (swapping them whenever hole-adjacent triangles appear first).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-23-step-meshtostepwithfaces-swaps-out.kmz">load-23-step-meshtostepwithfaces-swaps-out.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Build a vertical planar face on the <code>X=0</code> (YZ) plane spanning <code>(0,0,0)</code>-<code>(0,10,10)</code> with a square inner hole <code>(0,3,3)</code>-<code>(0,7,7)</code>, ordering hole-adjacent triangles first.</li>
+<li>Export it with <code>meshToSTEPWithFaces()</code>.</li>
+<li>Inspect the <code>FACE_OUTER_BOUND</code> and <code>FACE_BOUND</code> loops: the smaller <code>(3,3)-(7,7)</code> hole becomes <code>FACE_OUTER_BOUND</code> and the <code>(0,0)-(10,10)</code> outer boundary becomes <code>FACE_BOUND</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/step.js#L293-L305" target="_blank" rel="noopener noreferrer"><code>src/load/step.js:293-305</code></a>, <code>meshToSTEPWithFaces</code> computes each outline's area in the XY plane only:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">outlinesWithArea</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">outlines</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">outline</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">area</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">outline</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">p1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">outline</span><span class="p">[</span><span class="nx">i</span><span class="p">];</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">p2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">outline</span><span class="p">[(</span><span class="nx">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="nx">outline</span><span class="p">.</span><span class="nx">length</span><span class="p">];</span>
+<span class="w">                    </span><span class="nx">area</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="nx">p1</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">p2</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p2</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">p1</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">outline</span><span class="p">,</span><span class="w"> </span><span class="nx">area</span><span class="o">:</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">area</span><span class="p">)</span><span class="w"> </span><span class="p">};</span>
+<span class="w">            </span><span class="p">});</span>
+
+<span class="w">            </span><span class="c1">// Sort by area descending (largest = outer boundary)</span>
+<span class="w">            </span><span class="nx">outlinesWithArea</span><span class="p">.</span><span class="nx">sort</span><span class="p">((</span><span class="nx">a</span><span class="p">,</span><span class="w"> </span><span class="nx">b</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">b</span><span class="p">.</span><span class="nx">area</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">a</span><span class="p">.</span><span class="nx">area</span><span class="p">);</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">sortedOutlines</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">outlinesWithArea</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">o</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">o</span><span class="p">.</span><span class="nx">outline</span><span class="p">);</span>
+</code></pre></div>
+<p>For any planar outline parallel to the Z axis (such as an <code>X=0</code> YZ wall or a <code>Y=0</code> XZ wall), <code>p1.x * p2.y - p2.x * p1.y</code> sums to <code>0</code>. Sorting by <code>b.area - a.area</code> therefore preserves arbitrary discovery order, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/step.js#L605-L610" target="_blank" rel="noopener noreferrer"><code>src/load/step.js:605-610</code></a> emits <code>outlineIdx === 0</code> as <code>FACE_OUTER_BOUND</code> and every following outline as <code>FACE_BOUND</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<p>Measured loop vertex lists on the <code>X=0</code> YZ-plane face (both outlines yield XY area <code>0</code>, so the sort preserves discovery order -- in this run <code>[0..10]</code> appeared first and <code>[3..7]</code> second; when hole-adjacent triangles appear first, the two swap):</p>
+<ul>
+<li><code>outer</code>:
+<ul>
+<li><code>&quot;0.000000,0.000000,0.000000&quot;</code></li>
+<li><code>&quot;0.000000,0.000000,10.000000&quot;</code></li>
+<li><code>&quot;0.000000,10.000000,10.000000&quot;</code></li>
+<li><code>&quot;0.000000,10.000000,0.000000&quot;</code></li>
+</ul>
+</li>
+<li><code>inner</code>:
+<ul>
+<li><code>&quot;0.000000,3.000000,3.000000&quot;</code></li>
+<li><code>&quot;0.000000,7.000000,3.000000&quot;</code></li>
+<li><code>&quot;0.000000,7.000000,7.000000&quot;</code></li>
+<li><code>&quot;0.000000,3.000000,7.000000&quot;</code></li>
+</ul>
+</li>
+</ul>
+<p>On the hole-first triangle ordering described in How to reproduce, <code>FACE_OUTER_BOUND</code> emitted <code>(0,3,3)-(0,7,3)-(0,7,7)-(0,3,7)</code> and <code>FACE_BOUND</code> emitted <code>(0,10,0)-(0,10,10)-(0,0,10)-(0,0,0)</code>.</p>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/step.js" target="_blank" rel="noopener noreferrer"><code>src/load/step.js</code></a>.</p>
+<p>Replace the XY-only shoelace sum at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/step.js#L293-L305" target="_blank" rel="noopener noreferrer"><code>src/load/step.js:293-305</code></a> with the 3D Newell area vector magnitude (or project vertices onto the face's tangent plane using its normal):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">const</span><span class="w"> </span><span class="nx">outlinesWithArea</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">outlines</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">outline</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">ax</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">ay</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">az</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">outline</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">p1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">outline</span><span class="p">[</span><span class="nx">i</span><span class="p">];</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">p2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">outline</span><span class="p">[(</span><span class="nx">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="nx">outline</span><span class="p">.</span><span class="nx">length</span><span class="p">];</span>
+<span class="w">        </span><span class="nx">ax</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="nx">p1</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p2</span><span class="p">.</span><span class="nx">y</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="nx">p1</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">p2</span><span class="p">.</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">ay</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="nx">p1</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p2</span><span class="p">.</span><span class="nx">z</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="nx">p1</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">p2</span><span class="p">.</span><span class="nx">x</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">az</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="nx">p1</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p2</span><span class="p">.</span><span class="nx">x</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="nx">p1</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">p2</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">outline</span><span class="p">,</span><span class="w"> </span><span class="nx">area</span><span class="o">:</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">hypot</span><span class="p">(</span><span class="nx">ax</span><span class="p">,</span><span class="w"> </span><span class="nx">ay</span><span class="p">,</span><span class="w"> </span><span class="nx">az</span><span class="p">)</span><span class="w"> </span><span class="p">};</span>
+<span class="p">});</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export the <code>X=0</code> YZ face with hole-adjacent triangles first and verify <code>FACE_OUTER_BOUND</code> references <code>(0,0)-(10,10)</code> and <code>FACE_BOUND</code> references <code>(3,3)-(7,7)</code>.</li>
+<li>Repeat on a vertical <code>Y=0</code> XZ face and an angled 45 deg planar face with a hole.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-22-step-exporters-emit-dangling.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-22-step-exporters-emit-dangling</span></a>
+  <a class="pager-card right" href="load-24-step-meshtostepwithfaces-emits-inv.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-24-step-meshtostepwithfaces-emits-inv</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

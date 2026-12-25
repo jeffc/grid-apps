@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-17-catalog-rename-drops-real - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Catalog rename drops the real extension for filenames containing multiple dots</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-17-catalog-rename-drops-real</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-07">Plan: PR-UI-07</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-catalog-file-rename.html"><code>mass-fix-ui-catalog-file-rename</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-catalog-file-rename" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/b69755b319016a161ee4781d13356d6510ebe49f" target="_blank" rel="noopener noreferrer"><code>b69755b3</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-catalog-file-rename.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-catalog-file-rename" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-catalog-file-rename">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-17-catalog-rename-drops-real.kmz" download>Download ui-17-catalog-rename-drops-real.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>updateCatalog()</code> splits filenames on the first dot instead of the last dot. For any file with more than one dot (such as <code>bracket.v2.stl</code>), the Recent Files dialog truncates the display name to <code>bracket</code> and renames it to <code>bracket_final.v2</code>, dropping the real <code>.stl</code> extension. Kiri:Moto should split at <code>name.lastIndexOf('.')</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-17-catalog-rename-drops-real.png" alt="Recent Files dialog truncating bracket.v2.stl and renaming it to bracket_final.v2" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em><code>bracket.v2.stl</code> displays as <code>bracket</code>, and renaming it to <code>bracket_final</code> yields <code>bracket_final.v2</code> instead of <code>bracket_final.stl</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-17-catalog-rename-drops-real.kmz">ui-17-catalog-rename-drops-real.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Import a file named <code>bracket.v2.stl</code>.</li>
+<li>Open Recent Files (catalog modal): it displays as <code>bracket</code>.</li>
+<li>Click the rename icon and change <code>bracket</code> to <code>bracket_final</code>.</li>
+<li>The catalog calls <code>api.catalog.rename('bracket.v2.stl', 'bracket_final.v2', ...)</code>, dropping <code>.stl</code> and turning <code>.v2</code> into the extension.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/file-ops.js#L113-L128" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/file-ops.js:113-128</code></a>, <code>updateCatalog()</code> splits <code>name</code> with <code>name.split('.')</code> and takes only <code>split[0]</code> and <code>split[1]</code>. The button label at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/file-ops.js#L130-L133" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/file-ops.js:130-133</code></a> (line 133) displays <code>short</code>, and the rename callback calls <code>api.catalog.rename(name, </code>${newname}${ext}<code>, ...)</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="nx">split</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">name</span><span class="p">.</span><span class="nx">split</span><span class="p">(</span><span class="s1">'.'</span><span class="p">),</span>
+<span class="w">            </span><span class="kr">short</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">split</span><span class="p">[</span><span class="mf">0</span><span class="p">],</span>
+<span class="w">            </span><span class="nx">ext</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">split</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="sb">`.</span><span class="si">${</span><span class="nx">split</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="si">}</span><span class="sb">`</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s1">''</span><span class="p">;</span>
+
+<span class="w">        </span><span class="nx">renm</span><span class="p">.</span><span class="nx">setAttribute</span><span class="p">(</span><span class="s1">'class'</span><span class="p">,</span><span class="w"> </span><span class="s1">'rename'</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">renm</span><span class="p">.</span><span class="nx">setAttribute</span><span class="p">(</span><span class="s1">'title'</span><span class="p">,</span><span class="w"> </span><span class="s1">'rename file'</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">renm</span><span class="p">.</span><span class="nx">innerHTML</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'&lt;i class="far fa-edit"&gt;&lt;/i&gt;'</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">renm</span><span class="p">.</span><span class="nx">onclick</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">api</span><span class="p">.</span><span class="nx">uc</span><span class="p">.</span><span class="nx">prompt</span><span class="p">(</span><span class="sb">`rename file`</span><span class="p">,</span><span class="w"> </span><span class="kr">short</span><span class="p">).</span><span class="nx">then</span><span class="p">(</span><span class="nx">newname</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">newname</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">newname</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kr">short</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">api</span><span class="p">.</span><span class="nx">catalog</span><span class="p">.</span><span class="nx">rename</span><span class="p">(</span><span class="nx">name</span><span class="p">,</span><span class="w"> </span><span class="sb">`</span><span class="si">${</span><span class="nx">newname</span><span class="si">}${</span><span class="nx">ext</span><span class="si">}</span><span class="sb">`</span><span class="p">,</span><span class="w"> </span><span class="nx">then</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">api</span><span class="p">.</span><span class="nx">modal</span><span class="p">.</span><span class="nx">show</span><span class="p">(</span><span class="s1">'files'</span><span class="p">);</span>
+<span class="w">                    </span><span class="p">});</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">});</span>
+<span class="w">        </span><span class="p">};</span>
+</code></pre></div>
+<p>This is distinct from <code>ui-16-files-rename-deletes-original</code>, which covers deletion and error handling inside <code>Files.rename</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>oldName</code>: <code>&quot;bracket.v2.stl&quot;</code></li>
+<li><code>displayedBase</code>: <code>&quot;bracket&quot;</code></li>
+<li><code>renamedActual</code>: <code>&quot;bracket_final.v2&quot;</code></li>
+<li><code>renamedExpected</code>: <code>&quot;bracket_final.stl&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/file-ops.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/file-ops.js</code></a>.</p>
+<p>Split on the last dot in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/file-ops.js#L113-L128" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/file-ops.js:113-128</code></a> (leaving dotless names and leading-dot dotfiles intact):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">dot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">name</span><span class="p">.</span><span class="nx">lastIndexOf</span><span class="p">(</span><span class="s1">'.'</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="kr">short</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">dot</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">name</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">dot</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">name</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">ext</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">dot</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">name</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="nx">dot</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s1">''</span><span class="p">;</span>
+</code></pre></div>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Import <code>bracket.v2.stl</code>, open Recent Files, and confirm it displays as <code>bracket.v2</code>.</li>
+<li>Rename <code>bracket.v2</code> to <code>bracket_final</code> and confirm the stored name becomes <code>bracket_final.stl</code>.</li>
+<li>Verify a single-dot name (<code>cube.stl</code>) and a dotless name (<code>cube</code>) still display and rename cleanly.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-12-widget-groups-merge-split.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-12-widget-groups-merge-split</span></a>
+  <a class="pager-card right" href="ui-18-selection-groups-applies-move.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-18-selection-groups-applies-move</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-15-worker-dispatch-bugs-stuck - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Worker dispatch bugs: stuck client.isBusy() on Gerber, broken png and belt rotate, and hanging invalid drivers</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-15-worker-dispatch-bugs-stuck</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-RUN-07">Plan: PR-RUN-07</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-worker-dispatch-gerber-png-belt-drivers.html"><code>mass-fix-worker-dispatch-gerber-png-belt-drivers</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-worker-dispatch-gerber-png-belt-drivers" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/915bd02fa93c1d68d6b5bf3d6070b34dd648aa77" target="_blank" rel="noopener noreferrer"><code>915bd02f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-worker-dispatch-gerber-png-belt-drivers.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-worker-dispatch-gerber-png-belt-drivers" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-worker-dispatch-gerber-png-belt-drivers">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/run-15-worker-dispatch-bugs-stuck.kmz" download>Download run-15-worker-dispatch-bugs-stuck.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Four defects in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js</code></a> break worker calls on <code>rel-next</code>. <code>dispatch.gerber2mesh</code> calls <code>send.data</code> instead of <code>send.done</code>, leaving <code>running[seq]</code> allocated so <code>client.isBusy()</code> stays <code>true</code> forever; <code>dispatch.png</code> references an unimported <code>png</code> binding and transfers <code>[bin]</code> instead of <code>[bin.buffer]</code>; unknown modes in <code>dispatch.slice</code> and <code>dispatch.prepare</code> check the wrong property and hang without calling <code>send.done()</code>; and belt <code>dispatch.rotate</code> replaces exact <code>0</code> bounds with <code>+/-Infinity</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-15-worker-dispatch-bugs-stuck.png" alt="Diagnostic table for worker dispatch bugs showing gerber2mesh leaving client.isBusy() true, dispatch.png missing snapshot and png import, invalid slice mode hanging, and belt rotate replacing 0 bounds with Infinity" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em><code>gerber2mesh</code> leaves <code>client.isBusy()</code> permanently <code>true</code>, an unknown <code>slice</code> mode (<code>&quot;BOGUS&quot;</code>) hits <code>timeout_hung</code>, <code>dispatch.png</code> returns <code>{&quot;error&quot;:&quot;missing snapshot&quot;}</code> when no snapshot was taken first (and hits an unimported <code>png</code> binding once a snapshot exists), and belt <code>dispatch.rotate</code> overwrites exact <code>0</code> bounds with <code>+/-Infinity</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/run-15-worker-dispatch-bugs-stuck.kmz">run-15-worker-dispatch-bugs-stuck.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li><strong>Gerber stuck busy:</strong> Import a Gerber file so <code>client.gerber2mesh</code> runs <code>dispatch.gerber2mesh</code>. Because <code>send.data</code> is called instead of <code>send.done</code>, <code>client.isBusy()</code> stays <code>true</code> permanently (affecting <code>cancelWorker()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L646-L650" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:646-650</code></a>, the only caller of <code>client.isBusy()</code> in <code>src/</code>).</li>
+<li><strong>PNG crash:</strong> Call <code>client.png(...)</code> after taking a snapshot with <code>client.snap(...)</code>. Line 469 throws <code>ReferenceError: png is not defined</code>, and line 471 passes <code>[bin]</code> (<code>Uint8Array</code>) instead of <code>[bin.buffer]</code>. (Without a prior snapshot, the handler returns <code>{&quot;error&quot;:&quot;missing snapshot&quot;}</code>.)</li>
+<li><strong>Invalid driver hang:</strong> Send <code>slice</code> or <code>prepare</code> with an unknown mode (for example <code>&quot;BOGUS&quot;</code>). Both handlers return without calling <code>send.done()</code>, hanging the caller.</li>
+<li><strong>Belt rotate bounds:</strong> In belt mode with a multi-widget group where the first widget has <code>miny === 0</code> or <code>maxy === 0</code>, call <code>dispatch.rotate</code>. The <code>||</code> fallback overwrites exact <code>0</code> with <code>+/-Infinity</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Confirmed <code>rel-next</code> findings across <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/workers.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/workers.js</code></a>:</p>
+<ol>
+<li><strong><code>gerber2mesh</code> never calls <code>send.done()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L847-L852" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:847-852</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/workers.js#L110-L117" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/workers.js:110-117</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/workers.js#L153-L155" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/workers.js:153-155</code></a>):</strong> <code>running[reply.seq]</code> is only deleted on <code>done</code>, so <code>client.isBusy()</code> stays <code>true</code> forever. Note that the only caller of <code>client.isBusy()</code> in <code>src/</code> is <code>cancelWorker()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L646-L650" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:646-650</code></a>, not <code>api.function.parse</code> (<code>parseCode</code> at line 660).</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">gerber2mesh</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">send</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">vertices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">gerberToMesh</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">progress</span><span class="p">(</span><span class="nx">pct</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">send</span><span class="p">.</span><span class="nx">data</span><span class="p">({</span><span class="w"> </span><span class="nx">progress</span><span class="o">:</span><span class="w"> </span><span class="nx">pct</span><span class="o">/</span><span class="mf">100</span><span class="w"> </span><span class="p">});</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">);</span>
+<span class="w">        </span><span class="nx">send</span><span class="p">.</span><span class="nx">data</span><span class="p">({</span><span class="w"> </span><span class="nx">vertices</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="nx">vertices</span><span class="p">.</span><span class="nx">buffer</span><span class="w"> </span><span class="p">]);</span>
+<span class="w">    </span><span class="p">},</span>
+</code></pre></div>
+<ol start="2">
+<li><strong><code>dispatch.png</code> missing import and wrong transferable (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L464-L476" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:464-476</code></a>):</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js</code></a> imports <code>{ load }</code> without a <code>png</code> binding, so <code>new png.PNG()</code> at line 469 throws <code>ReferenceError: png is not defined</code>, and line 471 transfers <code>[ bin ]</code> instead of <code>[ bin.buffer ]</code>.</li>
+<li><strong>Invalid mode check and missing <code>send.done()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L624-L626" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:624-626</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L688-L690" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:688-690</code></a>):</strong> <code>dispatch.slice</code> checks <code>driver.prepare</code> instead of <code>driver.slice</code>, and both handlers return without calling <code>send.done()</code>, hanging callers.</li>
+<li><strong>Falsy zero bounds in belt <code>dispatch.rotate</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L545-L547" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:545-547</code></a>):</strong> <code>last.miny || Infinity</code> and <code>last.maxy || -Infinity</code> replace exact <code>0</code> bounds with <code>+/-Infinity</code>.</li>
+</ol>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>busyAfterGerber</code>: <code>true</code></li>
+<li><code>pngReply</code>: <code>{ &quot;error&quot;: &quot;missing snapshot&quot; }</code></li>
+<li><code>bogusSlice</code>: <code>&quot;timeout_hung&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/488" target="_blank" rel="noopener noreferrer">#488</a> (<code>open</code>, 2026-06-06, relation: <code>related</code>) -- Gerber .GBL files not importing in V4.7:</strong> Reports a different failure (<code>TypeError: Cannot read properties of undefined (reading 'toMesh')</code>) inside the same <code>dispatch.gerber2mesh</code> handler in <code>worker.js</code>, rather than the missing <code>send.done()</code> call that leaves <code>client.isBusy()</code> true.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes these worker dispatch bugs. (PRs #493 and #494 only touch <code>laser/init-work.js</code> for concentric fill and arrange-view translation, and PR #548 only adds helical and thread fields to animation records in <code>worker.js</code>.)</p>
+<ol>
+<li>In <code>dispatch.gerber2mesh</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L847-L852" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:847-852</code></a>), change the final <code>send.data({ vertices }, [ vertices.buffer ])</code> to <code>send.done({ vertices }, [ vertices.buffer ])</code>.</li>
+<li>In <code>dispatch.png</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L464-L476" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:464-476</code></a>), import or access the PNG encoder properly and transfer <code>[ bin.buffer ]</code> instead of <code>[ bin ]</code>.</li>
+<li>In <code>dispatch.slice</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L624-L626" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:624-626</code></a>), check <code>!driver?.slice</code>, and in both <code>dispatch.slice</code> and <code>dispatch.prepare</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L688-L690" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:688-690</code></a>), call <code>send.done({ error: ... })</code> before returning.</li>
+<li>In belt <code>dispatch.rotate</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L545-L547" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:545-547</code></a>), replace <code>||</code> with <code>??</code> so <code>0</code> bounds stay <code>0</code>.</li>
+<li>Optionally harden <code>setPrint</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L62-L67" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:62-67</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L698" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:698</code></a>) with <code>current.print?.disposeSafeEval?.()</code> and avoid passing <code>{}</code>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>gerber2mesh</code> and confirm <code>client.isBusy()</code> returns <code>false</code> afterward.</li>
+<li>Call <code>dispatch.slice</code> and <code>dispatch.prepare</code> with <code>mode: &quot;BOGUS&quot;</code> and confirm both reply with <code>done</code> and an <code>error</code> field instead of hanging.</li>
+<li>Call <code>client.png(...)</code> after <code>client.snap(...)</code> and verify it returns an encoded PNG <code>ArrayBuffer</code>/<code>Uint8Array</code>, and test belt <code>rotate</code> with a widget at <code>miny === 0</code> or <code>maxy === 0</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-14-swallowed-errors-missing-catch.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-14-swallowed-errors-missing-catch</span></a>
+  <a class="pager-card right" href="run-20-queued-idbstore-clear-shifts.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-20-queued-idbstore-clear-shifts</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

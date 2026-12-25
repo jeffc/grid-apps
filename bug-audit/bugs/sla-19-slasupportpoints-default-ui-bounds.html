@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-19-slasupportpoints-default-ui-bounds - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">slaSupportPoints default/UI bounds mismatch slicer clamp (4 and 3 forced to 5) and 10 meta.js keys lack defaults/UI</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-19-slasupportpoints-default-ui-bounds</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-14">Plan: PR-SLA-14</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-lifecycle-guards-and-defaults.html"><code>mass-fix-sla-lifecycle-guards-and-defaults</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-lifecycle-guards-and-defaults" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/25e160ecf638d54be998664a6b43d89809b91abd" target="_blank" rel="noopener noreferrer"><code>25e160ec</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-lifecycle-guards-and-defaults.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-lifecycle-guards-and-defaults" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-lifecycle-guards-and-defaults">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-19-slasupportpoints-default-ui-bounds.kmz" download>Download sla-19-slasupportpoints-default-ui-bounds.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>slaSupportPoints</code> defaults to <code>4</code> and the UI lets users pick <code>3</code>-<code>10</code>, yet <code>computeSupports</code> clamps it to <code>[5, 16]</code> -- silently turning both <code>4</code> and <code>3</code> into <code>5</code>-sided support pillars. Separately, 10 <code>process.sla*</code> metadata keys read by <code>meta.js</code> have no entries in <code>defaults.js</code> or <code>init-menu.js</code>, so users cannot change them from the UI and exports always fall back to hardcoded defaults.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-19-slasupportpoints-default-ui-bounds.png" alt="Visual summary showing slaSupportPoints default 4 being clamped to 5 sides and listing the 10 meta.js keys missing from defaults and UI" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Default <code>slaSupportPoints = 4</code> is clamped up to <code>5</code> sides in <code>computeSupports</code>, while all 10 extended <code>meta.js</code> keys fall back to hardcoded values (<code>lightPWM: 255</code>, <code>bottomRetractSpeed: 180</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-19-slasupportpoints-default-ui-bounds.kmz">sla-19-slasupportpoints-default-ui-bounds.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Check <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L406" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:406</code></a> (<code>slaSupportPoints: 4</code>) and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/app/init-menu.js#L50" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/app/init-menu.js:50</code></a> (<code>bound(3, 10)</code>).</li>
+<li>Generate SLA supports with default settings (or explicitly set <code>slaSupportPoints = 3</code>).</li>
+<li>Inspect the cross-section vertex count of any generated support pillar: it has <code>5</code> sides instead of <code>4</code> (or <code>3</code>).</li>
+<li>Search <code>src/</code> for <code>slaTransitionLayers</code>, <code>slaLightPWM</code>, <code>slaBaseLightPWM</code>, <code>slaWaitBeforeCure</code>, <code>slaBaseWaitBeforeCure</code>, <code>slaWaitAfterCure</code>, <code>slaBaseWaitAfterCure</code>, <code>slaWaitAfterLift</code>, <code>slaBaseWaitAfterLift</code>, and <code>slaBasePeelDropRate</code>: none are defined in <code>defaults.js</code> or <code>init-menu.js</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L281-L285" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:281-285</code></a>, line <code>285</code> clamps <code>process.slaSupportPoints || 8</code> to <code>[5, 16]</code> before passing <code>points</code> into <code>newPolygon().centerCircle(point, radius, points, true)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L1067-L1072" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:1067-1072</code></a>, line <code>1069</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">computeSupports</span><span class="p">(</span><span class="nx">widget</span><span class="p">,</span><span class="w"> </span><span class="nx">process</span><span class="p">,</span><span class="w"> </span><span class="nx">progress</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">slices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">slices</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">baseIndex</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">lastraft</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">lastraft</span><span class="p">.</span><span class="nx">index</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">spacing</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">supportSpacing</span><span class="p">(</span><span class="nx">process</span><span class="p">),</span>
+<span class="w">        </span><span class="nx">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">bound</span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">slaSupportPoints</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">8</span><span class="p">,</span><span class="w"> </span><span class="mf">5</span><span class="p">,</span><span class="w"> </span><span class="mf">16</span><span class="p">),</span>
+</code></pre></div>
+<p>That overrides both the default <code>4</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L406" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:406</code></a>) and the UI minimum <code>3</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/app/init-menu.js#L50" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/app/init-menu.js:50</code></a>), and would also coerce <code>0</code> to <code>8</code>.</p>
+<p>Separately, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/meta.js#L12-L31" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/meta.js:12-31</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/meta.js#L75-L89" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/meta.js:75-89</code></a> (line <code>81</code>) read 10 <code>process.sla*</code> keys (<code>slaTransitionLayers</code>, <code>slaLightPWM</code>, <code>slaBaseLightPWM</code>, <code>slaWaitBeforeCure</code>, <code>slaBaseWaitBeforeCure</code>, <code>slaWaitAfterCure</code>, <code>slaBaseWaitAfterCure</code>, <code>slaWaitAfterLift</code>, <code>slaBaseWaitAfterLift</code>, and <code>slaBasePeelDropRate</code>) that appear nowhere else in <code>src/</code> (outside bundled <code>src/pack/kiri-work.js</code>). Neither <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L383-L410" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:383-410</code></a> nor <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/app/init-menu.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/app/init-menu.js</code></a> defines them, so <code>createProcessMetadata</code> always emits fallback values (<code>0</code>, <code>255</code>, <code>slaLayerOff</code>/<code>slaBaseOff</code>, and <code>slaPeelDropRate</code>).</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>defaultPoints</code>: <code>4</code></li>
+<li><code>clampedMin</code>: <code>5</code></li>
+<li><code>missingKeyCount</code>: <code>10</code></li>
+<li><code>missingKeys</code>: <code>[&quot;transitionLayers&quot;, &quot;lightPWM&quot;, &quot;bottomLightPWM&quot;, &quot;waitBeforeCure&quot;, &quot;bottomWaitBeforeCure&quot;, &quot;waitAfterCure&quot;, &quot;bottomWaitAfterCure&quot;, &quot;waitAfterLift&quot;, &quot;bottomWaitAfterLift&quot;, &quot;bottomRetractSpeed&quot;]</code></li>
+<li><code>sampleMeta</code>: <code>{ &quot;lightPWM&quot;: 255, &quot;bottomRetractSpeed&quot;: 180 }</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <code>sla.p</code> defaults or <code>slaSupportPoints</code> (overlapping PRs only edit unrelated sections of <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js</code></a>). Align the clamp in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L285" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:285</code></a> with <code>defaults.js</code> and <code>init-menu.js</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="nx">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">bound</span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">slaSupportPoints</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">4</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">),</span>
+</code></pre></div>
+<p>For the 10 <code>meta.js</code> keys, add matching defaults in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L383-L410" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:383-410</code></a> (and UI controls in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/app/init-menu.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/app/init-menu.js</code></a> for the settings meant to be user-configurable, or remove unused keys if they are not intended to be exposed).</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Generate SLA supports with <code>slaSupportPoints</code> set to <code>3</code>, <code>4</code>, and <code>10</code> and confirm pillar polygons have <code>3</code>, <code>4</code>, and <code>10</code> sides respectively.</li>
+<li>Verify any newly exposed <code>meta.js</code> keys appear in exported GOO/PRZ/RSLA/VSLA metadata when modified.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-33-cxdlp-export-silently-truncates.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-33-cxdlp-export-silently-truncates</span></a>
+  <a class="pager-card right" href="sla-20-sla-prepare-permanently-caches.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-20-sla-prepare-permanently-caches</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

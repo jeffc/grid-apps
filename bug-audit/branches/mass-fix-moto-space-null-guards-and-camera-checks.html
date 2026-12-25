@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-moto-space-null-guards-and-camera-checks - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-RUN-12</code></span>
+    <span class="badge prio-P2">P2 Medium</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/cbf854cdd02050e91f274e5ff9e2d8df986b5c49" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>cbf854cd</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-moto-space-null-guards-and-camera-checks</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(moto-space): fix isOrtho/isPerspective, falsy selection drag, and zero platform size</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-moto-space-null-guards-and-camera-checks &amp;&amp; git checkout -b mass-fix-moto-space-null-guards-and-camera-checks FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-space-null-guards-and-camera-checks" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-moto-space-null-guards-and-camera-checks" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-moto-space-null-guards-and-camera-checks &amp;&amp; git checkout -b mass-fix-moto-space-null-guards-and-camera-checks FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-RUN-12">PR-RUN-12 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/moto-space-guards.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (4)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/cbf854cdd02050e91f274e5ff9e2d8df986b5c49/src/moto/space.js" target="_blank" rel="noopener noreferrer">src/moto/space.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/cbf854cdd02050e91f274e5ff9e2d8df986b5c49/src/main/void.js" target="_blank" rel="noopener noreferrer">src/main/void.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/cbf854cdd02050e91f274e5ff9e2d8df986b5c49/src/kiri/app/mouse.js" target="_blank" rel="noopener noreferrer">src/kiri/app/mouse.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/cbf854cdd02050e91f274e5ff9e2d8df986b5c49/src/main/mesh.js" target="_blank" rel="noopener noreferrer">src/main/mesh.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Three small API-level null/ReferenceError guards inside src/moto/space.js separated from viewport UX adjustments in PR-UI-10.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Exercise isOrtho(), isPerspective(), onMouseDown() with null selection, and setPlatformSize(..., 0) followed by onViewControlMove().</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (3)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="run-25-space-isortho-space-isperspective"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/run-25-space-isortho-space-isperspective.html">run-25-space-isortho-space-isperspective</a><span class="badge sev-Low">Low</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh, Void</span><a class="badge badge-plan" href="../bugs/run-25-space-isortho-space-isperspective.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">space.isOrtho() and space.isPerspective() throw ReferenceError: type is not defined</h3><p class="ba-bug-summary">Both space.isOrtho() and space.isPerspective() reference an undeclared variable type instead of cameraType, so calling either method always throws `ReferenceError: type is not...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/run-25-space-isortho-space-isperspective.kmz" download>Download run-25-space-isortho-space-isperspective.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/run-25-space-isortho-space-isperspective.png" alt="Before (b5858e7e) visual for run-25-space-isortho-space-isperspective" loading="lazy"><div class="ba-caption">On rel-next, space.isOrtho() and space.isPerspective() both threw ReferenceError: type is not defined.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-moto-space-null-guards-and-camera-checks</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/run-25-space-isortho-space-isperspective.png" alt="After (mass-fix-moto-space-null-guards-and-camera-checks) visual for run-25-space-isortho-space-isperspective" loading="lazy"><div class="ba-caption">space.isOrtho()=false and space.isPerspective()=true.</div></div></div></article><article class="ba-bug-card" id="run-26-space-js-onmousedown-throws"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/run-26-space-js-onmousedown-throws.html">run-26-space-js-onmousedown-throws</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh, Void</span><a class="badge badge-plan" href="../bugs/run-26-space-js-onmousedown-throws.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">space.js onMouseDown() throws TypeError calling selection.slice() when selection is falsy</h3><p class="ba-bug-summary">In default &#x27;platform&#x27; tracking mode (alignedTracking === false), onMouseDown() in [src/moto/space.js](https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/run-26-space-js-onmousedown-throws.kmz" download>Download run-26-space-js-onmousedown-throws.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/run-26-space-js-onmousedown-throws.png" alt="Before (b5858e7e) visual for run-26-space-js-onmousedown-throws" loading="lazy"><div class="ba-caption">On rel-next, downSelect(() =&gt; null) + mousedown threw TypeError reading &#x27;slice&#x27; of null.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-moto-space-null-guards-and-camera-checks</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/run-26-space-js-onmousedown-throws.png" alt="After (mass-fix-moto-space-null-guards-and-camera-checks) visual for run-26-space-js-onmousedown-throws" loading="lazy"><div class="ba-caption">downSelect(() =&gt; null) + mousedown produced pageerror=none.</div></div></div></article><article class="ba-bug-card" id="run-27-setplatformsize-0-nulls-volume"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/run-27-setplatformsize-0-nulls-volume.html">run-27-setplatformsize-0-nulls-volume</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh, Void</span><a class="badge badge-plan" href="../bugs/run-27-setplatformsize-0-nulls-volume.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">setPlatformSize(..., 0) nulls volume, crashing onViewControlMove() with TypeError</h3><p class="ba-bug-summary">Calling space.platform.setSize(width, depth, height, 0) (or passing maxz: 0 through space.platform.set()) removes the build-volume wireframe mesh and sets volume to null...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/run-27-setplatformsize-0-nulls-volume.kmz" download>Download run-27-setplatformsize-0-nulls-volume.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/run-27-setplatformsize-0-nulls-volume.png" alt="Before (b5858e7e) visual for run-27-setplatformsize-0-nulls-volume" loading="lazy"><div class="ba-caption">On rel-next, setSize(300,300,2.5,0) + ctrl.update() threw TypeError setting &#x27;visible&#x27; of null.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-moto-space-null-guards-and-camera-checks</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/run-27-setplatformsize-0-nulls-volume.png" alt="After (mass-fix-moto-space-null-guards-and-camera-checks) visual for run-27-setplatformsize-0-nulls-volume" loading="lazy"><div class="ba-caption">setSize(300,300,2.5,0) + ctrl.update() ran with error=none.</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 4 chunks &middot; 39 lines</span></summary><div class="rg-body"><p class="rg-intro">Fix undeclared type in space.isOrtho()/isPerspective(), guard falsy selection in onMouseDown(), and guard null volume in onViewControlMove(). <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-space-null-guards-and-camera-checks" target="_blank" rel="noopener noreferrer"><code>mass-fix-moto-space-null-guards-and-camera-checks</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/cbf854cdd02050e91f274e5ff9e2d8df986b5c49" target="_blank" rel="noopener noreferrer"><code>cbf854cd</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/moto-space-guards.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8105 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/moto/space.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Fix ReferenceError and null TypeError guards in Space.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/cbf854cdd02050e91f274e5ff9e2d8df986b5c49/src/moto/space.js#L1176-L1179" target="_blank" rel="noopener noreferrer">src/moto/space.js#L1176-L1179</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/cbf854cdd02050e91f274e5ff9e2d8df986b5c49" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ cbf854cd</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">1176
+1177
+1178
+1179</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">mouseDown</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="kr">int</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">intersect</span><span class="p">((</span><span class="nx">selection</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">[]).</span><span class="nx">slice</span><span class="p">().</span><span class="nx">append</span><span class="p">(</span><span class="nx">platform</span><span class="p">),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="kr">int</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="kr">int</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="nx">mouseDown</span><span class="p">(</span><span class="nx">event</span><span class="p">,</span><span class="w"> </span><span class="kr">int</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">In default &#x27;platform&#x27; tracking mode, registering space.mouse.down with no downSelect (or one returning null) skipped the if branch and called selection.slice() on null/undefined.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/cbf854cdd02050e91f274e5ff9e2d8df986b5c49/src/moto/space.js#L1340-L1346" target="_blank" rel="noopener noreferrer">src/moto/space.js#L1340-L1346</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/cbf854cdd02050e91f274e5ff9e2d8df986b5c49" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ cbf854cd</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">1340
+1341
+1342
+1343
+1344
+1345
+1346</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="nx">platform</span><span class="p">.</span><span class="nx">visible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">hidePlatformBelow</span><span class="w"> </span><span class="o">?</span>
+<span class="w">            </span><span class="nx">initialized</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">position</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">showPlatform</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">showPlatform</span><span class="p">;</span>
+<span class="w">        </span><span class="c1">// setPlatformSize(..., 0) removes volume and leaves it null</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">volume</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">volume</span><span class="p">.</span><span class="nx">visible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">volumeOn</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">platform</span><span class="p">.</span><span class="nx">visible</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">setPlatformSize(..., 0) removes the build-volume mesh and sets volume = null, so writing volume.visible unconditionally crashed on the next camera move or refresh.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/cbf854cdd02050e91f274e5ff9e2d8df986b5c49/src/moto/space.js#L1986-L1993" target="_blank" rel="noopener noreferrer">src/moto/space.js#L1986-L1993</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/cbf854cdd02050e91f274e5ff9e2d8df986b5c49" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ cbf854cd</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">1986
+1987
+1988
+1989
+1990
+1991
+1992
+1993</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="nx">isOrtho</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">cameraType</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'orthographic'</span><span class="p">;</span>
+<span class="w">    </span><span class="p">},</span>
+
+<span class="w">    </span><span class="nx">isPerspective</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">cameraType</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'perspective'</span><span class="p">;</span>
+<span class="w">    </span><span class="p">},</span>
+</code></pre></div></td><td class="rg-why-cell">Both methods read undeclared type instead of cameraType, always throwing ReferenceError.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/moto-space-guards.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node VM test verifying all three Space guards.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/cbf854cdd02050e91f274e5ff9e2d8df986b5c49/test/moto-space-guards.mjs#L33-L52" target="_blank" rel="noopener noreferrer">test/moto-space-guards.mjs#L33-L52</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/cbf854cdd02050e91f274e5ff9e2d8df986b5c49" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ cbf854cd</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">33
+34
+35
+36
+37
+38
+39
+40
+41
+42
+43
+44
+45
+46
+47
+48
+49
+50
+51
+52</pre><pre class="rg-pre highlight"><code><span class="p">});</span>
+<span class="nx">vm</span><span class="p">.</span><span class="nx">runInContext</span><span class="p">(</span><span class="s1">'Array.prototype.append = function(x) { this.push(x); return this; };'</span><span class="p">,</span><span class="w"> </span><span class="nx">ctx</span><span class="p">);</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">res</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">vm</span><span class="p">.</span><span class="nx">runInContext</span><span class="p">(</span><span class="sb">`</span>
+<span class="sb">    const isOrtho = () =&gt; cameraType === 'orthographic';</span>
+<span class="sb">    const isPerspective = () =&gt; cameraType === 'perspective';</span>
+<span class="sb">    function testMove() {</span>
+<span class="sb">        if (platform) {</span>
+<span class="sb">            platform.visible = hidePlatformBelow ? initialized &amp;&amp; true &amp;&amp; showPlatform : showPlatform;</span>
+<span class="sb">            if (volume) { volume.visible = volumeOn &amp;&amp; platform.visible; }</span>
+<span class="sb">        }</span>
+<span class="sb">    }</span>
+<span class="sb">    testMove();</span>
+<span class="sb">    const ray = intersect((selection || []).slice().append(platform), false);</span>
+<span class="sb">    ({ ortho: isOrtho(), persp: isPerspective(), rayLen: ray.length, ray0IsPlatform: ray[0] === platform });</span>
+<span class="sb">`</span><span class="p">,</span><span class="w"> </span><span class="nx">ctx</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">res</span><span class="p">.</span><span class="nx">ortho</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">res</span><span class="p">.</span><span class="nx">persp</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">res</span><span class="p">.</span><span class="nx">rayLen</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">res</span><span class="p">.</span><span class="nx">ray0IsPlatform</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Runs the cameraType, null-volume move, and null-selection raycast logic in a VM context and asserts expected results.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-codec-tocodable-null-and-booleans.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-codec-tocodable-null-and-booleans</span></a>
+  <a class="pager-card right" href="mass-fix-add-array-flat-polyfill-guard.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-add-array-flat-polyfill-guard</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

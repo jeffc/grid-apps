@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-16-basic-thin-wall-detection - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Basic thin-wall detection uses signed angleDiff &lt; 160, skipping opposing parallel walls</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-16-basic-thin-wall-detection</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-16">Plan: PR-FDM-16</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-thin-wall-detection-and-trace.html"><code>mass-fix-fdm-thin-wall-detection-and-trace</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-thin-wall-detection-and-trace" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/bf134d8f6ac522b2c75bd1d24cbbdee16f110e51" target="_blank" rel="noopener noreferrer"><code>bf134d8f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-thin-wall-detection-and-trace.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-thin-wall-detection-and-trace" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-thin-wall-detection-and-trace">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-16-basic-thin-wall-detection.kmz" download>Download fdm-16-basic-thin-wall-detection.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In FDM basic thin-wall detection, <code>offset_default()</code> compares a signed angle difference against <code>+160 deg</code> instead of checking the absolute angle difference. Opposing parallel walls whose signed difference falls between <code>-180 deg</code> and <code>-160 deg</code> (such as <code>180 deg</code> vs <code>0 deg</code>, or <code>10 deg</code> vs <code>-165 deg</code>) satisfy <code>diff &lt; 160</code> and get skipped instead of merged. Kiri:Moto should compare <code>Math.abs(diff) &lt; deltaBig</code> (or pass <code>sign = false</code> to <code>Slope.angleDiff</code>) so opposing walls are treated the same in both directions.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-16-basic-thin-wall-detection.png" alt="Screenshot demonstrating basic thin-wall detection skipping opposing parallel walls with signed negative angle differences" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Opposing wall segments with signed angle differences in <code>[-180 deg, -160 deg]</code> fail the <code>diff &lt; deltaBig</code> check in one traversal direction and remain unmerged.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-16-basic-thin-wall-detection.kmz">fdm-16-basic-thin-wall-detection.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch to FDM mode and enable <code>sliceDetectThin: &quot;basic&quot;</code>.</li>
+<li>Slice a thin-walled part whose wall thickness is below the nozzle width and whose opposing vertical wall segments lie at <code>180 deg</code> and <code>0 deg</code> (or <code>10 deg</code> and <code>-165 deg</code>) across two distinct polygons.</li>
+<li>Because the pair loop tests <code>pi &lt; pj</code> in only one direction, <code>angleDiff(s2, true)</code> returns <code>-180</code> (or <code>-175</code>), which is less than <code>deltaBig</code> (<code>160</code>), so the walls are skipped instead of merged.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>offset_default()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/post.js#L140-L141" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/post.js:140-141</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/post.js#L163-L195" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/post.js:163-195</code></a>), <code>deltaBig</code> is set to <code>160</code> on line 140, and the polygon pair loop starts at <code>pj = pi..pil-1</code> on line 164 so distinct polygon pairs (<code>pi &lt; pj</code>) are only compared in one direction.</p>
+<p>Inside the loop (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/post.js#L179-L180" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/post.js:179-180</code></a>), the code asks <code>Slope.angleDiff</code> for a signed angle and compares it directly against <code>deltaBig</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">dist</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p0</span><span class="p">.</span><span class="nx">distTo2D</span><span class="p">(</span><span class="nx">p1</span><span class="p">);</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">dist</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">offset1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="kd">let</span><span class="w"> </span><span class="nx">diff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p0</span><span class="p">.</span><span class="nx">segment</span><span class="p">.</span><span class="nx">angle</span><span class="p">.</span><span class="nx">angleDiff</span><span class="p">(</span><span class="nx">p1</span><span class="p">.</span><span class="nx">segment</span><span class="p">.</span><span class="nx">angle</span><span class="p">,</span><span class="kc">true</span><span class="p">);</span>
+<span class="w">                        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">diff</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">deltaBig</span><span class="p">)</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">                        </span><span class="c1">// merge points marking point offset and skip</span>
+<span class="w">                        </span><span class="kd">let</span><span class="w"> </span><span class="nx">mid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p0</span><span class="p">.</span><span class="nx">midPointTo</span><span class="p">(</span><span class="nx">p1</span><span class="p">);</span>
+</code></pre></div>
+<p><code>Slope.angle</code> uses <code>Math.atan2(dy, dx) * RAD2DEG</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slope.js#L24-L28" target="_blank" rel="noopener noreferrer"><code>src/geo/slope.js:24-28</code></a>, specifically line 27). <code>Slope.angleDiff(s2, true)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slope.js#L117-L124" target="_blank" rel="noopener noreferrer"><code>src/geo/slope.js:117-124</code></a>) returns a signed result normalized to <code>[-180, 180]</code> (strict <code>&lt; -180</code> / <code>&gt; 180</code> comparisons preserve <code>-180</code>). Any opposing wall pair whose signed difference lands in <code>[-180, -160]</code> passes <code>if (diff &lt; deltaBig) continue</code> and is never merged.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>diffFwd</code>: <code>-180</code></li>
+<li><code>diffRev</code>: <code>180</code></li>
+<li><code>skipFwd</code>: <code>true</code></li>
+<li><code>skipRev</code>: <code>false</code></li>
+<li><code>d10_m165</code>: <code>-175</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/post.js#L179-L180" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/post.js:179-180</code></a>, either pass <code>false</code> as the second argument to <code>angleDiff</code> or wrap <code>diff</code> in <code>Math.abs</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">diff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p0</span><span class="p">.</span><span class="nx">segment</span><span class="p">.</span><span class="nx">angle</span><span class="p">.</span><span class="nx">angleDiff</span><span class="p">(</span><span class="nx">p1</span><span class="p">.</span><span class="nx">segment</span><span class="p">.</span><span class="nx">angle</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">diff</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">deltaBig</span><span class="p">)</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Verify <code>diff</code> for <code>(180 deg, 0 deg)</code> and <code>(0 deg, 180 deg)</code> both evaluate as <code>&gt;= 160</code> and are not skipped.</li>
+<li>Verify <code>(10 deg, -165 deg)</code> merges in both polygon orderings.</li>
+<li>Re-slice the workspace with <code>sliceDetectThin: &quot;basic&quot;</code> and confirm opposing parallel thin walls merge into centerline moves.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-15-decodeslices-crashes-typeerror-fla.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-15-decodeslices-crashes-typeerror-fla</span></a>
+  <a class="pager-card right" href="fdm-17-adaptive-thin-wall-trace.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-17-adaptive-thin-wall-trace</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

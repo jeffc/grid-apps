@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-geo-duplicate-lines-and-collinearity - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-GEO-05</code></span>
+    <span class="badge prio-P1">P1 High</span>
+    <span class="badge badge-neutral">Size: M</span>
+    <span class="badge badge-neutral">Geometry</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/0002dea196bbf9916c599f6033a6788040ae5bf2" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>0002dea1</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-geo-duplicate-lines-and-collinearity</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(geo): fix removeDuplicateLines corner chopping and Line.isCollinear checks</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-geo-duplicate-lines-and-collinearity &amp;&amp; git checkout -b mass-fix-geo-duplicate-lines-and-collinearity FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-duplicate-lines-and-collinearity" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-geo-duplicate-lines-and-collinearity" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-geo-duplicate-lines-and-collinearity &amp;&amp; git checkout -b mass-fix-geo-duplicate-lines-and-collinearity FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-GEO-05">PR-GEO-05 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/geo-duplicate-lines.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (4)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/0002dea196bbf9916c599f6033a6788040ae5bf2/src/geo/line.js" target="_blank" rel="noopener noreferrer">src/geo/line.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/0002dea196bbf9916c599f6033a6788040ae5bf2/src/geo/slicer.js" target="_blank" rel="noopener noreferrer">src/geo/slicer.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/0002dea196bbf9916c599f6033a6788040ae5bf2/src/kiri/mode/cam/work/slicer-cam.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/slicer-cam.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/0002dea196bbf9916c599f6033a6788040ae5bf2/src/kiri/mode/cam/work/slicer-topo.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/slicer-topo.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Standalone medium geometry fix across line.js and slicer.js because deduplication tolerance changes affect CAM and FDM slice contours.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Verify geo-24 .kmz plus a Node test checking acute corners, zero-length self-loops, and near-collinear edges remain intact.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (1)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="geo-24-removeduplicatelines-line-iscollin"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/geo-24-removeduplicatelines-line-iscollin.html">geo-24-removeduplicatelines-line-iscollin</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Medium</span><span class="badge badge-neutral">Mode: FDM, SLA, CAM, Laser/2D</span><a class="badge badge-plan" href="../bugs/geo-24-removeduplicatelines-line-iscollin.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">removeDuplicateLines &amp; Line.isCollinear chop corners, emit self-loops, and drop edges</h3><p class="ba-bug-summary">Line.isCollinear() compares an unnormalized cross product against a fixed threshold (0.0001), so tiny 90 deg corners get collapsed into diagonals.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/geo-24-removeduplicatelines-line-iscollin.kmz" download>Download geo-24-removeduplicatelines-line-iscollin.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/geo-24-removeduplicatelines-line-iscollin.png" alt="Before (b5858e7e) visual for geo-24-removeduplicatelines-line-iscollin" loading="lazy"><div class="ba-caption">removeDuplicateLines collapsed 0.008 mm 90 deg corner into 1 diagonal and resurrected a (10,0)-&gt;(10,0) self-loop.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-geo-duplicate-lines-and-collinearity</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/geo-24-removeduplicatelines-line-iscollin.png" alt="After (mass-fix-geo-duplicate-lines-and-collinearity) visual for geo-24-removeduplicatelines-line-iscollin" loading="lazy"><div class="ba-caption">Preserves 2 orthogonal segments and emits 1 edge line(s) with no self-loop.</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">3 files &middot; 6 chunks &middot; 112 lines</span></summary><div class="rg-body"><p class="rg-intro">Normalize Line.isCollinear() by segment lengths, replace mutating sort comparators in removeDuplicateLines() with a pure sort plus linear dedup pass, skip self-loops during collinear merging, and drop deleted lines before the second dedup. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-duplicate-lines-and-collinearity" target="_blank" rel="noopener noreferrer"><code>mass-fix-geo-duplicate-lines-and-collinearity</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/0002dea196bbf9916c599f6033a6788040ae5bf2" target="_blank" rel="noopener noreferrer"><code>0002dea1</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/geo-duplicate-lines.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8102 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/geo/line.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Normalize cross product by lengths and return false on zero-length segments.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/0002dea196bbf9916c599f6033a6788040ae5bf2/src/geo/line.js#L77-L88" target="_blank" rel="noopener noreferrer">src/geo/line.js#L77-L88</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/0002dea196bbf9916c599f6033a6788040ae5bf2" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 0002dea1</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">77
+78
+79
+80
+81
+82
+83
+84
+85
+86
+87
+88</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="nx">d1y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">p2</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p1</span><span class="p">.</span><span class="nx">y</span><span class="p">),</span>
+<span class="w">            </span><span class="nx">d2x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">p4</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p3</span><span class="p">.</span><span class="nx">x</span><span class="p">),</span>
+<span class="w">            </span><span class="nx">d2y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">p4</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p3</span><span class="p">.</span><span class="nx">y</span><span class="p">),</span>
+<span class="w">            </span><span class="nx">len1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">hypot</span><span class="p">(</span><span class="nx">d1x</span><span class="p">,</span><span class="w"> </span><span class="nx">d1y</span><span class="p">),</span>
+<span class="w">            </span><span class="nx">len2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">hypot</span><span class="p">(</span><span class="nx">d2x</span><span class="p">,</span><span class="w"> </span><span class="nx">d2y</span><span class="p">);</span>
+<span class="w">        </span><span class="c1">// Normalize by segment lengths so tiny 90-degree corners are not treated as collinear</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">len1</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">len2</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">((</span><span class="nx">d2y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">d1x</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="p">(</span><span class="nx">d2x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">d1y</span><span class="p">))</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="nx">len1</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">len2</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0.0001</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Comparing raw |d2y*d1x - d2x*d1y| &lt; 0.0001 flagged tiny 90-degree corners (under 0.01 mm) as collinear and merged them away. Dividing by len1 * len2 tests sin(theta) instead.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/geo/slicer.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Replace mutating sort comparators, guard self-loops, and filter deleted lines before second dedup.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/0002dea196bbf9916c599f6033a6788040ae5bf2/src/geo/slicer.js#L891-L922" target="_blank" rel="noopener noreferrer">src/geo/slicer.js#L891-L922</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/0002dea196bbf9916c599f6033a6788040ae5bf2" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 0002dea1</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">891
+892
+893
+894
+895
+896
+897
+898
+899
+900
+901
+902
+903
+904
+905
+906
+907
+908
+909
+910
+911
+912
+913
+914
+915
+916
+917
+918
+919
+920
+921
+922</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="kd">function</span><span class="w"> </span><span class="nx">compareLineKeys</span><span class="p">(</span><span class="nx">l1</span><span class="p">,</span><span class="w"> </span><span class="nx">l2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">l1</span><span class="p">.</span><span class="nx">key</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">l2</span><span class="p">.</span><span class="nx">key</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">l1</span><span class="p">.</span><span class="nx">key</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">l2</span><span class="p">.</span><span class="nx">key</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">-</span><span class="mf">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="c1">// Pure sort plus linear run dedup: drop duplicate non-edges, keep one copy if any duplicate is an edge</span>
+<span class="w">    </span><span class="kd">function</span><span class="w"> </span><span class="nx">dedupeSortedLines</span><span class="p">(</span><span class="nx">list</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">list</span><span class="p">.</span><span class="nx">sort</span><span class="p">(</span><span class="nx">compareLineKeys</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">        </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">list</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">keep</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">list</span><span class="p">[</span><span class="nx">i</span><span class="p">].</span><span class="nx">edge</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">list</span><span class="p">[</span><span class="nx">i</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">            </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="nx">j</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">list</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">list</span><span class="p">[</span><span class="nx">j</span><span class="p">].</span><span class="nx">key</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">list</span><span class="p">[</span><span class="nx">i</span><span class="p">].</span><span class="nx">key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">keep</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">list</span><span class="p">[</span><span class="nx">j</span><span class="p">].</span><span class="nx">edge</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">keep</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">list</span><span class="p">[</span><span class="nx">j</span><span class="p">];</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="nx">j</span><span class="o">++</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">j</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">i</span><span class="p">;</span><span class="w"> </span><span class="nx">k</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">j</span><span class="p">;</span><span class="w"> </span><span class="nx">k</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">list</span><span class="p">[</span><span class="nx">k</span><span class="p">].</span><span class="nx">del</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">list</span><span class="p">[</span><span class="nx">k</span><span class="p">]</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="nx">keep</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">j</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="c1">// deduplicate identical lines before merging so duplicate edge=true lines cannot form self-loops</span>
+<span class="w">    </span><span class="nx">dedupeSortedLines</span><span class="p">(</span><span class="nx">lines</span><span class="p">);</span>
+
+<span class="w">    </span><span class="c1">// associate points with their lines, cull deleted</span></code></pre></div></td><td class="rg-why-cell">Marking .del inside Array.prototype.sort() depends on comparator call order and can delete both duplicate edges. A pure comparator followed by a linear run scan keeps exactly one edge copy when any duplicate is an edge.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/0002dea196bbf9916c599f6033a6788040ae5bf2/src/geo/slicer.js#L937-L954" target="_blank" rel="noopener noreferrer">src/geo/slicer.js#L937-L954</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/0002dea196bbf9916c599f6033a6788040ae5bf2" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 0002dea1</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">937
+938
+939
+940
+941
+942
+943
+944
+945
+946
+947
+948
+949
+950
+951
+952
+953
+954</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">l1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">group</span><span class="p">[</span><span class="mf">0</span><span class="p">],</span>
+<span class="w">            </span><span class="nx">l2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">group</span><span class="p">[</span><span class="mf">1</span><span class="p">];</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">l1</span><span class="p">.</span><span class="nx">del</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">l2</span><span class="p">.</span><span class="nx">del</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">l1</span><span class="p">.</span><span class="nx">isCollinear</span><span class="p">(</span><span class="nx">l2</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// find new endpoints that are not shared point</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">p1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">l1</span><span class="p">.</span><span class="nx">p1</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nx">point</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">l1</span><span class="p">.</span><span class="nx">p1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">l1</span><span class="p">.</span><span class="nx">p2</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">p2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">l2</span><span class="p">.</span><span class="nx">p1</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nx">point</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">l2</span><span class="p">.</span><span class="nx">p1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">l2</span><span class="p">.</span><span class="nx">p2</span><span class="p">;</span>
+<span class="w">            </span><span class="c1">// Skip degenerate self-loops where both lines connect the same two endpoints</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">p1</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">p2</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">p1</span><span class="p">.</span><span class="nx">key</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">p2</span><span class="p">.</span><span class="nx">key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">l1</span><span class="p">.</span><span class="nx">del</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">l2</span><span class="p">.</span><span class="nx">del</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">newline</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newOrderedLine</span><span class="p">(</span><span class="nx">p1</span><span class="p">,</span><span class="nx">p2</span><span class="p">);</span>
+<span class="w">            </span><span class="c1">// remove deleted lines from associated points</span>
+<span class="w">            </span><span class="nx">p1</span><span class="p">.</span><span class="nx">group</span><span class="p">.</span><span class="nx">remove</span><span class="p">(</span><span class="nx">l1</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Skipping already-deleted lines and checking p1 === p2 || p1.key === p2.key stops collinear merging from collapsing opposing duplicates into zero-length self-loops.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/0002dea196bbf9916c599f6033a6788040ae5bf2/src/geo/slicer.js#L965-L971" target="_blank" rel="noopener noreferrer">src/geo/slicer.js#L965-L971</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/0002dea196bbf9916c599f6033a6788040ae5bf2" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 0002dea1</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">965
+966
+967
+968
+969
+970
+971</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="c1">// Deduplicate only surviving lines so previously deleted lines are never resurrected</span>
+<span class="w">    </span><span class="nx">tmplines</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tmplines</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">line</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="o">!</span><span class="nx">line</span><span class="p">.</span><span class="nx">del</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">dedupeSortedLines</span><span class="p">(</span><span class="nx">tmplines</span><span class="p">);</span>
+
+<span class="w">    </span><span class="c1">// create new line array culling deleted</span></code></pre></div></td><td class="rg-why-cell">Filtering !line.del before the second dedup keeps previously deleted lines from matching a survivor and coming back as marked edge copies.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/geo-duplicate-lines.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node VM test checking tiny corners, duplicate edge lines, and self-loop prevention.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/0002dea196bbf9916c599f6033a6788040ae5bf2/test/geo-duplicate-lines.mjs#L64-L79" target="_blank" rel="noopener noreferrer">test/geo-duplicate-lines.mjs#L64-L79</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/0002dea196bbf9916c599f6033a6788040ae5bf2" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 0002dea1</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">64
+65
+66
+67
+68
+69
+70
+71
+72
+73
+74
+75
+76
+77
+78
+79</pre><pre class="rg-pre highlight"><code><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">lA</span><span class="p">.</span><span class="nx">isCollinear</span><span class="p">(</span><span class="nx">lB</span><span class="p">),</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="s1">'tiny 90-degree corner must not register as collinear'</span><span class="p">);</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">cornerOut</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">removeDuplicateLines</span><span class="p">([</span><span class="nx">lA</span><span class="p">,</span><span class="w"> </span><span class="nx">lB</span><span class="p">]);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">cornerOut</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="s1">'tiny 90-degree corner must keep both segments'</span><span class="p">);</span>
+
+<span class="c1">// Zero-length segment is not collinear</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">mkLine</span><span class="p">([</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">]).</span><span class="nx">isCollinear</span><span class="p">(</span><span class="nx">mkLine</span><span class="p">([</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">])),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+
+<span class="c1">// Duplicate edge=true lines collapse to 1 copy with no self-loop</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">dupEdgeOut</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">removeDuplicateLines</span><span class="p">([</span>
+<span class="w">    </span><span class="nx">mkLine</span><span class="p">([</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="kc">true</span><span class="p">),</span>
+<span class="w">    </span><span class="nx">mkLine</span><span class="p">([</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="kc">true</span><span class="p">),</span>
+<span class="p">]);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">dupEdgeOut</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="s1">'duplicate edge=true lines must yield 1 segment'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">dupEdgeOut</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">edge</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">notEqual</span><span class="p">(</span><span class="nx">dupEdgeOut</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">p1</span><span class="p">.</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">dupEdgeOut</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">p2</span><span class="p">.</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="s1">'must not emit self-loop'</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Verifies tiny 90-degree corners stay two segments, zero-length lines return false, and duplicate edge lines collapse to one non-loop segment.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/0002dea196bbf9916c599f6033a6788040ae5bf2/test/geo-duplicate-lines.mjs#L86-L112" target="_blank" rel="noopener noreferrer">test/geo-duplicate-lines.mjs#L86-L112</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/0002dea196bbf9916c599f6033a6788040ae5bf2" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 0002dea1</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">86
+87
+88
+89
+90
+91
+92
+93
+94
+95
+96
+97
+98
+99
+100
+101
+102
+103
+104
+105
+106
+107
+108
+109
+110
+111
+112</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">out</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="s1">'edge + nonedge duplicate must keep 1 edge segment regardless of order'</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">out</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">edge</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="c1">// Duplicate non-edge lines still cancel out</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span>
+<span class="w">    </span><span class="nx">removeDuplicateLines</span><span class="p">([</span>
+<span class="w">        </span><span class="nx">mkLine</span><span class="p">([</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">5</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="kc">false</span><span class="p">),</span>
+<span class="w">        </span><span class="nx">mkLine</span><span class="p">([</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">5</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="kc">false</span><span class="p">),</span>
+<span class="w">    </span><span class="p">]).</span><span class="nx">length</span><span class="p">,</span>
+<span class="w">    </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">    </span><span class="s1">'duplicate non-edge lines must cancel out'</span>
+<span class="p">);</span>
+
+<span class="c1">// 3-line collinear overlap with edge line keeps single edge segment without self-loop</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">edge</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newOrderedLine</span><span class="p">(</span><span class="nx">a</span><span class="p">,</span><span class="w"> </span><span class="nx">c</span><span class="p">);</span><span class="w"> </span><span class="nx">edge</span><span class="p">.</span><span class="nx">edge</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">s1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newOrderedLine</span><span class="p">(</span><span class="nx">a</span><span class="p">,</span><span class="w"> </span><span class="nx">b</span><span class="p">);</span><span class="w"> </span><span class="nx">s1</span><span class="p">.</span><span class="nx">edge</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">s2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newOrderedLine</span><span class="p">(</span><span class="nx">b</span><span class="p">,</span><span class="w"> </span><span class="nx">c</span><span class="p">);</span><span class="w"> </span><span class="nx">s2</span><span class="p">.</span><span class="nx">edge</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">removeDuplicateLines</span><span class="p">([</span><span class="nx">edge</span><span class="p">,</span><span class="w"> </span><span class="nx">s1</span><span class="p">,</span><span class="w"> </span><span class="nx">s2</span><span class="p">]);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">out</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">out</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">edge</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">notEqual</span><span class="p">(</span><span class="nx">out</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">p1</span><span class="p">.</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">out</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">p2</span><span class="p">.</span><span class="nx">key</span><span class="p">);</span>
+<span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Checks edge + non-edge duplicates keep the edge segment regardless of input order.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-geo-slicer-z-bucketing-and-zero-span.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-geo-slicer-z-bucketing-and-zero-span</span></a>
+  <a class="pager-card right" href="mass-fix-geo-arctopath-and-arc-helpers.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-geo-arctopath-and-arc-helpers</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-31-modal-show-fails-cancel - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">modal.show() fails to cancel hide() tween, leaving modal.is(&#x27;setup&#x27;) stuck true</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-31-modal-show-fails-cancel</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, LASER, DRAG, WJET, WEDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-15">Plan: PR-UI-15</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-modal-show-cancel-hide-tween.html"><code>mass-fix-ui-modal-show-cancel-hide-tween</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-modal-show-cancel-hide-tween" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/7105dd4dcfc7e83da40d93877a125acf0db2149d" target="_blank" rel="noopener noreferrer"><code>7105dd4d</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-modal-show-cancel-hide-tween.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-modal-show-cancel-hide-tween" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-modal-show-cancel-hide-tween">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-31-modal-show-fails-cancel.kmz" download>Download ui-31-modal-show-fails-cancel.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>ModalControl</code> never stores or cancels its active <code>TWEEN.Tween</code> when switching between <code>show()</code> and <code>hide()</code>. Saving a device in the Machines dialog queues an async <code>modal.show('setup')</code> call right before a synchronous <code>modal.hide()</code>, so when <code>show('setup')</code> runs on the next microtask it sees the dialog still fading out (<code>style.display === 'flex'</code>), skips cancelling the hide tween, and leaves <code>#showing === 'setup'</code> after the dialog disappears 100 ms later. Switching modes afterward unexpectedly reopens the Machines dialog. Kiri:Moto should track and stop any in-flight modal tween on <code>show()</code>/<code>hide()</code>, and avoid firing both <code>showDevices()</code> and <code>api.modal.hide()</code> back-to-back when saving a device.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-31-modal-show-fails-cancel.png" alt="Side-by-side comparison showing modal visible false while modal.is('setup') remains true" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Actual vs. expected modal state after saving in the Machines dialog: the modal finishes hiding (<code>visible: false</code>) while <code>isSetup</code> stays <code>true</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-31-modal-show-fails-cancel.kmz">ui-31-modal-show-fails-cancel.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open Setup -&gt; Machines, select a local device, and click Save.</li>
+<li><code>ui.devices.save.onclick</code> calls <code>showDevices()</code> (which queues <code>api.modal.show('setup')</code> via <code>settings.sync.get().then(_showDevices)</code>) and immediately calls <code>api.modal.hide()</code> synchronously (starting a 100 ms hide tween while <code>style.display</code> stays <code>'flex'</code>).</li>
+<li>On the next microtask, <code>modal.show('setup')</code> sets <code>#showing = 'setup'</code>, sees <code>visible === true</code>, and returns without stopping the hide tween.</li>
+<li>About 100 ms later, the hide tween clears <code>style.display = ''</code>, hiding the dialog while <code>#showing</code> stays <code>'setup'</code>.</li>
+<li>Switch modes (for example, FDM -&gt; CAM): <code>mode.js</code> sees <code>modal.is('setup') === true</code> and pops the Machines dialog back open.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/modal.js#L57-L115" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/modal.js:57-115</code></a>, <code>ModalControl</code> starts <code>new TWEEN.Tween(...)</code> instances without keeping a reference to cancel them when <code>show()</code> or <code>hide()</code> interrupts an active tween:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">modal</span><span class="p">.</span><span class="n">#showing</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">which</span><span class="p">;</span>
+
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">ondone</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">modal</span><span class="p">.</span><span class="n">#onShow</span><span class="o">?</span><span class="p">.(</span><span class="nx">which</span><span class="p">);</span>
+<span class="w">        </span><span class="p">};</span>
+
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">visible</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nx">ondone</span><span class="p">();</span>
+<span class="w">        </span><span class="p">}</span>
+
+<span class="w">        </span><span class="nx">style</span><span class="p">.</span><span class="nx">height</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'0'</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">style</span><span class="p">.</span><span class="nx">display</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'flex'</span><span class="p">;</span>
+
+<span class="w">        </span><span class="ow">new</span><span class="w"> </span><span class="nx">TWEEN</span><span class="p">.</span><span class="nx">Tween</span><span class="p">(</span><span class="nx">info</span><span class="p">).</span>
+<span class="w">            </span><span class="nx">easing</span><span class="p">(</span><span class="nx">TWEEN</span><span class="p">.</span><span class="nx">Easing</span><span class="p">.</span><span class="nx">Quadratic</span><span class="p">.</span><span class="nx">InOut</span><span class="p">).</span>
+<span class="w">            </span><span class="nx">to</span><span class="p">({</span><span class="w"> </span><span class="nx">pct</span><span class="o">:</span><span class="w"> </span><span class="mf">100</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="mf">100</span><span class="p">).</span>
+<span class="w">            </span><span class="nx">onUpdate</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">style</span><span class="p">.</span><span class="nx">height</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`</span><span class="si">${</span><span class="nx">info</span><span class="p">.</span><span class="nx">pct</span><span class="si">}</span><span class="sb">%`</span><span class="w"> </span><span class="p">}).</span>
+<span class="w">            </span><span class="nx">onComplete</span><span class="p">(</span><span class="nx">ondone</span><span class="p">).</span>
+<span class="w">            </span><span class="nx">start</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js#L328-L335" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js:328-335</code></a>, <code>ui.devices.save.onclick</code> calls <code>showDevices()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js#L42-L49" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js:42-49</code></a>, which invokes <code>api.modal.show('setup')</code> inside a promise <code>.then(...)</code>) followed immediately by <code>api.modal.hide()</code>.</li>
+<li><code>modal.hide()</code> clears <code>#showing</code> and starts a 100 ms tween while leaving <code>style.display === 'flex'</code>. When the microtask runs <code>modal.show('setup')</code>, <code>visible</code> is still <code>true</code>, so <code>show()</code> returns early at line 77 without cancelling the hide tween.</li>
+<li>On the next mode switch, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/mode.js#L101-L103" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/mode.js:101-103</code></a> checks <code>if (modal.is('setup')) api.show.devices();</code> and unexpectedly reopens the Machines dialog.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>visible</code>: <code>false</code></li>
+<li><code>isSetup</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. Open PR #527 adds a close-guard hook to <code>modal.show()</code> and <code>modal.hide()</code> for unsaved tool changes, but does not cancel in-progress <code>hide()</code> tweens or touch <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js</code></a>.</p>
+<p>Minimal fix:</p>
+<ol>
+<li>Store the active <code>TWEEN.Tween</code> instance on <code>ModalControl</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/modal.js#L57-L115" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/modal.js:57-115</code></a>) and stop/clear it at the start of both <code>show()</code> and <code>hide()</code>, ensuring <code>style.display</code> and <code>#showing</code> stay in sync.</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js#L328-L335" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js:328-335</code></a>, avoid calling <code>showDevices()</code> immediately before <code>api.modal.hide()</code> when saving closes the dialog.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Open Setup -&gt; Machines, click Save, wait 200 ms, and confirm <code>modal.visible()</code> is <code>false</code> and <code>modal.is('setup')</code> is <code>false</code>.</li>
+<li>Switch from FDM to CAM afterward and confirm the Machines dialog does not reopen.</li>
+<li>Call <code>modal.hide()</code> followed immediately by <code>modal.show('setup')</code> and verify the dialog remains visible after 200 ms.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-30-settingsimportzip-hangs-alert-sett.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-30-settingsimportzip-hangs-alert-sett</span></a>
+  <a class="pager-card right" href="ui-32-unitssave-speedsave-do-persist.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-32-unitssave-speedsave-do-persist</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

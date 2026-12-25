@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-26-manual-support-supportupdate-mixes - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Manual support supportUpdate() mixes local and world coordinates, breaking delete and deduplication</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-26-manual-support-supportupdate-mixes</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-12">Plan: PR-FDM-12</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-manual-support-painting-and-paint.html"><code>mass-fix-fdm-manual-support-painting-and-paint</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-manual-support-painting-and-paint" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/636efbd83fd5d478c78670bcb09222f1e6d246f5" target="_blank" rel="noopener noreferrer"><code>636efbd8</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-manual-support-painting-and-paint.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-manual-support-painting-and-paint" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-manual-support-painting-and-paint">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-26-manual-support-supportupdate-mixes.kmz" download>Download fdm-26-manual-support-supportupdate-mixes.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Manual support painting stores widget-local coordinates in <code>widget.anno.paint</code>, but <code>supportUpdate()</code> compares those saved points against un-offset world coordinates. On any widget moved away from <code>(0, 0)</code>, deleting a painted dot never works and dragging over the same spot keeps appending duplicates. Because the comparison uses <code>distTo2D</code>, deleting a dot on an upper overhang also wipes out dots stacked directly below it at unrelated Z heights. Kiri:Moto should compare points in the same widget-local frame and include Z in the distance check.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-26-manual-support-supportupdate-mixes.gif" alt="Animated demonstration of manual support painting on a widget moved to x = 30 showing failed deletion and duplicate paint points" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>With the widget moved to <code>x = 30</code>, the local-vs-world distance evaluates to <code>30 mm</code> (well above the <code>2 mm</code> delete threshold), so deletion misses and a second paint adds a duplicate (<code>paintLen: 2</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-26-manual-support-supportupdate-mixes.kmz">fdm-26-manual-support-supportupdate-mixes.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch to FDM mode and load a model with an overhang.</li>
+<li>Move the widget away from <code>(0, 0)</code> (for example, <code>pos.x = 30, pos.y = 0</code>).</li>
+<li>Set <code>sliceSupportType: &quot;manual&quot;</code>, click <code>+</code> (<code>ssmAdd</code>), and paint a support dot on the overhang.</li>
+<li>Click <code>-</code> (<code>ssmDel</code>) and click directly on that painted dot: <code>dist</code> is computed as roughly <code>30 mm</code> (<code>&gt;= 2 mm</code>), so the dot is never removed.</li>
+<li>Drag again in add mode over the same spot: <code>dist &gt;= 1 mm</code> on every event, so duplicate entries keep getting appended to <code>widget.anno.paint</code>.</li>
+<li>On a model left at <code>(0, 0)</code> with two stacked overhangs at the same XY, delete a dot on the upper overhang: the dot below it is also deleted because <code>distTo2D</code> ignores Z.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>supportUpdate()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/app/init-ui.js#L336-L368" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/app/init-ui.js:336-368</code></a>, building <code>rec.point</code> subtracts <code>widget.track.pos</code> (<code>pos.x</code>, <code>pos.y</code>, <code>pos.z</code>) so saved points live in widget-local Kiri coordinates. Right after that, line 350 creates <code>pt</code> from the raw <code>(x, -z, y)</code> world coordinates without subtracting <code>pos</code>, and line 353 checks <code>distTo2D(pt)</code> (which also drops Z):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">rec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">point</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">x</span><span class="w">  </span><span class="o">-</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="nx">y</span><span class="w">  </span><span class="o">-</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">z</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nx">radius</span><span class="o">:</span><span class="w"> </span><span class="mf">2</span>
+<span class="w">    </span><span class="p">};</span>
+<span class="w">    </span><span class="c1">// return console.log({ on, widget, point });</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">paint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">anno</span><span class="p">.</span><span class="nx">paint</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">pt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">);</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">r</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">paint</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">point</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">r</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">dist</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="p">).</span><span class="nx">distTo2D</span><span class="p">(</span><span class="nx">pt</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">remove</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">dist</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">r</span><span class="p">.</span><span class="ow">delete</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">dist</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Any widget shifted <code>2 mm</code> or more from <code>(0, 0)</code> misses both <code>remove &amp;&amp; dist &lt; 2</code> and <code>dist &lt; 1</code>, breaking deletion and deduplication. Note that this is separate from <code>fdm-35-manual-support-painting-crashes</code>, which covers the <code>mouse.hover.up</code> crash and missing belt rotation on click.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>widgetPosX</code>: <code>30</code></li>
+<li><code>paintLen</code>: <code>2</code></li>
+<li><code>localVsWorldDist</code>: <code>30</code></li>
+<li><code>deleteThreshold</code>: <code>2</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Construct <code>pt</code> from <code>rec.point</code> (the widget-local coordinates already computed just above) and compare 3D distance so Z is respected:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">pt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">rec</span><span class="p">.</span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">rec</span><span class="p">.</span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">rec</span><span class="p">.</span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">r</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">paint</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">point</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">r</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">dx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">pt</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">dy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">pt</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">dz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">pt</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">dist</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">hypot</span><span class="p">(</span><span class="nx">dx</span><span class="p">,</span><span class="w"> </span><span class="nx">dy</span><span class="p">,</span><span class="w"> </span><span class="nx">dz</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">remove</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">dist</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">r</span><span class="p">.</span><span class="ow">delete</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">dist</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Move a widget to <code>pos.x = 30</code>, paint a support dot, paint the exact same spot again, and confirm <code>widget.anno.paint.length</code> stays <code>1</code>.</li>
+<li>Delete that dot in <code>-</code> (<code>ssmDel</code>) mode and confirm <code>widget.anno.paint.length</code> drops to <code>0</code>.</li>
+<li>On a model with two stacked overhangs at the same XY, delete the upper dot and confirm the lower dot stays in place.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-25-purge-tower-mispositions-blocks.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-25-purge-tower-mispositions-blocks</span></a>
+  <a class="pager-card right" href="fdm-38-slicer-slice-z-bucketing.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-38-slicer-slice-z-bucketing</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

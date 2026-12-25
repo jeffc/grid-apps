@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-18-tall-sla-rafts-shrink - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Tall SLA rafts shrink to empty on narrow geometry when slaSupportLayers * slaSlice &gt; 1 mm</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-18-tall-sla-rafts-shrink</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-06">Plan: PR-SLA-06</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-support-bridges-and-tall-rafts.html"><code>mass-fix-sla-support-bridges-and-tall-rafts</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-support-bridges-and-tall-rafts" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/afa6cc152388a847261603ec9562b9b71f6febec" target="_blank" rel="noopener noreferrer"><code>afa6cc15</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-support-bridges-and-tall-rafts.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-support-bridges-and-tall-rafts" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-support-bridges-and-tall-rafts">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-18-tall-sla-rafts-shrink.kmz" download>Download sla-18-tall-sla-rafts-shrink.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The SLA raft builder calculates its starting polygon offset as <code>off = 1 - (layers * slaSlice)</code>. Whenever <code>layers * slaSlice</code> exceeds <code>1</code> mm (for example, <code>40</code> layers at <code>0.05</code> mm gives <code>off = -1.0</code> mm), the initial offset goes negative and erodes narrow geometry down to nothing. Every subsequent raft layer expands an empty polygon list, so the entire raft disappears.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-18-tall-sla-rafts-shrink.png" alt="Comparison showing a 0.75 mm radius cylinder retaining its raft at 20 layers (off = 0 mm, 1 polygon) but losing its entire raft at 40 layers (off = -1 mm, 0 polygons)" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On a <code>0.75</code> mm radius (<code>1.5</code> mm diameter) cylinder at <code>slaSlice = 0.05</code>, <code>20</code> support layers produce <code>off = 0</code> (<code>1</code> raft polygon), while <code>40</code> layers push <code>off</code> to <code>-1</code> and wipe out the raft (<code>0</code> polygons).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-18-tall-sla-rafts-shrink.kmz">sla-18-tall-sla-rafts-shrink.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In SLA mode, load a narrow part such as a <code>1.5</code> mm diameter (<code>0.75</code> mm radius) cylinder (or a miniature with <code>1.5</code> mm legs).</li>
+<li>Set <code>slaSlice = 0.05</code>, <code>slaSupportEnable = true</code>, and <code>slaSupportLayers = 40</code> (the UI allows <code>0..100</code>).</li>
+<li>Slice and inspect the synthetic raft slices (<code>s &lt; 40</code>): all <code>40</code> raft layers have empty <code>tops = []</code>. (On <code>.cxdlp</code>, empty layer 0 also triggers the early exit tracked in <code>sla-04-cxdlp-aborts-empty-layer</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/export.js#L150-L152" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/export.js:150-152</code></a>.)</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/app/init-menu.js#L46" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/app/init-menu.js:46</code></a> allows <code>slaSupportLayers</code> up to <code>bound(0, 100)</code>. In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L83-L113" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:83-113</code></a>, line <code>90</code> sets <code>off = 1 - (layers * grow)</code> with no lower bound:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">slaSupportEnable</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaSupportLayers</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">layers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaSupportLayers</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">zoff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">height</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">snew</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">                </span><span class="nx">polys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">                </span><span class="nx">gap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaSupportGap</span><span class="p">,</span><span class="w"> </span><span class="c1">// gap layers above raft</span>
+<span class="w">                </span><span class="nx">grow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">height</span><span class="p">,</span><span class="w"> </span><span class="c1">// union per layer expand</span>
+<span class="w">                </span><span class="nx">off</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="p">(</span><span class="nx">layers</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">grow</span><span class="p">);</span><span class="w"> </span><span class="c1">// starting union offset from part</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">outer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slices</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">slice</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// poly.clone prevents inner voids from forming</span>
+<span class="w">                </span><span class="nx">polys</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">tops</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">t</span><span class="p">.</span><span class="nx">poly</span><span class="p">.</span><span class="nx">clone</span><span class="p">()));</span>
+<span class="w">            </span><span class="p">});</span>
+<span class="w">            </span><span class="c1">// p.clone prevents inner voids from forming</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">union</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">POLY</span><span class="p">.</span><span class="nx">union</span><span class="p">(</span><span class="nx">polys</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">).</span><span class="nx">map</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">clone</span><span class="p">());</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">expand</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">POLY</span><span class="p">.</span><span class="nx">expand</span><span class="p">(</span><span class="nx">union</span><span class="p">,</span><span class="w"> </span><span class="nx">off</span><span class="p">,</span><span class="w"> </span><span class="nx">zoff</span><span class="p">,</span><span class="w"> </span><span class="p">[],</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">lastraft</span><span class="p">;</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">s</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">s</span><span class="o">&lt;</span><span class="nx">layers</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">gap</span><span class="p">;</span><span class="w"> </span><span class="nx">s</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">slice</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newSlice</span><span class="p">(</span><span class="nx">zoff</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">slice</span><span class="p">.</span><span class="nx">height</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">height</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">slice</span><span class="p">.</span><span class="nx">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">snew</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">s</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">layers</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">slice</span><span class="p">.</span><span class="nx">synth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">expand</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">u</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">slice</span><span class="p">.</span><span class="nx">tops</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">newTop</span><span class="p">(</span><span class="nx">u</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="kc">true</span><span class="p">).</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">zoff</span><span class="p">)));</span>
+<span class="w">                    </span><span class="p">});</span>
+<span class="w">                    </span><span class="nx">expand</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">POLY</span><span class="p">.</span><span class="nx">expand</span><span class="p">(</span><span class="nx">expand</span><span class="p">,</span><span class="w"> </span><span class="nx">grow</span><span class="p">,</span><span class="w"> </span><span class="nx">zoff</span><span class="p">,</span><span class="w"> </span><span class="p">[],</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+<span class="w">                    </span><span class="nx">lastraft</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+</code></pre></div>
+<p>Whenever <code>layers * grow &gt; 1</code>, <code>off</code> becomes negative (up to <code>-4.0</code> mm at <code>100</code> layers x <code>0.05</code> mm). <code>POLY.expand</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L691-L695" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:691-695</code></a>) shrinks any feature narrower than <code>2 * |off|</code> to <code>[]</code>, and the loop then expands <code>[]</code> by <code>grow</code> on every remaining raft layer -- emitting zero raft geometry.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<p>Measured on a <code>0.75</code> mm radius (<code>1.5</code> mm diameter) cylinder at <code>slaSlice = 0.05</code>:</p>
+<ul>
+<li><code>radius</code>: <code>0.75</code></li>
+<li><code>off40</code> (<code>40</code> layers): <code>-1</code> -&gt; <code>count40</code>: <code>0</code> raft polygons</li>
+<li><code>off20</code> (<code>20</code> layers): <code>0</code> -&gt; <code>count20</code>: <code>1</code> raft polygon</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Clamp the starting offset in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L90" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:90</code></a> so it never goes negative (for example, <code>off = Math.max(0, 1 - (layers * grow))</code>), or derive the raft base directly from a fixed positive margin and only taper the top <code>min(layers, Math.floor(1 / grow))</code> layers into the final <code>1</code> mm lip.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Slice a <code>0.75</code> mm radius cylinder with <code>slaSlice = 0.05</code> and <code>slaSupportLayers = 40</code> and <code>100</code>, confirming every raft layer keeps non-empty polygon geometry.</li>
+<li>Confirm a <code>20</code>-layer raft (<code>off = 0</code>) still builds cleanly with the expected tapered footprint.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-17-sla-slice-crashes-missing.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-17-sla-slice-crashes-missing</span></a>
+  <a class="pager-card right" href="sla-21-generatephotons-legacy-truncation.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-21-generatephotons-legacy-truncation</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

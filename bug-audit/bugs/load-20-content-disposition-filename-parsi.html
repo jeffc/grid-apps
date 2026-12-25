@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-20-content-disposition-filename-parsi - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Content-Disposition filename parsing truncates unquoted names and misses lowercase headers</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-20-content-disposition-filename-parsi</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-15">Plan: PR-LOAD-15</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-file-and-url-error-utf8-headers.html"><code>mass-fix-load-file-and-url-error-utf8-headers</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-file-and-url-error-utf8-headers" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/6c793aa3dc286792c47f1b637de3c3a5926ebb68" target="_blank" rel="noopener noreferrer"><code>6c793aa3</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-file-and-url-error-utf8-headers.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-file-and-url-error-utf8-headers" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-file-and-url-error-utf8-headers">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-20-content-disposition-filename-parsi.kmz" download>Download load-20-content-disposition-filename-parsi.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Both <code>url.js</code> and <code>STL.load()</code> assume <code>Content-Disposition</code> filenames are always wrapped in double quotes, so they chop the first and last character off unquoted names (turning <code>filename=part.stl</code> into <code>art.st</code>). In addition, <code>url.js</code> searches <code>getAllResponseHeaders()</code> case-sensitively with <code>&gt; 0</code>, so it misses lowercase <code>content-disposition:</code> headers returned by modern browsers and any header on the first line. Kiri:Moto should read the header via <code>getResponseHeader(CDH)</code> (case-insensitive) and only strip quotes when present.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-20-content-disposition-filename-parsi.png" alt="Comparison card showing lowercase content-disposition header missed by indexOf('Content-Disposition') &gt; 0 and unquoted filename=part.stl chopped to art.st on rel-next" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On <code>rel-next</code>, <code>indexOf('Content-Disposition') &gt; 0</code> returns <code>false</code> on the lowercase header line, and <code>substring(10, v.length - 1)</code> strips <code>&quot;p&quot;</code> and <code>&quot;l&quot;</code> off <code>part.stl</code> to yield <code>&quot;art.st&quot;</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-20-content-disposition-filename-parsi.kmz">load-20-content-disposition-filename-parsi.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Serve an STL file with HTTP header <code>Content-Disposition: attachment; filename=part.stl</code> (unquoted).</li>
+<li>Load it via <code>new STL().load(url, cb)</code> or <code>load_url(url)</code>.</li>
+<li>Observe <code>STL.load()</code> extracts <code>&quot;art.st&quot;</code>, while <code>load_url()</code> misses lowercase <code>content-disposition:</code> headers altogether (and if matched, chops <code>part.stl</code> to <code>&quot;art.st&quot;</code>, failing with <code>unknown file type: &quot;st&quot;</code>).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/url.js#L8" target="_blank" rel="noopener noreferrer"><code>src/load/url.js:8</code></a> (<code>CDH = 'Content-Disposition'</code>) and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/url.js#L21-L33" target="_blank" rel="noopener noreferrer"><code>src/load/url.js:21-33</code></a>, header detection and filename slicing both fail on valid HTTP responses:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">xhr</span><span class="p">.</span><span class="nx">getAllResponseHeaders</span><span class="p">().</span><span class="nx">indexOf</span><span class="p">(</span><span class="nx">CDH</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="c1">// attempt to extract filename from content disposition</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">fname</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">getResponseHeader</span><span class="p">(</span><span class="nx">CDH</span><span class="p">)</span>
+<span class="w">                        </span><span class="p">.</span><span class="nx">split</span><span class="p">(</span><span class="s1">';'</span><span class="p">).</span><span class="nx">map</span><span class="p">(</span><span class="nx">v</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">v</span><span class="p">.</span><span class="nx">trim</span><span class="p">()).</span><span class="nx">filter</span><span class="p">(</span><span class="nx">v</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="k">return</span><span class="w"> </span><span class="nx">v</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="s1">'filename='</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">                        </span><span class="p">}).</span><span class="nx">map</span><span class="p">(</span><span class="nx">v</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="k">return</span><span class="w"> </span><span class="nx">v</span><span class="p">.</span><span class="nx">substring</span><span class="p">(</span><span class="mf">10</span><span class="p">,</span><span class="nx">v</span><span class="p">.</span><span class="nx">length</span><span class="o">-</span><span class="mf">1</span><span class="p">);</span>
+<span class="w">                        </span><span class="p">})[</span><span class="mf">0</span><span class="p">];</span>
+</code></pre></div>
+<p>Three issues appear here:</p>
+<ul>
+<li><code>xhr.getAllResponseHeaders().indexOf(CDH) &gt; 0</code> misses lowercase <code>content-disposition:</code> headers (standard in browsers per Fetch/XHR specs) and misses index <code>0</code> when <code>Content-Disposition</code> is the first header line.</li>
+<li>Both <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/url.js#L27" target="_blank" rel="noopener noreferrer"><code>src/load/url.js:27</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/stl.js#L199-L206" target="_blank" rel="noopener noreferrer"><code>src/load/stl.js:199-206</code></a> (specifically line 204) run <code>v.substring(10, v.length - 1)</code>, which assumes quotes after <code>filename=</code>. On unquoted <code>filename=part.stl</code>, it drops the leading <code>p</code> and trailing <code>l</code>, returning <code>art.st</code>. (<code>STL.load()</code> uses <code>fetch</code>'s case-insensitive <code>response.headers.get(CDH)</code>, so the lowercase header miss affects <code>url.js</code> only.)</li>
+<li><code>url.js</code> also locks <code>xhr.responseType</code> before headers arrive (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/url.js#L15-L16" target="_blank" rel="noopener noreferrer"><code>src/load/url.js:15-16</code></a> and line 79), so if <code>Content-Disposition</code> switches the file extension to a text format (<code>obj</code>, <code>svg</code>, or <code>dxf</code>), the response stays an <code>ArrayBuffer</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>stlName</code>: <code>&quot;art.st&quot;</code></li>
+<li><code>hasCapital</code>: <code>false</code></li>
+<li><code>hasLower</code>: <code>true</code></li>
+<li><code>headerLine</code>: <code>&quot;content-disposition: attachment; filename=part.stl&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <code>Content-Disposition</code> parsing in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/url.js" target="_blank" rel="noopener noreferrer"><code>src/load/url.js</code></a> or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/stl.js" target="_blank" rel="noopener noreferrer"><code>src/load/stl.js</code></a>. (PRs #492, #493, and #494 match <code>Content-Disposition</code> only inside <code>tools/cncjs-bridge/bridge.js</code>.)</p>
+<p>Read the header directly via <code>xhr.getResponseHeader(CDH)</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/url.js" target="_blank" rel="noopener noreferrer"><code>src/load/url.js</code></a> and parse optional quotes with a shared helper or regex in both <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/url.js" target="_blank" rel="noopener noreferrer"><code>src/load/url.js</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/stl.js" target="_blank" rel="noopener noreferrer"><code>src/load/stl.js</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">const</span><span class="w"> </span><span class="nx">cd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">getResponseHeader</span><span class="p">(</span><span class="nx">CDH</span><span class="p">);</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">cd</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">match</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sr">/filename\*?=(?:"([^"]+)"|([^;\s]+))/i</span><span class="p">.</span><span class="nx">exec</span><span class="p">(</span><span class="nx">cd</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">fname</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">match</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">(</span><span class="nx">match</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">match</span><span class="p">[</span><span class="mf">2</span><span class="p">])</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">    </span><span class="p">...</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Test <code>content-disposition: attachment; filename=part.stl</code> as the first (and lowercase) header line and confirm both <code>load_url()</code> and <code>STL.load()</code> extract <code>&quot;part.stl&quot;</code>.</li>
+<li>Test quoted <code>filename=&quot;my part.stl&quot;</code> and confirm it extracts <code>&quot;my part.stl&quot;</code>.</li>
+<li>Optionally verify a URL without an extension returning <code>Content-Disposition: attachment; filename=shape.svg</code> decodes text cleanly in <code>url.js</code> instead of passing an <code>ArrayBuffer</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-19-stl-parse-crashes-files.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-19-stl-parse-crashes-files</span></a>
+  <a class="pager-card right" href="load-21-step-exporters-emit-milli.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-21-step-exporters-emit-milli</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

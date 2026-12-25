@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-52-topo4-cpu-gpu-lathe - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Topo4 CPU and GPU lathe ignore collisions with larger tool shafts</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-52-topo4-cpu-gpu-lathe</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-26">Plan: PR-CAM-26</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-topo4-shaft-collision-and-gpu-bounds.html"><code>mass-fix-cam-topo4-shaft-collision-and-gpu-bounds</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-topo4-shaft-collision-and-gpu-bounds" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/a01b0bf56af2413a2e6e320e7a4faab203ab850f" target="_blank" rel="noopener noreferrer"><code>a01b0bf5</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-topo4-shaft-collision-and-gpu-bounds.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-topo4-shaft-collision-and-gpu-bounds" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-topo4-shaft-collision-and-gpu-bounds">Copy branch</button></span></div>
+  
+  <h2 id="summary">Summary</h2>
+<p>Both CPU and GPU lathe modes ignore collisions involving a tool shaft wider than the flute diameter. <code>Tool.generateProfile</code> only tracks <code>maxo</code> for flute points (leaving out wider shank points), and GPU <code>Topo.sliceGPU</code> builds <code>toolBounds</code> from <code>fluteDiameter()</code> alone. On a stepped part with a tall boss or shoulder near the path, the wider shank can crash straight into the workpiece.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-52-topo4-cpu-gpu-lathe.png" alt="Diagram showing a 2 mm flute (radius 1 mm, maxo=1 mm) beneath an unchecked 8 mm shaft (radius 4 mm, 16 profile steps) overlapping a boss at Y=2..4 mm" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>For a tool with <code>flute_diam=2</code> and <code>shaft_diam=8</code>, <code>profileDim.maxo</code> stops at <code>1 mm</code> (green flute) even though profile points extend to <code>|y|=4 mm</code> (<code>16</code> steps, red shank), missing collisions with a boss at <code>Y=2..4 mm</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> None (API/Node-only reproduction).</li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Define a tool with <code>flute_diam: 2</code>, <code>flute_len: 5</code>, <code>shaft_diam: 8</code>, and <code>shaft_len: 20</code>.</li>
+<li>Model an indexed part with a non-axisymmetric boss, flange, or shoulder sitting at <code>|y| = 2..4 mm</code> (note: a pure axisymmetric cylinder hides the CPU <code>maxo</code> cull because its peak sits at <code>y = 0</code>).</li>
+<li>Add a <code>lathe</code> operation and inspect <code>tool.profileDim.maxo</code> (CPU) or <code>toolBounds</code> (GPU): both clamp to <code>+/-1 mm</code> instead of <code>+/-4 mm</code>, discarding shaft-collision geometry at <code>|y| = 2..4 mm</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>Tool.generateProfile</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/core/tool.js#L172-L201" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/core/tool.js:172-201</code></a>), <code>maxo = Math.max(maxo, dx, dy)</code> only runs inside the flute branch (<code>dist_from_center &lt;= pix_fl_rad_float</code>), never inside the larger-shaft <code>else if</code> branch. So <code>this.maxo</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L62-L64" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:62-64</code></a> equals the flute radius rather than the shaft radius, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L395-L397" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:395-397</code></a> culls every slice segment outside <code>|y| &lt;= maxo</code> even though the wider shaft offsets are still present in <code>tool</code>.</p>
+<p>On the GPU path (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L169-L179" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:169-179</code></a>), <code>toolBounds</code> starts at <code>+/-this.diam/2</code> (flute diameter) and the loop only expands <code>{ x: 0, y: 0, z: toolPos[i+2] }</code>, ignoring <code>toolPos[i]</code> and <code>toolPos[i+1]</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">toolBounds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Box3</span><span class="p">()</span>
+<span class="w">            </span><span class="p">.</span><span class="nx">expandByPoint</span><span class="p">({</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="k">this</span><span class="p">.</span><span class="nx">diam</span><span class="o">/</span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">diam</span><span class="o">/</span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">})</span>
+<span class="w">            </span><span class="p">.</span><span class="nx">expandByPoint</span><span class="p">({</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">diam</span><span class="o">/</span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">diam</span><span class="o">/</span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">});</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">toolPos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tool</span><span class="p">.</span><span class="nx">slice</span><span class="p">();</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">minz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">Infinity</span><span class="p">;</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">&lt;</span><span class="nx">toolPos</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// toolPos[i+2] = -toolPos[i+2];</span>
+<span class="w">            </span><span class="nx">toolBounds</span><span class="p">.</span><span class="nx">expandByPoint</span><span class="p">({</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="nx">toolPos</span><span class="p">[</span><span class="nx">i</span><span class="o">+</span><span class="mf">2</span><span class="p">]</span><span class="w"> </span><span class="p">});</span>
+<span class="w">            </span><span class="nx">minz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">minz</span><span class="p">,</span><span class="nx">toolPos</span><span class="p">[</span><span class="nx">i</span><span class="o">+</span><span class="mf">2</span><span class="p">]);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">toolData</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">positions</span><span class="o">:</span><span class="w"> </span><span class="nx">toolPos</span><span class="p">,</span><span class="w"> </span><span class="nx">bounds</span><span class="o">:</span><span class="w"> </span><span class="nx">toolBounds</span><span class="w"> </span><span class="p">};</span>
+</code></pre></div>
+<p>That causes <code>node_modules/@gridspace/raster-path/src/core/raster-path.js:512-515</code> to compute <code>toolWidth</code> from the flute diameter instead of the wider shaft.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>maxoMm</code>: <code>1</code></li>
+<li><code>maxProfileYMm</code>: <code>4</code></li>
+<li><code>maxProfileYSteps</code>: <code>16</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct Topo4 lathe report was found, though an open feature request tracks the same narrow-flute/wide-shank gap in general milling:</p>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/472" target="_blank" rel="noopener noreferrer">#472</a> (Open, 2026-04-08, <code>related</code>) -- Feature: Support for tools with narrow flutes and wide shanks:</strong> Feature request about narrow-flute/wide-shank collisions in general milling (gear hole example), not specifically Topo4 lathe; same missing shaft-collision gap.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>PR #548 only adds threadmill profile support in <code>tool.js</code> and does not update <code>profileDim.maxo</code> for larger shafts or touch <code>topo4.js</code>.</p>
+<p>Minimal fix:</p>
+<ul>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/core/tool.js#L172-L201" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/core/tool.js:172-201</code></a>, update <code>maxo = Math.max(maxo, dx, dy)</code> inside the larger-shaft <code>else if</code> branch too.</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L169-L179" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:169-179</code></a>, expand <code>toolBounds</code> with <code>{ x: toolPos[i], y: toolPos[i+1], z: toolPos[i+2] }</code> instead of pinning <code>x</code> and <code>y</code> to <code>0</code>.</li>
+</ul>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Generate the profile for <code>flute_diam: 2</code>, <code>flute_len: 5</code>, <code>shaft_diam: 8</code>, <code>shaft_len: 20</code> and confirm <code>profileDim.maxo</code> corresponds to <code>4 mm</code> (<code>16</code> steps), not <code>1 mm</code>.</li>
+<li>Slice a lathe part with an off-axis boss at <code>|y| = 3 mm</code> and confirm CPU <code>lathePath</code> keeps the boss segment and avoids shank collision.</li>
+<li>Verify GPU <code>toolBounds</code> spans <code>[-4, 4]</code> in X and Y.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-51-topo4-cpu-lathe-infinite.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-51-topo4-cpu-lathe-infinite</span></a>
+  <a class="pager-card right" href="cam-54-2d-animation-crashes-leading.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-54-2d-animation-crashes-leading</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

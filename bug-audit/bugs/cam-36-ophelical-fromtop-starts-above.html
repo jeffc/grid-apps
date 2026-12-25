@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-36-ophelical-fromtop-starts-above - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">OpHelical fromTop starts above stock, inside lead-in overshoots past center, and empty helix crashes</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-36-ophelical-fromtop-starts-above</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-03">Plan: PR-CAM-03</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-ophelical-pitch-and-geometry.html"><code>mass-fix-cam-ophelical-pitch-and-geometry</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-ophelical-pitch-and-geometry" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/c6a8e8aa7cf13d67ae87534139c935a1c304f699" target="_blank" rel="noopener noreferrer"><code>c6a8e8aa</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-ophelical-pitch-and-geometry.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-ophelical-pitch-and-geometry" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-ophelical-pitch-and-geometry">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-36-ophelical-fromtop-starts-above.kmz" download>Download cam-36-ophelical-fromtop-starts-above.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>OpHelical</code> has three geometry and error-handling bugs in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js</code></a>. First, <code>fromTop</code> sets <code>zmax = settings.stock.z</code> in widget-local space, causing <code>prepare.js</code> to add <code>wmz</code> and start the helix above stock top under <code>middle</code> (default) or <code>top</code> Z-anchor modes. Second, <code>inside</code> entry and exit lead moves do not clamp <code>distance</code> to the helix radius, shooting past the hole center when <code>leadDistance &gt; radius</code>. Third, when <code>zmax &lt;= zBottom</code>, <code>poly</code> remains empty and downstream calls to <code>poly.first()</code> throw a <code>TypeError</code> when <code>entry</code> is <code>'center'</code> or during <code>prepare</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-36-ophelical-fromtop-starts-above.png" alt="Diagram showing OpHelical fromTop starting above stock top (17.5mm middle anchor, 20mm top anchor vs 15mm expected) and inside lead-in overshooting past center" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>With a <code>10</code> mm tall part and <code>camStockZ = 5</code> (stock top at <code>15</code> mm), <code>fromTop</code> starts at <code>17.5</code> mm (<code>middle</code> anchor) or <code>20</code> mm (<code>top</code> anchor), while an unclamped <code>inside</code> lead-in overshoots to <code>leadDist = -1</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-36-ophelical-fromtop-starts-above.kmz">cam-36-ophelical-fromtop-starts-above.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load a <code>10</code> mm tall part with <code>camStockOffset: true</code>, <code>camStockZ: 5</code> (<code>stock.z = 15</code>), and default <code>camZAnchor: 'middle'</code> (<code>wmz = 2.5</code>). Add a Helical op with <code>fromTop: true</code>: the helix starts at <code>Z = 17.5</code> (<code>2.5</code> mm above stock top, or <code>Z = 20</code> with <code>camZAnchor: 'top'</code>).</li>
+<li>On a <code>6</code> mm hole (<code>r = 3</code> mm) with a <code>4</code> mm tool (<code>toolDiam / 2 = 2</code> mm), set <code>offset: 'inside'</code> (helix radius <code>1</code> mm) and <code>entry: 'inside'</code> (or <code>exit: 'inside'</code>): <code>leadDistance = 2</code> mm yields <code>scale = -2 / 1 = -2</code>, placing the lead point <code>1</code> mm past center on the opposite side of the helix (still inside the <code>3</code> mm hole; a <code>5.5</code> mm tool with helix <code>r = 0.25</code> mm and <code>leadDistance = 2.75</code> mm yields <code>scale = -11</code>, crossing outside the opposite hole wall).</li>
+<li>Set <code>thru: -20</code> on a <code>10</code> mm tall hole so <code>zmax &lt;= zBottom</code>: <code>poly</code> stays empty, causing <code>TypeError</code> when <code>entry = 'center'</code> reads <code>.z</code> on <code>undefined</code> (line 167) or when <code>prepare</code> calls <code>.distTo2D</code> on <code>undefined</code> (line 270).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>prependHelicalEntry</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L292-L332" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:292-332</code></a> divides <code>-distance</code> by <code>len</code> with no clamp:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">poly</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">entry</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"neutral"</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">distance</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">first</span><span class="p">(),</span>
+<span class="w">        </span><span class="nx">dx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">first</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">dy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">first</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">len</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">sqrt</span><span class="p">(</span><span class="nx">dx</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">dx</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">dy</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">dy</span><span class="p">);</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">len</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">scale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">entry</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"inside"</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">-</span><span class="nx">distance</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">entry</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"outside"</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">distance</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">len</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">scale</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">lead</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span>
+<span class="w">        </span><span class="nx">first</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">dx</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">scale</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">first</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">dy</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">scale</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">first</span><span class="p">.</span><span class="nx">z</span>
+<span class="w">    </span><span class="p">);</span>
+
+<span class="w">    </span><span class="nx">poly</span><span class="p">.</span><span class="nx">points</span><span class="p">.</span><span class="nx">unshift</span><span class="p">(</span><span class="nx">lead</span><span class="p">);</span>
+</code></pre></div>
+<p>Each of the three bugs maps directly to <code>op-helical.js</code>:</p>
+<ul>
+<li><strong><code>fromTop</code> Z offset:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L17" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:17</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L63" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:63</code></a> set <code>zmax = fromTop ? stock.z : zmax</code> using work-space <code>settings.stock.z</code> inside widget-local coordinates. <code>prepare.js</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L107-L113" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:107-113</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L373-L381" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:373-381</code></a>, with anchor positions computed in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L216-L230" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:216-230</code></a>) then adds <code>wmz</code> (<code>2.5</code> mm for <code>'middle'</code>, <code>5</code> mm for <code>'top'</code>), raising the helix start above the real stock top.</li>
+<li><strong><code>inside</code> lead overshoot:</strong> Both <code>prependHelicalEntry</code> (line 302) and <code>appendHelicalExit</code> (line 324) inside <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L292-L332" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:292-332</code></a> allow <code>scale &lt; -1</code> whenever <code>distance &gt; len</code>.</li>
+<li><strong>Empty helix crash:</strong> When <code>zmax &lt;= zBottom</code>, <code>ofCircle &lt; 0</code> leaves <code>poly</code> empty (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L97-L101" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:97-101</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L149-L167" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:149-167</code></a>), and neither line 167 (<code>entry === 'center'</code>) nor line 270 (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L270" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:270</code></a>) checks <code>poly.length</code> before accessing <code>poly.first()</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>hasFromTopStockTop</code>: <code>true</code></li>
+<li><code>hasNegThruCrash</code>: <code>false</code> (note: this live check did not trigger the crash path; code inspection confirms line 167 with <code>entry = 'center'</code> and line 270 in <code>prepare</code> lack empty-<code>poly</code> guards)</li>
+<li><code>zmaxMiddle</code>: <code>17.5</code></li>
+<li><code>zmaxTop</code>: <code>20</code></li>
+<li><code>expectedStockTop</code>: <code>15</code></li>
+<li><code>leadDist</code>: <code>-1</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. (No open PR modifies <code>op-helical.js</code>.)</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js</code></a>:</p>
+<ol>
+<li>Line 63: use <code>state.zTop</code> (widget-local stock top) instead of <code>settings.stock.z</code> when <code>op.fromTop</code> is enabled.</li>
+<li>Lines 292-332: clamp <code>const clamped = mode === &quot;inside&quot; ? Math.min(distance, len) : distance;</code> before dividing by <code>len</code> in both <code>prependHelicalEntry</code> and <code>appendHelicalExit</code>.</li>
+<li>Lines 149-167 and 270: return/skip early when <code>!poly.length</code> (or <code>zmax &lt;= zBottom</code>).</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>fromTop: true</code> with <code>camZAnchor</code> set to <code>'bottom'</code>, <code>'middle'</code>, and <code>'top'</code> on the <code>10</code> mm box (<code>camStockZ: 5</code>) and confirm all three start at work <code>Z = 15</code>.</li>
+<li>Slice a <code>6</code> mm hole with a <code>4</code> mm tool and <code>entry: 'inside'</code>, <code>exit: 'inside'</code>: confirm the lead move stops at the hole center <code>(0, 0)</code> instead of overshooting to <code>leadDist = -1</code>.</li>
+<li>Slice with <code>thru: -20</code> and <code>entry: 'center'</code> and verify it skips cleanly with no <code>TypeError</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-35-ophelical-stops-2-segments.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-35-ophelical-stops-2-segments</span></a>
+  <a class="pager-card right" href="cam-37-opregister-hangs-infinite-loop.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-37-opregister-hangs-infinite-loop</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

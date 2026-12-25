@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-46-contour-clipto-unions-stock - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">contour.clipto unions stock rectangle into clipTo instead of intersecting it</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-46-contour-clipto-unions-stock</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-pr-Fixed">Fixed PR #546</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#OPEN-04">Plan: OPEN-04 (Open PR #546)</a>
+  </div>
+  
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-46-contour-clipto-unions-stock.kmz" download>Download cam-46-contour-clipto-unions-stock.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Enabling &quot;clip to stock&quot; (<code>contour.clipto</code>) on a contour operation appends the full stock rectangle onto the <code>clipTo</code> array instead of intersecting <code>clipTo</code> with it. Because <code>Trace.inClip</code> accepts a point if it lies inside <em>any</em> polygon in that array, the option expands cutting bounds to the union of the part shadow and the stock rectangle. Kiri:Moto should trim/intersect <code>clipTo</code> against the stock rectangle so cuts stay inside both regions.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-46-contour-clipto-unions-stock.png" alt="Comparison card confirming topo3.js appends stock to clipTo as a union instead of intersecting, while the test G-code extractor reported 0 points and inEmptyCorner=false" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L84-L88" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:84-88</code></a>, <code>clipTo.push(...)</code> unions the stock rectangle with <code>clipTo</code> instead of intersecting them.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-46-contour-clipto-unions-stock.kmz">cam-46-contour-clipto-unions-stock.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load an L-shaped or circular mesh inside a larger rectangular stock in CAM mode.</li>
+<li>Add a CPU <code>contour</code> operation (<code>webGPU: false</code>) with <code>inside: true</code> and <code>clipto: true</code>, and slice.</li>
+<li>Observe that the <code>clipTo</code> region expands to cover the entire stock rectangle inside the part bounding box (including empty corners outside <code>shadow.base</code>).</li>
+<li>Alternatively, shrink the stock smaller than the part with <code>inside: false</code> and <code>clipto: true</code>: paths can still pass outside the smaller stock rectangle.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>The English UI label in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/lang/en.js#L603-L604" target="_blank" rel="noopener noreferrer"><code>web/kiri/lang/en.js:603-604</code></a> defines <code>contour.clipto</code> as &quot;clip to stock&quot; (&quot;clip cutting paths / to defined stock&quot;). In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L79-L88" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:79-88</code></a>, however, <code>Topo.generate</code> pushes the stock rectangle straight onto <code>clipTo</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">contour</span><span class="p">.</span><span class="nx">clipto</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">stock</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">settings</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">center</span><span class="p">,</span><span class="w"> </span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">stock</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">clipTo</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">newPolygon</span><span class="p">().</span><span class="nx">centerRectangle</span><span class="p">(</span><span class="nx">center</span><span class="p">,</span><span class="w"> </span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">));</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>Later, <code>Trace.inClip</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L827-L842" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:827-842</code></a>), called from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L933-L937" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:933-937</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L971-L975" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:971-975</code></a>, returns <code>true</code> if <code>point.isInPolygon(poly)</code> matches <em>any</em> entry in <code>clips</code> -- a logical OR (union) rather than an intersection. That turns <code>clipTo</code> into <code>shadow U stock</code> (union) instead of <code>shadow intersect stock</code>. Even though the UI hides <code>clipto</code> when WebGPU is active, this block also runs before the WebGPU branch feeds <code>clipTo</code> into coastline generation.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L84-L88" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:84-88</code></a>, <code>if (contour.clipto)</code> appends the stock rectangle onto <code>clipTo</code> via <code>clipTo.push(...)</code> (union instead of intersection). The test contour config emitted <code>pointCount: 0, inEmptyCorner: false</code>.</p>
+<ul>
+<li><code>pushesBoth</code>: <code>true</code></li>
+<li><code>hasExportCheck</code>: <code>true</code></li>
+<li><code>pointCount</code>: <code>0</code></li>
+<li><code>inEmptyCorner</code>: <code>false</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Fixed in <a href="https://github.com/GridSpace/grid-apps/pull/546" target="_blank" rel="noopener noreferrer">PR #546</a> (<em>Add 2D spiral toolpath pattern and 3D radial/spiral contouring</em>).</p>
+<p>PR #546 replaces <code>clipTo.push(newPolygon().centerRectangle(center, x, y))</code> with <code>clipTo = POLY.trimTo(clipTo, [ stockPoly ]) ?? []</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js</code></a> so <code>contour.clipto</code> intersects with stock bounds instead of unioning them (running before both WebGPU and CPU branches).</p>
+<p>Quick checks after merging:</p>
+<ol>
+<li>Slice an L-shaped part inside larger stock with <code>inside: true</code> and <code>clipto: true</code>, and verify no contour points land in the empty L-corner.</li>
+<li>Shrink the stock smaller than the part with <code>inside: false</code> and <code>clipto: true</code>, and confirm paths clip cleanly at the stock boundary.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-45-webgpu-contour-emits-unclamped.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-45-webgpu-contour-emits-unclamped</span></a>
+  <a class="pager-card right" href="cam-47-topo3-heightmap-cache-omits.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-47-topo3-heightmap-cache-omits</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

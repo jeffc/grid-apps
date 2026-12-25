@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-53-topo4-slicegpu-mismatches-boundsov - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Topo4 sliceGPU mismatches boundsOverride against transformed vertices and offStart/offEnd</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-53-topo4-slicegpu-mismatches-boundsov</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-26">Plan: PR-CAM-26</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-topo4-shaft-collision-and-gpu-bounds.html"><code>mass-fix-cam-topo4-shaft-collision-and-gpu-bounds</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-topo4-shaft-collision-and-gpu-bounds" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/a01b0bf56af2413a2e6e320e7a4faab203ab850f" target="_blank" rel="noopener noreferrer"><code>a01b0bf5</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-topo4-shaft-collision-and-gpu-bounds.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-topo4-shaft-collision-and-gpu-bounds" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-topo4-shaft-collision-and-gpu-bounds">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-53-topo4-slicegpu-mismatches-boundsov.kmz" download>Download cam-53-topo4-slicegpu-mismatches-boundsov.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In GPU lathe mode, <code>Topo.sliceGPU</code> shifts terrain vertices by <code>+zoff</code> and negates their <code>Y</code> values, then passes an unshifted, un-negated clone of <code>this.bounds</code> as <code>boundsOverride</code> into <code>RasterPath.loadTerrain</code>. When <code>camZOffset</code> is non-zero, <code>loadTerrain</code> skips centering and rasterizes the part off the rotary axis. When the YZ center is non-zero, <code>loadTerrain</code> discards <code>boundsOverride</code> (dropping <code>offStart</code>/<code>offEnd</code>), while <code>topo4.js</code> still shifts output X by <code>boundsOverride.min.x</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-53-topo4-slicegpu-mismatches-boundsov.png" alt="Comparison card confirming foundOverride=true and passesRawOverride=true in topo4.js:198-200, where vertices shift by +zoff while boundsOverride stays unshifted" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L198-L200" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:198-200</code></a>, <code>boundsOverride</code> is cloned directly from <code>this.bounds</code> without <code>+zoff</code> or negated <code>Y</code>, causing off-axis rasterization or shifted X coordinates.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-53-topo4-slicegpu-mismatches-boundsov.kmz">cam-53-topo4-slicegpu-mismatches-boundsov.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In a WebGPU-capable browser, enable <code>controller.webGPU: true</code> and <code>camStockIndexed: true</code>.</li>
+<li><strong>Off-axis case:</strong> Load a cylinder centered at <code>(0, 0, 0)</code>, set <code>camZOffset: 5</code> (<code>zoff = 5</code>), add a <code>lathe</code> op, and slice. Vertices shift <code>+5 mm</code> in Z while <code>boundsOverride.centerZ</code> stays <code>0</code>, so <code>loadTerrain</code> skips centering and cuts <code>5 mm</code> off-axis.</li>
+<li><strong><code>offStart</code> shift case:</strong> Load an asymmetric L-shaped profile, add an <code>index</code> op at <code>45 deg</code> (pushing rotated AABB <code>centerZ</code> away from <code>0</code>), and follow with a <code>lathe</code> op with <code>offStart: 10</code>. <code>loadTerrain</code> recomputes bounds from <code>centeredTriangles</code> (dropping <code>offStart</code>), while <code>topo4.js</code> still adds <code>boundsOverride.min.x</code>, shifting X by <code>+10 mm</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L67" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:67</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L102-L109" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:102-109</code></a>, <code>zoff</code> (<code>widget.track.top || 0</code>) is added to <code>vertices[i+2]</code>. Then <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L183-L208" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:183-208</code></a> swaps axes back and negates <code>Y</code> (<code>vertices[i+1] = -vertices[i+1]</code>), producing <code>(x_orig, -y_orig, z_orig + zoff)</code>. Yet lines 198-200 clone unmodified <code>this.bounds</code> straight into <code>boundsOverride</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">xStep</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">round</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">step</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">resolution</span><span class="p">));</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">boundsOverride</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">clone</span><span class="p">();</span>
+<span class="w">        </span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">offStart</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">units</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="nx">offEnd</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">units</span><span class="p">;</span>
+<span class="w">        </span><span class="k">await</span><span class="w"> </span><span class="nx">gpu</span><span class="p">.</span><span class="nx">loadTool</span><span class="p">({</span>
+<span class="w">            </span><span class="nx">sparseData</span><span class="o">:</span><span class="w"> </span><span class="nx">toolData</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">        </span><span class="k">await</span><span class="w"> </span><span class="nx">gpu</span><span class="p">.</span><span class="nx">loadTerrain</span><span class="p">({</span>
+<span class="w">            </span><span class="nx">triangles</span><span class="o">:</span><span class="w"> </span><span class="nx">vertices</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">boundsOverride</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">onProgress</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">pct</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">onupdate</span><span class="p">(</span><span class="nx">pct</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">1000</span><span class="p">)</span>
+<span class="w">        </span><span class="p">});</span>
+</code></pre></div>
+<p>In <code>node_modules/@gridspace/raster-path/src/core/raster-path.js:233-253</code>, <code>loadTerrain</code> reads <code>centerY</code> and <code>centerZ</code> from <code>boundsOverride</code>:</p>
+<ul>
+<li>If <code>this.bounds</code> is centered (<code>centerY = 0, centerZ = 0</code>) while <code>zoff = 5</code>, centering is skipped and the triangles stay <code>5 mm</code> off-axis.</li>
+<li>If <code>|centerY| &gt; 0.001 || |centerZ| &gt; 0.001</code>, <code>loadTerrain</code> overwrites <code>bounds</code> with <code>#calculateBounds(centeredTriangles)</code> (throwing away <code>offStart</code>/<code>offEnd</code>), while <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L221" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:221</code></a> still offsets emitted X coordinates by <code>boundsOverride.min.x</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<p>WebGPU shaders were not executed live (no WebGPU adapter in the test environment), so the untransformed <code>boundsOverride</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L198-L200" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:198-200</code></a> was verified directly in the cited lines.</p>
+<ul>
+<li><code>foundOverride</code>: <code>true</code></li>
+<li><code>passesRawOverride</code>: <code>true</code></li>
+<li>Matched source (<code>snippet</code>):</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="nx">boundsOverride</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">clone</span><span class="p">();</span>
+<span class="w">        </span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">offStart</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">units</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">boundsOverride</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="nx">offEnd</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">units</span><span class="p">;</span>
+<span class="w">        </span><span class="k">await</span><span class="w"> </span><span class="nx">gpu</span><span class="p">.</span><span class="nx">loadTool</span><span class="p">({</span>
+<span class="w">            </span><span class="nx">spa</span>
+</code></pre></div>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <code>topo4.js</code> or <code>raster-path.js</code>.</p>
+<p>Minimal fix in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L183-L208" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:183-208</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L221" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:221</code></a>:</p>
+<ul>
+<li>Apply the same Z shift (<code>+zoff</code>) and Y negation (<code>min.y = -oldMaxY</code>, <code>max.y = -oldMinY</code>) to <code>boundsOverride</code> before passing it to <code>loadTerrain</code> (or compute <code>boundsOverride</code> directly from the transformed <code>vertices</code> and then apply <code>offStart</code>/<code>offEnd</code>).</li>
+<li>Apply <code>offStart</code>/<code>offEnd</code> X trimming consistently with the bounds returned/used by <code>loadTerrain</code> so <code>xoff</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L221" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:221</code></a> cannot drift when <code>loadTerrain</code> recenters.</li>
+</ul>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>In a WebGPU-capable browser, slice a centered cylinder with <code>camZOffset: 5</code> and verify the GPU lathe path remains centered on the rotary axis.</li>
+<li>Slice a <code>45 deg</code>-indexed asymmetric part with <code>offStart: 10</code> and verify emitted X coordinates match the CPU lathe output.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-50-topo3-contour-deadlocks-concurrent.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-50-topo3-contour-deadlocks-concurrent</span></a>
+  <a class="pager-card right" href="cam-58-3d-animation-skips-boolean.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-58-3d-animation-skips-boolean</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

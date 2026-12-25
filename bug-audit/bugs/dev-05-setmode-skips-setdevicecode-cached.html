@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dev-05-setmode-skips-setdevicecode-cached - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">setMode() skips setDeviceCode() for cached devices, leaving platform and UI stale</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>dev-05-setmode-skips-setdevicecode-cached</code></span>
+    <span class="badge badge-neutral">Device Profiles</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, LASER, DRAG, WJET, WEDM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-DEV-02">Plan: PR-DEV-02</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-devices-setmode-cache-and-clone.html"><code>mass-fix-devices-setmode-cache-and-clone</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-devices-setmode-cache-and-clone" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/2edbecae65176f77bcbb3679178a0d30b997baad" target="_blank" rel="noopener noreferrer"><code>2edbecae</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-devices-setmode-cache-and-clone.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-devices-setmode-cache-and-clone" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-devices-setmode-cache-and-clone">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/dev-05-setmode-skips-setdevicecode-cached.kmz" download>Download dev-05-setmode-skips-setdevicecode-cached.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When switching to a mode that already has a cached device profile, <code>setMode()</code> skips <code>setDeviceCode()</code> and leaves several device UI controls stale from the previous mode. Checkboxes such as <code>ui.deviceBelt</code>, <code>ui.deviceRound</code>, and <code>ui.deviceOrigin</code> stay set to the old mode's values, laser UI visibility is not refreshed, and clicking another boolean checkbox can copy stale origin flags into the newly active device. Switching mode buttons also skips <code>platform.update_size</code>, leaving bed size, origin, and rulers stale until updated. Kiri:Moto should sync those device controls and platform dimensions on cached mode switches.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/dev-05-setmode-skips-setdevicecode-cached.gif" alt="Animated switch from a belt/origin-center FDM device back to cached CAM device showing stale checked UI flags" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>After switching from <code>My Belt Repro</code> (FDM, <code>bedBelt: true</code>, <code>originCenter: true</code>) to cached <code>Any.Generic.Grbl</code> (CAM, <code>confBedBelt: false</code>, <code>confOriginCenter: false</code>), <code>uiOriginChecked</code> and <code>uiBeltChecked</code> both remain <code>true</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/dev-05-setmode-skips-setdevicecode-cached.kmz">dev-05-setmode-skips-setdevicecode-cached.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Start in CAM mode with <code>Any.Generic.Grbl</code> cached (<code>originCenter: false</code>, <code>bedBelt: false</code>).</li>
+<li>Switch to FDM mode and select a belt/origin-center device (so <code>ui.deviceBelt.checked</code> and <code>ui.deviceOrigin.checked</code> become <code>true</code>).</li>
+<li>Switch back to CAM mode (which already has a cached <code>current.cdev.CAM</code>).</li>
+<li>Inspect <code>ui.deviceOrigin.checked</code> and <code>ui.deviceBelt.checked</code>: both stay <code>true</code> even though the active CAM device has <code>originCenter: false</code> and <code>bedBelt: false</code>.</li>
+<li>Clicking a boolean checkbox that calls <code>onBooleanClick</code> in CAM writes the stale <code>ui.deviceOrigin.checked || ui.deviceRound.checked</code> value into CAM's <code>settings.device.originCenter</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/mode.js#L63-L109" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/mode.js:63-109</code></a>, when <code>current.cdev[mode]</code> has a <code>deviceName</code>, <code>setMode()</code> clones the cached device, emits <code>device.select</code> (which has zero listeners anywhere in <a href="https://github.com/GridSpace/grid-apps/tree/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri" target="_blank" rel="noopener noreferrer"><code>src/kiri/</code></a>), calls <code>api.conf.load()</code>, and calls <code>api.devices.refresh(hasCachedDevice)</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="c1">// restore cached device profile for this mode</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">current</span><span class="p">.</span><span class="nx">cdev</span><span class="p">[</span><span class="nx">mode</span><span class="p">])</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">current</span><span class="p">.</span><span class="nx">device</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">clone</span><span class="p">(</span><span class="nx">current</span><span class="p">.</span><span class="nx">cdev</span><span class="p">[</span><span class="nx">mode</span><span class="p">]);</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">event</span><span class="p">.</span><span class="nx">emit</span><span class="p">(</span><span class="s1">'device.select'</span><span class="p">,</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">device</span><span class="p">.</span><span class="nx">get</span><span class="p">());</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="c1">// hide/show</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">uc</span><span class="p">.</span><span class="nx">setVisible</span><span class="p">(</span><span class="nx">$</span><span class="p">(</span><span class="s1">'set-tools'</span><span class="p">),</span><span class="w"> </span><span class="nx">mode</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'CAM'</span><span class="p">);</span>
+<span class="w">    </span><span class="c1">// updates right-hand menu by enabling/disabling fields</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">view</span><span class="p">.</span><span class="nx">set</span><span class="p">(</span><span class="nx">VIEWS</span><span class="p">.</span><span class="nx">ARRANGE</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">uc</span><span class="p">.</span><span class="nx">setMode</span><span class="p">(</span><span class="nx">MODE</span><span class="p">);</span>
+<span class="w">    </span><span class="c1">// sanitize and persist settings</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">load</span><span class="p">();</span>
+<span class="w">    </span><span class="c1">// Refresh the selectors without replacing an already cached device.</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">devices</span><span class="p">.</span><span class="nx">refresh</span><span class="p">(</span><span class="nx">hasCachedDevice</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">save</span><span class="p">();</span>
+</code></pre></div>
+<ul>
+<li>Because <code>hasCachedDevice</code> is <code>true</code>, <code>api.devices.refresh(true)</code> skips <code>selectDevice()</code> / <code>setDeviceCode()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js#L306-L376" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js:306-376</code></a>).</li>
+<li><code>api.conf.load()</code> updates fields whose names match <code>api.ui</code> keys (<code>fwRetract</code>, <code>useIndexed</code>, <code>useLaser</code>, <code>bedWidth</code>, etc.), but <code>bedBelt</code>, <code>bedRound</code>, and <code>originCenter</code> do not match <code>ui.deviceBelt</code>, <code>ui.deviceRound</code>, and <code>ui.deviceOrigin</code>. Those three checkboxes stay stale, and <code>onBooleanClick</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/input.js#L92-L108" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/input.js:92-108</code></a>) writes <code>ui.deviceOrigin.checked || ui.deviceRound.checked</code> into <code>settings.device.originCenter</code> when any matching checkbox is toggled.</li>
+<li><code>updateLaserState()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js#L115-L119" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js:115-119</code></a>) is never called by <code>setMode()</code>, leaving <code>#laser-on</code>/<code>#laser-off</code> display stale.</li>
+<li>Device editor <code>disabled</code> flags and <code>ui.devices.add</code> text stay stale while the setup modal is closed (when <code>modal.is('setup')</code> is true, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/mode.js#L101-L103" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/mode.js:101-103</code></a> calls <code>api.show.devices()</code>, which runs <code>selectDevice()</code> -&gt; <code>setDeviceCode()</code>).</li>
+<li>Note on platform updates: <code>space.platform.setBelt(b)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1551" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1551</code></a>) only writes an unused closure variable <code>platformBelt</code> (referenced only at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L121" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:121</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1551" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1551</code></a>), so it does not change visible platform orientation on <code>rel-next</code>. Meanwhile, <code>platform.update_size()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L150-L189" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:150-189</code></a>) <em>does</em> call <code>platform.update_origin()</code>, <code>setRound</code>, <code>setSize</code>, and ruler updates; bed size/origin/rulers stay stale on mode button click because <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/sync.js#L344-L350" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/sync.js:344-350</code></a> calls <code>api.mode.set(mode)</code> without passing <code>platform.update_size</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>camInit</code>: <code>mode: &quot;CAM&quot;</code>, <code>camDevice: &quot;Any.Generic.Grbl&quot;</code>, <code>camOriginCenter: false</code>, <code>uiOriginChecked: false</code>, <code>uiBeltChecked: false</code></li>
+<li><code>fdmState</code>: <code>mode: &quot;FDM&quot;</code>, <code>deviceName: &quot;My Belt Repro&quot;</code>, <code>bedBelt: true</code>, <code>originCenter: true</code>, <code>uiBeltChecked: true</code>, <code>uiOriginChecked: true</code></li>
+<li><code>afterSwitch</code>: <code>mode: &quot;CAM&quot;</code>, <code>activeDevice: &quot;Any.Generic.Grbl&quot;</code>, <code>confOriginCenter: false</code>, <code>confBedBelt: false</code>, <code>uiOriginChecked: true</code>, <code>uiBeltChecked: true</code>, <code>bedWidth: 400</code>, <code>bedDepth: 400</code>, <code>platformKeys: [&quot;setSize&quot;, &quot;setOrigin&quot;, &quot;size&quot;]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct duplicate report was found, though a related open issue tracks the same <code>setMode()</code> -&gt; <code>api.devices.refresh()</code> path:</p>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/528" target="_blank" rel="noopener noreferrer">#528</a> (open, 2026-10-20, <code>related</code>) -- Changing Kiri:Moto mode (e.g. FDM -&gt; SLA) does not update machine profile UI:</strong> Reports the machine profile UI staying on the previous mode's device after switching modes (e.g., FDM to SLA), in the same <code>setMode()</code> -&gt; <code>api.devices.refresh()</code> path.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/mode.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/mode.js</code></a> or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js</code></a>.</p>
+<p>Minimal fix:</p>
+<ol>
+<li>When restoring a cached device in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/mode.js#L63-L109" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/mode.js:63-109</code></a>, sync the device checkbox controls (<code>ui.deviceBelt</code>, <code>ui.deviceRound</code>, <code>ui.deviceOrigin</code>), disabled flags, and <code>updateLaserState()</code> (for example by invoking <code>setDeviceCode(current.device)</code> or extracting a shared UI sync helper called from both <code>setDeviceCode</code> and <code>setMode</code>).</li>
+<li>Pass <code>platform.update_size</code> from mode-switch callers such as <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/sync.js#L344-L350" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/sync.js:344-350</code></a> so bed dimensions, origin, and rulers update immediately.</li>
+</ol>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Repeat the CAM -&gt; FDM (<code>My Belt Repro</code>) -&gt; CAM switch and verify <code>ui.deviceOrigin.checked</code> and <code>ui.deviceBelt.checked</code> reset to <code>false</code>.</li>
+<li>Toggle a boolean checkbox in CAM after switching from a belt FDM device and confirm CAM's <code>originCenter</code> stays <code>false</code>.</li>
+<li>Verify laser fields toggle correctly when switching to and from a laser-enabled device.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="dev-03-snapmaker-power-token.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">dev-03-snapmaker-power-token</span></a>
+  <a class="pager-card right" href="dev-06-clonedevice-overwrites-duplicate-c.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">dev-06-clonedevice-overwrites-duplicate-c</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

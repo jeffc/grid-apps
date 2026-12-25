@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-16-gerber-parser-drops-arcs - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Gerber parser drops arcs (G02/G03), regions (G36/G37), polarity (%LPC*), and P/O/macro pads</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-16-gerber-parser-drops-arcs</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Large</span>
+    <span class="badge badge-neutral">Mode: CAM, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-03">Plan: PR-LOAD-03</a> <span class="badge badge-deferred">Deferred (Large)</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Status:</strong> Deferred (Large scope) (<a href="../pr-plan.html#PR-LOAD-03">PR-LOAD-03</a>)</span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-16-gerber-parser-drops-arcs.kmz" download>Download load-16-gerber-parser-drops-arcs.kmz</a><a class="dl-btn" href="../workspaces/load-16-arcs-regions-macros.gbr" download>Download load-16-arcs-regions-macros.gbr</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The Gerber parser silently strips out RS-274X mode commands and ignores several common aperture shapes. Arcs (<code>G02</code>/<code>G03</code>) collapse into straight 2-point chords, filled copper pour regions (<code>G36</code>/<code>G37</code>) are treated like stroked lines, clear polarity (<code>%LPC*%</code>) is ignored, and non-square obround, polygon, and macro pads are skipped with only a <code>console.log('TODO', shape)</code>. Kiri:Moto should keep the parser's mode, region, and polarity AST nodes and add aperture handlers for obround, polygon, and macro shapes.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-16-gerber-parser-drops-arcs.png" alt="Summary table showing non-square obround/polygon/macro pads logging TODO with zero pads emitted, G02 arc collapsed to length-2 segment, and G36/G37/%LPC*% nodes dropped" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Parsing <code>load-16-arcs-regions-macros.gbr</code> emits zero circular or rectangular pads, logs <code>TODO</code> for <code>obround</code>, <code>polygon</code>, and <code>macroShape</code>, and reduces the <code>G02</code> arc to a 2-point straight segment.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-16-gerber-parser-drops-arcs.kmz">load-16-gerber-parser-drops-arcs.kmz</a>, <a href="../workspaces/load-16-arcs-regions-macros.gbr">load-16-arcs-regions-macros.gbr</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Parse <a href="../workspaces/load-16-arcs-regions-macros.gbr">load-16-arcs-regions-macros.gbr</a> (or any PCB Gerber using <code>G02</code>/<code>G03</code> arcs, <code>G36</code>/<code>G37</code> copper pours, <code>%LPC*%</code> clear polarity, or <code>%ADD11O,2.0X1.0*%</code> / <code>%ADD12P,1.5X6*%</code> / macro apertures) with <code>GBR.parse()</code>.</li>
+<li>Watch the console for <code>TODO</code> logs and inspect the returned <code>circs</code>, <code>rects</code>, and <code>open</code> arrays.</li>
+<li>Observe arcs become 2-point straight lines, regions/polarity nodes vanish, and non-square obround, polygon, and macro pads are omitted.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/gbr.js#L139-L200" target="_blank" rel="noopener noreferrer"><code>src/load/gbr.js:139-200</code></a>, the <code>.filter()</code> step accepts only three AST node types emitted by <code>TracespaceParser</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/ext/gerber.js" target="_blank" rel="noopener noreferrer"><code>src/ext/gerber.js:1960-2025</code></a>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">c</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="nx">c</span><span class="p">.</span><span class="nx">type</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'toolDefinition'</span><span class="o">:</span>
+<span class="w">                    </span><span class="nx">tools</span><span class="p">[</span><span class="nx">c</span><span class="p">.</span><span class="nx">code</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">c</span><span class="p">.</span><span class="nx">shape</span><span class="p">;</span>
+<span class="w">                    </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'toolChange'</span><span class="o">:</span>
+<span class="w">                    </span><span class="nx">tool</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">code</span><span class="o">:</span><span class="w"> </span><span class="nx">c</span><span class="p">.</span><span class="nx">code</span><span class="p">,</span><span class="w"> </span><span class="nx">shape</span><span class="o">:</span><span class="w"> </span><span class="nx">tools</span><span class="p">[</span><span class="nx">c</span><span class="p">.</span><span class="nx">code</span><span class="p">]</span><span class="w"> </span><span class="p">};</span>
+<span class="w">                    </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'graphic'</span><span class="o">:</span>
+<span class="w">                    </span><span class="nx">c</span><span class="p">.</span><span class="nx">tool</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tool</span><span class="p">;</span>
+<span class="w">                    </span><span class="k">return</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">        </span><span class="p">})</span>
+</code></pre></div>
+<p>Every other command node is discarded -- specifically <code>'interpolateMode'</code> (named <code>interpolationMode</code> in the parser rule variable at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/ext/gerber.js" target="_blank" rel="noopener noreferrer"><code>src/ext/gerber.js:1960</code></a>), <code>'regionMode'</code>, <code>'loadPolarity'</code>, <code>'quadrantMode'</code>, and <code>'stepRepeat'</code>. None of those node types are referenced anywhere in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/gbr.js" target="_blank" rel="noopener noreferrer"><code>src/load/gbr.js</code></a>.</p>
+<p>Further down in the aperture <code>switch (shape.type)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/gbr.js#L182-L199" target="_blank" rel="noopener noreferrer"><code>src/load/gbr.js:182-199</code></a>), only <code>'circle'</code>, <code>'rectangle'</code>, and square <code>'obround'</code> (<code>shape.xSize === shape.ySize</code>) produce geometry. Non-square <code>'obround'</code>, <code>'polygon'</code>, and <code>'macroShape'</code> pads hit <code>console.log('TODO', shape)</code> and are dropped.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>todoTypes</code>: <code>[&quot;obround&quot;, &quot;polygon&quot;, &quot;macroShape&quot;]</code></li>
+<li><code>circCount</code>: <code>0</code></li>
+<li><code>rectCount</code>: <code>0</code></li>
+<li><code>openLens</code>: <code>[2]</code> (the <code>G02</code> arc was reduced to a 2-point straight segment)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/gbr.js" target="_blank" rel="noopener noreferrer"><code>src/load/gbr.js</code></a>.</p>
+<p>Because full RS-274X support spans several parser states, split the fix into focused steps inside <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/gbr.js#L139-L200" target="_blank" rel="noopener noreferrer"><code>src/load/gbr.js:139-200</code></a>:</p>
+<ol>
+<li>Keep <code>'interpolateMode'</code>, <code>'quadrantMode'</code>, <code>'regionMode'</code>, <code>'loadPolarity'</code>, and <code>'stepRepeat'</code> state while walking the AST instead of filtering them out.</li>
+<li>Tessellate <code>G02</code>/<code>G03</code> arcs from the active center offset (<code>I</code>/<code>J</code>) and quadrant mode, collect <code>G36</code>..<code>G37</code> strokes into filled polygons, and subtract dark/clear geometry when <code>%LPC*%</code> is active.</li>
+<li>Add geometry builders for non-square <code>'obround'</code> (stadium/capsule polygon), <code>'polygon'</code> (regular N-gon with optional rotation), and <code>'macroShape'</code> primitives.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Parse <a href="../workspaces/load-16-arcs-regions-macros.gbr">load-16-arcs-regions-macros.gbr</a> and verify zero <code>TODO</code> logs and all three pad types emit valid polygons.</li>
+<li>Confirm the <code>G02</code> arc contains more than 2 sampled points tracing the expected curve radius.</li>
+<li>Confirm a <code>G36</code>/<code>G37</code> region with a <code>%LPC*%</code> cutout produces a filled polygon with the cutout subtracted.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-15-gerber-parser-crashes-d01.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-15-gerber-parser-crashes-d01</span></a>
+  <a class="pager-card right" href="load-17-gerber-tomesh-fails-bump.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-17-gerber-tomesh-fails-bump</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

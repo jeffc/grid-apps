@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-14-swallowed-errors-missing-catch - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Swallowed errors and missing .catch() handlers in minion.js leak minions and hang worker promises</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-14-swallowed-errors-missing-catch</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-RUN-06">Plan: PR-RUN-06</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-worker-minion-pool-lifecycle-and-errors.html"><code>mass-fix-worker-minion-pool-lifecycle-and-errors</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-worker-minion-pool-lifecycle-and-errors" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/f5969aa31e71514d5c0e8f47462840ab4172b41f" target="_blank" rel="noopener noreferrer"><code>f5969aa3</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-worker-minion-pool-lifecycle-and-errors.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-worker-minion-pool-lifecycle-and-errors" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-worker-minion-pool-lifecycle-and-errors">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/run-14-swallowed-errors-missing-catch.kmz" download>Download run-14-swallowed-errors-missing-catch.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When a minion command throws synchronously, <code>self.onmessage</code> catches and logs the error without posting a reply back to the worker. Async promise chains in <code>sliceZ</code> and <code>cam_slice</code> also lack <code>.catch()</code> handlers. Because the worker only returns a minion to the idle pool and settles the awaiting promise inside the reply callback, any minion error permanently shrinks the pool and hangs the caller's promise forever. Minions should reply with <code>{ seq, error }</code> on both sync errors and async rejections, and <code>minwork.kick()</code>/<code>queueAsync()</code> should handle error replies and reject cleanly.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-14-swallowed-errors-missing-catch.png" alt="Comparison card for run-14 showing minion.js swallowing dispatch errors without replying and live clip(no polys) timing out after 900ms" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em><code>minion.js</code> logs <code>MINION.dispatch.error</code> without replying (<code>true</code>), <code>cam_slice</code> has no <code>.catch()</code> (<code>false</code>), and a live <code>clip</code> call with no polygons hits <code>timeout_no_reply</code> after 900 ms.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/run-14-swallowed-errors-missing-catch.kmz">run-14-swallowed-errors-missing-catch.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Send any failing command to a minion -- for example, <code>clip</code> with missing polygons, <code>cam_shadow_z</code> with <code>cache.shadow_stack === undefined</code>, <code>trace_y</code> without prior <code>trace_init</code>, or <code>topShells</code> with malformed input.</li>
+<li>Observe that <code>minion.js</code> logs <code>MINION.dispatch.error</code> and posts no reply containing <code>data.seq</code>.</li>
+<li>In the parent worker, <code>minifns[seq]</code> never fires, the minion is never pushed back into <code>minions</code>, and the promise returned by <code>queueAsync()</code> hangs indefinitely.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/minion.js#L36-L45" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/minion.js:36-45</code></a>, <code>self.onmessage</code> catches synchronous exceptions and only logs them (only <code>funcs.invalid</code> replies with <code>{ seq, error }</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="nx">self</span><span class="p">.</span><span class="nx">onmessage</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">msg</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">data</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">msg</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">cmd</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">data</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">debug</span><span class="p">(</span><span class="s1">'MINION.onmessage'</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">cmd</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="p">(</span><span class="nx">funcs</span><span class="p">[</span><span class="nx">cmd</span><span class="p">]</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">funcs</span><span class="p">.</span><span class="nx">invalid</span><span class="p">)(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="p">.</span><span class="nx">seq</span><span class="p">,</span><span class="w"> </span><span class="nx">cmd</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">log</span><span class="p">(</span><span class="s1">'MINION.dispatch.error'</span><span class="p">,</span><span class="w"> </span><span class="nx">error</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">};</span>
+</code></pre></div>
+<p>Two async handlers also lack <code>.catch()</code> handlers to reply with <code>{ seq, error }</code> on rejection:</p>
+<ul>
+<li><code>sliceZ</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/minion.js#L168-L184" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/minion.js:168-184</code></a>), which also has a typo declaring <code>let state = { zero: [] }</code> while referencing <code>state.zeros</code>.</li>
+<li><code>cam_slice</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/minion.js#L227-L241" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/minion.js:227-241</code></a>).</li>
+</ul>
+<p>On the parent worker side, <code>minwork.kick()</code> and <code>queueAsync()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L260-L279" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:260-279</code></a>) have no <code>reject</code> path, and <code>minions.push(minion)</code> runs only inside <code>minifns[seq]</code>. Any swallowed error or unhandled rejection therefore leaks that worker slot permanently and leaves the caller promise pending forever.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>hasMinionCatch</code>: <code>true</code></li>
+<li><code>workerSliceHasCatch</code>: <code>false</code></li>
+<li><code>liveProbe</code>: <code>{ &quot;outcome&quot;: &quot;timeout_no_reply&quot; }</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/minion.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/minion.js</code></a> or <code>minwork.kick()</code>. (PR #548 only adds helical and thread fields to animation records in <code>worker.js</code>.)</p>
+<ol>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/minion.js#L36-L45" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/minion.js:36-45</code></a>, reply with <code>{ seq: data.seq, error: String(error) }</code> (if <code>data?.seq !== undefined</code>) inside the <code>catch</code> block after logging.</li>
+<li>Add <code>.catch(error =&gt; reply({ seq, error: String(error) }))</code> to the async chains in <code>sliceZ</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/minion.js#L168-L184" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/minion.js:168-184</code></a>, also fixing <code>zero</code> -&gt; <code>zeros</code>) and <code>cam_slice</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/minion.js#L227-L241" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/minion.js:227-241</code></a>).</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L260-L279" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:260-279</code></a>, still return <code>minion</code> to <code>minions</code> and call <code>minwork.kick()</code> on <code>{ error }</code> replies, and pass <code>reject</code> through <code>queueAsync()</code> so callers reject when <code>data?.error</code> is present.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Send a malformed <code>clip</code> or <code>cam_shadow_z</code> message to a minion and confirm it replies with <code>{ seq, error }</code>.</li>
+<li>Confirm the failed worker is pushed back into <code>minions</code> and processes a subsequent valid task.</li>
+<li>Confirm the caller promise rejects cleanly instead of timing out.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-13-minwork-broadcast-skips-busy.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-13-minwork-broadcast-skips-busy</span></a>
+  <a class="pager-card right" href="run-15-worker-dispatch-bugs-stuck.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-15-worker-dispatch-bugs-stuck</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

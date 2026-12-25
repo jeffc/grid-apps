@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-05-stl-binary-uint16-color - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">STL.parseBinary allocates colors as Uint16Array, truncating RGB floats to 0 or 1</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-05-stl-binary-uint16-color</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-11">Plan: PR-LOAD-11</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-stl-binary-colors-and-short-files.html"><code>mass-fix-load-stl-binary-colors-and-short-files</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-stl-binary-colors-and-short-files" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/5a58aa2c556b320920f21c978c3a6d91d6c92c84" target="_blank" rel="noopener noreferrer"><code>5a58aa2c</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-stl-binary-colors-and-short-files.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-stl-binary-colors-and-short-files" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-stl-binary-colors-and-short-files">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-05-colored-tri.stl" download>Download load-05-colored-tri.stl</a><a class="dl-btn" href="../workspaces/load-05-stl-binary-uint16-color.kmz" download>Download load-05-stl-binary-uint16-color.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>STL.parseBinary()</code> creates <code>colors</code> as a <code>Float32Array</code> when it sees a <code>COLOR=</code> header, then immediately overwrites it with a <code>Uint16Array</code> a few lines later. Writing normalized <code>[0, 1]</code> RGB floats into an unsigned integer array truncates every value below <code>1.0</code> down to <code>0</code>, wiping out vertex colors.</p>
+<p><code>colors</code> should stay a <code>Float32Array</code> so the fractional RGB values are kept intact.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-05-stl-binary-uint16-color.png" alt="Binary STL color test view showing Uint16Array zeroed RGB output banner" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Placeholder block in FDM mode (<code>load05-colored.stl</code>); the bottom banner shows <code>this.colors</code> is a <code>Uint16Array</code> containing all zeros instead of the expected fractional RGB values (<code>~0.52, 0.26, 0.13</code> per vertex).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-05-colored-tri.stl">load-05-colored-tri.stl</a>, <a href="../workspaces/load-05-stl-binary-uint16-color.kmz">load-05-stl-binary-uint16-color.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Pass a binary STL with a <code>COLOR=</code> + RGBA sequence in the 80-byte header and a facet color attribute (such as <code>load-05-colored-tri.stl</code>) to <code>new STL().parse(buffer)</code>.</li>
+<li>Inspect <code>stl.colors</code> on the <code>STL</code> instance.</li>
+<li>Observe <code>stl.colors</code> is a <code>Uint16Array</code> and all channels below <code>1.0</code> are truncated to <code>0</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/stl.js#L293-L312" target="_blank" rel="noopener noreferrer"><code>src/load/stl.js:293-312</code></a>, line 298 allocates <code>colors</code> as <code>new Float32Array(faces * 3 * 3)</code>, but line 312 unconditionally replaces it with <code>new Uint16Array(faces * 3 * 3)</code> when <code>hasColors</code> is <code>true</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="c1">// check for default color in STL header ("COLOR=rgba" sequence).</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">index</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">80</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">10</span><span class="p">;</span><span class="w"> </span><span class="nx">index</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">((</span><span class="nx">reader</span><span class="p">.</span><span class="nx">getUint32</span><span class="p">(</span><span class="nx">index</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0x434F4C4F</span><span class="w"> </span><span class="cm">/*COLO*/</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">                </span><span class="p">(</span><span class="nx">reader</span><span class="p">.</span><span class="nx">getUint8</span><span class="p">(</span><span class="nx">index</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">4</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0x52</span><span class="w"> </span><span class="cm">/*'R'*/</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">                </span><span class="p">(</span><span class="nx">reader</span><span class="p">.</span><span class="nx">getUint8</span><span class="p">(</span><span class="nx">index</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">5</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mh">0x3D</span><span class="w"> </span><span class="cm">/*'='*/</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">hasColors</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">colors</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Float32Array</span><span class="p">(</span><span class="nx">faces</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">3</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">3</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">defaultR</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">reader</span><span class="p">.</span><span class="nx">getUint8</span><span class="p">(</span><span class="nx">index</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">6</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">255</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">defaultG</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">reader</span><span class="p">.</span><span class="nx">getUint8</span><span class="p">(</span><span class="nx">index</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">7</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">255</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">defaultB</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">reader</span><span class="p">.</span><span class="nx">getUint8</span><span class="p">(</span><span class="nx">index</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">8</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">255</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">alpha</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">reader</span><span class="p">.</span><span class="nx">getUint8</span><span class="p">(</span><span class="nx">index</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">9</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">255</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">dataOffset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">84</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">faceLength</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">12</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">4</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">vertices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Float32Array</span><span class="p">(</span><span class="nx">faces</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">3</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">3</span><span class="p">),</span>
+<span class="w">            </span><span class="nx">normals</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Float32Array</span><span class="p">(</span><span class="nx">faces</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">3</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">3</span><span class="p">);</span>
+
+<span class="w">        </span><span class="nx">colors</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">hasColors</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Uint16Array</span><span class="p">(</span><span class="nx">faces</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">3</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+</code></pre></div>
+<p>Later, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/stl.js#L323-L331" target="_blank" rel="noopener noreferrer"><code>src/load/stl.js:323-331</code></a> divides each 5-bit channel by <code>31</code> (or uses <code>defaultR</code>/<code>defaultG</code>/<code>defaultB</code>, already divided by <code>255</code>), producing floats in <code>[0, 1]</code>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/stl.js#L344-L348" target="_blank" rel="noopener noreferrer"><code>src/load/stl.js:344-348</code></a> assigns them straight into <code>colors</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">((</span><span class="nx">packedColor</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0x8000</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="c1">// facet has its own unique color</span>
+<span class="w">                    </span><span class="nx">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">packedColor</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0x1F</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">31</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">((</span><span class="nx">packedColor</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mf">5</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0x1F</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">31</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">((</span><span class="nx">packedColor</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mf">10</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0x1F</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">31</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">defaultR</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">defaultG</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">defaultB</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+</code></pre></div>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">hasColors</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">colors</span><span class="p">[</span><span class="nx">offset</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">r</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">colors</span><span class="p">[</span><span class="nx">offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">g</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">colors</span><span class="p">[</span><span class="nx">offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">2</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">b</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+</code></pre></div>
+<p>Because <code>Uint16Array</code> converts floating-point writes by truncating toward zero, any channel value strictly less than <code>1.0</code> becomes <code>0</code>, and only <code>1.0</code> (<code>31 / 31</code> or <code>255 / 255</code>) survives as <code>1</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>type</code>: <code>&quot;Uint16Array&quot;</code></li>
+<li><code>values</code>: <code>[0, 0, 0, 0, 0, 0, 0, 0, 0]</code> (expected <code>~0.52, 0.26, 0.13</code> per vertex according to the screenshot banner)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>Remove the <code>Uint16Array</code> overwrite on line 312 (or change it to <code>Float32Array</code>) in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/stl.js" target="_blank" rel="noopener noreferrer"><code>src/load/stl.js</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">colors</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">hasColors</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Float32Array</span><span class="p">(</span><span class="nx">faces</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">3</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+</code></pre></div>
+<p>And you can also drop the redundant <code>colors = new Float32Array(...)</code> assignment inside the header loop at line 298 so it only allocates once if <code>&quot;COLOR=&quot;</code> appears multiple times.</p>
+<p>Tests to verify:</p>
+<ol>
+<li>A colored binary STL with per-facet 5-bit RGB values returns a <code>Float32Array</code> containing <code>r / 31</code>, <code>g / 31</code>, <code>b / 31</code>.</li>
+<li>A binary STL with bit 15 set (using the header default color) returns <code>Float32Array</code> values equal to <code>defaultR</code>, <code>defaultG</code>, <code>defaultB</code>.</li>
+<li>A binary STL without <code>COLOR=</code> in the header still leaves <code>this.colors === null</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-29-load-files-load-url.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-29-load-files-load-url</span></a>
+  <a class="pager-card right" href="load-11-dxf-loader-silently-drops.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-11-dxf-loader-silently-drops</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

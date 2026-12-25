@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-16-unguarded-navigator-serviceworker - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Unguarded navigator.serviceWorker.controller crashes startup; load-done emits #stats DOM node</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-16-unguarded-navigator-serviceworker</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-pr-Partial">Partial PR #492</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-RUN-10">Plan: PR-RUN-10</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-kiri-startup-serviceworker-and-load-done.html"><code>mass-fix-kiri-startup-serviceworker-and-load-done</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-kiri-startup-serviceworker-and-load-done" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/3bd604c5ddb93ba1f34b5ca1a1dbc29545eb27ae" target="_blank" rel="noopener noreferrer"><code>3bd604c5</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-kiri-startup-serviceworker-and-load-done.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-kiri-startup-serviceworker-and-load-done" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-kiri-startup-serviceworker-and-load-done">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/run-16-unguarded-navigator-serviceworker.kmz" download>Download run-16-unguarded-navigator-serviceworker.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>checkReady()</code> reads <code>navigator.serviceWorker.controller</code> without optional chaining, so startup throws a <code>TypeError</code> and aborts in any context where <code>navigator.serviceWorker</code> is undefined (such as non-localhost HTTP or Firefox private browsing). At the end of <code>checkReady()</code>, the <code>load-done</code> event emits an undeclared identifier <code>stats</code> instead of <code>api.stats</code>, which resolves via HTML named-element access to the <code>&lt;div id=&quot;stats&quot;&gt;</code> DOM element. Kiri:Moto should guard <code>navigator.serviceWorker?.controller</code> and emit <code>api.stats</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-16-unguarded-navigator-serviceworker.png" alt="Comparison card for run-16 showing unguarded navigator.serviceWorker.controller and load-done emitting the DOM stats div instead of api.stats" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em><code>checkReady()</code> accesses <code>navigator.serviceWorker.controller</code> with no guard (<code>true</code>), and <code>load-done</code> passes bare <code>stats</code>, which resolves to the <code>&lt;DIV id=&quot;stats&quot;&gt;</code> element instead of <code>api.stats</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/run-16-unguarded-navigator-serviceworker.kmz">run-16-unguarded-navigator-serviceworker.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open Kiri:Moto over non-localhost HTTP, in Firefox private browsing, or in any environment where <code>navigator.serviceWorker</code> is <code>undefined</code>. Startup throws <code>TypeError: Cannot read properties of undefined (reading 'controller')</code> before <code>api.client.start()</code>, <code>init_lang()</code>, <code>surfaces.build()</code>, <code>init_input()</code>, and <code>init_sync()</code> run.</li>
+<li>In a normal browser session, register <code>api.event.on('load-done', s =&gt; console.log(s))</code> before startup finishes. The callback receives <code>&lt;div id=&quot;stats&quot;&gt;</code> rather than the <code>api.stats</code> object.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Both bugs live in <code>checkReady()</code> inside <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/main/kiri.js#L40-L59" target="_blank" rel="noopener noreferrer"><code>src/main/kiri.js:40-59</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">checkReady</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">document</span><span class="p">.</span><span class="nx">readyState</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'complete'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">bootctrl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">navigator</span><span class="p">.</span><span class="nx">serviceWorker</span><span class="p">.</span><span class="nx">controller</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="sb">`kiri | boot ctrl | `</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="nx">bootctrl</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="p">));</span>
+<span class="w">        </span><span class="nx">kiri</span><span class="p">.</span><span class="nx">api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">self</span><span class="p">.</span><span class="nx">$</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">web</span><span class="p">.</span><span class="nx">$</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">setupCamAnimationView</span><span class="p">();</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">api</span><span class="p">.</span><span class="nx">client</span><span class="p">.</span><span class="nx">start</span><span class="p">();</span>
+<span class="w">            </span><span class="k">await</span><span class="w"> </span><span class="nx">init_lang</span><span class="p">();</span>
+<span class="w">            </span><span class="nx">surfaces</span><span class="p">.</span><span class="nx">build</span><span class="p">();</span>
+<span class="w">            </span><span class="k">await</span><span class="w"> </span><span class="nx">init_input</span><span class="p">();</span>
+<span class="w">            </span><span class="k">await</span><span class="w"> </span><span class="nx">init_sync</span><span class="p">();</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="p">[</span><span class="nx">fn</span><span class="p">,</span><span class="w"> </span><span class="nx">name</span><span class="p">]</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">load</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">safeExec</span><span class="p">(</span><span class="nx">fn</span><span class="p">,</span><span class="w"> </span><span class="nx">name</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">load</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">event</span><span class="p">.</span><span class="nx">emit</span><span class="p">(</span><span class="s1">'load-done'</span><span class="p">,</span><span class="w"> </span><span class="nx">stats</span><span class="p">);</span>
+</code></pre></div>
+<ul>
+<li>Line 42 reads <code>navigator.serviceWorker.controller</code> without optional chaining (<code>?.</code>), aborting all subsequent initialization when <code>navigator.serviceWorker</code> is undefined.</li>
+<li>Line 58 emits <code>stats</code>, which is never declared in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/main/kiri.js" target="_blank" rel="noopener noreferrer"><code>src/main/kiri.js</code></a> (whereas <code>api.stats</code> is exported at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/api.js#L34" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/api.js:34</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/api.js#L258" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/api.js:258</code></a>). Browsers expose elements with an <code>id</code> as globals on <code>window</code>, so <code>stats</code> silently resolves to <code>&lt;div id=&quot;stats&quot;&gt;</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/index.html#L462-L466" target="_blank" rel="noopener noreferrer"><code>web/kiri/index.html:462-466</code></a>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>hasUnguardedSW</code>: <code>true</code></li>
+<li><code>hasStatsEvent</code>: <code>true</code></li>
+<li><code>liveStats</code>: <code>{ &quot;exists&quot;: true, &quot;tag&quot;: &quot;DIV&quot;, &quot;id&quot;: &quot;stats&quot; }</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/pull/492" target="_blank" rel="noopener noreferrer">PR #492</a> (<em>Add OctoPrint/Moonraker remote send to laser export + CNCjs bridge tool</em>) is partially addressing this bug:</p>
+<blockquote>
+<p>PR #492 (also included in stacked PRs #493 and #494) adds optional chaining on navigator.serviceWorker?.controller in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/main/kiri.js" target="_blank" rel="noopener noreferrer"><code>src/main/kiri.js</code></a> to prevent the startup crash, but none of those PRs fix load-done emitting the #stats DOM element instead of api.stats.</p>
+</blockquote>
+<p>To close the remaining gap in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/main/kiri.js#L40-L59" target="_blank" rel="noopener noreferrer"><code>src/main/kiri.js:40-59</code></a>, change line 58 from <code>stats</code> to <code>api.stats</code> (and keep line 42 guarded as <code>navigator.serviceWorker?.controller</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">bootctrl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">navigator</span><span class="p">.</span><span class="nx">serviceWorker</span><span class="o">?</span><span class="p">.</span><span class="nx">controller</span><span class="p">;</span>
+<span class="c1">// ...</span>
+<span class="nx">api</span><span class="p">.</span><span class="nx">event</span><span class="p">.</span><span class="nx">emit</span><span class="p">(</span><span class="s1">'load-done'</span><span class="p">,</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">stats</span><span class="p">);</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Load Kiri:Moto with <code>navigator.serviceWorker</code> stubbed as <code>undefined</code> and confirm initialization completes without throwing.</li>
+<li>Listen for <code>load-done</code> and verify the payload equals <code>api.stats</code>, not <code>&lt;div id=&quot;stats&quot;&gt;</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-09-slicer-slice-returns-zero.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-09-slicer-slice-returns-zero</span></a>
+  <a class="pager-card right" href="run-17-minwork-fill-drops-output.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-17-minwork-fill-drops-output</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-01-wasm-poly-union-evenodd - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">WASM poly_union uses pftEvenOdd, turning overlapping outer polygons into holes</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-01-wasm-poly-union-evenodd</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-Critical">Critical</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-01">Plan: PR-GEO-01</a> <span class="badge badge-skipped">Skipped (WASM)</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Status:</strong> Skipped (WASM -- emcc not installed) (<a href="../pr-plan.html#PR-GEO-01">PR-GEO-01</a>)</span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-01-wasm-poly-union-evenodd.kmz" download>Download geo-01-wasm-poly-union-evenodd.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When Kiri:Moto merges overlapping outer polygons through the WASM <code>poly_union</code> helper, it leaves Clipper's fill rule at its default (<code>pftEvenOdd</code>). Because overlapping areas covered by two same-winding polygons get an even winding count, Clipper cancels out the overlap instead of merging it. Merging two overlapping squares returns two separate strips with an empty gap in the middle instead of one solid rectangle.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-01-wasm-poly-union-evenodd.png" alt="Two overlapping 10x10 squares split into two disjoint halves after WASM poly_union" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The banner compares the actual WASM <code>polyUnion</code> output (two 50 mm^2 pieces with the 50 mm^2 overlap wiped out) against the expected single 150 mm^2 rectangle.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-01-wasm-poly-union-evenodd.kmz">geo-01-wasm-poly-union-evenodd.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node, load <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.wasm" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.wasm</code></a> and allocate a shared buffer with <code>mem_get(30 * 1024 * 1024)</code>.</li>
+<li>Write two overlapping clockwise outer squares, <code>[0, 0]-[10, 10]</code> and <code>[5, 0]-[15, 10]</code> (matching <code>writePoly</code>, which forces outer contours clockwise).</li>
+<li>Call <code>exports.poly_union(shared, 2)</code> and read back the output polygons.</li>
+<li>In Kiri:Moto FDM mode with WASM enabled (<code>controller.assembly = true</code>), slice a layer containing overlapping solid regions so <code>layerFillSolids()</code> hits <code>POLY.union(solids, undefined, true, { wasm: true })</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>The JS wrapper <code>writePoly()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/wasm.js#L31-L36" target="_blank" rel="noopener noreferrer"><code>src/geo/wasm.js:31-36</code></a>) forces every outer polygon clockwise and every inner hole counter-clockwise before <code>polyUnion()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/wasm.js#L86-L94" target="_blank" rel="noopener noreferrer"><code>src/geo/wasm.js:86-94</code></a>) passes the packed buffer to <code>wasm.fn.union(buffer, pcount)</code>. That is reached from <code>union()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L467-L473" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:467-473</code></a> whenever <code>opt.wasm</code> and <code>geo.wasm</code> are truthy, including <code>layerFillSolids()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1586" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1586</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/fdm/work/slice.js:1586</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">unioned</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">POLY</span><span class="p">.</span><span class="nx">union</span><span class="p">(</span><span class="nx">solids</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">wasm</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}).</span><span class="nx">flat</span><span class="p">(),</span>
+</code></pre></div>
+<p>Inside <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.cpp#L122-L142" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.cpp:122-142</code></a>, <code>poly_union</code> puts every input polygon into <code>ptSubject</code> together and calls the 2-argument <code>clip.Execute(ctUnion, outs)</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-cpp"><span class="c1">// src/wasm/kiri-geo.cpp:131-133</span>
+<span class="w">    </span><span class="n">Clipper</span><span class="w"> </span><span class="n">clip</span><span class="p">;</span>
+<span class="w">    </span><span class="n">clip</span><span class="p">.</span><span class="n">AddPaths</span><span class="p">(</span><span class="n">ins</span><span class="p">,</span><span class="w"> </span><span class="n">ptSubject</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="p">);</span>
+<span class="w">    </span><span class="n">clip</span><span class="p">.</span><span class="n">Execute</span><span class="p">(</span><span class="n">ctUnion</span><span class="p">,</span><span class="w"> </span><span class="n">outs</span><span class="p">);</span>
+</code></pre></div>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/clipper.hpp#L267-L269" target="_blank" rel="noopener noreferrer"><code>src/wasm/clipper.hpp:267-269</code></a>, that overload defaults <code>fillType</code> to <code>pftEvenOdd</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-cpp"><span class="c1">// src/wasm/clipper.hpp:267-269</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">Execute</span><span class="p">(</span><span class="n">ClipType</span><span class="w"> </span><span class="n">clipType</span><span class="p">,</span>
+<span class="w">      </span><span class="n">Paths</span><span class="w"> </span><span class="o">&amp;</span><span class="n">solution</span><span class="p">,</span>
+<span class="w">      </span><span class="n">PolyFillType</span><span class="w"> </span><span class="n">fillType</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pftEvenOdd</span><span class="p">);</span>
+</code></pre></div>
+<p>Because every polygon is in <code>ptSubject</code>, any overlap between two clockwise outer polygons gets a winding count of 2. Under <code>pftEvenOdd</code>, even counts count as empty space, so Clipper XORs overlapping regions away. With three overlapping polygons, regions covered once or three times stay solid while regions covered twice disappear. (The JS fallback <code>Polygon.union()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1662-L1665" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1662-1665</code></a> puts one polygon in <code>PathSubject</code> and the other in <code>PathClip</code>, so <code>FillEvenOdd</code> only runs within each operand and does not hit this on simple pairs.)</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li>Input: two overlapping clockwise outer squares <code>[0, 0]-[10, 10]</code> and <code>[5, 0]-[15, 10]</code> (expected merged area: <code>150</code> mm^2).</li>
+<li>Actual output from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.wasm" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.wasm</code></a>:<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-json"><span class="p">{</span>
+<span class="w">  </span><span class="nt">"count"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"shapes"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"area"</span><span class="p">:</span><span class="w"> </span><span class="mi">50</span><span class="p">,</span><span class="w"> </span><span class="nt">"innerCount"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">"innerAreas"</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"area"</span><span class="p">:</span><span class="w"> </span><span class="mi">50</span><span class="p">,</span><span class="w"> </span><span class="nt">"innerCount"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nt">"innerAreas"</span><span class="p">:</span><span class="w"> </span><span class="p">[]</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="p">],</span>
+<span class="w">  </span><span class="nt">"expectedArea"</span><span class="p">:</span><span class="w"> </span><span class="mi">150</span>
+<span class="p">}</span>
+</code></pre></div>
+</li>
+<li>The two returned shapes are disjoint rectangles <code>[0, 0]-[5, 10]</code> and <code>[10, 0]-[15, 10]</code>; the <code>[5, 0]-[10, 10]</code> overlap (<code>50</code> mm^2) vanished.</li>
+<li>With a triple overlap, <code>poly_union</code> returned three strips (<code>[0, 2]</code>, <code>[5, 10]</code>, <code>[12, 15]</code>) instead of one combined shape.</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>Pass <code>pftNonZero</code> explicitly in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.cpp#L133" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.cpp:133</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-cpp"><span class="n">clip</span><span class="p">.</span><span class="n">Execute</span><span class="p">(</span><span class="n">ctUnion</span><span class="p">,</span><span class="w"> </span><span class="n">outs</span><span class="p">,</span><span class="w"> </span><span class="n">pftNonZero</span><span class="p">,</span><span class="w"> </span><span class="n">pftNonZero</span><span class="p">);</span>
+</code></pre></div>
+<p>Then rebuild <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.wasm" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.wasm</code></a> so the shipped binary matches the C++ source.</p>
+<p>Quick checks after rebuilding:</p>
+<ul>
+<li>Union two overlapping clockwise squares <code>[0, 0]-[10, 10]</code> and <code>[5, 0]-[15, 10]</code> and confirm 1 outer polygon with area <code>150</code> and <code>0</code> holes.</li>
+<li>Union three overlapping clockwise squares and confirm 1 solid polygon with no missing middle strip.</li>
+<li>Union two overlapping squares that also contain a counter-clockwise inner hole to verify the hole stays cut out (<code>writePoly()</code> already emits holes with opposite winding).</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="laser-16-thick-always-undefined-emitting.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">laser-16-thick-always-undefined-emitting</span></a>
+  <a class="pager-card right" href="geo-02-csg-key-collision.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-02-csg-key-collision</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

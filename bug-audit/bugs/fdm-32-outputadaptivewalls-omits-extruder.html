@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-32-outputadaptivewalls-omits-extruder - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">outputAdaptiveWalls() omits extruder, bypassing outputMaxFlowrate and dropping toolchanges</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-32-outputadaptivewalls-omits-extruder</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-15">Plan: PR-FDM-15</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-time-estimates-and-adaptive-extruder.html"><code>mass-fix-fdm-time-estimates-and-adaptive-extruder</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-time-estimates-and-adaptive-extruder" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/cc1a59b31069956016623547d783b8f8cd4989a4" target="_blank" rel="noopener noreferrer"><code>cc1a59b3</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-time-estimates-and-adaptive-extruder.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-time-estimates-and-adaptive-extruder" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-time-estimates-and-adaptive-extruder">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-32-outputadaptivewalls-omits-extruder.kmz" download>Download fdm-32-outputadaptivewalls-omits-extruder.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>outputAdaptiveWalls()</code> calls <code>print.addOutput()</code> without passing <code>extruder</code> as the fifth (<code>tool</code>) argument. That leaves <code>out.tool === undefined</code> on adaptive thin-wall moves, which drops toolchanges when a thin-wall-only layer switches extruders and makes the volumetric flowrate check compute <code>NaN</code>, bypassing <code>outputMaxFlowrate</code>. Kiri:Moto should pass <code>extruder</code> to both <code>print.addOutput()</code> calls inside <code>outputAdaptiveWalls()</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-32-outputadaptivewalls-omits-extruder.png" alt="Adaptive thin-wall output check confirming print.addOutput omits the extruder/tool argument" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Neither <code>print.addOutput()</code> call in <code>outputAdaptiveWalls()</code> passes <code>extruder</code> (<code>hasExtruderOrTool: false</code>), leaving <code>out.tool</code> as <code>undefined</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-32-outputadaptivewalls-omits-extruder.kmz">fdm-32-outputadaptivewalls-omits-extruder.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch to FDM mode and load a thin-walled model with <code>sliceDetectThin: &quot;adaptive&quot;</code> (which populates <code>top.thin_wall</code> via <code>thin_type_3</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/post.js#L293" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/post.js:293</code></a>).</li>
+<li>Set <code>outputMaxFlowrate: 2</code> (very low), slice and prepare, and inspect adaptive thin-wall speeds: <code>nozzles[undefined] * slice.height * p.speed</code> evaluates to <code>NaN</code>, so <code>vfr &gt; maxFlowRate</code> is <code>false</code> and the speed is never capped.</li>
+<li>On a 2-extruder setup with <code>outputPurgeTower: 0</code> where an adaptive thin-wall slice on tool <code>1</code> follows tool <code>0</code> with no prior shells, <code>out.tool</code> is <code>undefined</code>, so no <code>T1</code> toolchange is emitted before printing the thin wall.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>outputAdaptiveWalls()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1349-L1356" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1349-1356</code></a>, both <code>print.addOutput()</code> calls omit the fifth <code>tool</code> parameter:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">pt</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">trace</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">np</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Point</span><span class="p">(</span><span class="nx">pt</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">pt</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">);</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">pt</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">trace</span><span class="p">[</span><span class="mf">0</span><span class="p">])</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">print</span><span class="p">.</span><span class="nx">addOutput</span><span class="p">(</span><span class="nx">preout</span><span class="p">,</span><span class="w"> </span><span class="nx">np</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">moveSpeed</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">print</span><span class="p">.</span><span class="nx">addOutput</span><span class="p">(</span><span class="nx">preout</span><span class="p">,</span><span class="w"> </span><span class="nx">np</span><span class="p">,</span><span class="w"> </span><span class="p">((</span><span class="nx">pt</span><span class="p">.</span><span class="nx">r</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">nozzleSize</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">shellMult</span><span class="p">,</span><span class="w"> </span><span class="nx">outputSpeed</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p>Leaving <code>tool</code> omitted sets <code>out.tool === undefined</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js#L790" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js:790</code></a>) and skips recording <code>this.tools[tool] = true</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js#L75-L77" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js:75-77</code></a>). Two downstream checks rely on <code>out.tool</code>:</p>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1798-L1809" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1798-1809</code></a> computes volumetric flowrate using <code>nozzles[p.tool]</code>, which becomes <code>undefined</code> and turns <code>vfr</code> into <code>NaN</code>, skipping the <code>outputMaxFlowrate</code> cap.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L639" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:639</code></a> guards toolchanges with <code>out.tool !== undefined &amp;&amp; out.tool != tool</code>, so no <code>T{tool}</code> switch fires on adaptive-thin-wall-only extruder changes.</li>
+</ul>
+<p>Note that <code>top.thin_wall</code> is only produced by <code>thin_type_3</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/post.js#L293" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/post.js:293</code></a>, i.e., <code>sliceDetectThin: &quot;adaptive&quot;</code>), not <code>&quot;basic&quot;</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>hasExtruderOrTool</code>: <code>false</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Pass <code>extruder</code> as the fifth argument to both <code>print.addOutput()</code> calls in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1349-L1356" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1349-1356</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">pt</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">trace</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">np</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Point</span><span class="p">(</span><span class="nx">pt</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">pt</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">);</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">pt</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">trace</span><span class="p">[</span><span class="mf">0</span><span class="p">])</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">print</span><span class="p">.</span><span class="nx">addOutput</span><span class="p">(</span><span class="nx">preout</span><span class="p">,</span><span class="w"> </span><span class="nx">np</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">moveSpeed</span><span class="p">,</span><span class="w"> </span><span class="nx">extruder</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">print</span><span class="p">.</span><span class="nx">addOutput</span><span class="p">(</span><span class="nx">preout</span><span class="p">,</span><span class="w"> </span><span class="nx">np</span><span class="p">,</span><span class="w"> </span><span class="p">((</span><span class="nx">pt</span><span class="p">.</span><span class="nx">r</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">nozzleSize</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">shellMult</span><span class="p">,</span><span class="w"> </span><span class="nx">outputSpeed</span><span class="p">,</span><span class="w"> </span><span class="nx">extruder</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Slice an adaptive thin-wall part with <code>outputMaxFlowrate: 2</code> and confirm thin-wall segment speeds are damped to stay under the flow cap.</li>
+<li>On a 2-extruder setup with <code>outputPurgeTower: 0</code>, confirm a thin-wall-only layer on tool <code>1</code> emits <code>T1</code> before printing.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-31-pretract-wipe-compares-world.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-31-pretract-wipe-compares-world</span></a>
+  <a class="pager-card right" href="fdm-33-devicezmax-unit-mismatch-mm.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-33-devicezmax-unit-mismatch-mm</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

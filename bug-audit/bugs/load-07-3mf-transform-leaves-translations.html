@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-07-3mf-transform-leaves-translations - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">3MF transform() leaves translations unscaled, breaks on repeated whitespace, and inverts mirrored winding</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-07-3mf-transform-leaves-translations</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-04">Plan: PR-LOAD-04</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-3mf-units-transforms-and-components.html"><code>mass-fix-load-3mf-units-transforms-and-components</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-3mf-units-transforms-and-components" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/643f8e9dbd203df2275b5f62d6b8094bb56b3be1" target="_blank" rel="noopener noreferrer"><code>643f8e9d</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-3mf-units-transforms-and-components.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-3mf-units-transforms-and-components" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-3mf-units-transforms-and-components">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-07-3mf-transform-leaves-translations.kmz" download>Download load-07-3mf-transform-leaves-translations.kmz</a><a class="dl-btn" href="../workspaces/load-07-meter-transforms.3mf" download>Download load-07-meter-transforms.3mf</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The 3MF loader has three bugs inside <code>transform()</code> and model unit plumbing. Translation offsets on <code>&lt;component&gt;</code> and <code>&lt;item&gt;</code> transforms are never multiplied by the model's unit scale, so a <code>unit=&quot;meter&quot;</code> part scales its mesh to <code>1000</code> mm while moving it only <code>2</code> mm instead of <code>2000</code> mm. Repeated spaces, tabs, or newlines in a <code>transform</code> attribute turn into <code>NaN</code> entries and poison all vertex coordinates. And mirrored transforms (negative 3x3 determinant) never reverse triangle winding, turning mirrored meshes inside out. Kiri:Moto should propagate model <code>scale</code> into <code>transform()</code>, split transform strings on whitespace regex, and swap two vertices per triangle when the 3x3 determinant is negative.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-07-3mf-transform-leaves-translations.png" alt="Comparison of three 3MF items showing unscaled X translation, NaN coordinates from a double space, and negative signed volume from mirroring" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Item 0 sits at <code>X = 2..1002</code> mm instead of <code>2000..3000</code> mm, item 1 gets <code>36</code> <code>NaN</code> vertex coordinates from a double space, and item 2 flips inside out (<code>signedVol = -1000000000</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-07-3mf-transform-leaves-translations.kmz">load-07-3mf-transform-leaves-translations.kmz</a>, <a href="../workspaces/load-07-meter-transforms.3mf">load-07-meter-transforms.3mf</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load <a href="../workspaces/load-07-meter-transforms.3mf">load-07-meter-transforms.3mf</a> (which uses <code>unit=&quot;meter&quot;</code>, where <code>scaleMap.meter = 1000</code>, isolating these bugs from <code>load-01</code>'s inverted inch/foot/cm scale entries).</li>
+<li>Inspect the three <code>&lt;item&gt;</code> transforms on the <code>1x1x1</code> cube:
+<ul>
+<li>Item 0 has <code>transform=&quot;1 0 0 0 1 0 0 0 1 2 0 0&quot;</code>: vertices scale to <code>1000</code> mm, yet the X offset stays <code>2</code> mm (<code>minX = 2</code>, <code>maxX = 1002</code>).</li>
+<li>Item 1 has a double space (<code>&quot;1  0 0 0 1 0 0 0 1 0 0 0&quot;</code>): <code>parseFloat('')</code> produces <code>NaN</code>, turning all <code>36</code> vertex coordinates into <code>NaN</code> and shifting later matrix entries.</li>
+<li>Item 2 mirrors X (<code>&quot;-1 0 0 0 1 0 0 0 1 0 0 0&quot;</code>): triangle winding stays unflipped, yielding negative signed volume (<code>-1000000000</code>).</li>
+</ul>
+</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js#L41-L52" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js:41-52</code></a>, <code>transform()</code> parses the string with <code>def.split(' ')</code> and applies <code>Matrix4</code> without flipping triangle winding on a negative determinant:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">transform</span><span class="p">(</span><span class="nx">def</span><span class="p">,</span><span class="w"> </span><span class="nx">mesh</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">BufferAttribute</span><span class="p">(</span><span class="nx">mesh</span><span class="p">.</span><span class="nx">toFloat32</span><span class="p">(),</span><span class="w"> </span><span class="mf">3</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">mat</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">def</span><span class="p">.</span><span class="nx">split</span><span class="p">(</span><span class="s1">' '</span><span class="p">).</span><span class="nx">map</span><span class="p">(</span><span class="nx">v</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">v</span><span class="p">));</span>
+<span class="w">    </span><span class="nx">mat</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">...</span><span class="nx">mat</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="mf">3</span><span class="p">),</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">        </span><span class="p">...</span><span class="nx">mat</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">3</span><span class="p">,</span><span class="mf">6</span><span class="p">),</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">        </span><span class="p">...</span><span class="nx">mat</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">6</span><span class="p">,</span><span class="mf">9</span><span class="p">),</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">        </span><span class="p">...</span><span class="nx">mat</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">9</span><span class="p">,</span><span class="mf">12</span><span class="p">),</span><span class="w"> </span><span class="mf">1</span>
+<span class="w">    </span><span class="p">];</span>
+<span class="w">    </span><span class="nx">pos</span><span class="p">.</span><span class="nx">applyMatrix4</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nx">Matrix4</span><span class="p">().</span><span class="nx">fromArray</span><span class="p">(</span><span class="nx">mat</span><span class="p">));</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">array</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Meanwhile, <code>loadModel()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js#L69-L82" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js:69-82</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js#L125-L126" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js:125-126</code></a>) keeps <code>let scale = 1</code> as a local variable and resolves only <code>{ objects, items }</code> (lines 127-160 are unreachable dead code). <code>parseAsync()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js#L346-L359" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js:346-359</code></a>) stores <code>models[key] = { objects, items }</code> without <code>scale</code>, so <code>extractItems()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js#L184-L208" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js:184-208</code></a>) passes unscaled translation elements <code>mat[9..11]</code> straight into <code>transform()</code>.</p>
+<p>Splitting <code>'1  0 0 0 1 0 0 0 1 0 0 0'</code> on <code>' '</code> yields <code>[1, NaN, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]</code>, poisoning the <code>Matrix4</code> and shifting elements right; tabs and newlines fail the same way. (See also <a href="load-01-3mf-unit-scale-inverted.html"><code>load-01-3mf-unit-scale-inverted</code></a> for inverted <code>inch</code>/<code>foot</code>/<code>centimeter</code> factors in <code>scaleMap</code> at lines 10-17.)</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>itemCount</code>: <code>3</code></li>
+<li>Item 0 (<code>transform=&quot;1 0 0 0 1 0 0 0 1 2 0 0&quot;</code>): <code>minX: 2</code>, <code>maxX: 1002</code>, <code>nanCount: 0</code>, <code>signedVol: 1000000000</code></li>
+<li>Item 1 (double space in <code>transform</code>): <code>minX: &quot;Inf&quot;</code>, <code>maxX: &quot;-Inf&quot;</code>, <code>nanCount: 36</code>, <code>signedVol: null</code></li>
+<li>Item 2 (mirrored X): <code>minX: -1000</code>, <code>maxX: 0</code>, <code>nanCount: 0</code>, <code>signedVol: -1000000000</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js</code></a>.</p>
+<ol>
+<li>Return and preserve <code>scale</code> from <code>loadModel()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js#L125-L126" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js:125-126</code></a>) through <code>parseAsync()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js#L346-L359" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js:346-359</code></a>) into <code>extractItems()</code>, and pass <code>scale</code> to <code>transform(def, mesh, scale = 1)</code> so <code>mat[9..11]</code> are multiplied by <code>scale</code>.</li>
+<li>Parse transform tokens with <code>def.trim().split(/\s+/).map(parseFloat)</code> instead of <code>def.split(' ')</code>.</li>
+<li>Compute the 3x3 determinant of the upper-left matrix; when <code>det &lt; 0</code>, swap vertices <code>i + 1</code> and <code>i + 2</code> (their <code>x, y, z</code> triples) for every triangle in <code>pos.array</code>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Re-import <a href="../workspaces/load-07-meter-transforms.3mf">load-07-meter-transforms.3mf</a> and confirm item 0 spans <code>X = 2000..3000</code> mm.</li>
+<li>Confirm item 1 has <code>nanCount: 0</code> and finite bounds.</li>
+<li>Confirm item 2 has positive signed volume (<code>+1000000000</code>) with outward-facing normals.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-06-png-loader-object-crash.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-06-png-loader-object-crash</span></a>
+  <a class="pager-card right" href="load-08-3mf-extractitems-crashes-multi.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-08-3mf-extractitems-crashes-multi</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

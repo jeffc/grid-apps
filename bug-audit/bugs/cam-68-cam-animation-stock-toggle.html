@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-68-cam-animation-stock-toggle - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">CAM animation stock toggle is a no-op, model/stock prefs flip back ON, and readouts ignore inches</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-68-cam-animation-stock-toggle</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-29">Plan: PR-CAM-29</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-anim-2d-and-ui-controls.html"><code>mass-fix-cam-anim-2d-and-ui-controls</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-anim-2d-and-ui-controls" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/c89ba983cf5fccf16b19ce4e2a7774e66dbf4ece" target="_blank" rel="noopener noreferrer"><code>c89ba983</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-anim-2d-and-ui-controls.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-anim-2d-and-ui-controls" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-anim-2d-and-ui-controls">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-68-cam-animation-stock-toggle.kmz" download>Download cam-68-cam-animation-stock-toggle.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>CAM animation has four separate UI/state defects: clicking the stock box toggle does nothing during 2D animation because <code>updateStock()</code> returns early whenever <code>env.isAnimate</code> is true; turning model or stock visibility off flips back on next time 2D animation starts (same root cause as <a href="ui-06-local-getboolean-broken.html"><code>ui-06-local-getboolean-broken</code></a>); XYZ coordinate readouts compute <code>unitScale</code> but never apply it in 2D or 3D animation; and tool-change safe-Z retract sends <code>{ toolID, pos }</code> while the receiver destructures <code>{ id, pos }</code>, silently dropping the retract move.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-68-cam-animation-stock-toggle.gif" alt="Animated reproduction showing CAM 2D animation stock toggle ignoring clicks and state defects" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Clicking the stock box toggle during 2D animation leaves the stock wireframe unchanged because <code>updateStock()</code> returns early when <code>env.isAnimate</code> is true.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-68-cam-animation-stock-toggle.kmz">cam-68-cam-animation-stock-toggle.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode with a prepared non-indexed job, open Animate (2D).</li>
+<li>Click the cube (<code>stock box</code>) button: the stock wireframe never hides or shows.</li>
+<li>Toggle model visibility ON, then OFF, exit Animate, and re-enter Animate: the model flips back ON (caused by <code>localGetBoolean</code> -- same root cause as <code>ui-06-local-getboolean-broken</code>).</li>
+<li>Switch workspace units to <code>in</code> and play animation: X/Y/Z coordinate labels display raw millimeters instead of inches.</li>
+<li>On a job with a tool change, watch <code>work/anim-2d.js</code> emit <code>{ mesh_move: { toolID, pos } }</code>: the receiver skips the move because it reads <code>id</code>, not <code>toolID</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>The four defects span five files:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/cam/app/cl-stock.js:75-82</span>
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">updateStock</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">env</span><span class="p">.</span><span class="nx">isAnimate</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">env</span><span class="p">.</span><span class="nx">isIndexed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">SPACE</span><span class="p">.</span><span class="nx">world</span><span class="p">.</span><span class="nx">remove</span><span class="p">(</span><span class="nx">env</span><span class="p">.</span><span class="nx">camStock</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">env</span><span class="p">.</span><span class="nx">camStock</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="c1">// src/kiri/mode/cam/work/anim-2d.js:211 &amp; app/anim-2d.js:264-266</span>
+<span class="w">            </span><span class="nx">send</span><span class="p">.</span><span class="nx">data</span><span class="p">({</span><span class="w"> </span><span class="nx">mesh_move</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">toolID</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="w"> </span><span class="p">}});</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">data</span><span class="p">.</span><span class="nx">mesh_move</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">id</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">data</span><span class="p">.</span><span class="nx">mesh_move</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">mesh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">meshes</span><span class="p">[</span><span class="nx">id</span><span class="p">];</span>
+</code></pre></div>
+<ol>
+<li><strong>Stock toggle no-op:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/anim-2d.js#L176-L179" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/anim-2d.js:176-179</code></a> emits <code>'cam.stock.toggle'</code>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-ui.js#L738-L741" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/init-ui.js:738-741</code></a> flips <code>env.showStock</code> and calls <code>updateStock()</code>, but <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-stock.js#L75-L82" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-stock.js:75-82</code></a> returns immediately whenever <code>env.isAnimate</code> is <code>true</code> (only removing <code>env.camStock</code> when <code>env.isIndexed</code> is true).</li>
+<li><strong>Model/stock prefs flip back ON (same root cause as <a href="ui-06-local-getboolean-broken.html"><code>ui-06-local-getboolean-broken</code></a>):</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/local.js#L32-L35" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/local.js:32-35</code></a> evaluates <code>val === true || val === 'true' || val === def</code>. When a saved setting is <code>false</code> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/anim-2d.js#L85-L88" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/anim-2d.js:85-88</code></a> calls <code>api.local.getBoolean(key, false)</code>, <code>false === false</code> returns <code>true</code>.</li>
+<li><strong>Unused <code>unitScale</code> on XYZ readouts:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/anim-2d.js#L98" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/anim-2d.js:98</code></a> computes <code>unitScale</code> (<code>1 / 25.4</code> in inches mode), yet <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/anim-2d.js#L264-L276" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/anim-2d.js:264-276</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/anim-3d.js#L308-L310" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/anim-3d.js:308-310</code></a> display raw millimeter coordinates.</li>
+<li><strong>Tool-change retract key mismatch:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/anim-2d.js#L203-L214" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/anim-2d.js:203-214</code></a> sends <code>{ mesh_move: { toolID, pos } }</code>, while <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/anim-2d.js#L264-L276" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/anim-2d.js:264-276</code></a> destructures <code>{ id, pos }</code>, so <code>meshes[undefined]</code> is skipped.</li>
+</ol>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>stockSkipsWhenAnimate</code>: <code>true</code></li>
+<li><code>workSendsToolID</code>: <code>true</code></li>
+<li><code>appReadsId</code>: <code>true</code></li>
+<li><code>anim-2d.js:273-275</code> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/anim-3d.js#L308-L310" target="_blank" rel="noopener noreferrer"><code>anim-3d.js:308-310</code></a> display raw millimeters without multiplying by <code>unitScale</code></li>
+</ul>
+<p>(Item 2 above shares its root cause with <a href="ui-06-local-getboolean-broken.html"><code>ui-06-local-getboolean-broken</code></a>.)</p>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes these animation bugs (PR #548 skips XYZ readout updates for stock and thread patch meshes in <code>app/anim-2d.js</code> but omits inch conversion and does not touch <code>toggleStock</code>, <code>localGetBoolean</code>, or tool-change retract; PR #538 only adds cylindrical stock geometry).</p>
+<ol>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-stock.js#L75-L82" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-stock.js:75-82</code></a>, handle <code>env.showStock</code> visibility during animation (removing or hiding <code>env.camStock</code> when <code>env.showStock</code> is <code>false</code> instead of returning unconditionally).</li>
+<li>Fix <code>localGetBoolean</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/local.js#L32-L35" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/local.js:32-35</code></a> (tracked by <code>ui-06-local-getboolean-broken</code>).</li>
+<li>Multiply X/Y/Z readouts by <code>unitScale</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/anim-2d.js#L273-L275" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/anim-2d.js:273-275</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/anim-3d.js#L308-L310" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/anim-3d.js:308-310</code></a>.</li>
+<li>Change <code>toolID</code> to <code>id: toolID</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/anim-2d.js#L211" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/anim-2d.js:211</code></a>.</li>
+</ol>
+<p>Quick verification checks:</p>
+<ol>
+<li>Click the stock box toggle during 2D animation and confirm the stock wireframe toggles on and off.</li>
+<li>Switch units to <code>in</code>, play 2D and 3D animation, and confirm X/Y/Z readouts show inch values.</li>
+<li>Animate a multi-tool job and confirm the tool mesh retracts to safe Z on tool change.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-67-unit-conversion-bugs-contour.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-67-unit-conversion-bugs-contour</span></a>
+  <a class="pager-card right" href="cam-69-stale-rec-numloop-persists.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-69-stale-rec-numloop-persists</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

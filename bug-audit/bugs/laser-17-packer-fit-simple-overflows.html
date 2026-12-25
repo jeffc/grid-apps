@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>laser-17-packer-fit-simple-overflows - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Packer.#fit_simple overflows rows, falsely rejects valid heights, and overlaps inverted tiles</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>laser-17-packer-fit-simple-overflows</code></span>
+    <span class="badge badge-neutral">Laser/2D</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LASER-05">Plan: PR-LASER-05</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-laser-packer-bounds-and-fit-simple.html"><code>mass-fix-laser-packer-bounds-and-fit-simple</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-laser-packer-bounds-and-fit-simple" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/a176fcefd57ac84ea3ea87cce90c0d05c14e8880" target="_blank" rel="noopener noreferrer"><code>a176fcef</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-laser-packer-bounds-and-fit-simple.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-laser-packer-bounds-and-fit-simple" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-laser-packer-bounds-and-fit-simple">Copy branch</button></span></div>
+  
+  <h2 id="summary">Summary</h2>
+<p><code>Packer.#fit_simple</code> has three layout bugs that affect tile packing in Laser/2D modes: it places a block past <code>root.w</code> before wrapping to the next row, advances <code>y</code> to the next empty row before checking <code>y &gt; this.root.h</code> (falsely rejecting blocks that fit), and computes <code>invy</code>/<code>invx</code> flips from the max starting coordinate instead of <code>this.max.h</code>/<code>this.max.w</code>, causing unequal-sized tiles to overlap directly on top of each other. Kiri:Moto should wrap before assigning <code>block.fit</code>, check height against <code>y + block.h</code>, and invert positions using <code>this.max.w - (block.fit.x + block.w)</code> and <code>this.max.h - (block.fit.y + block.h)</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/laser-17-packer-fit-simple-overflows.png" alt="Three-panel diagram of Packer.#fit_simple showing invy overlap, false height rejection, and row overflow past root.w" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Panel 1 shows block 0 (<code>y=15..25</code>) overlapping block 2 (<code>y=0..50</code>) under <code>invy: true</code>; panel 2 shows a <code>55</code> mm tall block rejected in a <code>60</code> mm tall bed; panel 3 shows block 1 placed at <code>x=65..125</code> past <code>root.w = 100</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> None (API/Node-only reproduction).</li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Run the <code>invy: true</code> overlap case in Node with <code>new Packer(100, 100, 5, { simple: true, invy: true }).pack([{w:60,h:10},{w:60,h:10},{w:60,h:50}])</code>: block 0 lands at <code>y=15..25</code> and block 2 lands at <code>y=0..50</code>, overlapping across <code>x=0..60, y=15..25</code>.</li>
+<li>Run the false-reject case with <code>new Packer(100, 60, 10, { simple: true }).pack([{w:105,h:55}])</code>: it returns <code>packed: false</code> even though <code>55 &lt;= 60</code>.</li>
+<li>Run the row-overflow case with <code>new Packer(100, 100, 5, { simple: true }).pack([{w:60,h:20},{w:60,h:20}])</code>: it returns <code>packed: true</code> with block 1 at <code>x=65..125</code>, past <code>root.w = 100</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>All three bugs sit in <code>Packer.#fit_simple</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/pack.js#L60-L94" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/pack.js:60-94</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">block</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">blocks</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">block</span><span class="p">.</span><span class="nx">fit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="p">};</span>
+<span class="w">            </span><span class="k">this</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">w</span><span class="p">,</span><span class="w"> </span><span class="nx">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">block</span><span class="p">.</span><span class="nx">w</span><span class="p">);</span>
+<span class="w">            </span><span class="k">this</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">h</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">h</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">block</span><span class="p">.</span><span class="nx">h</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">maxx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">maxx</span><span class="p">,</span><span class="w"> </span><span class="nx">x</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">maxy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">maxy</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">mh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">mh</span><span class="p">,</span><span class="w"> </span><span class="nx">block</span><span class="p">.</span><span class="nx">h</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">x</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">block</span><span class="p">.</span><span class="nx">w</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">x</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">root</span><span class="p">.</span><span class="nx">w</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">mh</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">spacing</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">mh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">x</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">spacing</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">y</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">root</span><span class="p">.</span><span class="nx">h</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong>Row overflow:</strong> <code>block.fit = { x, y }</code> runs before checking <code>x + block.w &gt; this.root.w</code>, so a block that does not fit on the current row stays hanging off the right edge before <code>x</code> wraps for the following block.</li>
+<li><strong>False height rejection:</strong> <code>y</code> advances by <code>mh + spacing</code> at the end of a wrapped row before <code>if (y &gt; this.root.h) return this;</code>, rejecting valid last rows that actually fit inside <code>this.root.h</code>.</li>
+<li><strong>Inversion overlap:</strong> <code>maxx</code> and <code>maxy</code> store the maximum starting coordinates instead of the packed bounding extent (<code>this.max.w</code>, <code>this.max.h</code>). Lines 82-91 invert via <code>maxx - block.fit.x</code> and <code>maxy - block.fit.y</code> instead of <code>this.max.w - (block.fit.x + block.w)</code> and <code>this.max.h - (block.fit.y + block.h)</code>, collapsing taller/wider tiles onto shorter neighbors.</li>
+</ul>
+<p>On reachability: <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L337" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:337</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L355" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:355</code></a> pass <code>{ invy: isWire, simple: !ctOutLayer }</code>. Row overflow and false height rejection are directly reachable in the LASER, DRAG, and WJET UI. Because <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-menu.js#L65" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-menu.js:65</code></a> limits <code>ctOutLayer</code> to <code>TWONED</code> (excluding <code>WEDM</code>), hitting <code>invy: true</code> together with <code>simple: true</code> in WireEDM requires API, settings, or an imported workspace. (See also <a href="laser-06-packer-splitnode-overflow.html"><code>laser-06-packer-splitnode-overflow</code></a> for <code>Packer.#splitNode</code>.)</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>invy</code> (<code>[{w:60,h:10},{w:60,h:10},{w:60,h:50}]</code> in <code>100x100</code>, spacing <code>5</code>): <code>packed: true</code>, <code>max: { w: 125, h: 65 }</code>, <code>b0Fit: { x: 0, y: 15 }</code>, <code>b1Fit: { x: 65, y: 15 }</code>, <code>b2Fit: { x: 0, y: 0 }</code> (blocks 0 and 2 overlap over <code>x=0..60, y=15..25</code>)</li>
+<li><code>falseReject</code> (<code>[{w:105,h:55}]</code> in <code>100x60</code>, spacing <code>10</code>): <code>packed: false</code></li>
+<li><code>rowOverflow</code> (<code>[{w:60,h:20},{w:60,h:20}]</code> in <code>100x100</code>, spacing <code>5</code>): <code>packed: true</code>, <code>b1Fit: { x: 65, y: 0 }</code>, <code>rightEdge: 125</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug (PRs #493 and #494 touch <code>laser/init-work.js</code> for concentric fill and manual arrange-view offsets; #494 skips applying packed tile positions when widgets were moved, but neither modifies <code>Packer.#fit_simple</code>).</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/pack.js#L60-L94" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/pack.js:60-94</code></a>:</p>
+<ol>
+<li>Before assigning <code>block.fit</code>, wrap to the next row if <code>x &gt; 0 &amp;&amp; x + block.w &gt; this.root.w</code> (<code>x = 0; y += mh + spacing; mh = 0;</code>).</li>
+<li>Check <code>if (y + block.h &gt; this.root.h) return this;</code> before placing the block, then assign <code>block.fit = { x, y }</code> and update <code>this.max.w</code>, <code>this.max.h</code>, <code>mh</code>, and <code>x += block.w + spacing</code>.</li>
+<li>For <code>invx</code>/<code>invy</code>, mirror each block using <code>this.max.w - (block.fit.x + block.w)</code> and <code>this.max.h - (block.fit.y + block.h)</code> instead of <code>maxx - block.fit.x</code> and <code>maxy - block.fit.y</code>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Re-run the <code>invy</code> test and verify zero pairwise bounding-box overlap between all three blocks.</li>
+<li>Re-run <code>[{w:60,h:20},{w:60,h:20}]</code> in <code>100x100</code> (spacing <code>5</code>) and verify block 1 wraps to <code>{ x: 0, y: 25 }</code> with no block extending past <code>root.w = 100</code>.</li>
+<li>Re-run the <code>h: 55</code> block in <code>100x60</code> and confirm <code>y + block.h &lt;= root.h</code> is not falsely rejected on height.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="laser-06-packer-splitnode-overflow.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">laser-06-packer-splitnode-overflow</span></a>
+  <a class="pager-card right" href="laser-08-exportelements-initializes-min-max.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">laser-08-exportelements-initializes-min-max</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

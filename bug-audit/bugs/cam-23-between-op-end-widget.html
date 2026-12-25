@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-23-between-op-end-widget - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Between-op and end-of-widget retracts use stockZClear instead of zSafe and follow raw G-code</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-23-between-op-end-widget</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-11">Plan: PR-CAM-11</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-prepare-coastline-and-retracts.html"><code>mass-fix-cam-prepare-coastline-and-retracts</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-prepare-coastline-and-retracts" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/1fba11e50eb10c48abb4c57de6001452841c2b82" target="_blank" rel="noopener noreferrer"><code>1fba11e5</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-prepare-coastline-and-retracts.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-prepare-coastline-and-retracts" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-prepare-coastline-and-retracts">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-23-between-op-end-widget.kmz" download>Download cam-23-between-op-end-widget.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Between-operation and end-of-widget safe retracts in <code>prepare_one</code> hardcode <code>stockZClear</code> instead of <code>zSafe</code>. In indexed 4th-axis mode (or when <code>camZTop &gt; stockZClear</code>), those retracts drop below the swept corner radius of the rotating stock or below <code>camZTop</code>. In addition, the end-of-op/end-of-widget logic emits a retract move after raw G-code blocks added via <code>ops.addGCode()</code> (such as <code>OpLathe</code>'s ending sequence or a user <code>OpGCode</code> containing <code>M30</code>), and <code>export.js</code> does not update <code>pos.z</code> across raw G-code lines.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-23-between-op-end-widget.png" alt="Between-op and end-of-widget retracts dropping to stockZClear (Z21) instead of zSafe (Z29.28)" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On a 40x40x40 mm indexed cube (<code>camZClearance: 1</code>), <code>zSafe</code> is <code>29.28</code> mm, yet <code>prepare_one</code> still retracts to <code>stockZClear</code> (<code>21</code> mm) -- and appends a motion after raw G-code blocks.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-23-between-op-end-widget.kmz">cam-23-between-op-end-widget.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode with <code>camStockIndexed: true</code>, load a 40x40x40 mm cube (<code>stock.y = 40</code>, <code>stock.z = 40</code>, <code>camZClearance: 1</code>). Here <code>zSafe = Math.hypot(40, 40) / 2 + 1 = 29.28</code>, while <code>stockZClear = 21</code>.</li>
+<li>Add two ops (for example, <code>rough</code>, <code>index</code>, <code>rough</code>), a <code>lathe</code> op (which appends <code>['G0 Z29.28', 'G92.4 A0 R0']</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-lathe.js#L80-L83" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-lathe.js:80-83</code></a>), or an <code>OpGCode</code> ending with <code>M30</code>.</li>
+<li>Prepare and export G-code.</li>
+<li>Observe retracts targeting <code>Z21</code> instead of <code>Z29.28</code>, plus a move emitted after the raw G-code block.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>prepare_one</code> computes <code>zSafe</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L114" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:114</code></a> as <code>Math.max(camZTop, camStockIndexed ? Math.hypot(stock.y, stock.z) / 2 + camZClearance : stockZClear)</code>. Yet the end-of-op and end-of-widget blocks in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L1134-L1151" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:1134-1151</code></a> hardcode <code>stockZClear</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">tool</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">printPoint</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">cop</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="s1">'shadow'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">newLayer</span><span class="p">();</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">isIndex</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">layerPush</span><span class="p">(</span><span class="nx">printPoint</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">stockZClear</span><span class="p">),</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">tool</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">newLayer</span><span class="p">();</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="c1">// last layer/move is to zSafe</span>
+<span class="w">    </span><span class="c1">// re-inject that point into the last layer generated</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">printPoint</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">newOutput</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">lastLayer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newOutput</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">layer</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">Array</span><span class="p">.</span><span class="nx">isArray</span><span class="p">(</span><span class="nx">layer</span><span class="p">)).</span><span class="nx">peek</span><span class="p">();</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">Array</span><span class="p">.</span><span class="nx">isArray</span><span class="p">(</span><span class="nx">lastLayer</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">printPoint</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">stockZClear</span><span class="p">)</span><span class="w"> </span><span class="nx">printPoint</span><span class="p">.</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">stockZClear</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">print</span><span class="p">.</span><span class="nx">addOutput</span><span class="p">(</span><span class="nx">lastLayer</span><span class="p">,</span><span class="w"> </span><span class="nx">printPoint</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">tool</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>How raw G-code blocks from <code>addGCode()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L177-L190" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:177-190</code></a>) get a trailing move depends on whether <code>tool</code> is set:</p>
+<ul>
+<li>For <code>OpLathe</code> (which sets <code>tool</code> and calls <code>ops.addGCode(['G0 Z29.28', 'G92.4 A0 R0'])</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-lathe.js#L80-L83" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-lathe.js:80-83</code></a>, clearing <code>layerOut</code>), line 1137 creates a new motion layer containing <code>printPoint</code> at <code>stockZClear</code> right after the <code>[{ gcode }]</code> array; line 1146 then peeks that new layer and line 1149 appends a duplicate move.</li>
+<li>For a standalone/tool-less <code>OpGCode</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-gcode.js#L10-L12" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-gcode.js:10-12</code></a>, such as <code>M30</code>), line 1134 is skipped, and lines 1146-1149 match the <code>[{ gcode }]</code> array itself and append the motion record directly inside it.</li>
+<li>For an <code>OpGCode</code> placed after a milling op, line 1137 creates a new layer after <code>M30</code>, and line 1149 appends to it.</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L531-L535" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:531-535</code></a>, raw <code>out.gcode</code> blocks do not update <code>pos.z</code>, so the appended move drops from the raw G-code's Z height back to <code>stockZClear</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>z21Hits</code>: <code>2</code></li>
+<li><code>zSafeHits</code>: <code>2</code></li>
+<li><code>zSafeExpected</code>: <code>29.28</code></li>
+<li><code>lineCount</code>: <code>22</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Replace <code>stockZClear</code> with <code>zSafe</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L1137" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:1137</code></a> and <code>1148</code>, and skip injecting a trailing retract when the last op or last layer is raw G-code (<code>cop.type === 'gcode'</code>, or <code>lastLayer</code> contains <code>out.gcode</code> records):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">tool</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">printPoint</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">cop</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="s1">'shadow'</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">cop</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="s1">'gcode'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">newLayer</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">isIndex</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">layerPush</span><span class="p">(</span><span class="nx">printPoint</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">zSafe</span><span class="p">),</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">tool</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">newLayer</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">printPoint</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">newOutput</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">lastLayer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newOutput</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">layer</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">Array</span><span class="p">.</span><span class="nx">isArray</span><span class="p">(</span><span class="nx">layer</span><span class="p">)).</span><span class="nx">peek</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">Array</span><span class="p">.</span><span class="nx">isArray</span><span class="p">(</span><span class="nx">lastLayer</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">lastLayer</span><span class="p">.</span><span class="nx">some</span><span class="p">(</span><span class="nx">rec</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">rec</span><span class="p">.</span><span class="nx">gcode</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">printPoint</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">zSafe</span><span class="p">)</span><span class="w"> </span><span class="nx">printPoint</span><span class="p">.</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">zSafe</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">print</span><span class="p">.</span><span class="nx">addOutput</span><span class="p">(</span><span class="nx">lastLayer</span><span class="p">,</span><span class="w"> </span><span class="nx">printPoint</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">tool</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Open PR #516 only adds <code>upAndOver = &quot;in-stock&quot;</code> for mid-op longer moves and ascending diagonals; neither it nor other overlapping PRs touch these retracts or raw G-code handling.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Prepare the 40x40x40 mm indexed job (<code>camZClearance: 1</code>); confirm between-op and end-of-widget retracts target <code>Z29.28</code> (<code>zSafe</code>) with zero <code>Z21</code> hits.</li>
+<li>End a job with <code>OpLathe</code> or <code>OpGCode</code> containing <code>M30</code>; confirm no motion move is appended after the raw G-code block.</li>
+<li>With non-indexed mode and <code>camZTop &gt; stockZClear</code>, confirm retracts target <code>camZTop</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-22-loop-op-expansion-compares.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-22-loop-op-expansion-compares</span></a>
+  <a class="pager-card right" href="cam-30-oparea-prepare-passes-undefined.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-30-oparea-prepare-passes-undefined</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

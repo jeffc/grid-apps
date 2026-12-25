@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-13-minwork-broadcast-skips-busy - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">minwork.broadcast() skips busy minions and minwork.stop() leaks busy workers and pending tasks</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-13-minwork-broadcast-skips-busy</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-RUN-06">Plan: PR-RUN-06</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-worker-minion-pool-lifecycle-and-errors.html"><code>mass-fix-worker-minion-pool-lifecycle-and-errors</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-worker-minion-pool-lifecycle-and-errors" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/f5969aa31e71514d5c0e8f47462840ab4172b41f" target="_blank" rel="noopener noreferrer"><code>f5969aa3</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-worker-minion-pool-lifecycle-and-errors.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-worker-minion-pool-lifecycle-and-errors" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-worker-minion-pool-lifecycle-and-errors">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/run-13-minwork-broadcast-skips-busy.kmz" download>Download run-13-minwork-broadcast-skips-busy.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>minwork.broadcast()</code> skips any minion currently executing a task because busy minions are shifted out of the <code>minions</code> array. That leaves busy workers with stale config, WASM, caches, or missing <code>cam_shadow_stack</code> state, which can crash <code>cam_shadow_z</code> and hang <code>computeShadowStack</code> forever. <code>minwork.stop()</code> has the same blind spot: it only terminates idle workers in <code>minions</code>, leaving busy workers running and pending <code>minionq</code>/<code>minifns</code> entries unsettled. Kiri:Moto should keep a separate list of all spawned minions for broadcasts and shutdown, and clear or reject queued work on <code>stop()</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-13-minwork-broadcast-skips-busy.png" alt="Comparison card for run-13 showing minwork.broadcast() skipping busy minions and minwork.stop() leaving busy workers alive with 1 queued entry" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Live simulation confirms <code>broadcast()</code> misses a busy worker (<code>busy minion received key: false</code>), and <code>stop()</code> leaves that worker running (<code>stop() terminates busy minion: false</code>) with <code>1</code> entry still sitting in <code>minionq</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/run-13-minwork-broadcast-skips-busy.kmz">run-13-minwork-broadcast-skips-busy.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Start a minion pool with at least 2 workers.</li>
+<li>While at least one minion is busy running a task (shifted out of <code>minions</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L269" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:269</code></a>), call <code>minwork.broadcast('cam_shadow_stack', stack)</code> (or broadcast <code>config</code>, <code>wasm</code>, <code>putCache</code>, <code>clearCache</code>, <code>setPoints</code>, <code>cam_slice_init</code>, or <code>trace_init</code>).</li>
+<li>Let that busy minion return and pick up <code>cam_shadow_z</code>. Because <code>cache.shadow_stack</code> is <code>undefined</code>, <code>#computeShadowAt()</code> falls back to <code>#ensureShadowCache()</code> and <code>getGeoVertices()</code> on <code>newWidget().mesh === null</code>, throwing inside the minion. The error is swallowed by <code>minion.js</code>, so <code>computeShadowStack</code> hangs forever.</li>
+<li>Separately, call <code>minwork.stop()</code> while a minion is busy: the busy worker is never terminated, gets pushed back into <code>minions</code> when its task finishes, and queued <code>minionq</code>/<code>minifns</code> entries remain unresolved.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L248-L287" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:248-287</code></a>, the <code>minions</code> array serves as the idle queue: <code>minwork.kick()</code> removes a worker with <code>minions.shift()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L269" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:269</code></a>) and only pushes it back once its reply arrives (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L274" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:274</code></a>). There is no master list of all spawned workers:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">minion</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">minions</span><span class="p">.</span><span class="nx">shift</span><span class="p">();</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">seq</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">miniseq</span><span class="o">++</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">qrec</span><span class="p">.</span><span class="nx">work</span><span class="p">.</span><span class="nx">seq</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">seq</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">minifns</span><span class="p">[</span><span class="nx">seq</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">data</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">qrec</span><span class="p">.</span><span class="nx">ondone</span><span class="p">(</span><span class="nx">data</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">minions</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">minion</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">minwork</span><span class="p">.</span><span class="nx">kick</span><span class="p">();</span>
+<span class="w">            </span><span class="p">};</span>
+<span class="w">            </span><span class="nx">minion</span><span class="p">.</span><span class="nx">postMessage</span><span class="p">(</span><span class="nx">qrec</span><span class="p">.</span><span class="nx">work</span><span class="p">,</span><span class="w"> </span><span class="nx">qrec</span><span class="p">.</span><span class="nx">direct</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">},</span>
+
+<span class="w">    </span><span class="nx">broadcast</span><span class="p">(</span><span class="nx">cmd</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">direct</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">minion</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">minions</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">minion</span><span class="p">.</span><span class="nx">postMessage</span><span class="p">({</span>
+<span class="w">                </span><span class="nx">cmd</span><span class="p">,</span><span class="w"> </span><span class="p">...</span><span class="nx">data</span>
+<span class="w">            </span><span class="p">},</span><span class="w"> </span><span class="nx">direct</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">},</span>
+</code></pre></div>
+<ul>
+<li><code>minwork.broadcast()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L281-L287" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:281-287</code></a>) and <code>dispatch.config</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L823-L828" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:823-828</code></a>) iterate only <code>minions</code>, skipping busy workers. (Other callers in the file sit at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L878" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:878</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L890" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:890</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L896" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:896</code></a>.)</li>
+<li><code>minwork.stop()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L248-L253" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:248-253</code></a>) terminates only idle workers in <code>minions</code> and empties <code>minions</code> without terminating busy workers or clearing/rejecting <code>minionq</code> and <code>minifns</code>.</li>
+<li>In CAM mode, <code>Widget.computeShadowStack</code> broadcasts <code>cam_shadow_stack</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L802" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:802</code></a>. If a busy minion misses that broadcast and later runs <code>cam_shadow_z</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/minion.js#L356-L364" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/minion.js:356-364</code></a>), <code>cache.shadow_stack</code> is <code>undefined</code>. <code>#computeShadowAt</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L829-L837" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:829-837</code></a>) falls into <code>#ensureShadowCache</code>, which calls <code>getGeoVertices</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L619" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:619</code></a>) on <code>newWidget().mesh === null</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L40" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:40</code></a>). The thrown error is swallowed by <code>minion.js</code>, hanging <code>computeShadowStack</code> forever. (This differs from <code>cam-17-shadow-stack-empty-pool-hang</code>, which hits an empty pool rather than busy minions.)</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>bcOnlyIdle</code>: <code>true</code></li>
+<li><code>stopOnlyIdle</code>: <code>true</code></li>
+<li><code>liveSim</code>: <code>{ &quot;busyHasProbe&quot;: false, &quot;busyTerminated&quot;: false, &quot;queuedLeft&quot;: 1 }</code></li>
+<li><code>bcExcerpt</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L281-L287" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:281-287</code></a>):</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="nx">broadcast</span><span class="p">(</span><span class="nx">cmd</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">direct</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">minion</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">minions</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">minion</span><span class="p">.</span><span class="nx">postMessage</span><span class="p">({</span>
+<span class="w">                </span><span class="nx">cmd</span><span class="p">,</span><span class="w"> </span><span class="p">...</span><span class="nx">data</span>
+<span class="w">            </span><span class="p">},</span><span class="w"> </span><span class="nx">direct</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">},</span>
+</code></pre></div>
+<ul>
+<li><code>stopExcerpt</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L248-L253" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:248-253</code></a>):</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="nx">stop</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">minion</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">minions</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">minion</span><span class="p">.</span><span class="nx">terminate</span><span class="p">();</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">minions</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">    </span><span class="p">},</span>
+</code></pre></div>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <code>minwork.broadcast()</code> or <code>minwork.stop()</code>. (PR #548 only adds helical and thread fields to animation records in <code>worker.js</code>.)</p>
+<p>Maintain a separate <code>allMinions</code> array (or <code>Set</code>) containing every spawned worker alongside the idle <code>minions</code> queue:</p>
+<ol>
+<li>Push each new worker into both <code>allMinions</code> and <code>minions</code> when spawned.</li>
+<li>Iterate <code>allMinions</code> in <code>minwork.broadcast()</code> and <code>dispatch.config</code> (or replay missed broadcast state before dispatching the next task to a returning minion).</li>
+<li>In <code>minwork.stop()</code>, terminate every worker in <code>allMinions</code>, clear both <code>allMinions</code> and <code>minions</code>, empty <code>minionq</code>, and clear/reject pending <code>minifns</code> callbacks.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run a pool of 2+ minions, keep one busy, call <code>minwork.broadcast()</code>, and confirm the busy minion receives the message.</li>
+<li>Call <code>minwork.stop()</code> while a minion is busy and queued work is pending; confirm the busy worker is terminated and <code>minionq.length === 0</code>.</li>
+<li>Trigger <code>computeShadowStack</code> right after another pool task and verify it resolves instead of hanging.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-12-engine-mutates-global-conf.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-12-engine-mutates-global-conf</span></a>
+  <a class="pager-card right" href="run-14-swallowed-errors-missing-catch.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-14-swallowed-errors-missing-catch</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

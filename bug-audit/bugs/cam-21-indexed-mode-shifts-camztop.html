@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-21-indexed-mode-shifts-camztop - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Indexed mode shifts camZTop downward by half the Z stock margin</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-21-indexed-mode-shifts-camztop</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-01">Plan: PR-CAM-01</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-indexed-stock-z-and-opindex.html"><code>mass-fix-cam-indexed-stock-z-and-opindex</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-indexed-stock-z-and-opindex" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/db1ec7ee238b5d6f67d8432166dfb86861688c70" target="_blank" rel="noopener noreferrer"><code>db1ec7ee</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-indexed-stock-z-and-opindex.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-indexed-stock-z-and-opindex" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-indexed-stock-z-and-opindex">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-21-indexed-mode-shifts-camztop.kmz" download>Download cam-21-indexed-mode-shifts-camztop.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In indexed 4th-axis CAM mode, <code>var_compute</code> forgets to guard the <code>top_z</code> formula with <code>isIndexed</code>, so any non-zero <code>camZTop</code> gets shifted downward by half the Z stock margin (<code>(stock.z - bounds.dim.z) / 2</code>). That disagrees with <code>camZBottom</code>, per-op <code>ov_topz</code>/<code>ov_botz</code> overrides, and the visual Z-top plane drawn in the viewport, silently chopping off the top of cuts or triggering <code>&quot;Z Bottom cannot be above or equal to Z Top&quot;</code>. Kiri:Moto should use <code>camZTop</code> directly when <code>isIndexed</code> is true.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-21-indexed-mode-shifts-camztop.png" alt="Indexed CAM mode shifting camZTop downward by half the Z stock margin" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>In indexed mode, <code>top_z</code> adds <code>bottom_stock</code> (<code>-(stock.z - bounds.dim.z) / 2</code>) to <code>camZTop</code>, lowering the effective cut ceiling relative to the rotary axis.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-21-indexed-mode-shifts-camztop.kmz">cam-21-indexed-mode-shifts-camztop.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, load a 20x20x20 mm cube with <code>camStockIndexed: true</code>, <code>camStockOffset: true</code>, and <code>camStockZ: 10</code> (<code>stock.z = 30</code>, spanning Z = <code>-15..+15</code>; <code>bounds.dim.z = 20</code>, spanning Z = <code>-10..+10</code>).</li>
+<li>Set <code>camZTop: 10</code> (matching the green plane placed at Z = <code>10</code> by <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-stock.js#L49-L60" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-stock.js:49-60</code></a>) and <code>camZBottom: 0</code>.</li>
+<li>Add a <code>rough</code> operation and slice.</li>
+<li><code>workarea.top_z</code> evaluates to <code>5</code> instead of <code>10</code>, cutting off Z = <code>5..10</code>. Setting <code>camZTop: 5</code> makes <code>top_z === 0 === bottom_z</code>, triggering <code>&quot;Z Bottom cannot be above or equal to Z Top&quot;</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>var_compute</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L100-L122" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:100-122</code></a>), indexed mode sets <code>zbOff = (stock.z - bounds.dim.z) / 2</code>, <code>bottom_stock = -zbOff</code>, <code>zBottom = camZBottom</code>, and <code>bottom_z = zBottom</code>. Per-op overrides in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L405-L413" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:405-413</code></a> also guard with <code>isIndexed ? ov_topz : bottom_stock + ov_topz</code> and <code>isIndexed ? ov_botz : bottom_stock + ov_botz</code>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-stock.js#L49-L60" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-stock.js:49-60</code></a> places <code>meshZTop</code> directly at <code>position.z = zval</code>. Line 118 leaves out the <code>isIndexed</code> check:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">ztOff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">isIndexed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">(</span><span class="nx">stock</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">dim</span><span class="p">.</span><span class="nx">z</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">stock</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">wztop</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">zbOff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">isIndexed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">(</span><span class="nx">stock</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">dim</span><span class="p">.</span><span class="nx">z</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">wztop</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">track</span><span class="p">.</span><span class="nx">box</span><span class="p">.</span><span class="nx">d</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">zBottom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">isIndexed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">camZBottom</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">camZBottom</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">zbOff</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">zMin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">isIndexed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">zBottom</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">zMax</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">zTop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zMax</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">ztOff</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">bottom_gap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zbOff</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">bottom_part</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">bottom_stock</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">bottom_gap</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">bottom_z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">isIndexed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">zBottom</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span>
+<span class="w">            </span><span class="p">(</span><span class="nx">camZBottom</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">bottom_stock</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">camZBottom</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">bottom_part</span><span class="p">),</span>
+<span class="w">            </span><span class="p">(</span><span class="nx">camZBottom</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">bottom_stock</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">camZBottom</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">bottom_stock</span><span class="p">)</span>
+<span class="w">        </span><span class="p">);</span>
+<span class="w">        </span><span class="nx">top_stock</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zTop</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">top_part</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zMax</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">top_gap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ztOff</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">top_z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">camZTop</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">bottom_stock</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">camZTop</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">top_stock</span><span class="p">;</span>
+</code></pre></div>
+<p>For <code>stock.z = 30</code> and <code>bounds.dim.z = 20</code>, <code>bottom_stock</code> is <code>-5</code>, so <code>camZTop = 10</code> becomes <code>top_z = 5</code> and <code>camZTop = 5</code> becomes <code>top_z = 0</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>maxZ</code>: <code>-9.4844</code></li>
+<li><code>alerts</code>: <code>[]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/341" target="_blank" rel="noopener noreferrer">#341</a> (Closed, 2025-04-06, <code>related</code>) -- With indexed stock - Cut depth is limited to A axis (Z over right, Z Bottom and model Z offset not recognized):</strong> Closed report covering indexed-mode Z override, Z bottom, and Z offset in the same <code>slice.js</code> <code>var_compute</code> block; <code>zBottom</code>/<code>bottom_z</code> gained <code>isIndexed</code> branches while <code>top_z</code>/<code>camZTop</code> did not.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Add the <code>isIndexed</code> guard on <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L118" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:118</code></a> to match <code>zBottom</code>, <code>bottom_z</code>, <code>ov_topz</code>, and <code>ov_botz</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="nx">top_z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">camZTop</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">(</span><span class="nx">isIndexed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">camZTop</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">bottom_stock</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">camZTop</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">top_stock</span><span class="p">;</span>
+</code></pre></div>
+<p>Overlapping open PRs leave <code>top_z = camZTop ? bottom_stock + camZTop : top_stock</code> unchanged.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Slice a 20x20x20 mm cube with <code>camStockIndexed: true</code>, <code>camStockOffset: true</code>, <code>camStockZ: 10</code>, <code>camZTop: 10</code>, <code>camZBottom: 0</code>; confirm <code>workarea.top_z === 10</code>.</li>
+<li>Repeat with <code>camZTop: 5</code> and <code>camZBottom: 0</code>; confirm slicing succeeds with <code>top_z === 5</code> instead of raising <code>&quot;Z Bottom cannot be above or equal to Z Top&quot;</code>.</li>
+<li>Confirm non-indexed mode still computes <code>bottom_stock + camZTop</code> unchanged.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-19-cameasedown-leaves-uncut-gap.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-19-cameasedown-leaves-uncut-gap</span></a>
+  <a class="pager-card right" href="cam-22-loop-op-expansion-compares.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-22-loop-op-expansion-compares</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-25-buffergeometry-addgroup-given-cumu - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">BufferGeometry.addGroup() given cumulative end index instead of vertex count</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-25-buffergeometry-addgroup-given-cumu</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, LASER</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-08">Plan: PR-UI-08</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-stack-buffergeometry-and-addline.html"><code>mass-fix-ui-stack-buffergeometry-and-addline</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-stack-buffergeometry-and-addline" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/fc5d19ab0cfa8658ccacd354e722c5033b05167c" target="_blank" rel="noopener noreferrer"><code>fc5d19ab</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-stack-buffergeometry-and-addline.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-stack-buffergeometry-and-addline" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-stack-buffergeometry-and-addline">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-25-buffergeometry-addgroup-given-cumu.kmz" download>Download ui-25-buffergeometry-addgroup-given-cumu.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Three geometry group builders in <code>layers.js</code> and <code>stack.js</code> store the cumulative end vertex index instead of the vertex count (<code>end - start</code>) when calling Three.js <code>BufferGeometry.addGroup(start, count, materialIndex)</code>. Every group after the second then overlaps following polygons, draws them with the wrong color or material, and double-draws geometry. <code>addPaths()</code> also initializes its first count off by one (<code>indln - 1</code>) and lets later uncolored polygons inherit the previous color because the trailing entry keeps <code>count: Infinity</code>. Kiri:Moto should store <code>offset - start</code> in all three group builders.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-25-buffergeometry-addgroup-given-cumu.png" alt="Side-by-side comparison showing BufferGeometry.addGroup() receiving cumulative end index instead of vertex count" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Actual vs. expected group count calculation: passing the cumulative end index instead of <code>end - start</code> makes later groups overdraw subsequent material colors.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-25-buffergeometry-addgroup-given-cumu.kmz">ui-25-buffergeometry-addgroup-given-cumu.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In FDM mode, enable speed coloring and preview a layer that contains at least three extrusion polygons with distinct speeds/colors (emitted through <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/render.js#L313-L324" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/render.js:313-324</code></a> into <code>addPaths</code>, <code>addFlats</code>, or <code>addPolys</code>).</li>
+<li>Inspect <code>mesh.geometry.groups</code> on the rendered layer mesh. For three 100-vertex segments, the code produces <code>{start: 0, count: 100}</code>, <code>{start: 100, count: 200}</code>, <code>{start: 200, count: Infinity}</code> instead of counts <code>100</code>, <code>100</code>, <code>Infinity</code>.</li>
+<li>The second group overdraws the third segment using the second segment's material/color, causing z-fighting and wrong blending or colors.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/layers.js#L287-L296" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/layers.js:287-296</code></a>, <code>addFlats()</code> assigns <code>pc.count = faceidx</code> instead of <code>faceidx - pc.start</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">cur</span><span class="p">.</span><span class="nx">cface</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">cur</span><span class="p">.</span><span class="nx">cface</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="nb">Object</span><span class="p">.</span><span class="nx">assign</span><span class="p">({</span><span class="w"> </span><span class="nx">start</span><span class="o">:</span><span class="w"> </span><span class="nx">faceidx</span><span class="p">,</span><span class="w"> </span><span class="nx">count</span><span class="o">:</span><span class="w"> </span><span class="kc">Infinity</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">color</span><span class="p">)</span><span class="w"> </span><span class="p">];</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// rewrite last color count if color or opacity have changed</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">pc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">cur</span><span class="p">.</span><span class="nx">cface</span><span class="p">[</span><span class="nx">cur</span><span class="p">.</span><span class="nx">cface</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">];</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">pc</span><span class="p">.</span><span class="nx">face</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="nx">color</span><span class="p">.</span><span class="nx">face</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">pc</span><span class="p">.</span><span class="nx">opacity</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="nx">color</span><span class="p">.</span><span class="nx">opacity</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">pc</span><span class="p">.</span><span class="nx">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">faceidx</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">cur</span><span class="p">.</span><span class="nx">cface</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nb">Object</span><span class="p">.</span><span class="nx">assign</span><span class="p">({</span><span class="w"> </span><span class="nx">start</span><span class="o">:</span><span class="w"> </span><span class="nx">faceidx</span><span class="p">,</span><span class="w"> </span><span class="nx">count</span><span class="o">:</span><span class="w"> </span><span class="kc">Infinity</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">color</span><span class="p">));</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p>All three group-building paths share this bug on <code>rel-next</code>:</p>
+<ul>
+<li><code>Layers.addFlats()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/layers.js#L287-L296" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/layers.js:287-296</code></a>) sets <code>pc.count = faceidx</code> instead of <code>faceidx - pc.start</code>, which <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/stack.js#L512-L514" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/stack.js:512-514</code></a> passes to <code>geo.addGroup(c.start, c.count, i)</code>.</li>
+<li><code>Layers.addPaths()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/layers.js#L345-L355" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/layers.js:345-355</code></a>) sets <code>pc.count = indln</code> instead of <code>indln - pc.start</code>, which <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/stack.js#L544-L546" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/stack.js:544-546</code></a> passes to <code>geo.addGroup(c.start, c.count, i)</code>. Line 347 also initializes <code>count: indln - 1</code> (off by one if the new color matches <code>cur.color</code>), and subsequent uncolored polygons inherit the prior <code>opts.color</code> because the last <code>cpath</code> entry keeps <code>count: Infinity</code>.</li>
+<li><code>Stack.renderLayer()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/stack.js#L451-L459" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/stack.js:451-459</code></a>) sets <code>prev[1] = vl</code> instead of <code>vl - prev[0]</code>, which <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/stack.js#L471-L474" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/stack.js:471-474</code></a> passes to <code>geo.addGroup(g[0], g[1], g[2])</code>.</li>
+<li>Bundled Three.js treats <code>count</code> as a length (<code>group.start + group.count</code>), confirmed in <code>computeTangents</code> (<code>src/ext/three.js:20345</code>), <code>Raycaster</code> (<code>src/ext/three.js:21164-21165</code> and <code>src/ext/three.js:21222-21223</code>), and <code>WebGLRenderer</code> (<code>src/ext/three.js:76332-76333</code>).</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>addGroupCalls</code>: <code>[]</code> (empty array in the captured run; the three cumulative-end assignments above were confirmed directly in the <code>rel-next</code> source code listed in Technical Details)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/layers.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/layers.js</code></a> or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/stack.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/stack.js</code></a>.</p>
+<p>Minimal fix:</p>
+<ol>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/layers.js#L287-L296" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/layers.js:287-296</code></a>, change <code>pc.count = faceidx</code> to <code>pc.count = faceidx - pc.start</code>.</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/layers.js#L345-L355" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/layers.js:345-355</code></a>, change <code>pc.count = indln</code> to <code>pc.count = indln - pc.start</code>, fix the initial <code>indln - 1</code> off-by-one at line 347, and close out color groups when returning to default uncolored paths.</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/stack.js#L451-L459" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/stack.js:451-459</code></a>, change <code>prev[1] = vl</code> to <code>prev[1] = vl - prev[0]</code>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Render a layer with three distinct speed colors and confirm <code>geo.groups</code> entries are disjoint with <code>start + count</code> equal to the next group's <code>start</code>.</li>
+<li>Confirm no group overlaps the following segment's vertices in <code>addFlats</code>, <code>addPaths</code>, or <code>renderLayer</code>.</li>
+<li>Add an uncolored polygon after a colored polygon in <code>addPaths</code> and confirm it renders with the default color rather than inheriting the previous color.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-16-files-rename-deletes-original.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-16-files-rename-deletes-original</span></a>
+  <a class="pager-card right" href="ui-38-orbit-onmousewheel-ignores-standar.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-38-orbit-onmousewheel-ignores-standar</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

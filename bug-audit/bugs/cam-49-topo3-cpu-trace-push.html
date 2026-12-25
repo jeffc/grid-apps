@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-49-topo3-cpu-trace-push - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Topo3 CPU Trace.push_point collapses smooth curves into straight chords</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-49-topo3-cpu-trace-push</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-25">Plan: PR-CAM-25</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-topo3-cpu-trace-and-slicer-bounds.html"><code>mass-fix-cam-topo3-cpu-trace-and-slicer-bounds</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-topo3-cpu-trace-and-slicer-bounds" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/ba1a5823e8fabb833143e83e1af95045236bcebd" target="_blank" rel="noopener noreferrer"><code>ba1a5823</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-topo3-cpu-trace-and-slicer-bounds.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-topo3-cpu-trace-and-slicer-bounds" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-topo3-cpu-trace-and-slicer-bounds">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-49-topo3-cpu-trace-push.kmz" download>Download cam-49-topo3-cpu-trace-push.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In the CPU contour path, <code>Trace.push_point</code> updates <code>lastSlope</code> on every incoming sample instead of only when emitting a vertex. On gentle arcs and large domes where each step changes slope by less than <code>flatness</code>, <code>lastSlope</code> drifts right along with the curve, collapsing smooth arcs into long straight chords that gouge convex domes or bridge concave bowls. Moving <code>lastSlope = slope;</code> inside the vertex-emitting <code>else</code> branch fixes the drift and matches the WebGPU branch.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-49-topo3-cpu-trace-push.png" alt="Plot showing a smooth R=200 mm dome arc in green dashed line versus a red straight chord jumping from (0.2, 200) to (173.4, 99.7) with a 26.8 mm gouge error" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On <code>1,001</code> samples along an <code>R=200 mm</code> dome (<code>flatness=0.002</code>), output drops to <code>136</code> points with a <code>173.2 mm</code> jump (<code>26.8 mm</code> chord gouge).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-49-topo3-cpu-trace-push.kmz">cam-49-topo3-cpu-trace-push.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CPU contour mode (<code>webGPU: false</code>), load a smooth convex dome or cylinder with radius <code>200 mm</code> (or a <code>50 mm</code>-radius arc with <code>flatness: 0.01</code>, or <code>tolerance: 0.2</code> and <code>camFlatness: 0</code> giving <code>flatness = 0.002</code> with radius <code>&gt; 100 mm</code>).</li>
+<li>Add a <code>contour</code> operation (<code>curves: false</code> or <code>true</code>) and slice.</li>
+<li>Because each step's slope delta <code>step / R &lt; flatness</code>, <code>Math.abs(lastSlope - slope) &lt; flatness</code> stays true across the arc while <code>lastSlope</code> marches forward every sample, turning the curve into a straight chord with multi-millimeter gouging error.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>Trace.push_point</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L795-L818" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:795-818</code></a>, <code>lastSlope = slope;</code> sits outside the <code>if / else if / else</code> block:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">curvesOnly</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">dz</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">flatness</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">end_poly</span><span class="p">(</span><span class="nx">newP</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">lastSlope</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">lastSlope</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">slope</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">flatness</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">latent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newP</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">latent</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">trace</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">latent</span><span class="p">);</span>
+<span class="w">                        </span><span class="nx">latent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">curvesOnly</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="kd">const</span><span class="w"> </span><span class="nx">dv</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">contourX</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">lastP</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">x</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">lastP</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">y</span><span class="p">);</span>
+<span class="w">                        </span><span class="kd">const</span><span class="w"> </span><span class="nx">angle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">atan2</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">dz</span><span class="p">),</span><span class="w"> </span><span class="nx">dv</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">RAD2DEG</span><span class="p">;</span>
+<span class="w">                        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">angle</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">maxangle</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="nx">end_poly</span><span class="p">();</span>
+<span class="w">                        </span><span class="p">}</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                    </span><span class="nx">trace</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">newP</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="nx">lastSlope</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slope</span><span class="p">;</span>
+</code></pre></div>
+<p>That placement breaks three cases at once:</p>
+<ul>
+<li>When deferring a sample into <code>latent</code>, <code>lastSlope</code> still updates, letting tiny per-step slope changes accumulate into huge angular drift.</li>
+<li>Right after <code>end_poly(newP)</code> in the <code>curvesOnly</code> flat check, it immediately overwrites the <code>lastSlope = undefined</code> reset.</li>
+<li>Right after <code>end_poly()</code> when <code>angle &gt; maxangle</code>, it overwrites <code>lastSlope = undefined</code> again.</li>
+</ul>
+<p>By contrast, the WebGPU branch at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L311-L320" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:311-320</code></a> keeps <code>lastSlope = slope;</code> inside the <code>else</code> branch.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>outputPointCount</code>: <code>136</code></li>
+<li><code>maxDxJump</code>: <code>173.2</code></li>
+<li><code>maxChordErr</code>: <code>26.8</code></li>
+<li><code>jumpFrom</code>: <code>[0.2, 200]</code></li>
+<li><code>jumpTo</code>: <code>[173.4, 99.7]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>PR #547 edits <code>Trace.push_point</code> to skip updating <code>lastSlope</code> during <code>curvesOnly</code> flat buffering, but still assigns <code>lastSlope = slope</code> unconditionally on <code>latent</code> points and after <code>end_poly()</code>.</p>
+<p>Minimal fix in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L795-L818" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:795-818</code></a>:</p>
+<ul>
+<li>Move <code>lastSlope = slope;</code> inside the <code>else</code> branch right after <code>trace.push(newP);</code>, matching <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L311-L320" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:311-320</code></a>.</li>
+<li>When <code>angle &gt; maxangle</code> calls <code>end_poly()</code>, return early or avoid updating <code>lastSlope</code> so the reset to <code>undefined</code> sticks.</li>
+</ul>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Run the <code>R=200 mm</code> dome sample with <code>flatness = 0.002</code> and confirm <code>maxChordErr</code> drops to near tolerance instead of <code>26.8 mm</code>.</li>
+<li>Confirm <code>lastSlope</code> remains <code>undefined</code> right after <code>end_poly()</code> in both <code>curvesOnly</code> branches.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-48-topo3-treats-z-0.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-48-topo3-treats-z-0</span></a>
+  <a class="pager-card right" href="cam-51-topo4-cpu-lathe-infinite.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-51-topo4-cpu-lathe-infinite</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-05-vase-mode-inner-holes - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Vase mode still generates shells for inner holes because top_poly is captured before stripping inners</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-05-vase-mode-inner-holes</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-05">Plan: PR-FDM-05</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-vase-mode-inner-holes.html"><code>mass-fix-fdm-vase-mode-inner-holes</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-vase-mode-inner-holes" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/0e2a27562126d0f8aca29713fe25029e0412faa2" target="_blank" rel="noopener noreferrer"><code>0e2a2756</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-vase-mode-inner-holes.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-vase-mode-inner-holes" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-vase-mode-inner-holes">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-05-vase-mode-inner-holes.kmz" download>Download fdm-05-vase-mode-inner-holes.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In FDM vase mode, <code>layerProcessTop()</code> strips inner hole polygons from <code>top.poly</code>, but only <em>after</em> capturing <code>let top_poly = [ top.poly ];</code>. Every non-adaptive shell offsetting branch reads <code>top_poly</code>, so hollow parts still get shells extruded around their inner holes and retain inner holes in <code>top.last</code>. Moving the <code>opt.vaseMode</code> strip block above <code>top_poly</code> (and <code>top.simple</code>) ensures vase mode only offsets the outer perimeter.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-05-vase-mode-inner-holes.png" alt="Output showing inner hole stripped from top.poly while generated shell still retains an inner hole in vase mode" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Even though <code>top.poly</code> has zero inners after stripping (<code>polyInnerAfter: 0</code>), the generated shell still contains an inner hole (<code>shellsCount: 1</code>, <code>shellInnerCount: 1</code>, <code>hasInnerShell: true</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-05-vase-mode-inner-holes.kmz">fdm-05-vase-mode-inner-holes.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load a hollow cup or tube STL with non-zero wall thickness (so layers have both an outer contour and an inner hole).</li>
+<li>Switch to FDM mode and set <code>sliceFillType: &quot;vase&quot;</code> with <code>sliceShells: 1</code> (and default <code>sliceDetectThin: &quot;basic&quot;</code>).</li>
+<li>Slice the part and inspect <code>top.shells</code> on any hollow layer: shells are emitted for both the outer perimeter and the inner hole.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L223" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:223</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L338-L347" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:338-347</code></a> pass <code>vaseMode</code> into <code>slicerPostProcessor</code> properly. Inside <code>layerProcessTop</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/post.js#L700-L759" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/post.js:700-759</code></a>, <code>top_poly</code> is captured before <code>top.poly.clone(false)</code> runs (and <code>top.simple</code> at line 700 also captures the unstripped polygon):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">wasm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">opt</span><span class="p">.</span><span class="nx">useAssembly</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">top_poly</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="nx">top</span><span class="p">.</span><span class="nx">poly</span><span class="w"> </span><span class="p">];</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">opt</span><span class="p">.</span><span class="nx">vaseMode</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// remove top poly inners in vase mode</span>
+<span class="w">        </span><span class="nx">top</span><span class="p">.</span><span class="nx">poly</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">top</span><span class="p">.</span><span class="nx">poly</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>All non-adaptive shell branches use <code>top_poly</code> instead of <code>top.poly</code>:</p>
+<ul>
+<li><code>offset1 === 0 &amp;&amp; count === 1</code> (line 720)</li>
+<li><code>thin_type_1</code> (line 732)</li>
+<li><code>thin_type_2</code> (line 735)</li>
+<li><code>offset_default</code> (line 748, also used as fallback when adaptive throws at line 742)</li>
+</ul>
+<p>As a result, those branches emit shells for inner holes, and <code>top.last</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/post.js#L778" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/post.js:778</code></a>) keeps interior holes. Only <code>thin_type_3</code> (<code>adaptive</code>, line 739) and the <code>count === 0</code> branch (line 758) receive the stripped <code>top.poly</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>polyInnerAfter</code>: <code>0</code></li>
+<li><code>shellsCount</code>: <code>1</code></li>
+<li><code>shellInnerCount</code>: <code>1</code></li>
+<li><code>hasInnerShell</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/post.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/post.js</code></a>.</p>
+<p>Minimal fix in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/post.js#L700-L759" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/post.js:700-759</code></a>:</p>
+<p>Move the <code>if (opt.vaseMode) { top.poly = top.poly.clone(false); }</code> block <em>above</em> <code>top.simple</code> (line 700) and <code>let top_poly = [ top.poly ];</code> (line 703) so every shell-generation branch and <code>top.last</code> see only the outer contour.</p>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Slice the hollow tube with <code>sliceFillType: &quot;vase&quot;</code>, <code>sliceShells: 1</code>, and default <code>sliceDetectThin: &quot;basic&quot;</code>, confirming <code>shellInnerCount === 0</code> and <code>hasInnerShell === false</code>.</li>
+<li>Repeat with <code>thin_type_1</code> and <code>thin_type_2</code> modes to verify inner holes are omitted there as well.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-04-spiral-start-divzero.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-04-spiral-start-divzero</span></a>
+  <a class="pager-card right" href="fdm-06-infill-cache-range-leak.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-06-infill-cache-range-leak</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

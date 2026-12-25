@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-28-generatephoton-wraps-negative-prin - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">generatePhoton wraps negative printTime as uint32 and drops off-delay print properties</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-28-generatephoton-wraps-negative-prin</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-04">Plan: PR-SLA-04</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-photon-sublayer-headers-and-aa.html"><code>mass-fix-sla-photon-sublayer-headers-and-aa</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-photon-sublayer-headers-and-aa" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/8cc0c9a680abb51116406daff04361fbf40f5b19" target="_blank" rel="noopener noreferrer"><code>8cc0c9a6</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-photon-sublayer-headers-and-aa.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-photon-sublayer-headers-and-aa" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-photon-sublayer-headers-and-aa">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-28-generatephoton-wraps-negative-prin.kmz" download>Download sla-28-generatephoton-wraps-negative-prin.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When a print has fewer layers than <code>slaBaseLayers</code>, <code>generatePhoton</code> computes a negative (or overstated) <code>printTime</code> and writes it as an unsigned 32-bit integer, wrapping it to over <code>4.29</code> billion seconds (<code>~136</code> years). In the same header setup, it also hardcodes <code>0</code> for both bottom off-delay and normal light off-delay in the print properties block instead of writing <code>process.slaBaseOff</code> and <code>process.slaLayerOff</code>. Both terms of <code>printTime</code> should be clamped to valid layer counts, and the properties block should record the configured off-delays.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-28-generatephoton-wraps-negative-prin.png" alt="Table showing 1-layer Photon header fields with slaBaseLayers=5: printTime at 0x4c wraps to 4294967266 (0xffffffe2), bottomOffDelay at prop+32 is 0 instead of 1.0 s, and layerOffDelay at prop+36 is 0 instead of 0.5 s" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On a 1-layer export with <code>slaBaseLayers = 5</code>, <code>printTime</code> wraps to <code>4294967266</code> (<code>0xffffffe2</code>), and both off-delay fields in the properties block read <code>0</code> instead of <code>1.0</code> and <code>0.5</code> seconds.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-28-generatephoton-wraps-negative-prin.kmz">sla-28-generatephoton-wraps-negative-prin.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Call <code>photon.generatePhoton</code> with <code>1</code> slice and <code>slaBaseLayers = 5</code>, <code>slaBaseOn = 2</code>, <code>slaLayerOn = 10</code>, <code>slaBaseOff = 1.0</code>, <code>slaLayerOff = 0.5</code>.</li>
+<li>Read the little-endian <code>uint32</code> at header offset <code>0x4c</code>: it is <code>4294967266</code> (<code>0xffffffe2</code>, <code>-30</code> wrapped modulo <code>2^32</code>).</li>
+<li>Follow the properties block pointer at header offset <code>0x54</code> (<code>0x64</code> in this repro) and read the <code>float32</code> values at <code>propOff + 32</code> and <code>propOff + 36</code>: both are <code>0</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L70-L71" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:70-71</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L90-L92" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:90-92</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L109-L110" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:109-110</code></a>, <code>generatePhoton</code> calculates <code>printtime</code> without clamping and writes hardcoded zeros for off-delay properties:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">printtime</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">slaBaseLayers</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaBaseOn</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">            </span><span class="p">(</span><span class="nx">coded</span><span class="p">.</span><span class="nx">layers</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaBaseLayers</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaLayerOn</span><span class="p">;</span>
+<span class="p">...</span>
+<span class="w">    </span><span class="nx">filedat</span><span class="p">.</span><span class="nx">writeU32</span><span class="p">(</span><span class="nx">printtime</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span><span class="w"> </span><span class="c1">// print time seconds</span>
+<span class="p">...</span>
+<span class="w">    </span><span class="nx">filedat</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span><span class="w"> </span><span class="c1">// bottom off delay time</span>
+<span class="w">    </span><span class="nx">filedat</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span><span class="w"> </span><span class="c1">// light off delay time</span>
+</code></pre></div>
+<p>With <code>1</code> layer, <code>slaBaseLayers = 5</code>, <code>slaBaseOn = 2</code>, and <code>slaLayerOn = 10</code>, the expression evaluates to <code>(5 * 2) + (1 - 5) * 10 = -30</code>. Writing <code>-30</code> with <code>writeU32</code> at header offset <code>0x4c</code> wraps it to <code>4294967266</code> (<code>0xffffffe2</code>).</p>
+<p>Meanwhile, the print properties block (pointer written at header offset <code>0x54</code> on line 92, starting at <code>0x64</code>) hardcodes <code>0</code> for <code>bottom off delay time</code> (<code>propOff + 32</code>) and <code>light off delay time</code> (<code>propOff + 36</code>), even though the per-layer header writer on line 128 reads <code>process.slaBaseOff</code> and <code>process.slaLayerOff</code> directly.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>printTime</code>: <code>4294967266</code> (<code>0xffffffe2</code>)</li>
+<li><code>printTimeHex</code>: <code>&quot;0xffffffe2&quot;</code></li>
+<li><code>offBase</code> (<code>propOff + 32</code>): <code>0</code></li>
+<li><code>offLayer</code> (<code>propOff + 36</code>): <code>0</code></li>
+<li>Print properties block offset (<code>propOff</code>): <code>0x64</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <code>x_photon.js</code>. Clamp base and normal layer counts and write the configured off-delay fields in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L70-L71" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:70-71</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L109-L110" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:109-110</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">baseLayers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">coded</span><span class="p">.</span><span class="nx">layers</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaBaseLayers</span><span class="p">));</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">normalLayers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">coded</span><span class="p">.</span><span class="nx">layers</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">baseLayers</span><span class="p">);</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">printtime</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="nx">baseLayers</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaBaseOn</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="nx">normalLayers</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaLayerOn</span><span class="p">));</span>
+</code></pre></div>
+<p>And in the print properties block:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="nx">filedat</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">slaBaseOff</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span><span class="w">  </span><span class="c1">// bottom off delay time</span>
+<span class="nx">filedat</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">slaLayerOff</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span><span class="w"> </span><span class="c1">// light off delay time</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run the 1-layer repro (<code>slaBaseLayers = 5</code>, <code>slaBaseOn = 2</code>, <code>slaLayerOn = 10</code>) and confirm <code>printTime === 2</code> (1 base layer x 2 s).</li>
+<li>Confirm <code>propOff + 32</code> reads <code>1.0</code> and <code>propOff + 36</code> reads <code>0.5</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-27-writephotonimage-wraps-rgb-channel.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-27-writephotonimage-wraps-rgb-channel</span></a>
+  <a class="pager-card right" href="sla-29-generatephoton-aa-sublayer-bitmask.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-29-generatephoton-aa-sublayer-bitmask</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

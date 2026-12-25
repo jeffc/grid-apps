@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-24-moto-client-js-drops - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">moto/client.js drops falsy worker replies, clobbers jobs on error+done, and wedges on postMessage errors</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-24-moto-client-js-drops</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-RUN-08">Plan: PR-RUN-08</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-moto-client-restart-and-reply-handling.html"><code>mass-fix-moto-client-restart-and-reply-handling</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-client-restart-and-reply-handling" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/33b78e3ca44c3e8253551226072d444c8ae3f272" target="_blank" rel="noopener noreferrer"><code>33b78e3c</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-moto-client-restart-and-reply-handling.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-client-restart-and-reply-handling" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-moto-client-restart-and-reply-handling">Copy branch</button></span></div>
+  
+  <h2 id="summary">Summary</h2>
+<p>Three bugs in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/client.js" target="_blank" rel="noopener noreferrer"><code>src/moto/client.js</code></a> (used by Mesh:Tool) corrupt replies or permanently wedge workers. Truthiness checking (<code>if (ondata &amp;&amp; data)</code>) drops falsy return values like <code>0</code>, <code>false</code>, <code>&quot;&quot;</code>, and <code>null</code> so <code>client.call()</code> resolves to <code>[]</code>; <code>if (error)</code> calls unguarded <code>onerror(error)</code> and kicks the next job without returning, so <code>{ error, done: true }</code> falls through to clear the newly started job's <code>worker.run</code>; and a thrown <code>postMessage()</code> exception is only logged, leaving <code>worker.run</code> permanently stuck non-null and hanging the promise.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-24-moto-client-js-drops.png" alt="Diagnostic table for run-24 showing data:0 resolving to [] and postMessage throwing leaving state=pending, free=0, running=1" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>A worker reply of <code>{ done:true, data:0 }</code> resolves to <code>[]</code> instead of <code>0</code>, and a <code>postMessage</code> <code>DataCloneError</code> leaves the promise <code>pending</code> with <code>free=0</code> and <code>running=1</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> None (API/Node-only reproduction).</li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li><strong>Dropped falsy reply:</strong> With a mock Worker bound to <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/worker.js" target="_blank" rel="noopener noreferrer"><code>src/moto/worker.js</code></a>, bind an endpoint returning <code>0</code> or <code>false</code> (sending <code>{ done: true, data: 0 }</code>) and await <code>client.call('zero')</code>. It resolves to <code>[]</code> instead of <code>0</code> (and <code>{ done: false, data: 0 }</code> throws <code>&quot;client unhandled reply&quot;</code>).</li>
+<li><strong>Clobbered job on <code>error</code> + <code>done</code>:</strong> Queue two jobs and have the worker reply <code>{ error: 'fail', done: true }</code> for job 1. <code>if (error)</code> invokes <code>onerror</code>, clears <code>worker.run</code>, and calls <code>client.kick()</code> (assigning job 2 to <code>worker.run</code>), then execution falls through to <code>if (done)</code>, calling job 1's <code>ondone()</code> and overwriting <code>worker.run = null</code>.</li>
+<li><strong>Wedged worker on <code>postMessage</code> error:</strong> Call <code>client.call('t', { fn: () =&gt; {} })</code> with a non-cloneable payload. <code>postMessage</code> throws inside <code>kick()</code>, gets logged, leaves <code>worker.run</code> busy forever, and hangs the promise.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/client.js#L222-L248" target="_blank" rel="noopener noreferrer"><code>src/moto/client.js:222-248</code></a>, the reply handler misses a <code>return</code> after <code>if (error)</code> and checks truthiness on <code>data</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">onerror</span><span class="p">(</span><span class="nx">error</span><span class="p">);</span>
+<span class="w">                    </span><span class="nx">worker</span><span class="p">.</span><span class="nx">run</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">handled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">client</span><span class="p">.</span><span class="nx">kick</span><span class="p">();</span>
+<span class="w">                </span><span class="p">}</span>
+
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ondata</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">data</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">ondata</span><span class="p">(</span><span class="nx">data</span><span class="p">);</span>
+<span class="w">                    </span><span class="nx">handled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">done</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">ondone</span><span class="p">();</span>
+<span class="w">                    </span><span class="nx">worker</span><span class="p">.</span><span class="nx">run</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">handled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">client</span><span class="p">.</span><span class="nx">kick</span><span class="p">();</span>
+<span class="w">                </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li>Line 233 checks <code>if (ondata &amp;&amp; data)</code> instead of <code>data !== undefined</code>, dropping <code>0</code>, <code>false</code>, <code>&quot;&quot;</code>, and <code>null</code> (and throwing <code>&quot;client unhandled reply&quot;</code> at line 247 when <code>done</code> is <code>false</code>).</li>
+<li>Lines 226-231 call unguarded <code>onerror(error)</code>, clear <code>worker.run = null</code>, and call <code>client.kick()</code> without returning. Note that <code>send.error(data)</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/worker.js#L50-L66" target="_blank" rel="noopener noreferrer"><code>src/moto/worker.js:50-66</code></a> (line 64) emits <code>{ error: data }</code> without <code>done: true</code>, so the job-clobber specifically hits replies carrying both <code>error</code> and <code>done: true</code> (or <code>data</code>), while unguarded <code>onerror(error)</code> hits any <code>client.queue()</code> caller that omits <code>onerror</code>.</li>
+<li>In <code>client.kick()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/client.js#L132-L145" target="_blank" rel="noopener noreferrer"><code>src/moto/client.js:132-145</code></a>), <code>worker.run</code> is assigned before <code>try { worker.postMessage(msg, direct); } catch (error) { console.trace(...); }</code>. When <code>postMessage</code> throws, <code>worker.run</code> is never cleared and <code>onerror</code> is never invoked, permanently leaking the worker slot (<code>free=0</code>, <code>running=1</code>) and hanging the promise.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>zeroReply</code>: <code>[]</code></li>
+<li><code>cloneState</code>: <code>&quot;pending&quot;</code></li>
+<li><code>freeAfterThrow</code>: <code>0</code></li>
+<li><code>runningAfterThrow</code>: <code>1</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/client.js" target="_blank" rel="noopener noreferrer"><code>src/moto/client.js</code></a>.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/client.js#L132-L145" target="_blank" rel="noopener noreferrer"><code>src/moto/client.js:132-145</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/client.js#L222-L248" target="_blank" rel="noopener noreferrer"><code>src/moto/client.js:222-248</code></a>:</p>
+<ol>
+<li>Inside <code>if (error)</code>, guard <code>onerror?.(error)</code>, clear <code>worker.run = null</code>, call <code>client.kick()</code>, and <code>return;</code>.</li>
+<li>Change <code>if (ondata &amp;&amp; data)</code> to <code>if (ondata &amp;&amp; data !== undefined)</code>.</li>
+<li>In <code>kick()</code>'s <code>catch (error)</code> block, save <code>const run = worker.run;</code>, clear <code>worker.run = null;</code>, call <code>run.onerror?.(error);</code>, and kick queued work.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Verify <code>{ done: true, data: 0 }</code> and <code>{ done: true, data: false }</code> resolve to <code>0</code> and <code>false</code> instead of <code>[]</code>.</li>
+<li>Queue two jobs, reply <code>{ error: 'fail', done: true }</code> to job 1, and verify job 2 keeps running with <code>worker.run</code> intact.</li>
+<li>Call <code>client.call('t', { fn: () =&gt; {} })</code> and verify the promise rejects with <code>free === 1</code> and <code>running === 0</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-23-client-restart-never-cancels.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-23-client-restart-never-cancels</span></a>
+  <a class="pager-card right" href="run-06-wedm-prepare-does-return.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-06-wedm-prepare-does-return</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

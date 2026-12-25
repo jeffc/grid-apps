@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-13-mesh-extrude-crashes-large - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">mesh.extrude() crashes on large chamfers, breaks Z with zadd, and leaves gaps on split insets</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-13-mesh-extrude-crashes-large</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: UI/Workspace, Geometry</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-11">Plan: PR-GEO-11</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-mesh-extrude-chamfers-and-insets.html"><code>mass-fix-geo-mesh-extrude-chamfers-and-insets</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-mesh-extrude-chamfers-and-insets" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/e0c8687d4d795f274466f4864aded309113f3481" target="_blank" rel="noopener noreferrer"><code>e0c8687d</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-mesh-extrude-chamfers-and-insets.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-mesh-extrude-chamfers-and-insets" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-mesh-extrude-chamfers-and-insets">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-13-mesh-extrude-crashes-large.kmz" download>Download geo-13-mesh-extrude-crashes-large.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>mesh.extrude()</code> has three chamfer defects affecting Mesh:Tool sketch extrusions and direct <code>Polygon.extrude()</code> calls. If a chamfer collapses the polygon, <code>poly.offset()</code> returns <code>undefined</code> and checking <code>inset.length</code> throws a <code>TypeError</code>. When <code>zadd</code> is non-zero, <code>z_side_top</code> omits <code>zadd</code> and the bottom chamfer resets Z to <code>0</code>, skewing and detaching the chamfers. When a chamfer inset splits into more than one polygon, the chamfer ribbon is skipped yet the side wall is still shortened, leaving an open gap between wall and cap.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-13-mesh-extrude-crashes-large.png" alt="Visualization showing mesh.extrude crashing on collapsing chamfers, placing zadd chamfers at wrong Z levels, and leaving an open gap on split insets" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>A collapsing chamfer throws immediately, <code>zadd = 5</code> places vertices across <code>[0, 5, 6, 9, 14, 15]</code> instead of <code>[5, 6, 14, 15]</code>, and a split inset leaves Z levels <code>[0, 8.5, 10]</code> with a <code>1.5 mm</code> gap.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-13-mesh-extrude-crashes-large.kmz">geo-13-mesh-extrude-crashes-large.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li><strong>Crash:</strong> In Node, call <code>newPolygon().centerRectangle({x:0,y:0,z:0}, 1, 1).extrude(5, { chamfer: 2 })</code> -- throws <code>TypeError: Cannot read properties of undefined (reading 'length')</code>.</li>
+<li><strong>Wrong Z with <code>zadd</code>:</strong> Call <code>newPolygon().centerRectangle({x:0,y:0,z:0}, 20, 20).extrude(10, { zadd: 5, chamfer_top: 1, chamfer_bottom: 1 })</code> -- vertex Z coordinates span <code>[0, 5, 6, 9, 14, 15]</code> instead of <code>[5, 6, 14, 15]</code>.</li>
+<li><strong>Open gap on split inset:</strong> Extrude dumbbell <code>(0,0),(0,10),(10,10),(10,6),(12,6),(12,10),(22,10),(22,0),(12,0),(12,4),(10,4),(10,0)</code> with <code>extrude(10, { chamfer_top: 1.5 })</code> -- produces Z levels <code>[0, 8.5, 10]</code> with no chamfer ribbon, leaving a <code>1.5 mm</code> gap at the top.</li>
+<li>Reachable from the UI via Mesh:Tool's Sketch Extrude dialog (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/mesh/sketch.js#L552-L556" target="_blank" rel="noopener noreferrer"><code>src/mesh/sketch.js:552-556</code></a>).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/mesh.js#L204-L266" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/mesh.js:204-266</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">chamfer_top</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">inset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">offset</span><span class="p">(</span><span class="nx">chamfer_top</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">inset</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">inset</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">z_top</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">top_face</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">earcut</span><span class="p">(</span><span class="nx">inset</span><span class="p">[</span><span class="mf">0</span><span class="p">]);</span>
+<span class="w">            </span><span class="nx">z_side_top</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="nx">chamfer_top</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">renest</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">POLY</span><span class="p">.</span><span class="nx">renest</span><span class="p">([</span><span class="nx">poly</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="kc">true</span><span class="p">).</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">z_side_top</span><span class="p">),</span><span class="w"> </span><span class="nx">inset</span><span class="p">[</span><span class="mf">0</span><span class="p">]]);</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">rnpoly</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">renest</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">obj</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">ribbonMesh</span><span class="p">(</span><span class="nx">rnpoly</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">));</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">chamfer_bottom</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">inset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">offset</span><span class="p">(</span><span class="nx">chamfer_bottom</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">inset</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">inset</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">setZ</span><span class="p">(</span><span class="mf">0</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">bottom_face</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">earcut</span><span class="p">(</span><span class="nx">inset</span><span class="p">[</span><span class="mf">0</span><span class="p">]);</span>
+</code></pre></div>
+<ul>
+<li><strong>Unguarded <code>inset.length</code>:</strong> Lines 221-222 and 234-235 read <code>inset.length</code> without checking whether <code>poly.offset()</code> returned <code>undefined</code> when a chamfer collapses the shape.</li>
+<li><strong>Missing <code>zadd</code> offsets:</strong> Line 210 sets <code>z_side_top = z</code> (missing <code>+ zadd</code>) and line 236 sets <code>inset[0].setZ(0)</code> instead of <code>zadd</code>. That places the top chamfer ribbon across <code>[z - chamfer_top, z + zadd]</code> and the bottom chamfer ribbon across <code>[0, zadd + chamfer_bottom]</code>, while caps sit at <code>zadd</code> and <code>z + zadd</code> and side walls run across <code>[zadd + chamfer_bottom, z + zadd - chamfer_top]</code>. Line 238 also updates an unused <code>z_side_top -= chamfer_top || chamfer_bottom</code>.</li>
+<li><strong>Wall shortened when chamfer is skipped:</strong> Line 261 unconditionally computes <code>rib = z - chamfer_top - chamfer_bottom</code> using the requested chamfer values instead of the heights actually applied. When <code>inset.length !== 1</code>, no chamfer is emitted, leaving a gap equal to the skipped chamfer height.</li>
+<li><strong>Inner hole collapse:</strong> <code>ribbonMesh()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/mesh.js#L101-L103" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/mesh.js:101-103</code></a>) returns <code>undefined</code> if an inner hole collapses during inset, and <code>Array.prototype.appendAll</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/add/array.js#L64-L65" target="_blank" rel="noopener noreferrer"><code>src/add/array.js:64-65</code></a>) silently ignores <code>undefined</code>, omitting that hole's chamfer ribbon.</li>
+</ul>
+<p>Callers include <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/mesh/sketch.js#L552-L556" target="_blank" rel="noopener noreferrer"><code>src/mesh/sketch.js:552-556</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/mesh/api.js#L475-L481" target="_blank" rel="noopener noreferrer"><code>src/mesh/api.js:475-481</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/mesh/api.js#L840" target="_blank" rel="noopener noreferrer"><code>src/mesh/api.js:840</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/mesh/work.js#L451" target="_blank" rel="noopener noreferrer"><code>src/mesh/work.js:451</code></a>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>chamferErr</code>: <code>&quot;TypeError: Cannot read properties of undefined (reading 'length')&quot;</code></li>
+<li><code>zaddZs</code>: <code>[0, 5, 6, 9, 14, 15]</code></li>
+<li><code>splitZs</code>: <code>[0, 8.5, 10]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/mesh.js" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/mesh.js</code></a> or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/mesh/sketch.js" target="_blank" rel="noopener noreferrer"><code>src/mesh/sketch.js</code></a>.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/mesh.js#L204-L266" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/mesh.js:204-266</code></a>:</p>
+<ol>
+<li>Guard both chamfer checks with <code>if (inset?.length === 1)</code>.</li>
+<li>Set <code>z_side_top = z + zadd</code> on line 210 and <code>inset[0].setZ(zadd)</code> on line 236 (and remove the dead <code>z_side_top -= chamfer_top || chamfer_bottom</code> line).</li>
+<li>Track <code>applied_top</code> and <code>applied_bottom</code> (set only when the chamfer ribbon is actually created) and compute <code>rib = z - applied_top - applied_bottom</code> (and start side walls at <code>zadd + applied_bottom</code>).</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>extrude(5, { chamfer: 2 })</code> on the <code>1x1</code> rectangle and confirm it returns a closed mesh with no <code>TypeError</code>.</li>
+<li>Run <code>extrude(10, { zadd: 5, chamfer_top: 1, chamfer_bottom: 1 })</code> on the <code>20x20</code> rectangle and confirm all vertex Z values stay inside <code>[5, 6, 14, 15]</code>.</li>
+<li>Run the dumbbell <code>extrude(10, { chamfer_top: 1.5 })</code> test and confirm Z levels span <code>[0, 10]</code> with no open gap.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-12-polygon-clean-corrupts-open.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-12-polygon-clean-corrupts-open</span></a>
+  <a class="pager-card right" href="geo-19-wasm-polynest-inverts-hole.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-19-wasm-polynest-inverts-hole</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

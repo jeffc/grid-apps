@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-23-platform-select-hardcodes-shift - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">platform.select() hardcodes shift=true for grouped widgets, inverting selection behavior</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-23-platform-select-hardcodes-shift</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-11">Plan: PR-UI-11</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-selection-transforms-and-obj-export.html"><code>mass-fix-ui-selection-transforms-and-obj-export</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-selection-transforms-and-obj-export" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/c6dac12b2ffcf83bbab79bf3bc81c5b1e5156d3a" target="_blank" rel="noopener noreferrer"><code>c6dac12b</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-selection-transforms-and-obj-export.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-selection-transforms-and-obj-export" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-selection-transforms-and-obj-export">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-23-platform-select-hardcodes-shift.kmz" download>Download ui-23-platform-select-hardcodes-shift.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When <code>platform.select()</code> recurses over a grouped widget, it hardcodes <code>shift = true</code> and drops the caller's <code>shift</code> flag. That makes a normal non-shift selection add the group onto the existing selection instead of replacing it, and calling <code>select(w, false, true)</code> on an already-selected group toggles the whole group off. Separately, <code>platform.deselect(undefined, false)</code> fails to forward <code>recurse</code>. Kiri:Moto should clear existing selection once when <code>!shift</code>, select every group member without toggling, and pass <code>recurse</code> through in <code>deselect()</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-23-platform-select-hardcodes-shift.png" alt="Side-by-side comparison showing grouped widget selection leaving 3 widgets selected after B1 and dropping to 1 after calling select on B1 again" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Actual vs. expected selection counts: selecting grouped <code>B1</code> with <code>shift=false</code> grows selection from <code>1</code> to <code>3</code>, and selecting <code>B1</code> again toggles the pair off down to <code>1</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-23-platform-select-hardcodes-shift.kmz">ui-23-platform-select-hardcodes-shift.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load widget <code>A</code> and a grouped pair <code>[B1, B2]</code>.</li>
+<li>Select widget <code>A</code> (selection count is <code>1</code>).</li>
+<li>Call <code>api.platform.select(B1, false, true)</code>. Instead of selecting only <code>[B1, B2]</code>, widget <code>A</code> remains selected too (count becomes <code>3</code>).</li>
+<li>Call <code>api.platform.select(B1, false, true)</code> again while <code>[B1, B2]</code> are selected. Both <code>B1</code> and <code>B2</code> are deselected, leaving only <code>A</code> selected (count drops to <code>1</code>).</li>
+<li>Call <code>platform.deselect(undefined, false)</code>: line 431 calls <code>platform.deselect(widget)</code> without <code>recurse</code>, so it still defaults to <code>recurse = true</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L362-L383" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:362-383</code></a>, the group branch of <code>select(widget, shift, recurse = true)</code> discards <code>shift</code> and passes <code>true</code> for every member. Below it, <code>deselect()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L412-L434" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:412-434</code></a>) omits <code>recurse</code> when iterating over all widgets:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="c1">// apply select to entire group</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">recurse</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">widget</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">group</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">w</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">group</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">select</span><span class="p">(</span><span class="nx">w</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="c1">// ... lines 429-434:</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">widget</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">widgets</span><span class="p">.</span><span class="nx">each</span><span class="p">(</span><span class="kd">function</span><span class="p">(</span><span class="nx">widget</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">platform</span><span class="p">.</span><span class="nx">deselect</span><span class="p">(</span><span class="nx">widget</span><span class="p">);</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">        </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li>When <code>B1</code> is selected with <code>shift = false</code> and <code>recurse = true</code>, each call <code>select(w, true, false)</code> behaves like a Shift-click: it keeps <code>A</code> selected on the first call, and hits the toggle-off branch (<code>if (shift) platform.deselect(widget, recurse)</code>) on the second call.</li>
+<li><code>mouse.js:167</code> calls <code>select</code> with <code>recurse = false</code>, whereas <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js#L309" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/selected.js:309</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js#L333" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/selected.js:333</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js#L338" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/selected.js:338</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L566" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:566</code></a> rely on the default <code>recurse = true</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>afterA</code>: <code>1</code></li>
+<li><code>afterB1</code>: <code>3</code></li>
+<li><code>afterB1Again</code>: <code>1</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. Open PRs #521 and #538 touch unrelated functions in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js</code></a>. Open PR #543 only works around <code>platform.select()</code> toggling off already-selected widgets inside <code>isolateBodies()</code>; it does not fix <code>platform.select()</code> for grouped widgets.</p>
+<p>Minimal fix:</p>
+<ol>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L362-L383" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:362-383</code></a>, when <code>recurse &amp;&amp; widget &amp;&amp; widget.group.length &gt; 1</code>, clear the current selection first if <code>!shift</code>, then select (or toggle, if <code>shift</code>) each member without dropping <code>shift</code> semantics.</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L412-L434" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:412-434</code></a>, forward <code>recurse</code>: <code>platform.deselect(widget, recurse);</code>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Select <code>A</code>, call <code>api.platform.select(B1, false, true)</code> on grouped <code>[B1, B2]</code>, and confirm only <code>[B1, B2]</code> remain selected (count <code>2</code>).</li>
+<li>Call <code>api.platform.select(B1, false, true)</code> a second time and confirm <code>[B1, B2]</code> remain selected (count <code>2</code>).</li>
+<li>Verify <code>api.platform.select(B1, true, true)</code> still toggles the group on and off cleanly when Shift is held.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-22-stale-was-values-deselect.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-22-stale-was-values-deselect</span></a>
+  <a class="pager-card right" href="ui-26-ui-sync-saves-linetype.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-26-ui-sync-saves-linetype</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

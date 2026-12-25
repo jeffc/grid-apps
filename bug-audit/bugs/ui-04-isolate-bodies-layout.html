@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-04-isolate-bodies-layout - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">selection.isolateBodies() names parts &quot;undefined&quot;, drops multi-selection, and reuses stale MeshTool</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-04-isolate-bodies-layout</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-pr-Fixed">Fixed PR #543</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#OPEN-09">Plan: OPEN-09 (Open PR #543)</a>
+  </div>
+  
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-04-isolate-bodies-layout.kmz" download>Download ui-04-isolate-bodies-layout.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When you split a multi-body widget with <code>selection.isolateBodies()</code>, the new widgets get named <code>isolate 0 of undefined</code> if the workspace has not been saved yet, and only the last body stays selected. If the widget was previously split and then transformed, it also reuses a stale cached <code>widget.tool</code>, emitting pre-transform geometry at <code>(0, 0, 0)</code>. Finally, it ignores <code>widget.track.pos</code> when creating the split widgets.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-04-isolate-bodies-layout.gif" alt="Animated two-step Isolate Bodies sequence showing one merged widget with two boxes 50 mm apart and two split widgets named isolate 0/1 of undefined snapped together" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Splitting <code>ui04-two-bodies.stl</code> (one widget with two boxes centered at <code>X = -25</code> and <code>X = +25</code>) turns it into <code>isolate 0 of undefined</code> and <code>isolate 1 of undefined</code> snapped together at <code>(8, 0)</code> and <code>(-8, 0)</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-04-isolate-bodies-layout.kmz">ui-04-isolate-bodies-layout.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Import a multi-body STL (for example <code>multi.stl</code>) without saving the workspace.</li>
+<li>Rotate or scale the widget (or replace its mesh), then click Split (<code>selection.isolateBodies</code>).</li>
+<li>Check the Objects list: the created widgets are named <code>isolate 0 of undefined</code>, <code>isolate 1 of undefined</code>.</li>
+<li>Only the last isolated body remains selected instead of all of them.</li>
+<li>If the widget was split once earlier and then rotated, scaled, mirrored, or replaced, running Split again emits the old pre-transform mesh from the cached <code>widget.tool</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Here is the full <code>isolateBodies()</code> function on <code>rel-next</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/app/selected.js:320-343</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">isolateBodies</span><span class="p">(){</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">sel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widgets</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s1">'isolate'</span><span class="p">,</span><span class="w"> </span><span class="nx">sel</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">sel</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">sel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">widgets</span><span class="p">.</span><span class="nx">all</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">for</span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">widget</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">sel</span><span class="p">){</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">widget</span><span class="p">.</span><span class="nx">tool</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">tool</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">tool</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">MeshTool</span><span class="p">();</span>
+<span class="w">            </span><span class="nx">tool</span><span class="p">.</span><span class="nx">index</span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">getGeoVertices</span><span class="p">({</span><span class="w"> </span><span class="nx">unroll</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">translate</span><span class="o">:</span><span class="kc">true</span><span class="w"> </span><span class="p">}));</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">bodies</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">tool</span><span class="p">.</span><span class="nx">isolateBodies</span><span class="p">()</span>
+<span class="w">        </span><span class="k">if</span><span class="p">(</span><span class="nx">bodies</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">==</span><span class="mf">1</span><span class="p">){</span>
+<span class="w">            </span><span class="nx">api</span><span class="p">.</span><span class="nx">platform</span><span class="p">.</span><span class="nx">select</span><span class="p">(</span><span class="nx">widget</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span><span class="k">else</span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// console.log(bodies,Array.from(bodies.entries()))</span>
+<span class="w">            </span><span class="k">for</span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="p">[</span><span class="nx">i</span><span class="p">,</span><span class="nx">verts</span><span class="p">]</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">bodies</span><span class="p">.</span><span class="nx">entries</span><span class="p">()){</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">platform</span><span class="p">.</span><span class="nx">load_verts</span><span class="p">([],</span><span class="w"> </span><span class="nx">verts</span><span class="p">,</span><span class="w"> </span><span class="sb">`isolate </span><span class="si">${</span><span class="nx">i</span><span class="si">}</span><span class="sb"> of </span><span class="si">${</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">anno</span><span class="p">.</span><span class="nx">file</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">api</span><span class="p">.</span><span class="nx">platform</span><span class="p">.</span><span class="nx">select</span><span class="p">(</span><span class="nx">w</span><span class="p">)</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">api</span><span class="p">.</span><span class="nx">platform</span><span class="p">.</span><span class="ow">delete</span><span class="p">(</span><span class="nx">widget</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Four separate bugs live in those 24 lines:</p>
+<ol>
+<li><strong>Name is <code>undefined</code> before save</strong>: line 337 reads <code>widget.anno.file</code>, which is only copied from <code>widget.meta.file</code> inside <code>workspace.save()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/workspace.js#L123-L124" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/workspace.js:123-124</code></a>).</li>
+<li><strong>Multi-selection is cleared</strong>: lines 333 and 338 call <code>api.platform.select(...)</code> without <code>shift = true</code> (and <code>load_verts()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L961" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:961</code></a> calls <code>add(widget)</code>, which calls <code>platform.select(widget, undefined)</code> at line 566), so only the last body stays selected.</li>
+<li><strong>Stale cached <code>MeshTool</code></strong>: lines 327-330 build <code>widget.tool</code> once and never invalidate it. In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L192-L204" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:192-204</code></a>, <code>setModified(reason)</code> bumps <code>this.geomVersion</code> (when <code>reason !== 'axis'</code>), never touching <code>this.tool</code>.</li>
+<li><strong>Placement offset is dropped</strong>: <code>getGeoVertices({ unroll: true, translate: true })</code> excludes <code>widget.track.pos</code>, so the isolated bodies lose the parent widget's bed position (and deleting parents one by one inside the loop triggers repeated layouts).</li>
+</ol>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li>Splitting the two-body test mesh produced:<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-json"><span class="p">{</span>
+<span class="w">  </span><span class="nt">"count"</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"widgets"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"my16z80q5"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"file"</span><span class="p">:</span><span class="w"> </span><span class="s2">"isolate 0 of undefined"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"pos"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"x"</span><span class="p">:</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="nt">"y"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"box"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"w"</span><span class="p">:</span><span class="w"> </span><span class="mi">15</span><span class="p">,</span><span class="w"> </span><span class="nt">"h"</span><span class="p">:</span><span class="w"> </span><span class="mi">15</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"my16z8156"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"file"</span><span class="p">:</span><span class="w"> </span><span class="s2">"isolate 1 of undefined"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"pos"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"x"</span><span class="p">:</span><span class="w"> </span><span class="mi">-8</span><span class="p">,</span><span class="w"> </span><span class="nt">"y"</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"box"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"w"</span><span class="p">:</span><span class="w"> </span><span class="mi">15</span><span class="p">,</span><span class="w"> </span><span class="nt">"h"</span><span class="p">:</span><span class="w"> </span><span class="mi">15</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Fixed in <a href="https://github.com/GridSpace/grid-apps/pull/543" target="_blank" rel="noopener noreferrer">PR #543</a> (<em>&quot;Fix two related bugs in &quot;isolate bodies&quot; layout behavior.&quot;</em>, base <code>rel-next</code>).</p>
+<p>The PR rewrites <code>isolateBodies()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/selected.js</code></a> to fix all four issues:</p>
+<ul>
+<li><strong>Rebuilds stale <code>MeshTool</code> caches</strong>: tracks <code>parentWidget.toolGeomVersion</code> (against <code>widget.geomVersion</code> from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L53" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:53</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L198" target="_blank" rel="noopener noreferrer"><code>198</code></a>) and <code>parentWidget.toolIndexRad</code> (catching <code>setModified('axis')</code> rotations that skip incrementing <code>geomVersion</code>).</li>
+<li><strong>Fixes naming</strong>: reads <code>parentWidget.meta?.file || parentWidget.anno?.file || 'unnamed'</code> and writes <code>isolatedWidget.meta.file = \</code>isolate ${bodyIndex} of ${parentFile}``.</li>
+<li><strong>Preserves multi-selection</strong>: checks <code>!selection.contains(parentWidget)</code> before calling <code>api.platform.select(parentWidget, true)</code> for single-body widgets, and calls <code>api.platform.add(isolatedWidget, true, true)</code> so every isolated body stays selected together.</li>
+<li><strong>Preserves position and avoids layout thrash</strong>: copies <code>track.indexed</code> and <code>anno.extruder</code>, passes <code>false</code> to <code>loadVertices(..., false)</code> to disable the 1000x meter-to-mm autoscale on tiny parts, calls <code>center(false)</code> to get each body's <code>(dx, dy)</code> offset, moves it to <code>(parentPosition.x || 0) + dx</code>, <code>(parentPosition.y || 0) + dy</code>, <code>parentPosition.z || 0</code>, defers layout during adds, and batch-deletes <code>widgetsToDelete</code> once at the end (followed by <code>update_info()</code>).</li>
+</ul>
+<p>One small behavior note left in PR #543: because <code>isolatedWidget.center(false)</code> seats each new widget at local <code>min.z = 0</code> (or Z-centered when indexed) and keeps <code>parentPosition.z || 0</code>, vertically stacked bodies from one mesh are each placed onto the build plate rather than keeping their original vertical Z offset.</p>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-24-removeduplicatelines-line-iscollin.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-24-removeduplicatelines-line-iscollin</span></a>
+  <a class="pager-card right" href="geo-06-arctopath-crashes-radius-only.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-06-arctopath-crashes-radius-only</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

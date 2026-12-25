@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-21-fillcubic-has-step-math - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">fillCubic has step *- Math.sqrt(2) typo and non-parallel diagonal lines</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-21-fillcubic-has-step-math</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-19">Plan: PR-FDM-19</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-fillcubic-and-sliceone-mutations.html"><code>mass-fix-fdm-fillcubic-and-sliceone-mutations</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-fillcubic-and-sliceone-mutations" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/dfab7ed6c889d8dc2449c63d8dbeb7ff77a10bbf" target="_blank" rel="noopener noreferrer"><code>dfab7ed6</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-fillcubic-and-sliceone-mutations.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-fillcubic-and-sliceone-mutations" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-fillcubic-and-sliceone-mutations">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-21-fillcubic-has-step-math.kmz" download>Download fdm-21-fillcubic-has-step-math.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The <code>cubic</code> infill generator (<code>fillCubic</code>) is commented out of the UI dropdown, but it is still exported in <code>fill.js</code> and reachable through process JSON or the API. On its diagonal layers (<code>ztype === 2</code>), line 249 writes <code>step *- Math.sqrt(2);</code> instead of <code>step *= Math.sqrt(2);</code>, discarding the result and leaving <code>step</code> unchanged. The first loop also emits segments using <code>bounds.max.y + 1000</code> instead of <code>bounds.min.y + 1000</code>, tilting those lines to a steeper slope so they cross the second loop's <code>45 deg</code> lines.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-21-fillcubic-has-step-math.png" alt="Screenshot of cubic infill diagonal layer showing slope 1.1 segments caused by bounds.max.y typo" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On <code>ztype === 2</code> layers, the first loop's diagonal lines have slope <code>1.1</code> (~<code>47.7 deg</code> for a <code>100 mm</code> box) instead of <code>1.0</code> (<code>45 deg</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-21-fillcubic-has-step-math.kmz">fdm-21-fillcubic-has-step-math.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Slice a <code>100x100x10 mm</code> box in FDM mode via API or process JSON with <code>sliceFillType: &quot;cubic&quot;</code>.</li>
+<li>Inspect layers where <code>Math.floor(zIndex / repeat) % 3 === 2</code>.</li>
+<li>Observe that <code>step</code> is never scaled by <code>Math.sqrt(2)</code>, and lines emitted from the bottom edge have slope <code>(100 + 1000) / 1000 = 1.1</code> (~<code>47.7 deg</code>), crossing lines emitted from the left edge at slope <code>1</code> (<code>45 deg</code>).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Although <code>&quot;cubic&quot;</code> is commented out of the UI infill list at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/consts.js#L23-L32" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/consts.js:23-32</code></a> (line 27), <code>fill.cubic</code> is still exported at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/fill.js#L12-L19" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/fill.js:12-19</code></a> (line 18) and dispatched via <code>fill[type](target)</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1388-L1389" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1388-1389</code></a>.</p>
+<p>Inside <code>fillCubic</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/fill.js#L227-L261" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/fill.js:227-261</code></a>), the <code>else</code> branch for diagonal layers contains two typos:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">step</span><span class="w"> </span><span class="o">*-</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">sqrt</span><span class="p">(</span><span class="mf">2</span><span class="p">);</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">tx</span><span class="o">=</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span><span class="w"> </span><span class="nx">tx</span><span class="o">&lt;=</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span><span class="w"> </span><span class="nx">tx</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">step</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">target</span><span class="p">.</span><span class="nx">newline</span><span class="p">();</span>
+<span class="w">            </span><span class="nx">target</span><span class="p">.</span><span class="nx">emit</span><span class="p">(</span><span class="nx">tx</span><span class="p">,</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">target</span><span class="p">.</span><span class="nx">emit</span><span class="p">(</span><span class="nx">tx</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1000</span><span class="p">,</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1000</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">ty</span><span class="o">=</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span><span class="w"> </span><span class="nx">ty</span><span class="o">&lt;=</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span><span class="w"> </span><span class="nx">ty</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">step</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">target</span><span class="p">.</span><span class="nx">newline</span><span class="p">();</span>
+<span class="w">            </span><span class="nx">target</span><span class="p">.</span><span class="nx">emit</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">ty</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">target</span><span class="p">.</span><span class="nx">emit</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1000</span><span class="p">,</span><span class="w"> </span><span class="nx">ty</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1000</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><code>step *- Math.sqrt(2);</code> (line 249) multiplies <code>step</code> by <code>-Math.sqrt(2)</code> and throws the result away, leaving <code>step</code> unscaled.</li>
+<li><code>target.emit(tx + 1000, bounds.max.y + 1000);</code> (line 253) gives slope <code>(bounds.max.y - bounds.min.y + 1000) / 1000</code> (<code>1.1</code> for a <code>100 mm</code> box, or ~<code>47.7 deg</code>), whereas line 258 emits <code>(bounds.min.x + 1000, ty + 1000)</code> with slope <code>1</code> (<code>45 deg</code>), causing the two sets of diagonals to intersect.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>hasTypo</code>: <code>true</code></li>
+<li><code>segCount</code>: <code>52</code></li>
+<li><code>slopes</code>: <code>[1.1, 1.1, 1.1, 1.1, 1.1, 1.1]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Fix both typos in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/fill.js#L248-L255" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/fill.js:248-255</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">step</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">sqrt</span><span class="p">(</span><span class="mf">2</span><span class="p">);</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">tx</span><span class="o">=</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span><span class="w"> </span><span class="nx">tx</span><span class="o">&lt;=</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span><span class="w"> </span><span class="nx">tx</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">step</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">target</span><span class="p">.</span><span class="nx">newline</span><span class="p">();</span>
+<span class="w">            </span><span class="nx">target</span><span class="p">.</span><span class="nx">emit</span><span class="p">(</span><span class="nx">tx</span><span class="p">,</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">target</span><span class="p">.</span><span class="nx">emit</span><span class="p">(</span><span class="nx">tx</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1000</span><span class="p">,</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1000</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Slice a <code>100x100x10 mm</code> box with <code>sliceFillType: &quot;cubic&quot;</code> and confirm every emitted diagonal line on <code>ztype === 2</code> layers has slope <code>1.0</code> (<code>45 deg</code>).</li>
+<li>Confirm diagonal line spacing scales by <code>Math.sqrt(2)</code> relative to the orthogonal layers.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-20-finalizebeltbounds-ignores-support.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-20-finalizebeltbounds-ignores-support</span></a>
+  <a class="pager-card right" href="fdm-22-embossbeltpooch-mis-indexes-slices.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-22-embossbeltpooch-mis-indexes-slices</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

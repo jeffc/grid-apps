@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-08-oplaseroff-zna - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">OpLaserOff reads missing ops.zmax, emitting ZNaN in laser G-code</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-08-oplaseroff-zna</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-13">Plan: PR-CAM-13</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-oplaseroff-zmax-nan.html"><code>mass-fix-cam-oplaseroff-zmax-nan</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-oplaseroff-zmax-nan" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/f09195508ba24791d06939b1f93262a7e10a5c4f" target="_blank" rel="noopener noreferrer"><code>f0919550</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-oplaseroff-zmax-nan.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-oplaseroff-zmax-nan" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-oplaseroff-zmax-nan">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-08-oplaseroff-zna.kmz" download>Download cam-08-oplaseroff-zna.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>OpLaserOff.prepare</code> destructures <code>zmax</code> from the <code>ops</code> object passed by <code>prepare_one</code>, but <code>ops</code> only provides <code>zSafe</code>. Passing <code>undefined</code> to <code>camOut</code> turns the retract height into <code>NaN</code>, emitting <code>G0 ZNaN.0</code> and <code>G1 ... ZNaN.0</code> lines in the exported laser G-code. <code>OpLaserOff.prepare</code> should read <code>zSafe</code> instead.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-08-oplaseroff-zna.png" alt="Exported laser G-code containing ZNaN lines from OpLaserOff" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Turning the laser off emits <code>G0 ZNaN.0</code> and <code>G1 ... ZNaN.0</code> because <code>ops.zmax</code> is <code>undefined</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-08-oplaseroff-zna.kmz">cam-08-oplaseroff-zna.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode on a laser-capable device (for example, Makera Carvera), load a part.</li>
+<li>Add a <code>laser on</code> operation, a <code>trace</code> operation, and a <code>laser off</code> operation.</li>
+<li>Slice, prepare, and export G-code.</li>
+<li>Search the output for <code>NaN</code>: <code>OpLaserOff.prepare</code> triggers <code>ZNaN.0</code> retract coordinates.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>OpLaserOff.prepare</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-laser-off.js#L10-L16" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-laser-off.js:10-16</code></a> destructures <code>zmax</code> and sends it straight to <code>camOut</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">prepare</span><span class="p">(</span><span class="nx">ops</span><span class="p">,</span><span class="w"> </span><span class="nx">progress</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">printPoint</span><span class="p">,</span><span class="w"> </span><span class="nx">zmax</span><span class="p">,</span><span class="w"> </span><span class="nx">camOut</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ops</span><span class="p">;</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">op</span><span class="p">.</span><span class="nx">silent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">ops</span><span class="p">.</span><span class="nx">addGCode</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">op</span><span class="p">.</span><span class="nx">disable</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">ops</span><span class="p">.</span><span class="nx">setLasering</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">camOut</span><span class="p">(</span><span class="nx">printPoint</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">zmax</span><span class="p">),</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>However, <code>prepare_one</code> constructs <code>ops</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L1067-L1093" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:1067-1093</code></a> with <code>zSafe</code>, not <code>zmax</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">tip2tipEmit</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">widget</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">zSafe</span><span class="p">,</span>
+<span class="w">    </span><span class="p">};</span>
+</code></pre></div>
+<p>Because <code>zmax</code> is <code>undefined</code>, <code>toWorkCoords</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L377" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:377</code></a>) evaluates <code>undefined + wmz</code> to <code>NaN</code>. During export, <code>util.round</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L213" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:213</code></a>), <code>gv</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L297" target="_blank" rel="noopener noreferrer"><code>export.js:297</code></a>, where <code>dz &gt;= 0</code> is <code>false</code> for <code>NaN</code>, turning the move into <code>G1</code>), and <code>add0</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L337" target="_blank" rel="noopener noreferrer"><code>export.js:337</code></a>) emit <code>ZNaN.0</code>.</p>
+<p>The same missing property appears in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-contour.js#L135" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-contour.js:135</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-contour.js#L144" target="_blank" rel="noopener noreferrer"><code>144</code></a>, where <code>OpContour.prepare</code> destructures <code>zmax</code> from <code>ops</code> to seed <code>newPoint(bounds.min.x, bounds.min.y, zmax)</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>totalNan</code>: <code>2</code></li>
+<li>Exact <code>nanLines</code>:</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-gcode">G0 ZNaN.0
+G1 X18.1750 Y-18.1750 ZNaN.0
+</code></pre></div>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>Change <code>zmax</code> to <code>zSafe</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-laser-off.js#L11" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-laser-off.js:11</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-laser-off.js#L15" target="_blank" rel="noopener noreferrer"><code>15</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">prepare</span><span class="p">(</span><span class="nx">ops</span><span class="p">,</span><span class="w"> </span><span class="nx">progress</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">printPoint</span><span class="p">,</span><span class="w"> </span><span class="nx">zSafe</span><span class="p">,</span><span class="w"> </span><span class="nx">camOut</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ops</span><span class="p">;</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">op</span><span class="p">.</span><span class="nx">silent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">ops</span><span class="p">.</span><span class="nx">addGCode</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">op</span><span class="p">.</span><span class="nx">disable</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">ops</span><span class="p">.</span><span class="nx">setLasering</span><span class="p">(</span><span class="kc">false</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">camOut</span><span class="p">(</span><span class="nx">printPoint</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">zSafe</span><span class="p">),</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Also update <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-contour.js#L135" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-contour.js:135</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-contour.js#L144" target="_blank" rel="noopener noreferrer"><code>144</code></a> from <code>zmax</code> to <code>zSafe</code>.</p>
+<p>Tests to verify:</p>
+<ol>
+<li>Export a <code>laser on</code> -&gt; <code>trace</code> -&gt; <code>laser off</code> job and confirm zero <code>NaN</code> tokens appear in the G-code.</li>
+<li>Confirm the move emitted after <code>laser off</code> retracts cleanly to <code>zSafe</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-07-print-addoutput-a-equals-z.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-07-print-addoutput-a-equals-z</span></a>
+  <a class="pager-card right" href="cam-10-open-trace-paths.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-10-open-trace-paths</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

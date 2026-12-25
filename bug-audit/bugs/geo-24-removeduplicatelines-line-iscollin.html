@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-24-removeduplicatelines-line-iscollin - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">removeDuplicateLines &amp; Line.isCollinear chop corners, emit self-loops, and drop edges</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-24-removeduplicatelines-line-iscollin</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Medium</span>
+    <span class="badge badge-neutral">Mode: FDM, SLA, CAM, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-05">Plan: PR-GEO-05</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-duplicate-lines-and-collinearity.html"><code>mass-fix-geo-duplicate-lines-and-collinearity</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-duplicate-lines-and-collinearity" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/0002dea196bbf9916c599f6033a6788040ae5bf2" target="_blank" rel="noopener noreferrer"><code>0002dea1</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-duplicate-lines-and-collinearity.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-duplicate-lines-and-collinearity" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-duplicate-lines-and-collinearity">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-24-removeduplicatelines-line-iscollin.kmz" download>Download geo-24-removeduplicatelines-line-iscollin.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>Line.isCollinear()</code> compares an unnormalized cross product against a fixed threshold (<code>0.0001</code>), so tiny 90 deg corners get collapsed into diagonals. In <code>removeDuplicateLines()</code>, duplicate <code>edge=true</code> segments are not deduplicated before the collinear-merge loop, creating zero-length self-loops that get resurrected by the final sort -- and the final sort comparator unconditionally marks <code>l1.del = true</code> even when <code>l1</code> is an edge and <code>l2</code> is not, making survival depend on input order. Kiri:Moto should normalize the cross product in <code>Line.isCollinear()</code>, skip self-loops when merging, and stop deleting edge lines inside sort comparators.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-24-removeduplicatelines-line-iscollin.png" alt="Two-panel plot showing a 0.008 mm 90-degree corner chopped into a diagonal and duplicate edge=true lines producing a resurrected self-loop at (10, 0)" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Left: two <code>0.008 mm</code> segments meeting at 90 deg (dashed green) collapse into a single red diagonal <code>(0,0)-&gt;(0.008,0.008)</code>. Right: two identical <code>edge=true</code> segments <code>(0,0)-&gt;(10,0)</code> emit the line plus a zero-length self-loop <code>(10,0)-&gt;(10,0)</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-24-removeduplicatelines-line-iscollin.kmz">geo-24-removeduplicatelines-line-iscollin.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Pass two 90 deg segments <code>(0,0)-(0.008,0)</code> and <code>(0.008,0)-(0.008,0.008)</code> into <code>removeDuplicateLines()</code>. It outputs a single diagonal <code>(0,0)-&gt;(0.008,0.008)</code> with <code>edge=false</code>.</li>
+<li>Pass two identical <code>edge=true</code> lines <code>(0,0)-(10,0)</code> into <code>removeDuplicateLines()</code>. It outputs <code>(0,0)-&gt;(10,0) e=true</code> plus a degenerate self-loop <code>(10,0)-&gt;(10,0) e=true</code>.</li>
+<li>To trigger the order-dependent deletion bug, pass a duplicate <code>[nonedge, edge]</code> pair sharing the same key into the second sort comparator: V8 <code>Array.prototype.sort</code> calls <code>cmp(l1=edge, l2=nonedge)</code>, leaving <code>0</code> survivors, whereas <code>[edge, nonedge]</code> leaves <code>1</code> survivor. (Note: running the bare 3-line input <code>[(0,0)-(2,0) edge, (0,0)-(1,0), (1,0)-(2,0)]</code> in either order yields one self-loop <code>[(2,0)-&gt;(2,0) e=true]</code> because endpoints <code>(0,0)</code> and <code>(2,0)</code> have degree 2 and collapse during the collinear merge loop first.)</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>The three defects sit across <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/line.js#L71-L81" target="_blank" rel="noopener noreferrer"><code>src/geo/line.js:71-81</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L873-L962" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:873-962</code></a> (called from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L379" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:379</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slicer-cam.js#L354" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slicer-cam.js:354</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slicer-topo.js#L140" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slicer-topo.js:140</code></a>):</p>
+<ol>
+<li><strong>Unnormalized cross product:</strong> <code>Line.isCollinear()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/line.js#L80" target="_blank" rel="noopener noreferrer"><code>src/geo/line.js:80</code></a>) checks <code>Math.abs((d2y * d1x) - (d2x * d1y)) &lt; 0.0001</code> without dividing by segment lengths. Two <code>0.008 mm</code> segments at 90 deg give <code>0.000064 &lt; 0.0001</code> and falsely register as collinear.</li>
+<li><strong>Duplicate edges turn into resurrected self-loops:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L894-L901" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:894-901</code></a> keeps both copies when <code>edge = true</code>. Next, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L920-L926" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:920-926</code></a> merges them without checking <code>p1 === p2</code>, marking both <code>del = true</code> and pushing the self-loop <code>(10,0)-&gt;(10,0)</code>. Then the second sort sets <code>l2.del = !l2.edge</code>, resurrecting one deleted <code>edge=true</code> copy.</li>
+<li><strong>Mutating comparator deletes edges:</strong> In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L943-L950" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:943-950</code></a>, the comparator marks whichever line lands in <code>l1</code> as deleted unconditionally:</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="c1">// mark duplicates for deletion</span>
+<span class="w">    </span><span class="c1">// but preserve one if it's an edge</span>
+<span class="w">    </span><span class="nx">tmplines</span><span class="p">.</span><span class="nx">sort</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">(</span><span class="nx">l1</span><span class="p">,</span><span class="w"> </span><span class="nx">l2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">l1</span><span class="p">.</span><span class="nx">key</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">l2</span><span class="p">.</span><span class="nx">key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">l1</span><span class="p">.</span><span class="nx">del</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">l2</span><span class="p">.</span><span class="nx">del</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">!</span><span class="nx">l2</span><span class="p">.</span><span class="nx">edge</span><span class="p">;</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">l1</span><span class="p">.</span><span class="nx">key</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">l2</span><span class="p">.</span><span class="nx">key</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">-</span><span class="mf">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">    </span><span class="p">});</span>
+</code></pre></div>
+<p>If <code>l1</code> has <code>edge === true</code> and <code>l2</code> has <code>edge === false</code>, both lines end up with <code>del = true</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>cornerOut</code>: <code>[&quot;(0,0)-&gt;(0.008,0.008) e=false&quot;]</code></li>
+<li><code>cornerLen</code>: <code>1</code></li>
+<li><code>dupEdgeOut</code>: <code>[&quot;(0,0)-&gt;(10,0) e=true&quot;, &quot;(10,0)-&gt;(10,0) e=true&quot;]</code></li>
+<li><code>dupEdgeLen</code>: <code>2</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <code>removeDuplicateLines</code> or <code>Line.isCollinear</code>.</p>
+<ol>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/line.js#L71-L81" target="_blank" rel="noopener noreferrer"><code>src/geo/line.js:71-81</code></a>, normalize the cross product by <code>len1 * len2</code> (handling zero-length segments explicitly) so collinearity compares <code>sin(theta)</code> instead of raw area.</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L894-L901" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:894-901</code></a>, deduplicate identical <code>edge=true</code> lines while keeping one copy, and in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L920-L926" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:920-926</code></a>, skip merging when <code>p1 === p2</code>.</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L943-L950" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:943-950</code></a>, make the sort comparator pure (compare keys only), then run a single linear pass over adjacent equal-key lines that keeps one <code>edge=true</code> line if any duplicate is an edge, without resurrecting previously deleted lines.</li>
+</ol>
+<p>Verification checks:</p>
+<ol>
+<li>Two <code>0.008 mm</code> segments at 90 deg remain 2 separate segments instead of collapsing into a diagonal.</li>
+<li>Two duplicate <code>edge=true</code> lines output exactly one <code>(0,0)-&gt;(10,0) e=true</code> segment with no <code>(10,0)-&gt;(10,0)</code> self-loop.</li>
+<li><code>[nonedge, edge]</code> and <code>[edge, nonedge]</code> with the same key both return <code>1</code> surviving <code>edge=true</code> line.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-23-point-key-delimiter-less.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-23-point-key-delimiter-less</span></a>
+  <a class="pager-card right" href="ui-04-isolate-bodies-layout.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-04-isolate-bodies-layout</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

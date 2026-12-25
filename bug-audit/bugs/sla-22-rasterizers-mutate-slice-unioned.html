@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-22-rasterizers-mutate-slice-unioned - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Rasterizers mutate slice.unioned and slice polygons in place across exports</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-22-rasterizers-mutate-slice-unioned</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-07">Plan: PR-SLA-07</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-rasterizers-in-place-mutation-and-multi-widget.html"><code>mass-fix-sla-rasterizers-in-place-mutation-and-multi-widget</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-rasterizers-in-place-mutation-and-multi-widget" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/a1244c22899679b41e85936246c3324c0fb93e87" target="_blank" rel="noopener noreferrer"><code>a1244c22</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-rasterizers-in-place-mutation-and-multi-widget.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-rasterizers-in-place-mutation-and-multi-widget" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-rasterizers-in-place-mutation-and-multi-widget">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-22-rasterizers-mutate-slice-unioned.kmz" download>Download sla-22-rasterizers-mutate-slice-unioned.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The SLA rasterizers append <code>slice.supports</code> directly onto the cached <code>slice.unioned</code> array instead of copying it first, so every repeated export duplicates support polygons and inflates reported resin volume. Because <code>renderLayerWasm</code> backs CTB, GOO, PW, and RSLA exports alongside Photon and CXDLP, this affects every SLA raster format. In the JS fallback <code>renderLayer</code>, <code>poly.move(widget.track.pos)</code> and winding-order calls also mutate slice polygons directly, shifting widget geometry on every re-export.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-22-rasterizers-mutate-slice-unioned.png" alt="Table showing slice.unioned.length growing from 1 before export to 2 after renderLayerWasm call 1 and 3 after call 2, instead of staying immutable at 1" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Each <code>renderLayerWasm</code> call appends <code>slice.supports</code> back onto <code>slice.unioned</code>, growing its length <code>1 -&gt; 2 -&gt; 3</code> instead of keeping it at <code>1</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-22-rasterizers-mutate-slice-unioned.kmz">sla-22-rasterizers-mutate-slice-unioned.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Build a widget slice with <code>unioned = [outerPoly]</code> and <code>supports = [supportPoly]</code>.</li>
+<li>Call <code>photon.renderLayerWasm</code> (or <code>CXDLP.render</code>) twice on the same widget.</li>
+<li>Inspect <code>slice.unioned.length</code>: it starts at <code>1</code>, becomes <code>2</code> after the first call, and becomes <code>3</code> after the second call (repeating support entries every time).</li>
+<li>With the JS fallback <code>renderLayer</code>, pass a widget with a non-zero <code>widget.track.pos</code> and call it twice: polygon coordinates shift cumulatively in place on each call.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Three rasterizer functions assign <code>let polys = slice.unioned</code> without cloning the array and then mutate it via <code>polys.appendAll(slice.supports)</code>:</p>
+<ul>
+<li><code>renderLayerWasm</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L434-L446" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:434-446</code></a> (also invoked by CTB, GOO, PW, and RSLA exporters via <code>renderRasterLayers</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/raster.js#L47-L60" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/raster.js:47-60</code></a>, specifically line 49)</li>
+<li><code>renderLayer</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L497-L517" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:497-517</code></a></li>
+<li><code>CXDLP.render</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_cxdlp.js#L383-L395" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_cxdlp.js:383-395</code></a></li>
+</ul>
+<p>Here is <code>renderLayerWasm</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L434-L446" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:434-446</code></a>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">widgets</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">widget</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">slice</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">slices</span><span class="p">[</span><span class="nx">index</span><span class="p">];</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">slice</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">synth</span><span class="p">)</span><span class="w"> </span><span class="nx">count</span><span class="o">++</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">polys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">unioned</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">polys</span><span class="p">)</span><span class="w"> </span><span class="nx">polys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">tops</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">t</span><span class="p">.</span><span class="nx">poly</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">supports</span><span class="p">)</span><span class="w"> </span><span class="nx">polys</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">supports</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">array</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">polys</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">poly</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="kc">true</span><span class="p">).</span><span class="nx">move</span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">track</span><span class="p">.</span><span class="nx">pos</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}));</span>
+<span class="w">            </span><span class="nx">count</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">polys</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">});</span>
+</code></pre></div>
+<p>By contrast, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_vsla.js#L62-L65" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_vsla.js:62-65</code></a> calls <code>polys.slice()</code> before appending supports, leaving <code>slice.unioned</code> untouched. For non-synth slices, the slicer always populates <code>slice.unioned</code>, so <code>appendAll</code> mutates the cached array on every export. (When <code>slice.unioned</code> is falsy, <code>.map()</code> returns a fresh array.)</p>
+<p>In the JS fallback <code>renderLayer</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L497-L517" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:497-517</code></a>), there is a second in-place mutation: lines 507-514 call <code>poly.move(widget.track.pos)</code> and <code>setClockwise()</code>/<code>setCounterClockwise()</code> without calling <code>poly.clone(true)</code> first. <code>move</code> delegates to <code>Point.move</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js#L865-L870" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js:865-870</code></a>) which mutates point coordinates in place, and <code>setClockwise()</code>/<code>setCounterClockwise()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L783-L791" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:783-791</code></a>) reverse winding order in place. (The <code>Polygon</code> definition around <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L452-L459" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:452-459</code></a> shows the polygon helpers involved.)</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>len0</code> (before export): <code>1</code></li>
+<li><code>len1</code> (after call 1): <code>2</code></li>
+<li><code>len2</code> (after call 2): <code>3</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <code>x_photon.js</code> or <code>x_cxdlp.js</code>. Copy the polygon list before appending supports in all three sites (matching <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_vsla.js#L62-L65" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_vsla.js:62-65</code></a>), and clone polygons before moving or flipping winding order in <code>renderLayer</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">polys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">unioned</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">unioned</span><span class="p">.</span><span class="nx">slice</span><span class="p">()</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">tops</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">t</span><span class="p">.</span><span class="nx">poly</span><span class="p">);</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">supports</span><span class="p">)</span><span class="w"> </span><span class="nx">polys</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">supports</span><span class="p">);</span>
+</code></pre></div>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L497-L517" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:497-517</code></a>, clone each polygon with <code>poly.clone(true)</code> before calling <code>.move(widget.track.pos)</code>, <code>setClockwise()</code>, or <code>setCounterClockwise()</code>.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Call <code>renderLayerWasm</code> and <code>CXDLP.render</code> three times on the same slice with <code>unioned.length === 1</code> and <code>supports.length === 1</code>; confirm <code>slice.unioned.length</code> stays <code>1</code> after every call.</li>
+<li>Call <code>renderLayer</code> twice with a non-zero <code>widget.track.pos</code> and confirm the cached polygon coordinates and winding order do not change.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-11-samplebridgepolygon-emits-phantom.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-11-samplebridgepolygon-emits-phantom</span></a>
+  <a class="pager-card right" href="sla-26-generatephoton-under-allocates-sub.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-26-generatephoton-under-allocates-sub</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-24-step-meshtostepwithfaces-emits-inv - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">STEP meshToSTEPWithFaces emits inverted face normals and non-manifold [&#x27;T&#x27;,&#x27;T&#x27;] shared edges</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-24-step-meshtostepwithfaces-emits-inv</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Large</span>
+    <span class="badge badge-neutral">Mode: Mesh, Void</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-14">Plan: PR-LOAD-14</a> <span class="badge badge-deferred">Deferred (Large)</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Status:</strong> Deferred (Large scope) (<a href="../pr-plan.html#PR-LOAD-14">PR-LOAD-14</a>)</span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-24-step-meshtostepwithfaces-emits-inv.kmz" download>Download load-24-step-meshtostepwithfaces-emits-inv.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Exporting a valid, outward-wound closed unit cube via <code>meshToSTEPWithFaces()</code> produces inward-pointing face normals and shared edges traversed in the same sense (<code>['T', 'T']</code>) on both adjacent faces, yielding an invalid non-manifold B-rep. The root issue is that <code>generateOutlines()</code> walks undirected edges without keeping the source triangles' winding, and <code>meshToSTEPWithFaces()</code> recomputes each face normal from just the first three arbitrary outline vertices. Kiri:Moto should preserve directed half-edge winding from the input triangles and derive each face normal from the face triangles or Newell's method.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-24-step-meshtostepwithfaces-emits-inv.png" alt="Table showing 5 of 6 unit cube face normals pointing inward and edge sense distribution F,T=8 and T,T=4 instead of F,T=12 on rel-next" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On <code>rel-next</code>, a valid outward-wound 12-triangle unit cube exports with <code>5 of 6</code> faces pointing inward and <code>4</code> shared edges carrying same-sense <code>[&quot;T&quot;, &quot;T&quot;]</code> flags instead of all <code>12</code> edges being <code>[&quot;F&quot;, &quot;T&quot;]</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-24-step-meshtostepwithfaces-emits-inv.kmz">load-24-step-meshtostepwithfaces-emits-inv.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Pass a standard outward-wound 12-triangle unit cube <code>[0, 1]^3</code> to <code>meshToSTEPWithFaces()</code>.</li>
+<li>Check each face's <code>AXIS2_PLACEMENT_3D</code> normal direction relative to the cube center.</li>
+<li>Group every <code>ORIENTED_EDGE</code> sense flag (<code>.T.</code> / <code>.F.</code>) by its underlying <code>EDGE_CURVE</code> ID: a valid closed manifold requires every shared edge to appear once <code>.T.</code> and once <code>.F.</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>MeshTool.generateOutlines()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/mesh/tool.js#L426-L432" target="_blank" rel="noopener noreferrer"><code>src/mesh/tool.js:426-432</code></a>), boundary edges are keyed as undirected pairs (<code>v0 &lt; v1</code>), discarding original triangle winding. Lines <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/mesh/tool.js#L441-L472" target="_blank" rel="noopener noreferrer"><code>src/mesh/tool.js:441-472</code></a> then build symmetric <code>p0.to</code> / <code>p1.to</code> adjacency lists and walk outlines starting from arbitrary <code>pindx</code>/<code>to[0]</code> entries.</p>
+<p>Back in <code>meshToSTEPWithFaces()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/step.js#L552-L586" target="_blank" rel="noopener noreferrer"><code>src/load/step.js:552-586</code></a>), <code>.T.</code>/<code>.F.</code> orientation flags are assigned against the stored edge direction assuming every outer loop is consistently CCW and every hole shares that orientation. At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/step.js#L622-L630" target="_blank" rel="noopener noreferrer"><code>src/load/step.js:622-630</code></a>, the face normal is computed solely from the first three vertices of the outer loop:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="c1">// Calculate face normal from first three vertices of outer boundary</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">v0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Vector3</span><span class="p">(</span><span class="nx">allVertices</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">allVertices</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">allVertices</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">v1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Vector3</span><span class="p">(</span><span class="nx">allVertices</span><span class="p">[</span><span class="mf">1</span><span class="p">].</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">allVertices</span><span class="p">[</span><span class="mf">1</span><span class="p">].</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">allVertices</span><span class="p">[</span><span class="mf">1</span><span class="p">].</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">v2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Vector3</span><span class="p">(</span><span class="nx">allVertices</span><span class="p">[</span><span class="mf">2</span><span class="p">].</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">allVertices</span><span class="p">[</span><span class="mf">2</span><span class="p">].</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">allVertices</span><span class="p">[</span><span class="mf">2</span><span class="p">].</span><span class="nx">z</span><span class="p">);</span>
+
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">edge1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">v1</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">sub</span><span class="p">(</span><span class="nx">v0</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">edge2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">v2</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">sub</span><span class="p">(</span><span class="nx">v0</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">normal</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">edge1</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">cross</span><span class="p">(</span><span class="nx">edge2</span><span class="p">).</span><span class="nx">normalize</span><span class="p">();</span>
+</code></pre></div>
+<p>Taking <code>(v1 - v0) x (v2 - v0)</code> ignores the original triangle normal (flipping whenever <code>generateOutlines</code> happens to walk CW) and also points the wrong way on concave outer boundaries if the walk starts at a reflex corner. Which specific faces flip and how many shared edges land on <code>['T', 'T']</code> depends on triangle and vertex insertion order.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>totalFaces</code>: <code>6</code></li>
+<li><code>invertedNormals</code>: <code>5</code></li>
+<li><code>edgeSenseDist</code>: <code>{ &quot;F,T&quot;: 8, &quot;T,T&quot;: 4 }</code> (expected <code>{ &quot;F,T&quot;: 12 }</code>)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/step.js" target="_blank" rel="noopener noreferrer"><code>src/load/step.js</code></a> or <code>generateOutlines()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/mesh/tool.js" target="_blank" rel="noopener noreferrer"><code>src/mesh/tool.js</code></a>.</p>
+<ol>
+<li>Update <code>generateOutlines()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/mesh/tool.js#L426-L472" target="_blank" rel="noopener noreferrer"><code>src/mesh/tool.js:426-472</code></a>)--or add a directed-edge mode used by <code>meshToSTEPWithFaces()</code>--so boundary edges keep their directed half-edge orientation from the source triangles (outer loops CCW around the face normal, hole loops CW).</li>
+<li>In <code>meshToSTEPWithFaces()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/step.js#L622-L630" target="_blank" rel="noopener noreferrer"><code>src/load/step.js:622-630</code></a>), compute each face normal from the face's source triangles (or Newell's method over the directed outer loop) instead of only the first three vertices.</li>
+<li>Ensure <code>.T.</code> / <code>.F.</code> sense flags in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/step.js#L552-L586" target="_blank" rel="noopener noreferrer"><code>src/load/step.js:552-586</code></a> follow the directed traversal of each loop relative to the canonical <code>EDGE_CURVE</code> start/end vertices.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export the outward-wound 12-triangle unit cube <code>[0, 1]^3</code> and confirm <code>invertedNormals === 0</code> and <code>edgeSenseDist</code> is <code>{ &quot;F,T&quot;: 12 }</code>.</li>
+<li>Export a solid containing a concave face (such as an L-shaped plate) and confirm every face normal points outward regardless of starting vertex.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-23-step-meshtostepwithfaces-swaps-out.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-23-step-meshtostepwithfaces-swaps-out</span></a>
+  <a class="pager-card right" href="load-25-png-loader-ignores-pngjs.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-25-png-loader-ignores-pngjs</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-22-idbstore-promise-iterate-collect - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">IDBStore.promise().iterate({ collect }) resolves prematurely before iteration starts</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-22-idbstore-promise-iterate-collect</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh, Void</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-RUN-01">Plan: PR-RUN-01</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-data-idbstore-fallback-and-promises.html"><code>mass-fix-data-idbstore-fallback-and-promises</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-data-idbstore-fallback-and-promises" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer"><code>2e62f6a6</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-data-idbstore-fallback-and-promises.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-data-idbstore-fallback-and-promises" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-data-idbstore-fallback-and-promises">Copy branch</button></span></div>
+  
+  <h2 id="summary">Summary</h2>
+<p>When a caller supplies a custom <code>collect</code> callback to <code>IDBStore.promise(store).iterate({ collect })</code>, the <code>else</code> branch calls <code>resolve()</code> synchronously before <code>db.iterate()</code> is even invoked. Callers awaiting the promise resume immediately while zero entries have been seen and the iterate operation is still queued. Instead, the wrapper should forward each entry to <code>collect</code> and call <code>resolve()</code> only when <code>db.iterate()</code> sends the <code>key === null</code> end sentinel.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-22-idbstore-promise-iterate-collect.png" alt="Comparison card for run-22 showing iterate({ collect }) resolving with seen.length 0 and 1 pending item still in db.queue" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Awaiting <code>db.promise(&quot;s1&quot;).iterate({ collect })</code> resolves immediately with <code>seen.length after await: 0</code> while <code>1</code> iterate operation is still waiting in <code>db.queue</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> None (API/Node-only reproduction).</li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node or headless Chrome, run:<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">import</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">Index</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">'./src/data/index.js'</span><span class="p">;</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Index</span><span class="p">(</span><span class="s1">'test'</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">stores</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s1">'s1'</span><span class="p">]</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">db</span><span class="p">.</span><span class="nx">initCalled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">seen</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="k">await</span><span class="w"> </span><span class="nx">db</span><span class="p">.</span><span class="nx">promise</span><span class="p">(</span><span class="s1">'s1'</span><span class="p">).</span><span class="nx">iterate</span><span class="p">({</span><span class="w"> </span><span class="nx">collect</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">k</span><span class="p">,</span><span class="w"> </span><span class="nx">v</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">seen</span><span class="p">.</span><span class="nx">push</span><span class="p">([</span><span class="nx">k</span><span class="p">,</span><span class="w"> </span><span class="nx">v</span><span class="p">])</span><span class="w"> </span><span class="p">});</span>
+</code></pre></div>
+</li>
+<li>The <code>await</code> returns immediately with <code>seen.length === 0</code> and <code>db.queue.length === 1</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/index.js#L59-L78" target="_blank" rel="noopener noreferrer"><code>src/data/index.js:59-78</code></a>, the <code>!collect</code> path waits for <code>key === null</code> before calling <code>resolve(rval)</code>, but the <code>else</code> branch calls <code>resolve()</code> synchronously on line 75 before line 77 even calls <code>db.iterate(...)</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">iterate</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">opt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{})</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Promise</span><span class="p">(</span><span class="kd">function</span><span class="p">(</span><span class="nx">resolve</span><span class="p">,</span><span class="w"> </span><span class="nx">reject</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">lower</span><span class="p">,</span><span class="w"> </span><span class="nx">upper</span><span class="p">,</span><span class="w"> </span><span class="nx">collect</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">opt</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">collect</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">rval</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">opt</span><span class="p">.</span><span class="nx">map</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">                </span><span class="nx">collect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">value</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">key</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">opt</span><span class="p">.</span><span class="nx">map</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="nx">rval</span><span class="p">[</span><span class="nx">key</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">value</span><span class="p">;</span>
+<span class="w">                        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="nx">rval</span><span class="p">.</span><span class="nx">push</span><span class="p">({</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">value</span><span class="p">});</span>
+<span class="w">                        </span><span class="p">}</span>
+<span class="w">                    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">resolve</span><span class="p">(</span><span class="nx">rval</span><span class="p">);</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                </span><span class="p">};</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">resolve</span><span class="p">();</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">db</span><span class="p">.</span><span class="nx">iterate</span><span class="p">(</span><span class="nx">collect</span><span class="p">,</span><span class="w"> </span><span class="nx">lower</span><span class="p">,</span><span class="w"> </span><span class="nx">upper</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">store</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}),</span>
+</code></pre></div>
+<p><code>db.iterate</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/index.js#L120-L141" target="_blank" rel="noopener noreferrer"><code>src/data/index.js:120-141</code></a>) is invoked with <code>nullterm = true</code>, so it calls <code>collect(null)</code> when cursor iteration finishes -- <code>promise().iterate</code> just never wraps <code>opt.collect</code> to wait for that sentinel.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>seenAfterAwait</code>: <code>0</code></li>
+<li><code>queueLength</code>: <code>1</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/index.js" target="_blank" rel="noopener noreferrer"><code>src/data/index.js</code></a>.</p>
+<p>Replace the <code>else { resolve(); }</code> branch at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/index.js#L74-L76" target="_blank" rel="noopener noreferrer"><code>src/data/index.js:74-76</code></a> with a wrapper around the caller's callback:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">userCollect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">collect</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">collect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">value</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">key</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">resolve</span><span class="p">();</span>
+<span class="w">                    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">userCollect</span><span class="p">(</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">value</span><span class="p">);</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                </span><span class="p">};</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p>(If callers expect <code>userCollect(null)</code> to run as well, invoke <code>userCollect(key, value)</code> before calling <code>resolve()</code>.)</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Repeat the Node repro with <code>db.queue</code> populated and verify the promise stays pending until <code>collect(null)</code> fires.</li>
+<li>Run against a populated store in Chrome and confirm all entries are passed to <code>collect</code> before <code>await</code> resolves.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-21-idbstore-promise-wait-throws.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-21-idbstore-promise-wait-throws</span></a>
+  <a class="pager-card right" href="run-26-space-js-onmousedown-throws.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-26-space-js-onmousedown-throws</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

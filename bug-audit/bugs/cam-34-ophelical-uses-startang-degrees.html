@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-34-ophelical-uses-startang-degrees - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">OpHelical uses startAng (degrees) directly as radians</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-34-ophelical-uses-startang-degrees</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-03">Plan: PR-CAM-03</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-ophelical-pitch-and-geometry.html"><code>mass-fix-cam-ophelical-pitch-and-geometry</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-ophelical-pitch-and-geometry" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/c6a8e8aa7cf13d67ae87534139c935a1c304f699" target="_blank" rel="noopener noreferrer"><code>c6a8e8aa</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-ophelical-pitch-and-geometry.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-ophelical-pitch-and-geometry" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-ophelical-pitch-and-geometry">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-34-ophelical-uses-startang-degrees.kmz" download>Download cam-34-ophelical-uses-startang-degrees.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>OpHelical</code> copies <code>op.startAng</code> straight into trigonometric and rotation calls even though the UI stores <code>startAng</code> in degrees (<code>0</code>-<code>359.99</code>). Setting <code>startAng: 90</code> therefore computes <code>Math.cos(90)</code> and <code>Math.sin(90)</code> in radians (roughly <code>116.5 deg mod 360 deg</code>) instead of starting at <code>+90 deg</code> CCW from <code>+X</code>. Kiri:Moto should convert <code>startAng</code> to radians with <code>startAng * Math.PI / 180</code> before using it in <code>Math.cos</code>, <code>Math.sin</code>, <code>finalAngle</code>, or <code>Point.rotate</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-34-ophelical-uses-startang-degrees.png" alt="Plot showing OpHelical start point for startAng=90 on an 8mm radius circle landing at (-3.585, 7.152) instead of (0, 8)" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>With <code>startAng = 90</code> on an <code>8</code> mm radius helix, the actual start lands at <code>(-3.585, 7.152)</code> (90 radians) instead of <code>(0, 8)</code> (90 degrees).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-34-ophelical-uses-startang-degrees.kmz">cam-34-ophelical-uses-startang-degrees.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode on a cylindrical hole centered at <code>(0, 0)</code>, add a Helical operation with <code>forceStartAng: true</code>, <code>startAng: 90</code>, and <code>entry: 'neutral'</code>.</li>
+<li>Slice and inspect the first point of the helix: instead of <code>(0, radius)</code>, it sits at <code>(cos(90) * radius, sin(90) * radius)</code> (about <code>(-0.448 * radius, +0.894 * radius)</code>).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>The UI binds <code>startAng</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L665-L665" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:665-665</code></a> with <code>convert: UC.toDegsFloat</code> and <code>bound: UC.bound(-360, 360)</code>, which produces degrees <code>0</code>-<code>359.99</code> per <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/inputs.js#L434-L442" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/inputs.js:434-442</code></a> (matching the tooltip in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/lang/en.js#L664-L665" target="_blank" rel="noopener noreferrer"><code>web/kiri/lang/en.js:664-665</code></a>: <code>&quot;in degrees ccw of +x axis&quot;</code>).</p>
+<p>However, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L38-L38" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:38-38</code></a> assigns <code>startAngle = forceStartAng ? startAng : 0</code> without multiplying by <code>Math.PI / 180</code>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L103-L112" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:103-112</code></a> passes it straight to <code>Math.cos</code> and <code>Math.sin</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">startPoint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">center</span>
+<span class="w">                </span><span class="p">.</span><span class="nx">clone</span><span class="p">()</span>
+<span class="w">                </span><span class="p">.</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">zmax</span><span class="p">)</span>
+<span class="w">                </span><span class="p">.</span><span class="nx">add</span><span class="p">(</span>
+<span class="w">                    </span><span class="nx">newPoint</span><span class="p">(</span>
+<span class="w">                        </span><span class="nb">Math</span><span class="p">.</span><span class="nx">cos</span><span class="p">(</span><span class="nx">startAngle</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">radius</span><span class="p">,</span>
+<span class="w">                        </span><span class="nb">Math</span><span class="p">.</span><span class="nx">sin</span><span class="p">(</span><span class="nx">startAngle</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">radius</span><span class="p">,</span>
+<span class="w">                        </span><span class="mf">0</span>
+<span class="w">                    </span><span class="p">)</span>
+<span class="w">                </span><span class="p">);</span>
+</code></pre></div>
+<p>The same degree value is then added to radians in <code>finalAngle = startAngle + ofCircle * cwMultiplier</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L135-L145" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:135-145</code></a>) and passed to <code>p.rotate(entryAngle)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L201-L209" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:201-209</code></a>), where <code>Point.rotate</code> expects radians (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js#L876-L881" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js:876-881</code></a>), so center-entry lead-ins also land at the wrong angle when <code>forceStartAng</code> is enabled.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>usesRawStartAng</code>: <code>true</code></li>
+<li><code>actual</code>: <code>[-3.585, 7.152]</code></li>
+<li><code>expected</code>: <code>[0, 8]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. (Overlapping PRs #518, #519, #523, #526, #546, #547, and #548 only touch <code>cl-ops.js</code>, not <code>op-helical.js</code> or <code>startAng</code> conversion.)</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L38-L38" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:38-38</code></a>, convert degrees to radians when assigning <code>startAngle</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">startAngle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">forceStartAng</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">(</span><span class="nx">startAng</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">PI</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">180</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Slice an <code>8</code> mm radius helix with <code>forceStartAng: true</code>, <code>startAng: 90</code>, <code>entry: 'neutral'</code> and confirm the first point is <code>(0, 8)</code>.</li>
+<li>Test <code>startAng: 180</code> and <code>startAng: 270</code> and confirm start points land at <code>(-8, 0)</code> and <code>(0, -8)</code>.</li>
+<li>Verify entry rotation and <code>finalAngle</code> match the requested start angle for partial turns.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-32-oparea-aborts-remaining-flats.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-32-oparea-aborts-remaining-flats</span></a>
+  <a class="pager-card right" href="cam-41-oplathe-prepare-emits-unscaled.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-41-oplathe-prepare-emits-unscaled</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

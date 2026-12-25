@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-04-polygon-rotate-holes - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Polygon.rotate() leaves inner holes unrotated and keeps stale cached bounds</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-04-polygon-rotate-holes</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: UI/Workspace, Geometry</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-07">Plan: PR-GEO-07</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-polygon-rotate-clean-and-segment.html"><code>mass-fix-geo-polygon-rotate-clean-and-segment</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-polygon-rotate-clean-and-segment" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/d4fc796665ce9f0daa96d0047b5f333245281c58" target="_blank" rel="noopener noreferrer"><code>d4fc7966</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-polygon-rotate-clean-and-segment.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-polygon-rotate-clean-and-segment" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-polygon-rotate-clean-and-segment">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-04-polygon-rotate-holes.kmz" download>Download geo-04-polygon-rotate-holes.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Calling <code>Polygon.rotate()</code> turns the outer boundary points, but it never rotates <code>this.inner</code> holes and never clears <code>this._bounds</code>. After a rotation, holes stay stuck at their old coordinates and <code>poly.bounds</code> keeps reporting the old pre-rotation bounding box. In Mesh:Tool Sketch, rotating a polygon that has a nested hole rotates the outside while leaving the hole behind.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-04-polygon-rotate-holes.png" alt="Yellow test block summarizing Polygon.rotate leaving inner hole points unmoved" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The banner shows the outer contour's first point rotated to <code>[-9.72, -10.27]</code>, while the four inner hole vertices stayed at <code>[[4, -1], [8, -1], [8, 1], [4, 1]]</code> instead of rotating (first point expected at <code>[1, 4]</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-04-polygon-rotate-holes.kmz">geo-04-polygon-rotate-holes.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node, create a rectangle with an off-center hole:<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">const</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPolygon</span><span class="p">()</span>
+<span class="w">    </span><span class="p">.</span><span class="nx">centerRectangle</span><span class="p">({</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="mf">20</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">)</span>
+<span class="w">    </span><span class="p">.</span><span class="nx">addInner</span><span class="p">(</span><span class="nx">newPolygon</span><span class="p">().</span><span class="nx">centerRectangle</span><span class="p">({</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">5</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">));</span>
+</code></pre></div>
+</li>
+<li>Read <code>p.bounds</code> so <code>_bounds</code> gets cached (<code>[-10..10, -5..5]</code>).</li>
+<li>Call <code>p.rotate(90)</code>.</li>
+<li>Check <code>p.bounds</code> (still <code>[-10..10, -5..5]</code> even though the outer X range is now <code>[-5, 5]</code>) and <code>p.inner[0].average().x</code> (still <code>5.0</code> instead of <code>0.0</code>).</li>
+<li>In Mesh:Tool Sketch, nest a hole inside a rectangle (using Nest) and run Sketch Rotate <code>90 deg</code>: the outer contour turns, while the hole stays put.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>Polygon.rotate()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L494-L504" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:494-504</code></a> only updates <code>this.points</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/geo/polygon.js:494-504</span>
+<span class="w">    </span><span class="nx">rotate</span><span class="p">(</span><span class="nx">degrees</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">rad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">degrees</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">DEG2RAD</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">rad</span><span class="p">)</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">points</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">base</span><span class="p">.</span><span class="nx">util</span><span class="p">.</span><span class="nx">rotate</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">rad</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">p</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">x</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">p</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">y</span><span class="p">;</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nx">p</span><span class="p">;</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Sibling transforms on the same class handle inner polygons and cached bounds properly:</p>
+<ul>
+<li><code>Polygon.scale()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L474-L491" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:474-491</code></a>) clears <code>this._bounds = undefined;</code> at line 474 and recurses into <code>this.inner</code> at lines 486-490.</li>
+<li><code>Polygon.flip()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L282-L290" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:282-290</code></a>) recurses into <code>this.inner</code> at lines 286-288 (though it also skips clearing <code>_bounds</code>).</li>
+</ul>
+<p><code>get bounds()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L66-L75" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:66-75</code></a>) returns <code>this._bounds</code> directly whenever it is set, so leaving <code>_bounds</code> untouched makes every later bounds lookup stale. In Mesh:Tool Sketch, <code>rotate()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/mesh/api.js#L535-L541" target="_blank" rel="noopener noreferrer"><code>src/mesh/api.js:535-541</code></a> calls <code>newPolygon().fromObject(item).rotate(-angle).toObject()</code> on line 538, exposing the unrotated-hole bug directly in the UI.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li>Recorded polygon rotation check (<code>90 deg</code>):<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-json"><span class="p">{</span>
+<span class="w">  </span><span class="nt">"holePtsAfter"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">[</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">-1</span><span class="p">],</span>
+<span class="w">    </span><span class="p">[</span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">-1</span><span class="p">],</span>
+<span class="w">    </span><span class="p">[</span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">],</span>
+<span class="w">    </span><span class="p">[</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span>
+<span class="w">  </span><span class="p">],</span>
+<span class="w">  </span><span class="nt">"expectedFirstHolePt"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">],</span>
+<span class="w">  </span><span class="nt">"outerFirstPtAfter"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">-9.72</span><span class="p">,</span><span class="w"> </span><span class="mf">-10.27</span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+</li>
+<li>Under <code>base.util.rotate()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/base.js#L180-L185" target="_blank" rel="noopener noreferrer"><code>src/geo/base.js:180-185</code></a>), a <code>90 deg</code> rotation maps <code>(4, -1)</code> to <code>(1, 4)</code>, confirming the inner polygon was never transformed.</li>
+<li>In the <code>20 x 10</code> rectangle with hole at <code>x = 5</code>, <code>p.bounds</code> remained <code>[-10..10, -5..5]</code> and <code>p.inner[0].average().x</code> remained <code>5.0</code> after <code>p.rotate(90)</code>.</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>Clear <code>this._bounds</code> and recurse into <code>this.inner</code> inside <code>if (rad)</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L494-L504" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:494-504</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">rotate</span><span class="p">(</span><span class="nx">degrees</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">rad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">degrees</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">DEG2RAD</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">rad</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">this</span><span class="p">.</span><span class="nx">_bounds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">            </span><span class="k">this</span><span class="p">.</span><span class="nx">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">points</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">base</span><span class="p">.</span><span class="nx">util</span><span class="p">.</span><span class="nx">rotate</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">rad</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">p</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">x</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">p</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">y</span><span class="p">;</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="nx">p</span><span class="p">;</span>
+<span class="w">            </span><span class="p">});</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">inner</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">inner</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">inner</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">inner</span><span class="p">.</span><span class="nx">rotate</span><span class="p">(</span><span class="nx">degrees</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Quick checks after the change:</p>
+<ul>
+<li>Rotate a polygon with cached <code>bounds</code> and an off-center hole by <code>90 deg</code>; verify both <code>bounds</code> and every inner hole vertex update (<code>(4, -1)</code> moves to <code>(1, 4)</code>).</li>
+<li>Rotate a polygon with nested holes (<code>inner</code> inside <code>inner</code>) by <code>45 deg</code> and verify all levels rotate around the origin.</li>
+<li>Call <code>rotate(0)</code> and confirm cached bounds and points stay intact.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-03-arctopath-drops-final-point.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-03-arctopath-drops-final-point</span></a>
+  <a class="pager-card right" href="geo-05-fillarea-1000-cap.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-05-fillarea-1000-cap</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

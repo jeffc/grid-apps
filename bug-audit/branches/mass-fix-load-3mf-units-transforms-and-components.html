@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-load-3mf-units-transforms-and-components - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-LOAD-04</code></span>
+    <span class="badge prio-P1">P1 High</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">Loaders</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/643f8e9dbd203df2275b5f62d6b8094bb56b3be1" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>643f8e9d</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-load-3mf-units-transforms-and-components</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(load-3mf): fix inverted unit scales, transform translations, and nested components</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-load-3mf-units-transforms-and-components &amp;&amp; git checkout -b mass-fix-load-3mf-units-transforms-and-components FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-3mf-units-transforms-and-components" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-load-3mf-units-transforms-and-components" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-load-3mf-units-transforms-and-components &amp;&amp; git checkout -b mass-fix-load-3mf-units-transforms-and-components FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-LOAD-04">PR-LOAD-04 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/load-3mf.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (4)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/643f8e9dbd203df2275b5f62d6b8094bb56b3be1/src/load/3mf.js" target="_blank" rel="noopener noreferrer">src/load/3mf.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/643f8e9dbd203df2275b5f62d6b8094bb56b3be1/src/add/array.js" target="_blank" rel="noopener noreferrer">src/add/array.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/643f8e9dbd203df2275b5f62d6b8094bb56b3be1/src/kiri/app/platform.js" target="_blank" rel="noopener noreferrer">src/kiri/app/platform.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/643f8e9dbd203df2275b5f62d6b8094bb56b3be1/src/load/file.js" target="_blank" rel="noopener noreferrer">src/load/file.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> All three bugs live inside src/load/3mf.js; fixing units, matrices, and recursive component extraction together makes multi-part 3MF import reliable.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Import the raw .3mf fixtures from load-01, load-07, and load-08 and confirm exact bounding boxes, mirrored face winding, and rejected promise propagation.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (3)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="load-01-3mf-unit-scale-inverted"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/load-01-3mf-unit-scale-inverted.html">load-01-3mf-unit-scale-inverted</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span><a class="badge badge-plan" href="../bugs/load-01-3mf-unit-scale-inverted.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">3MF unit conversion inverts inch, foot, and centimeter scales</h3><p class="ba-bug-summary">Kiri:Moto works internally in millimeters, but the 3MF loader multiplies inch, foot, and centimeter vertices by the inverse of their millimeter conversion factors (1 / 25.4, `1...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/load-01-1inch-cube.3mf" download>Download load-01-1inch-cube.3mf</a><a class="dl-btn" href="../workspaces/load-01-3mf-unit-scale-inverted.kmz" download>Download load-01-3mf-unit-scale-inverted.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/load-01-3mf-unit-scale-inverted.png" alt="Before (b5858e7e) visual for load-01-3mf-unit-scale-inverted" loading="lazy"><div class="ba-caption">3MF scaleMap inverted inch/foot/cm factors, importing a 1-inch cube as 0.03937 mm instead of 25.4 mm.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-load-3mf-units-transforms-and-components</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/load-01-3mf-unit-scale-inverted.png" alt="After (mass-fix-load-3mf-units-transforms-and-components) visual for load-01-3mf-unit-scale-inverted" loading="lazy"><div class="ba-caption">1-inch 3MF cube parses and loads directly at dimX=25.4 mm (1 model).</div></div></div></article><article class="ba-bug-card" id="load-07-3mf-transform-leaves-translations"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/load-07-3mf-transform-leaves-translations.html">load-07-3mf-transform-leaves-translations</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span><a class="badge badge-plan" href="../bugs/load-07-3mf-transform-leaves-translations.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">3MF transform() leaves translations unscaled, breaks on repeated whitespace, and inverts mirrored winding</h3><p class="ba-bug-summary">The 3MF loader has three bugs inside transform() and model unit plumbing.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/load-07-3mf-transform-leaves-translations.kmz" download>Download load-07-3mf-transform-leaves-translations.kmz</a><a class="dl-btn" href="../workspaces/load-07-meter-transforms.3mf" download>Download load-07-meter-transforms.3mf</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/load-07-3mf-transform-leaves-translations.png" alt="Before (b5858e7e) visual for load-07-3mf-transform-leaves-translations" loading="lazy"><div class="ba-caption">3MF transform left meter translation unscaled ([2..1002] mm), emitted 36 NaNs on double space, and inverted mirror winding (-1e9).</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-load-3mf-units-transforms-and-components</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/load-07-3mf-transform-leaves-translations.png" alt="After (mass-fix-load-3mf-units-transforms-and-components) visual for load-07-3mf-transform-leaves-translations" loading="lazy"><div class="ba-caption">Scales translation to [2000..3000] mm, emits 0 NaNs, and flips mirror winding to signedVol=1000000000.</div></div></div></article><article class="ba-bug-card" id="load-08-3mf-extractitems-crashes-multi"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/load-08-3mf-extractitems-crashes-multi.html">load-08-3mf-extractitems-crashes-multi</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span><a class="badge badge-plan" href="../bugs/load-08-3mf-extractitems-crashes-multi.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">3MF extractItems crashes on multi-level nested components and swallows rejections</h3><p class="ba-bug-summary">The 3MF loader resolves &lt;components&gt; assemblies in a single non-recursive pass over Object.values(objects).</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/load-08-3mf-extractitems-crashes-multi.kmz" download>Download load-08-3mf-extractitems-crashes-multi.kmz</a><a class="dl-btn" href="../workspaces/load-08-nested-components.3mf" download>Download load-08-nested-components.3mf</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/load-08-3mf-extractitems-crashes-multi.png" alt="Before (b5858e7e) visual for load-08-3mf-extractitems-crashes-multi" loading="lazy"><div class="ba-caption">Nested 3MF components (1-&gt;2-&gt;3) left parseAsync hanging in pending_timeout with unhandled toFloat32 TypeError.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-load-3mf-units-transforms-and-components</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/load-08-3mf-extractitems-crashes-multi.png" alt="After (mass-fix-load-3mf-units-transforms-and-components) visual for load-08-3mf-extractitems-crashes-multi" loading="lazy"><div class="ba-caption">Resolves 1 model at X=[10..11] mm with unhandled=null.</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 7 chunks &middot; 131 lines</span></summary><div class="rg-body"><p class="rg-intro">Fix inverted 3MF inch/foot/centimeter unit scales, parse whitespace-delimited transforms with scaled translations and reflection winding flip, resolve nested/relative components recursively with cycle checks, and let parseAsync() propagate rejections. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-3mf-units-transforms-and-components" target="_blank" rel="noopener noreferrer"><code>mass-fix-load-3mf-units-transforms-and-components</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/643f8e9dbd203df2275b5f62d6b8094bb56b3be1" target="_blank" rel="noopener noreferrer"><code>643f8e9d</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/load-3mf.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8103 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/load/3mf.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Convert 3MF units properly to mm, transform meshes accurately, resolve nested components, and propagate async errors.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/643f8e9dbd203df2275b5f62d6b8094bb56b3be1/src/load/3mf.js#L9-L18" target="_blank" rel="noopener noreferrer">src/load/3mf.js#L9-L18</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/643f8e9dbd203df2275b5f62d6b8094bb56b3be1" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 643f8e9d</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">9
+10
+11
+12
+13
+14
+15
+16
+17
+18</pre><pre class="rg-pre highlight"><code>
+<span class="kd">let</span><span class="w"> </span><span class="nx">scaleMap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="s2">"inch"</span><span class="o">:</span><span class="w"> </span><span class="mf">25.4</span><span class="p">,</span>
+<span class="w">    </span><span class="s2">"foot"</span><span class="o">:</span><span class="w"> </span><span class="mf">304.8</span><span class="p">,</span>
+<span class="w">    </span><span class="s2">"micron"</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">1000</span><span class="p">),</span>
+<span class="w">    </span><span class="s2">"meter"</span><span class="o">:</span><span class="w"> </span><span class="mf">1000</span><span class="p">,</span>
+<span class="w">    </span><span class="s2">"millimeter"</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span>
+<span class="w">    </span><span class="s2">"centimeter"</span><span class="o">:</span><span class="w"> </span><span class="mf">10</span>
+<span class="p">};</span>
+</code></pre></div></td><td class="rg-why-cell">inch, foot, and centimeter were inverted (1/25.4 instead of 25.4), shrinking imperial and cm 3MF imports instead of converting them to millimeters.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/643f8e9dbd203df2275b5f62d6b8094bb56b3be1/src/load/3mf.js#L39-L69" target="_blank" rel="noopener noreferrer">src/load/3mf.js#L39-L69</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/643f8e9dbd203df2275b5f62d6b8094bb56b3be1" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 643f8e9d</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">39
+40
+41
+42
+43
+44
+45
+46
+47
+48
+49
+50
+51
+52
+53
+54
+55
+56
+57
+58
+59
+60
+61
+62
+63
+64
+65
+66
+67
+68
+69</pre><pre class="rg-pre highlight"><code><span class="p">}</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">transform</span><span class="p">(</span><span class="nx">def</span><span class="p">,</span><span class="w"> </span><span class="nx">mesh</span><span class="p">,</span><span class="w"> </span><span class="nx">scale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">BufferAttribute</span><span class="p">(</span><span class="nx">mesh</span><span class="p">.</span><span class="nx">toFloat32</span><span class="p">(),</span><span class="w"> </span><span class="mf">3</span><span class="p">);</span>
+<span class="w">    </span><span class="c1">// Split on arbitrary whitespace so repeated spaces, tabs, or newlines never yield NaN.</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">raw</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">def</span><span class="p">.</span><span class="nx">trim</span><span class="p">().</span><span class="nx">split</span><span class="p">(</span><span class="sr">/\s+/</span><span class="p">).</span><span class="nx">map</span><span class="p">(</span><span class="nx">v</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">v</span><span class="p">));</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">mat</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">...</span><span class="nx">raw</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="mf">3</span><span class="p">),</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">        </span><span class="p">...</span><span class="nx">raw</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">3</span><span class="p">,</span><span class="mf">6</span><span class="p">),</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">        </span><span class="p">...</span><span class="nx">raw</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">6</span><span class="p">,</span><span class="mf">9</span><span class="p">),</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">raw</span><span class="p">[</span><span class="mf">9</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">scale</span><span class="p">,</span><span class="w"> </span><span class="nx">raw</span><span class="p">[</span><span class="mf">10</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">scale</span><span class="p">,</span><span class="w"> </span><span class="nx">raw</span><span class="p">[</span><span class="mf">11</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">scale</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span>
+<span class="w">    </span><span class="p">];</span>
+<span class="w">    </span><span class="nx">pos</span><span class="p">.</span><span class="nx">applyMatrix4</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nx">Matrix4</span><span class="p">().</span><span class="nx">fromArray</span><span class="p">(</span><span class="nx">mat</span><span class="p">));</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">arr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">array</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">// Flip triangle winding when the upper-left 3x3 transform reflects handedness.</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">det</span><span class="w"> </span><span class="o">=</span>
+<span class="w">        </span><span class="nx">raw</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="nx">raw</span><span class="p">[</span><span class="mf">4</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">raw</span><span class="p">[</span><span class="mf">8</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">raw</span><span class="p">[</span><span class="mf">7</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">raw</span><span class="p">[</span><span class="mf">5</span><span class="p">])</span><span class="w"> </span><span class="o">-</span>
+<span class="w">        </span><span class="nx">raw</span><span class="p">[</span><span class="mf">3</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="nx">raw</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">raw</span><span class="p">[</span><span class="mf">8</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">raw</span><span class="p">[</span><span class="mf">7</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">raw</span><span class="p">[</span><span class="mf">2</span><span class="p">])</span><span class="w"> </span><span class="o">+</span>
+<span class="w">        </span><span class="nx">raw</span><span class="p">[</span><span class="mf">6</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="nx">raw</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">raw</span><span class="p">[</span><span class="mf">5</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">raw</span><span class="p">[</span><span class="mf">4</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">raw</span><span class="p">[</span><span class="mf">2</span><span class="p">]);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">det</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">arr</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mf">9</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">j</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">3</span><span class="p">;</span><span class="w"> </span><span class="nx">j</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">tmp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">arr</span><span class="p">[</span><span class="nx">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">3</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">j</span><span class="p">];</span>
+<span class="w">                </span><span class="nx">arr</span><span class="p">[</span><span class="nx">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">3</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">j</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">arr</span><span class="p">[</span><span class="nx">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">6</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">j</span><span class="p">];</span>
+<span class="w">                </span><span class="nx">arr</span><span class="p">[</span><span class="nx">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">6</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">j</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tmp</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">arr</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div></td><td class="rg-why-cell">Splitting on single spaces failed on repeated whitespace, translations ignored the model unit scale, and negative-determinant matrices inverted face normals. Split on /\s+/, multiply translations by scale, and swap triangle vertices 2 and 3 when det &lt; 0.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/643f8e9dbd203df2275b5f62d6b8094bb56b3be1/src/load/3mf.js#L139-L143" target="_blank" rel="noopener noreferrer">src/load/3mf.js#L139-L143</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/643f8e9dbd203df2275b5f62d6b8094bb56b3be1" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 643f8e9d</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">139
+140
+141
+142
+143</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="p">});</span>
+
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">resolve</span><span class="p">({</span><span class="w"> </span><span class="nx">objects</span><span class="p">,</span><span class="w"> </span><span class="nx">items</span><span class="p">,</span><span class="w"> </span><span class="nx">scale</span><span class="w"> </span><span class="p">});</span>
+
+<span class="w">        </span><span class="c1">// create object mesh from components</span></code></pre></div></td><td class="rg-why-cell">Return the model&#x27;s unit scale from loadModel() so component and item transforms multiply translation offsets into mm.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/643f8e9dbd203df2275b5f62d6b8094bb56b3be1/src/load/3mf.js#L182-L236" target="_blank" rel="noopener noreferrer">src/load/3mf.js#L182-L236</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/643f8e9dbd203df2275b5f62d6b8094bb56b3be1" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 643f8e9d</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">182
+183
+184
+185
+186
+187
+188
+189
+190
+191
+192
+193
+194
+195
+196
+197
+198
+199
+200
+201
+202
+203
+204
+205
+206
+207
+208
+209
+210
+211
+212
+213
+214
+215
+216
+217
+218
+219
+220
+221
+222
+223
+224
+225
+226
+227
+228
+229
+230
+231
+232
+233
+234
+235
+236</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">models</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Object</span><span class="p">.</span><span class="nx">values</span><span class="p">(</span><span class="nx">records</span><span class="p">);</span>
+
+<span class="w">    </span><span class="kd">function</span><span class="w"> </span><span class="nx">resolveObject</span><span class="p">(</span><span class="nx">model</span><span class="p">,</span><span class="w"> </span><span class="nx">oid</span><span class="p">,</span><span class="w"> </span><span class="nx">visiting</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Set</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">object</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">model</span><span class="p">.</span><span class="nx">objects</span><span class="p">[</span><span class="nx">oid</span><span class="p">];</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">object</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">throw</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="sb">`3MF missing object reference: </span><span class="si">${</span><span class="nx">oid</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">object</span><span class="p">.</span><span class="nx">mesh</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nx">object</span><span class="p">.</span><span class="nx">mesh</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">visitKey</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`</span><span class="si">${</span><span class="nx">model</span><span class="p">.</span><span class="nx">key</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="sb">:</span><span class="si">${</span><span class="nx">oid</span><span class="si">}</span><span class="sb">`</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">visiting</span><span class="p">.</span><span class="nx">has</span><span class="p">(</span><span class="nx">visitKey</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">throw</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="sb">`3MF cyclic component reference: </span><span class="si">${</span><span class="nx">oid</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">visiting</span><span class="p">.</span><span class="nx">add</span><span class="p">(</span><span class="nx">visitKey</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">mesh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">component</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">object</span><span class="p">.</span><span class="nx">components</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">[])</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">oid</span><span class="o">:</span><span class="w"> </span><span class="nx">childId</span><span class="p">,</span><span class="w"> </span><span class="nx">path</span><span class="p">,</span><span class="w"> </span><span class="nx">xform</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">component</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">targetModel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">model</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">path</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// Accept both absolute ("/3D/...") and relative ("3D/...") component paths.</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">normPath</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">path</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="sr">/^\/+/</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">targetModel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">records</span><span class="p">[</span><span class="nx">normPath</span><span class="p">];</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">targetModel</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="k">throw</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="sb">`3MF missing component model path: </span><span class="si">${</span><span class="nx">path</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">childMesh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">resolveObject</span><span class="p">(</span><span class="nx">targetModel</span><span class="p">,</span><span class="w"> </span><span class="nx">childId</span><span class="p">,</span><span class="w"> </span><span class="nx">visiting</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">xform</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">mesh</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">transform</span><span class="p">(</span><span class="nx">xform</span><span class="p">,</span><span class="w"> </span><span class="nx">childMesh</span><span class="p">,</span><span class="w"> </span><span class="nx">model</span><span class="p">.</span><span class="nx">scale</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">1</span><span class="p">));</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">mesh</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">childMesh</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">visiting</span><span class="p">.</span><span class="ow">delete</span><span class="p">(</span><span class="nx">visitKey</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">object</span><span class="p">.</span><span class="nx">mesh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">mesh</span><span class="p">;</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">mesh</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="c1">// create export items from object references (resolving nested components on demand)</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">model</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">models</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">items</span><span class="p">,</span><span class="w"> </span><span class="nx">objects</span><span class="p">,</span><span class="w"> </span><span class="nx">scale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">model</span><span class="p">;</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">item</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">items</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">[])</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">oid</span><span class="p">,</span><span class="w"> </span><span class="nx">xform</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">item</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">mesh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">resolveObject</span><span class="p">(</span><span class="nx">model</span><span class="p">,</span><span class="w"> </span><span class="nx">oid</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">item</span><span class="p">.</span><span class="nx">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">objects</span><span class="p">[</span><span class="nx">oid</span><span class="p">].</span><span class="nx">name</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">xform</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">item</span><span class="p">.</span><span class="nx">faces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">transform</span><span class="p">(</span><span class="nx">xform</span><span class="p">,</span><span class="w"> </span><span class="nx">mesh</span><span class="p">,</span><span class="w"> </span><span class="nx">scale</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">item</span><span class="p">.</span><span class="nx">faces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">mesh</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">outItems</span><span class="p">.</span><span class="nx">push</span><span class="p">(...(</span><span class="nx">items</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">[]));</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div></td><td class="rg-why-cell">The old single-pass component loop broke when a component referenced another component defined later or used a path without a leading slash. resolveObject() resolves recursively on demand, guards missing refs and cycles, normalizes leading slashes, and scales transforms.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/643f8e9dbd203df2275b5f62d6b8094bb56b3be1/src/load/3mf.js#L369-L383" target="_blank" rel="noopener noreferrer">src/load/3mf.js#L369-L383</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/643f8e9dbd203df2275b5f62d6b8094bb56b3be1" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 643f8e9d</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">369
+370
+371
+372
+373
+374
+375
+376
+377
+378
+379
+380
+381
+382
+383</pre><pre class="rg-pre highlight"><code><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="err">@</span><span class="nx">returns</span><span class="w"> </span><span class="p">{</span><span class="nb">Array</span><span class="p">}</span><span class="w"> </span><span class="nx">vertex</span><span class="w"> </span><span class="nx">face</span><span class="w"> </span><span class="nx">array</span>
+<span class="w"> </span><span class="o">*</span><span class="err">/</span>
+<span class="k">export</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">parseAsync</span><span class="p">(</span><span class="nx">data</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">zip</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">JSZip</span><span class="p">().</span><span class="nx">loadAsync</span><span class="p">(</span><span class="nx">data</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">models</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="p">[</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">value</span><span class="p">]</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nb">Object</span><span class="p">.</span><span class="nx">entries</span><span class="p">(</span><span class="nx">zip</span><span class="p">.</span><span class="nx">files</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">key</span><span class="p">.</span><span class="nx">endsWith</span><span class="p">(</span><span class="s2">".model"</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">xml</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">value</span><span class="p">.</span><span class="k">async</span><span class="p">(</span><span class="s2">"string"</span><span class="p">);</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">objects</span><span class="p">,</span><span class="w"> </span><span class="nx">items</span><span class="p">,</span><span class="w"> </span><span class="nx">scale</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">loadModel</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nx">DOMParser</span><span class="p">().</span><span class="nx">parseFromString</span><span class="p">(</span><span class="nx">xml</span><span class="p">,</span><span class="w"> </span><span class="s2">"text/xml"</span><span class="p">));</span>
+<span class="w">            </span><span class="nx">models</span><span class="p">[</span><span class="nx">key</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">objects</span><span class="p">,</span><span class="w"> </span><span class="nx">items</span><span class="p">,</span><span class="w"> </span><span class="nx">scale</span><span class="w"> </span><span class="p">};</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">extractItems</span><span class="p">(</span><span class="nx">models</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div></td><td class="rg-why-cell">Wrapping an async executor inside new Promise(async ...) swallowed thrown errors as unhandled rejections. Making parseAsync a plain async function propagates errors cleanly to callers.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/load-3mf.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Regression test for 3MF unit scales, transform whitespace/translations/winding, nested components, and error propagation.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/643f8e9dbd203df2275b5f62d6b8094bb56b3be1/test/load-3mf.mjs#L139-L144" target="_blank" rel="noopener noreferrer">test/load-3mf.mjs#L139-L144</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/643f8e9dbd203df2275b5f62d6b8094bb56b3be1" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 643f8e9d</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">139
+140
+141
+142
+143
+144</pre><pre class="rg-pre highlight"><code><span class="p">});</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">xformItems</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">parseAsync</span><span class="p">(</span><span class="nx">xformBuf</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">boundsX</span><span class="p">(</span><span class="nx">xformItems</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">faces</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="mf">2000</span><span class="p">,</span><span class="w"> </span><span class="mf">3000</span><span class="p">]);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Array</span><span class="p">.</span><span class="kr">from</span><span class="p">(</span><span class="nx">xformItems</span><span class="p">[</span><span class="mf">1</span><span class="p">].</span><span class="nx">faces</span><span class="p">).</span><span class="nx">every</span><span class="p">(</span><span class="nb">Number</span><span class="p">.</span><span class="nb">isFinite</span><span class="p">));</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">signedVolume</span><span class="p">(</span><span class="nx">xformItems</span><span class="p">[</span><span class="mf">2</span><span class="p">].</span><span class="nx">faces</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="sb">`mirrored mesh must keep positive signed volume, got </span><span class="si">${</span><span class="nx">signedVolume</span><span class="p">(</span><span class="nx">xformItems</span><span class="p">[</span><span class="mf">2</span><span class="p">].</span><span class="nx">faces</span><span class="p">)</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Imports synthetic 3MF archives covering inch/cm scales, mirrored transforms, multi-level component refs, and missing references to confirm exact bounds, winding, and rejected promises.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/643f8e9dbd203df2275b5f62d6b8094bb56b3be1/test/load-3mf.mjs#L155-L163" target="_blank" rel="noopener noreferrer">test/load-3mf.mjs#L155-L163</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/643f8e9dbd203df2275b5f62d6b8094bb56b3be1" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 643f8e9d</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">155
+156
+157
+158
+159
+160
+161
+162
+163</pre><pre class="rg-pre highlight"><code><span class="p">});</span>
+<span class="kd">const</span><span class="w"> </span><span class="p">[</span><span class="nx">nested</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">parseAsync</span><span class="p">(</span><span class="nx">nestedBuf</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">boundsX</span><span class="p">(</span><span class="nx">nested</span><span class="p">.</span><span class="nx">faces</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="mf">5</span><span class="p">,</span><span class="w"> </span><span class="mf">6</span><span class="p">]);</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">badRefBuf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">build3mf</span><span class="p">({</span>
+<span class="w">    </span><span class="s1">'3D/3dmodel.model'</span><span class="o">:</span><span class="w"> </span><span class="sb">`&lt;model unit="millimeter"&gt;&lt;resources&gt;&lt;object id="1"&gt;&lt;components&gt;&lt;component objectid="99"/&gt;&lt;/components&gt;&lt;/object&gt;&lt;/resources&gt;&lt;build&gt;&lt;item objectid="1"/&gt;&lt;/build&gt;&lt;/model&gt;`</span><span class="p">,</span>
+<span class="p">});</span>
+<span class="k">await</span><span class="w"> </span><span class="nx">assert</span><span class="p">.</span><span class="nx">rejects</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">parseAsync</span><span class="p">(</span><span class="nx">badRefBuf</span><span class="p">),</span><span class="w"> </span><span class="sr">/missing object reference/</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Additional assertions covering the remaining edge cases in this PR.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-load-gerber-tomesh-depth-and-traces.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-load-gerber-tomesh-depth-and-traces</span></a>
+  <a class="pager-card right" href="mass-fix-load-dxf-svg-dedup-early-return.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-load-dxf-svg-dedup-early-return</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-40-space-js-onresize-resets - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">space.js onResize() resets orthographic frustum to +/-100, jumping zoom on resize</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-40-space-js-onresize-resets</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh, Void</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-10">Plan: PR-UI-10</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-moto-space-camera-grid-and-drag.html"><code>mass-fix-moto-space-camera-grid-and-drag</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-space-camera-grid-and-drag" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/b26fa3792dabe37105149daf313321ff5775b14e" target="_blank" rel="noopener noreferrer"><code>b26fa379</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-moto-space-camera-grid-and-drag.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-space-camera-grid-and-drag" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-moto-space-camera-grid-and-drag">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-40-space-js-onresize-resets.kmz" download>Download ui-40-space-js-onresize-resets.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When the viewport is in orthographic mode, <code>setProjection('orthographic')</code> sizes the camera frustum based on the current camera distance so the model stays at the same apparent scale. However, <code>onResize()</code> throws away those bounds and unconditionally resets <code>top</code> and <code>bottom</code> to <code>+/-100</code> (and <code>left</code>/<code>right</code> to <code>+/-100 * aspect</code>), leaving <code>camera.zoom</code> unchanged. Even a 1-pixel window resize therefore causes a sudden zoom jump whenever the frustum half-height differs from <code>100</code>. <code>onResize()</code> should preserve <code>camera.top</code> / <code>camera.bottom</code> and only update <code>left</code> and <code>right</code> for the new aspect ratio.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-40-space-js-onresize-resets.png" alt="Side-by-side comparison showing orthographic camera.top jumping from 256.3 before window resize to 100 after resize" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Resizing the window in orthographic mode drops <code>camera.top</code> from <code>256.3</code> straight to <code>100</code>, jumping the apparent zoom by more than 2.5x.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-40-space-js-onresize-resets.kmz">ui-40-space-js-onresize-resets.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open Kiri:Moto in Perspective mode and zoom in or out (for example, to distance ~800).</li>
+<li>Enable Preferences -&gt; Orthographic (<code>setProjection('orthographic')</code> sets <code>top</code>/<code>bottom</code> to <code>+/-size</code>, around <code>+/-252</code> at distance 800, with <code>camera.zoom = 1</code>).</li>
+<li>Resize the browser window by 1 pixel. <code>onResize()</code> resets <code>camera.top</code>/<code>bottom</code> to <code>+/-100</code> while keeping <code>camera.zoom</code> at <code>1</code>, abruptly zooming the scene.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>Space.setProjection('orthographic')</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L2011-L2022" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:2011-2022</code></a>) computes the vertical half-height from the camera distance and <code>perspective</code> (<code>35</code> degrees at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L36" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:36</code></a>): <code>size = distance * Math.tan(perspective * Math.PI / 180 / 2)</code>, setting <code>left</code>/<code>right</code> to <code>+/-size * asp</code> and <code>top</code>/<code>bottom</code> to <code>+/-size</code>.</p>
+<p>On any resize event, <code>onResize()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1034-L1050" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1034-1050</code></a>, lines 1038-1044) discards <code>camera.top</code> and hard-codes <code>100</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">onResize</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">updateLastAction</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">camera</span><span class="p">.</span><span class="nx">isPerspectiveCamera</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">camera</span><span class="p">.</span><span class="nx">aspect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">aspect</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">camera</span><span class="p">.</span><span class="nx">isOrthographicCamera</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">asp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">aspect</span><span class="p">();</span>
+<span class="w">        </span><span class="nx">camera</span><span class="p">.</span><span class="nx">left</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="mf">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">asp</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">camera</span><span class="p">.</span><span class="nx">right</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">asp</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">camera</span><span class="p">.</span><span class="nx">top</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">100</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">camera</span><span class="p">.</span><span class="nx">bottom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="mf">100</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="nx">camera</span><span class="p">.</span><span class="nx">updateProjectionMatrix</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">renderer</span><span class="p">.</span><span class="nx">setSize</span><span class="p">(</span><span class="nx">width</span><span class="p">(),</span><span class="w"> </span><span class="nx">height</span><span class="p">());</span>
+</code></pre></div>
+<p>At distance <code>800</code>, <code>size</code> is roughly <code>252.2</code>, so resetting <code>camera.top</code> to <code>100</code> causes a &gt;2.5x jump in apparent scale. (Void starts directly via <code>init(..., true)</code> with <code>+/-100</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L2119-L2122" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:2119-2122</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/main/void.js#L144-L146" target="_blank" rel="noopener noreferrer"><code>src/main/void.js:144-146</code></a>, so Void hits this jump after toggling perspective -&gt; orthographic at a distance other than ~<code>317.2</code> and then resizing.)</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>topBefore</code>: <code>256.3</code></li>
+<li><code>topAfter</code>: <code>100</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js</code></a>.</p>
+<p>Preserve the existing vertical frustum half-height in <code>onResize()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1034-L1050" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1034-1050</code></a>) and scale only the horizontal bounds by the new aspect ratio:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">camera</span><span class="p">.</span><span class="nx">isOrthographicCamera</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">asp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">aspect</span><span class="p">();</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">halfHeight</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">camera</span><span class="p">.</span><span class="nx">top</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">camera</span><span class="p">.</span><span class="nx">bottom</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">100</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">camera</span><span class="p">.</span><span class="nx">left</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">halfHeight</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">asp</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">camera</span><span class="p">.</span><span class="nx">right</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">halfHeight</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">asp</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">camera</span><span class="p">.</span><span class="nx">top</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">halfHeight</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">camera</span><span class="p">.</span><span class="nx">bottom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">halfHeight</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Quick checks to verify:</p>
+<ol>
+<li>Switch from Perspective (distance ~800) to Orthographic, record <code>camera.top</code>, resize the window, and confirm <code>camera.top</code> and <code>camera.bottom</code> stay unchanged while <code>camera.left</code>/<code>right</code> match <code>+/-camera.top * aspect</code>.</li>
+<li>Confirm resizing in Orthographic mode produces no sudden zoom jump in Kiri:Moto or Void.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-39-orbit-touch-pinch-checks.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-39-orbit-touch-pinch-checks</span></a>
+  <a class="pager-card right" href="ui-41-space-js-onmouseup-treats.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-41-space-js-onmouseup-treats</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

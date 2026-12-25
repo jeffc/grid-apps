@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-fdm-time-estimates-and-adaptive-extruder - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-FDM-15</code></span>
+    <span class="badge prio-P2">P2 Medium</span>
+    <span class="badge badge-neutral">Size: XS</span>
+    <span class="badge badge-neutral">FDM</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/cc1a59b31069956016623547d783b8f8cd4989a4" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>cc1a59b3</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-fdm-time-estimates-and-adaptive-extruder</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(fdm): preserve extruder on adaptive walls and stop mutating print time totals</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-fdm-time-estimates-and-adaptive-extruder &amp;&amp; git checkout -b mass-fix-fdm-time-estimates-and-adaptive-extruder FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-time-estimates-and-adaptive-extruder" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-fdm-time-estimates-and-adaptive-extruder" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-fdm-time-estimates-and-adaptive-extruder &amp;&amp; git checkout -b mass-fix-fdm-time-estimates-and-adaptive-extruder FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-FDM-15">PR-FDM-15 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/fdm-time-and-adaptive-ext.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (4)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/cc1a59b31069956016623547d783b8f8cd4989a4/src/kiri/mode/fdm/work/prepare.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/prepare.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/cc1a59b31069956016623547d783b8f8cd4989a4/src/kiri/core/print.js" target="_blank" rel="noopener noreferrer">src/kiri/core/print.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/cc1a59b31069956016623547d783b8f8cd4989a4/src/kiri/mode/fdm/work/export.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/export.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/cc1a59b31069956016623547d783b8f8cd4989a4/src/kiri/mode/fdm/work/post.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/post.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Small paired cleanup in FDM prepare/export fixing toolchange/flowrate tracking on adaptive walls and double-counted print times.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Export fdm-32 (multi-extruder adaptive walls) and fdm-34 (re-exporting the same print twice) and confirm consistent time estimates and toolchanges.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (2)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="fdm-32-outputadaptivewalls-omits-extruder"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/fdm-32-outputadaptivewalls-omits-extruder.html">fdm-32-outputadaptivewalls-omits-extruder</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: FDM</span><a class="badge badge-plan" href="../bugs/fdm-32-outputadaptivewalls-omits-extruder.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">outputAdaptiveWalls() omits extruder, bypassing outputMaxFlowrate and dropping toolchanges</h3><p class="ba-bug-summary">outputAdaptiveWalls() calls print.addOutput() without passing extruder as the fifth (tool) argument.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/fdm-32-outputadaptivewalls-omits-extruder.kmz" download>Download fdm-32-outputadaptivewalls-omits-extruder.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/fdm-32-outputadaptivewalls-omits-extruder.png" alt="Before (b5858e7e) visual for fdm-32-outputadaptivewalls-omits-extruder" loading="lazy"><div class="ba-caption">outputAdaptiveWalls() omitted extruder, leaving out.tool undefined and bypassing max flowrate caps.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-fdm-time-estimates-and-adaptive-extruder</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/fdm-32-outputadaptivewalls-omits-extruder.png" alt="After (mass-fix-fdm-time-estimates-and-adaptive-extruder) visual for fdm-32-outputadaptivewalls-omits-extruder" loading="lazy"><div class="ba-caption">All 16 adaptive wall addOutput() calls forward extruder (fdm-time-and-adaptive-ext: all checks passed).</div></div></div></article><article class="ba-bug-card" id="fdm-34-time-estimates-mutate-print"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/fdm-34-time-estimates-mutate-print.html">fdm-34-time-estimates-mutate-print</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: FDM</span><a class="badge badge-plan" href="../bugs/fdm-34-time-estimates-mutate-print.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Time estimates mutate print.total_time, overwrite multi-slice layerout.print_time, and 4x-count retracts</h3><p class="ba-bug-summary">Three small bugs skew FDM print time and M73 remaining-time estimates.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/fdm-34-time-estimates-mutate-print.kmz" download>Download fdm-34-time-estimates-mutate-print.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/fdm-34-time-estimates-mutate-print.png" alt="Before (b5858e7e) visual for fdm-34-time-estimates-mutate-print" loading="lazy"><div class="ba-caption">Repeat export mutated print.total_time, draining first M73 from &quot;M73 P1 R2&quot; to &quot;M73 P1 R1&quot;.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-fdm-time-estimates-and-adaptive-extruder</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/fdm-34-time-estimates-mutate-print.png" alt="After (mass-fix-fdm-time-estimates-and-adaptive-extruder) visual for fdm-34-time-estimates-mutate-print" loading="lazy"><div class="ba-caption">Both repeat exports emitted identical &quot;M73 P1 R2&quot; (identical=true).</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">3 files &middot; 8 chunks &middot; 63 lines</span></summary><div class="rg-body"><p class="rg-intro">Pass the active extruder into adaptive thin-wall output calls, sum layerout.print_time across all slices on a layer, track remain_time locally instead of mutating print.total_time, and remove the extra 2x factor from retract/unretract timing. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-time-estimates-and-adaptive-extruder" target="_blank" rel="noopener noreferrer"><code>mass-fix-fdm-time-estimates-and-adaptive-extruder</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/cc1a59b31069956016623547d783b8f8cd4989a4" target="_blank" rel="noopener noreferrer"><code>cc1a59b3</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/fdm-time-and-adaptive-ext.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8103 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/mode/fdm/work/export.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Count retract/unretract moves once each and stop mutating print.total_time across exports.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/cc1a59b31069956016623547d783b8f8cd4989a4/src/kiri/mode/fdm/work/export.js#L405-L411" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/export.js#L405-L411</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/cc1a59b31069956016623547d783b8f8cd4989a4" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ cc1a59b3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">405
+406
+407
+408
+409
+410
+411</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="nx">moveTo</span><span class="p">({</span><span class="nx">e</span><span class="o">:-</span><span class="nx">retracted</span><span class="p">},</span><span class="w"> </span><span class="nx">retSpeed</span><span class="p">,</span><span class="w"> </span><span class="sb">`e-retract </span><span class="si">${</span><span class="nx">retDist</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">zhop</span><span class="p">)</span><span class="w"> </span><span class="nx">moveTo</span><span class="p">({</span><span class="nx">z</span><span class="o">:</span><span class="nx">zpos</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">zhop</span><span class="p">},</span><span class="w"> </span><span class="nx">seekMMM</span><span class="p">,</span><span class="w"> </span><span class="s2">"z-hop start"</span><span class="p">);</span>
+<span class="w">        </span><span class="c1">// Single retract move duration in seconds (retSpeed is mm/min).</span>
+<span class="w">        </span><span class="nx">time</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="nx">retDist</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">retSpeed</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">60</span><span class="p">;</span><span class="w"> </span><span class="c1">// retraction time</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div></td><td class="rg-why-cell">retSpeed is already in mm/min, so (retDist / retSpeed) * 60 is one retract move in seconds. The trailing * 2 doubled every retract.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/cc1a59b31069956016623547d783b8f8cd4989a4/src/kiri/mode/fdm/work/export.js#L425-L431" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/export.js#L425-L431</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/cc1a59b31069956016623547d783b8f8cd4989a4" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ cc1a59b3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">425
+426
+427
+428
+429
+430
+431</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="nx">retracted</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">        </span><span class="c1">// optional dwell after re-engaging filament to allow pressure to build</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">retDwell</span><span class="p">)</span><span class="w"> </span><span class="nx">dwell</span><span class="p">(</span><span class="nx">retDwell</span><span class="p">);</span>
+<span class="w">        </span><span class="c1">// Single unretract move duration in seconds (retSpeed is mm/min).</span>
+<span class="w">        </span><span class="nx">time</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="nx">retDist</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">retSpeed</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">60</span><span class="p">;</span><span class="w"> </span><span class="c1">// retraction time</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div></td><td class="rg-why-cell">Drop the trailing * 2 here as well so a retract plus unretract pair is counted 2 moves total instead of 4.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/cc1a59b31069956016623547d783b8f8cd4989a4/src/kiri/mode/fdm/work/export.js#L517-L522" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/export.js#L517-L522</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/cc1a59b31069956016623547d783b8f8cd4989a4" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ cc1a59b3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">517
+518
+519
+520
+521
+522</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="c1">// retract before first move</span>
+<span class="w">    </span><span class="nx">retract</span><span class="p">();</span>
+
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">remainTime</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">print</span><span class="p">.</span><span class="nx">total_time</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">subst</span><span class="p">.</span><span class="nx">remain_time</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">ceil</span><span class="p">(</span><span class="nx">remainTime</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">60</span><span class="p">);</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="nx">layer</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">layers</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">Seed a local remainTime counter from print.total_time so exporting twice starts from the same remaining time.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/cc1a59b31069956016623547d783b8f8cd4989a4/src/kiri/mode/fdm/work/export.js#L763-L769" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/export.js#L763-L769</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/cc1a59b31069956016623547d783b8f8cd4989a4" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ cc1a59b3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">763
+764
+765
+766
+767
+768
+769</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="nx">append</span><span class="p">(</span><span class="sb">`M808`</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+
+<span class="w">        </span><span class="c1">// Decrement a local counter so re-exporting never mutates print.total_time.</span>
+<span class="w">        </span><span class="nx">remainTime</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="nx">path</span><span class="p">.</span><span class="nx">print_time</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">subst</span><span class="p">.</span><span class="nx">remain_time</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">ceil</span><span class="p">(</span><span class="nx">remainTime</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">60</span><span class="p">));</span>
+<span class="w">    </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Subtract path.print_time from remainTime and clamp at 0 instead of draining print.total_time in place.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/mode/fdm/work/prepare.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Accumulate layer print time across widgets/supports and keep extruder ID on adaptive walls.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/cc1a59b31069956016623547d783b8f8cd4989a4/src/kiri/mode/fdm/work/prepare.js#L737-L743" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/prepare.js#L737-L743</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/cc1a59b31069956016623547d783b8f8cd4989a4" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ cc1a59b3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">737
+738
+739
+740
+741
+742
+743</pre><pre class="rg-pre highlight"><code><span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">);</span>
+
+<span class="w">            </span><span class="c1">// Update print time statistics (sum across all slices/widgets on the layer)</span>
+<span class="w">            </span><span class="nx">layerout</span><span class="p">.</span><span class="nx">print_time</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">layerout</span><span class="p">.</span><span class="nx">print_time</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">printPoint</span><span class="p">.</span><span class="nx">layer_time</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">print</span><span class="p">.</span><span class="nx">total_time</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">printPoint</span><span class="p">.</span><span class="nx">layer_time</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">print</span><span class="p">.</span><span class="nx">setWidget</span><span class="p">(</span><span class="kc">null</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">When a layer holds multiple widgets or supports, assigning layerout.print_time overwrote earlier slices while print.total_time summed them, keeping remain_time from reaching 0.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/cc1a59b31069956016623547d783b8f8cd4989a4/src/kiri/mode/fdm/work/prepare.js#L1349-L1356" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/prepare.js#L1349-L1356</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/cc1a59b31069956016623547d783b8f8cd4989a4" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ cc1a59b3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">1349
+1350
+1351
+1352
+1353
+1354
+1355
+1356</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">pt</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">trace</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">np</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Point</span><span class="p">(</span><span class="nx">pt</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">pt</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">);</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">pt</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">trace</span><span class="p">[</span><span class="mf">0</span><span class="p">])</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">print</span><span class="p">.</span><span class="nx">addOutput</span><span class="p">(</span><span class="nx">preout</span><span class="p">,</span><span class="w"> </span><span class="nx">np</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">moveSpeed</span><span class="p">,</span><span class="w"> </span><span class="nx">extruder</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">print</span><span class="p">.</span><span class="nx">addOutput</span><span class="p">(</span><span class="nx">preout</span><span class="p">,</span><span class="w"> </span><span class="nx">np</span><span class="p">,</span><span class="w"> </span><span class="p">((</span><span class="nx">pt</span><span class="p">.</span><span class="nx">r</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">nozzleSize</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">shellMult</span><span class="p">,</span><span class="w"> </span><span class="nx">outputSpeed</span><span class="p">,</span><span class="w"> </span><span class="nx">extruder</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Adaptive thin-wall output omitted the 5th extruder argument on print.addOutput(), losing toolchange and per-extruder flowrate tracking on multi-extruder prints.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/fdm-time-and-adaptive-ext.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Regression test for repeat-export time stability, retract timing delta, and adaptive wall extruder passing.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/cc1a59b31069956016623547d783b8f8cd4989a4/test/fdm-time-and-adaptive-ext.mjs#L25-L28" target="_blank" rel="noopener noreferrer">test/fdm-time-and-adaptive-ext.mjs#L25-L28</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/cc1a59b31069956016623547d783b8f8cd4989a4" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ cc1a59b3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">25
+26
+27
+28</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="p">};</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">mocks</span><span class="p">[</span><span class="nx">specifier</span><span class="p">];</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">values</span><span class="p">,</span><span class="w"> </span><span class="sb">`unexpected export import </span><span class="si">${</span><span class="nx">specifier</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">vm</span><span class="p">.</span><span class="nx">SyntheticModule</span><span class="p">(</span><span class="nb">Object</span><span class="p">.</span><span class="nx">keys</span><span class="p">(</span><span class="nx">values</span><span class="p">),</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">Exports the same print twice to verify identical remain_time and unchanged print.total_time, compares retDist=5 vs 0 to isolate single-counted retract time, and checks prepare.js adaptive wall and layer time calls.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/cc1a59b31069956016623547d783b8f8cd4989a4/test/fdm-time-and-adaptive-ext.mjs#L70-L86" target="_blank" rel="noopener noreferrer">test/fdm-time-and-adaptive-ext.mjs#L70-L86</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/cc1a59b31069956016623547d783b8f8cd4989a4" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ cc1a59b3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">70
+71
+72
+73
+74
+75
+76
+77
+78
+79
+80
+81
+82
+83
+84
+85
+86</pre><pre class="rg-pre highlight"><code><span class="kd">const</span><span class="w"> </span><span class="nx">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">runOnce</span><span class="p">(</span><span class="nx">print</span><span class="p">);</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">second</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">runOnce</span><span class="p">(</span><span class="nx">print</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">print</span><span class="p">.</span><span class="nx">total_time</span><span class="p">,</span><span class="w"> </span><span class="mf">120</span><span class="p">,</span><span class="w"> </span><span class="s1">'export must not mutate print.total_time'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">first</span><span class="p">,</span><span class="w"> </span><span class="sr">/^;; R=2$/m</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">first</span><span class="p">,</span><span class="w"> </span><span class="sr">/^;; R=1$/m</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">first</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="sr">/; .*(?:GMT|UTC).*\n/</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">),</span><span class="w"> </span><span class="nx">second</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="sr">/; .*(?:GMT|UTC).*\n/</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">));</span>
+
+<span class="c1">// fdm-34: compare with retractDist=0 to isolate retract/unretract timing (0.5s each for 5mm @ 10mm/s).</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">noRetract</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">runOnce</span><span class="p">(</span><span class="nx">makePrint</span><span class="p">(</span><span class="mf">120</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">));</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">getTime</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">m</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="sr">/; --- print time: ([\d.]+)s ---/</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">m</span><span class="p">,</span><span class="w"> </span><span class="s1">'expected print time footer'</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">m</span><span class="p">[</span><span class="mf">1</span><span class="p">]);</span>
+<span class="p">};</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">retractCount</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">first</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="sr">/e-retract/g</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">[]).</span><span class="nx">length</span><span class="p">;</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">unretractCount</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">first</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="sr">/e-engage/g</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">[]).</span><span class="nx">length</span><span class="p">;</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">expectedDelta</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">retractCount</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">unretractCount</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">0.5</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">Additional assertions covering the remaining edge cases in this PR.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-fdm-export-macros-fan-and-speed.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-fdm-export-macros-fan-and-speed</span></a>
+  <a class="pager-card right" href="mass-fix-fdm-thin-wall-detection-and-trace.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-fdm-thin-wall-detection-and-trace</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

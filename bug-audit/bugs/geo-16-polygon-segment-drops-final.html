@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-16-polygon-segment-drops-final - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Polygon.segment() drops final endpoint of open paths and flattens Z to midpoint</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-16-polygon-segment-drops-final</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-07">Plan: PR-GEO-07</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-polygon-rotate-clean-and-segment.html"><code>mass-fix-geo-polygon-rotate-clean-and-segment</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-polygon-rotate-clean-and-segment" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/d4fc796665ce9f0daa96d0047b5f333245281c58" target="_blank" rel="noopener noreferrer"><code>d4fc7966</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-polygon-rotate-clean-and-segment.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-polygon-rotate-clean-and-segment" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-polygon-rotate-clean-and-segment">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-16-polygon-segment-drops-final.kmz" download>Download geo-16-polygon-segment-drops-final.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When subdividing an open polygon, <code>Polygon.segment()</code> stops before the last vertex and never appends it, cutting off the final endpoint whenever two or more points are inserted (and silently returning the original polygon if only one point is inserted). For sloped 3D segments, it also sets every inserted vertex's Z to the flat midpoint <code>(p1.z + p2.z) / 2</code> instead of linearly interpolating Z along the segment. Kiri:Moto should append the final point for open paths and linearly interpolate Z for every inserted vertex.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-16-polygon-segment-drops-final.png" alt="XZ plot of an open 3D ramp showing Polygon.segment stair-stepping Z at midpoints 1.5 and 4.5 and stopping at (5, 4.5) instead of (6, 6)" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The red path shows <code>open3d.segment(1)</code> on <code>(0,0,0) -&gt; (3,0,3) -&gt; (6,0,6)</code>: inserted points flatten to midpoints <code>1.5</code> and <code>4.5</code>, and the final <code>(6, 6)</code> endpoint is missing compared to the dashed green ramp.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-16-polygon-segment-drops-final.kmz">geo-16-polygon-segment-drops-final.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node, create an open sloped polyline: <code>open3d = newPolygon().setOpen().add(0,0,0).add(3,0,3).add(6,0,6)</code>.</li>
+<li>Call <code>open3d.segment(1)</code> and read each point's <code>[x, z]</code>.</li>
+<li>Result is <code>[[0, 0], [1, 1.5], [2, 1.5], [3, 3], [4, 4.5], [5, 4.5]]</code> -- the final <code>(6, 0, 6)</code> vertex is dropped and the inserted Z values are flat midpoints instead of <code>1</code>, <code>2</code>, <code>4</code>, and <code>5</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Inside <code>segment()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/path.js#L252-L294" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/path.js:252-294</code></a>, line 256 sets <code>l0 = length - 1</code> for open polygons so the loop only visits segments <code>(p[i], p[i+1])</code>. It never pushes <code>points[length - 1]</code> after the loop finishes, and line 280 hardcodes midpoint Z:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">&lt;</span><span class="nx">add</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">newp</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">ox</span><span class="p">,</span><span class="w"> </span><span class="nx">oy</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="nx">p1</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">p2</span><span class="p">.</span><span class="nx">z</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">));</span>
+<span class="w">            </span><span class="nx">ox</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">ix</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">oy</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">iy</span><span class="p">;</span>
+<span class="w">            </span><span class="c1">// mark new point with first point of originating segment</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">mark</span><span class="p">)</span><span class="w"> </span><span class="nx">newp</span><span class="p">.</span><span class="nx">peek</span><span class="p">().</span><span class="nx">segment</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p1</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">newp</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">wrap</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">newp</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">newp</span><span class="p">[</span><span class="mf">0</span><span class="p">]);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">newPolygon</span><span class="p">().</span><span class="nx">addPoints</span><span class="p">(</span><span class="nx">newp</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">clone</span><span class="p">([</span><span class="s1">'segment'</span><span class="p">]))).</span><span class="nx">setOpenValue</span><span class="p">(</span><span class="nx">poly</span><span class="p">.</span><span class="nx">open</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">poly</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong>Dropped endpoint (and 1-point insert silent no-op):</strong> Because <code>points[length - 1]</code> is never appended when <code>poly.open</code> is true, any open polygon with 2+ inserted points loses its final vertex. When only 1 point is inserted, <code>newp.length === length</code>, so <code>if (newp.length &gt; length)</code> fails and the original unsegmented polygon is returned.</li>
+<li><strong>Flat Z midpoint:</strong> Line 280 assigns <code>(p1.z + p2.z) / 2</code> to every inserted point instead of interpolating <code>p1.z + (p2.z - p1.z) * ((i + 1) / (add + 1))</code>. Line 262 also measures only 2D XY segment length (<code>dl</code>).</li>
+</ul>
+<p>Current callers include <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js#L172" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js:172</code></a> (scarf seams on closed flat-Z polygons), plus <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/post.js#L159" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/post.js:159</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/post.js#L566" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/post.js:566</code></a> (closed flat-Z FDM slices, though <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/post.js#L724-L727" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/post.js:724-727</code></a> only heals open polygons with an endpoint gap under <code>1 mm</code>, so an unhealed open polygon could reach line 159).</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>actualXZ</code>: <code>[[0, 0], [1, 1.5], [2, 1.5], [3, 3], [4, 4.5], [5, 4.5]]</code></li>
+<li><code>twoPtLen</code>: <code>2</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/path.js" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/path.js</code></a>.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/path.js#L252-L294" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/path.js:252-294</code></a>:</p>
+<ol>
+<li>When <code>poly.open</code> is true, append <code>points[length - 1]</code> to <code>newp</code> right after the loop (before the <code>newp.length &gt; length</code> check) so open paths keep their final endpoint and single-point subdivisions trigger properly.</li>
+<li>Compute a Z step <code>iz = (p2.z - p1.z) / (add + 1)</code> (with <code>oz = p1.z + iz</code>) and pass <code>oz</code> into <code>newPoint(ox, oy, oz)</code>, advancing <code>oz += iz</code> each iteration.</li>
+</ol>
+<p>Verification checks:</p>
+<ol>
+<li><code>open3d.segment(1)</code> returns 7 points ending at <code>(6, 0, 6)</code> with Z values <code>[0, 1, 2, 3, 4, 5, 6]</code>.</li>
+<li>A single 2-point open segment long enough to insert 1 point returns 3 points instead of returning the unchanged 2-point polygon.</li>
+<li>Closed flat-Z polygons still match prior output (no extra duplicate end vertex).</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-15-isequivalent-crashes-inner-undefin.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-15-isequivalent-crashes-inner-undefin</span></a>
+  <a class="pager-card right" href="geo-25-center2pr-inverts-clockwise-sign.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-25-center2pr-inverts-clockwise-sign</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

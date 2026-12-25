@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-05-forcezmax-ignored - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">camForceZMax is ignored in contouring, bounded ops, and short moves</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-05-forcezmax-ignored</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-pr-Fixed">Fixed PR #520</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#OPEN-02">Plan: OPEN-02 (Open PR #520)</a>
+  </div>
+  
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-05-forcezmax-ignored.kmz" download>Download cam-05-forcezmax-ignored.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The <code>camForceZMax</code> (&quot;Force Z Max&quot;) option is supposed to retract travel moves up to <code>zSafe</code> before moving in XY so the tool clears clamps, fixtures, and uncut islands. Because <code>camOut</code> only checks <code>camForceZMax</code> in the last <code>else if (isMove)</code> branch--and only when <code>bigXY || bigZ || midZ</code> is true--it gets skipped during contouring, bounded operations (rough, pocket, outline, trace, drill), and short moves. Kiri:Moto should apply <code>camForceZMax</code> to travel moves before those operation-specific <code>else if</code> branches.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-05-forcezmax-ignored.png" alt="Travel moves staying at cutting Z instead of retracting to zSafe 20 mm when camForceZMax is enabled" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Even with <code>camForceZMax</code> turned on and <code>zSafe = 20</code>, four <code>G0</code> travel moves stay down at <code>Z = 12</code> and <code>Z = 9</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-05-forcezmax-ignored.kmz">cam-05-forcezmax-ignored.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, enable <code>camForceZMax: true</code> and set <code>camZClearance: 5</code>.</li>
+<li>Run a <code>pocket</code> or <code>rough</code> op with two separate pockets or passes where a travel move avoids <code>travelBounds</code> (<code>hasBounds</code> is truthy), or run a <code>contour</code> op where travel moves are <code>&lt;= toolDiamMove</code> or follow a coastline, or trigger a short travel move <code>&lt;= shortCut</code> with <code>deltaZ &lt;= 0</code>.</li>
+<li>Prepare and inspect the G-code: <code>G0</code> travel moves remain at cutting Z instead of retracting to <code>zSafe</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>camOut</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L601-L689" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:601-689</code></a>), the travel handling is a chain of mutually exclusive <code>if ... else if</code> blocks:</p>
+<ul>
+<li>Line 601: <code>if (isMove &amp;&amp; contouring)</code></li>
+<li>Line 619: <code>if (isMove &amp;&amp; deltaZ &lt; 0 &amp;&amp; printPoint.z &gt; stockZ &amp;&amp; point.z &lt; stockZ)</code></li>
+<li>Line 626: <code>if (isMove &amp;&amp; !hasBounds &amp;&amp; deltaXY &lt;= shortCut &amp;&amp; deltaZ &lt;= 0 &amp;&amp; !lasering)</code></li>
+<li>Line 640: <code>if (isMove &amp;&amp; isLathe)</code></li>
+<li>Line 650: <code>if (isMove &amp;&amp; hasBounds)</code></li>
+<li>Line 677: <code>if (isMove)</code></li>
+</ul>
+<p><code>camForceZMax</code> is checked only inside the last branch (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L677-L689" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:677-689</code></a>), gated behind <code>bigXY || bigZ || midZ</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="c1">// for longer moves</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isMove</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">bigXY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">deltaXY</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">shortCut</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">lasering</span><span class="p">);</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">bigZ</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">absDeltaZ</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">toolDiam</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">deltaXY</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">tolerance</span><span class="p">);</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">midZ</span><span class="w">  </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">tolerance</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">absDeltaZ</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="nx">tolerance</span><span class="p">);</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">inStock</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">printPoint</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">stockZ</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">stockZ</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">bigXY</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">bigZ</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">midZ</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">debug</span><span class="p">)</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">({</span><span class="w"> </span><span class="nx">fromz</span><span class="o">:</span><span class="w"> </span><span class="nx">printPoint</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">toz</span><span class="o">:</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="p">});</span>
+<span class="w">                </span><span class="c1">// for big moves intersecting stock...</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">camForceZMax</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">inStock</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">upAndOver</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>Whenever an earlier branch matches--such as <code>contouring</code>, <code>hasBounds</code> when a move does not intersect a boundary polygon, or a short planar move--the code never reaches line 685, so <code>upAndOver</code> stays <code>false</code> and the tool rapids laterally at cutting depth.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>zSafeExpected</code>: <code>20</code></li>
+<li><code>lowRapidCount</code>: <code>4</code></li>
+<li><code>sampleLowRapids</code>:
+<ul>
+<li><code>G0 X11.7150 Y-2.2850 F1000</code> at <code>curZ: 12</code></li>
+<li><code>G0 X11.7150 Y-2.2850 F1000</code> at <code>curZ: 9</code></li>
+<li><code>G0 X-11.7150 Y-2.2850 F1000</code> at <code>curZ: 12</code></li>
+<li><code>G0 X-11.7150 Y-2.2850 F1000</code> at <code>curZ: 9</code></li>
+</ul>
+</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>Forum thread <a href="https://forum.grid.space/t/z-max-and-yet-i-drag-through-on-start/2506" target="_blank" rel="noopener noreferrer">Z max- and yet...I drag through on start</a> (2025-05-04, forum.grid.space):</strong> Reports dragging through stock heading to the initial drill position even with both First Z Max and Force Z Max checked, pointing to a retract failure on the drill op start.</li>
+<li><strong>Forum thread <a href="https://forum.grid.space/t/force-z-max-checked-seems-to-work-backwards/879" target="_blank" rel="noopener noreferrer">Force Z Max Checked Seems to work backwards</a> (2023-03-09, forum.grid.space):</strong> Reports Force Z Max failing to retract during roughing in 3.8 (running through the part when checked, retracting when unchecked), an older bug in the same setting that was marked fixed in 3.9.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/pull/520" target="_blank" rel="noopener noreferrer">PR #520</a> (<em>enforce ForceZMax</em>) fixes this in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js</code></a> by checking <code>camForceZMax</code> at the top of the <code>if ... else if</code> chain and removing the duplicate check from the trailing <code>else if (isMove)</code> block:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isMove</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">camForceZMax</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">upAndOver</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span>
+<span class="w">        </span><span class="c1">// contouring logic</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isMove</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">contouring</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<p><strong>Notes when applying PR #520 to <code>rel-next</code>:</strong></p>
+<ol>
+<li>The PR diff is based on an older commit where line 553 initialized <code>upAndOver = false</code> (and line 559 had <code>coastline &amp;&amp; deltaXY &lt; 5 &amp;&amp; coastlineMove(point)</code>). On <code>rel-next @ b5858e7e</code>, keep line 598 as <code>upAndOver = forceUpAndOver</code> and keep line 602 as <code>coastline &amp;&amp; coastlineMove(point)</code>.</li>
+<li>Consider checking <code>!lasering</code> or <code>deltaXY &gt; 0</code> if zero-length or laser-mode moves should avoid unnecessary Z retracts when <code>camForceZMax</code> is enabled.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-04-export-arc-invert-scale.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-04-export-arc-invert-scale</span></a>
+  <a class="pager-card right" href="cam-06-coastlinemove-rapid-feed.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-06-coastlinemove-rapid-feed</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

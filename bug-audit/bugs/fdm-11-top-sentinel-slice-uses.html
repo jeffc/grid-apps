@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-11-top-sentinel-slice-uses - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Top sentinel slice uses index + 1 as Z, crashes if empty, and causes topLayers off-by-one</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-11-top-sentinel-slice-uses</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-03">Plan: PR-FDM-03</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-slice-sentinel-and-flat-meshes.html"><code>mass-fix-fdm-slice-sentinel-and-flat-meshes</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-slice-sentinel-and-flat-meshes" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/5acb344947725ac8ace58073d062d96f43f37a0e" target="_blank" rel="noopener noreferrer"><code>5acb3449</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-slice-sentinel-and-flat-meshes.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-slice-sentinel-and-flat-meshes" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-slice-sentinel-and-flat-meshes">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-11-top-sentinel-slice-uses.kmz" download>Download fdm-11-top-sentinel-slice-uses.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>At the end of FDM slicing, Kiri:Moto pushes an empty sentinel slice using <code>newSlice(slices.peek().index + 1)</code>. That runs before checking whether <code>slices</code> is empty (causing a <code>TypeError</code> on empty inputs), passes a slice index as a millimeter Z coordinate, leaves the sentinel's <code>index</code> at <code>0</code> (picking up layer-0 range overrides like <code>sliceSolidMinArea</code>, <code>sliceSolidMinThick</code>, and <code>sliceFillGrow</code>), and bumps <code>slices.length</code> by 1. That extra element shifts <code>processSolidLayers</code> off by one so <code>topLayers</code> marks only <code>topLayers - 1</code> real solid top layers, never sets <code>isFlatsLayer</code> on the top real slice, and sets <code>finishSolids = true</code> on the empty sentinel.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-11-top-sentinel-slice-uses.png" alt="Slice diagnostics showing 11 slices for a 10-layer cube with sentinel z=10, index=0, finishSolids=true, and topLayers off by one" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On a 10-layer cube, <code>slices.length</code> becomes <code>11</code> with sentinel <code>z: 10</code>, <code>index: 0</code>, and <code>finishSolids: true</code>, yielding <code>0</code> real solid top layers for <code>topLayers = 1</code> and <code>2</code> for <code>topLayers = 3</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-11-top-sentinel-slice-uses.kmz">fdm-11-top-sentinel-slice-uses.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Slice a 10-layer cube (indices <code>0..9</code>, <code>z = 0.125..2.375</code> with <code>sliceHeight = 0.25</code>) with <code>sliceTopLayers = 1</code> and again with <code>sliceTopLayers = 3</code>.</li>
+<li>Inspect <code>widget.slices</code>: length is <code>11</code>, and <code>widget.slices[10]</code> has <code>z = 10</code> (instead of ~<code>2.625</code>), <code>index = 0</code>, and <code>finishSolids = true</code>.</li>
+<li>Count real slices marked solid at the top: <code>0</code> when <code>sliceTopLayers = 1</code> and <code>2</code> when <code>sliceTopLayers = 3</code>.</li>
+<li>Feed an empty slice array where all slices are filtered out at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L960-L991" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:960-991</code></a>: <code>slices.peek().index</code> throws <code>TypeError</code> before the empty check.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L960-L991" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:960-991</code></a>, the sentinel is pushed before checking <code>!slices || slices.length === 0</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="c1">// inject one empty slice at the top so that</span>
+<span class="w">        </span><span class="c1">// top layer flats are detected properly</span>
+<span class="w">        </span><span class="nx">slices</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">newSlice</span><span class="p">(</span><span class="nx">slices</span><span class="p">.</span><span class="nx">peek</span><span class="p">().</span><span class="nx">index</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">));</span>
+
+<span class="w">        </span><span class="c1">// attach slices to widget since the</span>
+<span class="w">        </span><span class="c1">// variable will not be replaced after this</span>
+<span class="w">        </span><span class="nx">widget</span><span class="p">.</span><span class="nx">slices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slices</span><span class="p">;</span>
+
+<span class="w">        </span><span class="c1">// exit if no slices detected with tops</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">slices</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">slices</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>Four consequences follow:</p>
+<ul>
+<li><strong>Empty input crash:</strong> If <code>slices.length === 0</code>, <code>slices.peek()</code> is <code>undefined</code>, throwing before the guard on lines 977-979.</li>
+<li><strong>Bogus Z and default <code>index = 0</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/slice.js#L20-L22" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/slice.js:20-22</code></a>):</strong> <code>newSlice(z)</code> expects Z in mm and initializes <code>this.index = 0</code>, so the sentinel gets <code>z = lastIndex + 1</code> (e.g., <code>10</code> on a 10-layer print, <code>80</code> on a 20 mm / 0.25 mm print) and <code>index = 0</code>.</li>
+<li><strong>Off-by-one solid top layers (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L721-L737" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:721-737</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L799-L800" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:799-800</code></a>):</strong> Inflating <code>slices.length</code> by 1 causes <code>slice.index &gt; slices.length - topLayers - 1</code> (line 725) to match only <code>topLayers - 1</code> real slices (<code>0</code> when <code>topLayers = 1</code>, <code>2</code> when <code>topLayers = 3</code>), stops <code>slice.index === slices.length - 1</code> (line 733) from setting <code>isFlatsLayer</code> on the top real slice, and sets <code>finishSolids = true</code> on the empty sentinel at line 800.</li>
+<li><strong>Layer-0 range bleed (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L748-L773" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:748-773</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1870-L1879" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1870-1879</code></a>):</strong> Because the sentinel has <code>index = 0</code>, <code>layerDiff(sentinel)</code> picks up layer-0 range overrides of <code>sliceSolidMinArea</code>, <code>sliceSolidMinThick</code>, and <code>sliceFillGrow</code> (lines 749-756), wrongly filtering or growing the top real layer's flats. (Note: a layer-0 override of <code>sliceTopLayers: 0</code> does <em>not</em> skip projecting the top real layer's flats, because <code>layerDiff(sentinel)</code> stores them on <code>sentinel.down</code>, <code>projectFlats</code> runs on the top real slice's own iteration using its own <code>slice.params.sliceTopLayers</code>, and <code>sentinel.flats</code> is <code>undefined</code> so <code>projectFlats(sentinel, ...)</code> exits at line 1871.)</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>top1</code>: <code>count: 11</code>, <code>sentinelZ: 10</code>, <code>sentinelIndex: 0</code>, <code>sentinelFinishSolids: true</code>, <code>realSolidTops: 0</code></li>
+<li><code>top3</code>: <code>count: 11</code>, <code>sentinelZ: 10</code>, <code>sentinelIndex: 0</code>, <code>sentinelFinishSolids: true</code>, <code>realSolidTops: 2</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug.</p>
+<p>Minimal fix in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js</code></a>:</p>
+<ol>
+<li>Move the <code>if (!slices || slices.length === 0) return;</code> guard <em>before</em> pushing the sentinel slice.</li>
+<li>Construct the sentinel from the previous slice's Z and index: <code>const last = slices.peek(); const top = newSlice(last.z + last.height); top.index = last.index + 1; slices.push(top);</code>.</li>
+<li>Account for the sentinel (excluding it via <code>realLen = slices.length - 1</code> or skipping the empty sentinel) in <code>processSolidLayers</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L721-L737" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:721-737</code></a>) and <code>processSolidFills</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L799-L800" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:799-800</code></a>).</li>
+</ol>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Slice the 10-layer cube with <code>sliceTopLayers = 1</code> and <code>sliceTopLayers = 3</code> and verify <code>realSolidTops</code> equals <code>1</code> and <code>3</code>, with <code>isFlatsLayer</code> and <code>finishSolids</code> on slice <code>9</code> instead of the sentinel.</li>
+<li>Verify empty slice input returns cleanly without throwing <code>TypeError</code>.</li>
+<li>Verify a layer-0 range override on <code>sliceSolidMinArea</code> or <code>sliceFillGrow</code> does not alter the top real layer's flats.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-10-range-edits-skip-invalidation.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-10-range-edits-skip-invalidation</span></a>
+  <a class="pager-card right" href="fdm-12-duplicate-sparse-infill-double.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-12-duplicate-sparse-infill-double</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

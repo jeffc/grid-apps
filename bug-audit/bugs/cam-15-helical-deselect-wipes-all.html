@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-15-helical-deselect-wipes-all - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Deselecting one helical cylinder wipes all cylinder selections</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-15-helical-deselect-wipes-all</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Critical">Critical</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-05">Plan: PR-CAM-05</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-helical-selection-state.html"><code>mass-fix-cam-helical-selection-state</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-helical-selection-state" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/67e6a4a6e880a591e674548dcc9e7b1e7c664ce3" target="_blank" rel="noopener noreferrer"><code>67e6a4a6</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-helical-selection-state.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-helical-selection-state" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-helical-selection-state">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-15-helical-deselect-wipes-all.kmz" download>Download cam-15-helical-deselect-wipes-all.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In the CAM <code>helical</code> operation, clicking an already-selected hole to deselect it wipes out every selected cylinder on that widget. <code>cylinderToggle</code> returns a plain array when removing a cylinder, instead of the <code>{ faces, error }</code> object it returns when adding one. <code>selectHelical</code> destructures <code>{ faces, error }</code>, gets <code>undefined</code>, and overwrites <code>cylinders[widget.id]</code> with <code>undefined</code>. Note that while the helical selection tool stays open, the remaining selected cylinders on that widget--and any selected cylinders on other widgets--stay visually highlighted on screen, hiding the wipe until you exit selection and either slice or reopen <code>select</code>. <code>cylinderToggle</code> should return <code>{ faces: ... }</code> on both branches.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-15-helical-deselect-wipes-all.gif" alt="Animated four-step CAM helical selection sequence: three holes highlighted across two widgets, hole 1 deselected while hole 2 and the right widget remain visually highlighted, slicing produces zero toolpaths on the left widget, and reopening selection shows left highlights gone" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Selecting two holes on <code>cam15-two-holes.stl</code> (left) and one hole on <code>cam15-other-widget.stl</code> (right), then deselecting hole 1 on the left returns bare array <code>[353]</code> instead of <code>{ faces: [353] }</code>. While the selection tool stays open, hole 2 on the left widget and hole 3 on the right widget both stay visually highlighted; exiting and slicing yields <code>0</code> cuts on the left widget (<code>235</code> on the right), and reopening <code>select</code> shows only the right widget highlighted.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-15-helical-deselect-wipes-all.kmz">cam-15-helical-deselect-wipes-all.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, load a model with at least two vertical cylindrical holes (optionally add a second widget with another hole to see that other widgets remain intact).</li>
+<li>Add a <code>helical</code> operation and click <code>select</code>.</li>
+<li>Click hole 1 and hole 2 on the first widget (and hole 3 on the second widget, if loaded) to select them.</li>
+<li>Click hole 1 again to deselect it. <strong>While the selection tool stays open, hole 2 on the same widget and any selected cylinders on other widgets remain visually highlighted on screen</strong>, so everything looks fine at first glance.</li>
+<li>Check <code>env.poppedRec.cylinders[widget.id]</code> (it is now <code>undefined</code>), or exit selection and either slice (no helical toolpath is generated for hole 2, while other widgets still slice normally) or reopen <code>select</code> (all highlights on the first widget are gone).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>cylinderToggle</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/dispatch.js#L85-L104" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/dispatch.js:85-104</code></a> has inconsistent callback payloads between deselecting (line 92) and selecting (line 102):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">cylinderToggle</span><span class="p">(</span><span class="nx">widget</span><span class="p">,</span><span class="w"> </span><span class="nx">face</span><span class="p">,</span><span class="w"> </span><span class="nx">onDone</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">cyls</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">_cylinders</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">_cylinders</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="p">[</span><span class="nx">root</span><span class="p">,</span><span class="w"> </span><span class="nx">faces</span><span class="p">]</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nb">Object</span><span class="p">.</span><span class="nx">entries</span><span class="p">(</span><span class="nx">cyls</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">faces</span><span class="p">.</span><span class="nx">contains</span><span class="p">(</span><span class="nx">face</span><span class="p">))</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="c1">// if a face group contains the selected face</span>
+<span class="w">            </span><span class="c1">// delete this face group</span>
+<span class="w">            </span><span class="ow">delete</span><span class="w"> </span><span class="nx">cyls</span><span class="p">[</span><span class="nx">root</span><span class="p">];</span>
+<span class="w">            </span><span class="nx">CAM</span><span class="p">.</span><span class="nx">cylinder_show</span><span class="p">(</span><span class="nx">widget</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">onDone</span><span class="p">(</span><span class="nb">Object</span><span class="p">.</span><span class="nx">keys</span><span class="p">(</span><span class="nx">cyls</span><span class="p">).</span><span class="nx">map</span><span class="p">(</span><span class="nx">v</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">parseInt</span><span class="p">(</span><span class="nx">v</span><span class="p">)));</span>
+<span class="w">            </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="c1">//send </span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">client</span><span class="p">.</span><span class="nx">send</span><span class="p">(</span><span class="s2">"cam_cylinder_find"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">id</span><span class="p">,</span><span class="w"> </span><span class="nx">face</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">({</span><span class="w"> </span><span class="nx">faces</span><span class="p">,</span><span class="w"> </span><span class="nx">error</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">faces</span><span class="o">?</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">cyls</span><span class="p">[</span><span class="nx">face</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">faces</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">CAM</span><span class="p">.</span><span class="nx">cylinder_show</span><span class="p">(</span><span class="nx">widget</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">onDone</span><span class="p">({</span><span class="w"> </span><span class="nx">faces</span><span class="o">:</span><span class="w"> </span><span class="nb">Object</span><span class="p">.</span><span class="nx">keys</span><span class="p">(</span><span class="nx">cyls</span><span class="p">).</span><span class="nx">map</span><span class="p">(</span><span class="nx">v</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">parseInt</span><span class="p">(</span><span class="nx">v</span><span class="p">)),</span><span class="w"> </span><span class="nx">error</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>The caller in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-helical.js#L38-L45" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-helical.js:38-45</code></a> always destructures <code>{ faces, error }</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">CAM</span><span class="p">.</span><span class="nx">cylinderToggle</span><span class="p">(</span><span class="nx">widget</span><span class="p">,</span><span class="w"> </span><span class="nx">faceid</span><span class="p">,</span><span class="w"> </span><span class="p">({</span><span class="w"> </span><span class="nx">faces</span><span class="p">,</span><span class="w"> </span><span class="nx">error</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="nx">error</span><span class="p">,</span><span class="w"> </span><span class="mf">3000</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="nx">error</span><span class="p">);</span>
+<span class="w">                </span><span class="k">return</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">cylinders</span><span class="p">[</span><span class="nx">widget</span><span class="p">.</span><span class="nx">id</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">faces</span><span class="p">;</span>
+<span class="w">        </span><span class="p">});</span>
+</code></pre></div>
+<p>When line 92 passes a bare array (e.g., <code>[353]</code>) instead of <code>{ faces: [353] }</code>, <code>faces</code> and <code>error</code> are both <code>undefined</code>, so line 44 overwrites <code>cylinders[widget.id]</code> with <code>undefined</code> even though <code>widget._cylinders</code> still holds the remaining cylinder group (<code>&quot;353&quot;</code>). Because <code>CAM.cylinder_show(widget)</code> renders straight from <code>widget._cylinders</code> and never touches other widgets, both the remaining selected cylinders on that widget and any selected cylinders on other widgets stay visually highlighted for as long as the selection tool stays open. You only see the mismatch once you exit selection (<code>helicalDone()</code> clears <code>widget._cylinders</code>) and either slice or reopen <code>select</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>hole1Face</code> / <code>hole2Face</code> (<code>cam15-two-holes.stl</code>): <code>221</code> / <code>353</code></li>
+<li><code>hole3Face</code> (<code>cam15-other-widget.stl</code>): <code>122</code></li>
+<li><code>rawDeselectPayload</code> (deselecting hole <code>221</code>): <code>[353]</code> (bare array instead of <code>{ faces: [353] }</code>)</li>
+<li><code>leftStoredAfterDeselect</code>: <code>&quot;undefined&quot;</code> (even though hole <code>353</code> stayed visually highlighted while selection remained open)</li>
+<li><code>rightStoredAfterDeselect</code>: <code>[122]</code></li>
+<li><code>leftCuts</code> / <code>rightCuts</code> (after exiting and slicing): <code>0</code> / <code>235</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>Wrap the deselection payload in <code>{ faces: ... }</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/dispatch.js#L92" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/dispatch.js:92</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="nx">onDone</span><span class="p">({</span><span class="w"> </span><span class="nx">faces</span><span class="o">:</span><span class="w"> </span><span class="nb">Object</span><span class="p">.</span><span class="nx">keys</span><span class="p">(</span><span class="nx">cyls</span><span class="p">).</span><span class="nx">map</span><span class="p">(</span><span class="nx">v</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">parseInt</span><span class="p">(</span><span class="nx">v</span><span class="p">))</span><span class="w"> </span><span class="p">});</span>
+</code></pre></div>
+<p>Tests to verify:</p>
+<ol>
+<li>Select hole 1 and hole 2, deselect hole 1, and confirm <code>env.poppedRec.cylinders[widget.id]</code> still contains hole 2.</li>
+<li>Slice after deselecting hole 1 and confirm only hole 2 receives a helical toolpath.</li>
+<li>Deselect hole 2 as well and confirm <code>env.poppedRec.cylinders[widget.id]</code> becomes <code>[]</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-14-topo4-lathe-closing-cut.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-14-topo4-lathe-closing-cut</span></a>
+  <a class="pager-card right" href="cam-16-flip-tabs-and-desync.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-16-flip-tabs-and-desync</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-02-photons-rle-aa-corrupt - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">.photons export writes photon (type=0) RLE at AA=1 and crashes at AA&gt;1</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-02-photons-rle-aa-corrupt</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Critical">Critical</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-03">Plan: PR-SLA-03</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-photons-rle-aa-and-speeds.html"><code>mass-fix-sla-photons-rle-aa-and-speeds</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-photons-rle-aa-and-speeds" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/6b1b477eaf3baf6102fe466f9b893879e9f98a37" target="_blank" rel="noopener noreferrer"><code>6b1b477e</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-photons-rle-aa-and-speeds.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-photons-rle-aa-and-speeds" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-photons-rle-aa-and-speeds">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-02-photons-rle-aa-corrupt.kmz" download>Download sla-02-photons-rle-aa-corrupt.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Exporting <code>.photons</code> files (for example with <code>Anycubic.Photon.S</code>) produces bad layer data in every anti-aliasing mode. At <code>slaAntiAlias = 1</code>, the WASM encoder writes <code>photon</code> RLE (<code>type = 0</code>) instead of <code>.photons</code> bit-reversed RLE (<code>type = 1</code>), corrupting every layer image. At <code>slaAntiAlias</code> values above <code>1</code> (2, 4, or 8), export switches to the legacy JS rasterizer that omits <code>layers</code>, and <code>generatePhotons()</code> crashes with a <code>TypeError</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-02-photons-rle-aa-corrupt.png" alt="Kiri:Moto SLA mode showing a test block and a banner reporting the AA=2 TypeError and NaN header speeds" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The banner summarizes the <code>AA=2</code> <code>TypeError</code> returned by <code>generatePhotons()</code> along with the <code>NaN</code> lift/drop header values (also tracked separately in <code>sla-03-photons-nan-speeds</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-02-photons-rle-aa-corrupt.kmz">sla-02-photons-rle-aa-corrupt.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In SLA mode, select <code>Anycubic.Photon.S</code> (format <code>'photons'</code>), load a cube, and slice it.</li>
+<li>With default <code>slaAntiAlias = 1</code>, export a <code>.photons</code> file. <code>export.js</code> calls <code>photon.renderLayerWasm</code> without passing <code>format</code>, so <code>wasm.rle_encode(..., 0)</code> writes <code>type = 0</code> (<code>photon</code>) RLE bytes verbatim into the <code>.photons</code> file.</li>
+<li>Change <code>slaAntiAlias</code> to <code>2</code> (or <code>4</code> or <code>8</code>) and export again. <code>export.js</code> picks <code>photon.renderLayer</code>, which returns no <code>layers</code> property, and <code>generatePhotons()</code> fails inside the <code>else</code> branch because <code>SLA.legacy</code> is <code>false</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Three separate pieces line up to break <code>.photons</code> export:</p>
+<ol>
+<li><strong><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/export.js#L89-L134" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/export.js:89-134</code></a> never tells <code>renderLayerWasm</code> which format is being exported, and flips to <code>renderLayer</code> whenever <code>alias &gt; 1</code>:</strong></li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">format</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'photon'</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">format</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'photons'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">legacyMode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">SLA</span><span class="p">.</span><span class="nx">legacy</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">alias</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">part1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">legacyMode</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">0.25</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0.85</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">part2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mf">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">part1</span><span class="p">),</span>
+<span class="w">            </span><span class="nx">images</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">            </span><span class="nx">slices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="p">...</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">render</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">legacyMode</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">photon</span><span class="p">.</span><span class="nx">renderLayer</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">photon</span><span class="p">.</span><span class="nx">renderLayerWasm</span><span class="p">;</span>
+
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">index</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">index</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">layermax</span><span class="p">;</span><span class="w"> </span><span class="nx">index</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">param</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">index</span><span class="p">,</span><span class="w"> </span><span class="nx">width</span><span class="p">,</span><span class="w"> </span><span class="nx">height</span><span class="p">,</span><span class="w"> </span><span class="nx">widgets</span><span class="p">,</span><span class="w"> </span><span class="nx">scaleX</span><span class="p">,</span><span class="w"> </span><span class="nx">scaleY</span><span class="p">,</span><span class="w"> </span><span class="nx">masks</span><span class="w"> </span><span class="p">};</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">image</span><span class="p">,</span><span class="w"> </span><span class="nx">layers</span><span class="p">,</span><span class="w"> </span><span class="nx">end</span><span class="p">,</span><span class="w"> </span><span class="nx">area</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">render</span><span class="p">(</span><span class="nx">param</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">volume</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="nx">area</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">layerZ</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">images</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">image</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">slices</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">layers</span><span class="p">);</span>
+</code></pre></div>
+<ol start="2">
+<li><strong><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L469-L473" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:469-473</code></a> hardcodes RLE <code>type = 0</code>:</strong></li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">l</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">l</span><span class="o">&lt;</span><span class="nx">masks</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">l</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// while the image is still in wasm heap memory, rle encode it</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">rlelen</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">wasm</span><span class="p">.</span><span class="nx">rle_encode</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">imagelen</span><span class="p">,</span><span class="w"> </span><span class="nx">masks</span><span class="p">[</span><span class="nx">l</span><span class="p">],</span><span class="w"> </span><span class="nx">imagelen</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">layers</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">wasm</span><span class="p">.</span><span class="nx">heap</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="nx">imagelen</span><span class="p">,</span><span class="w"> </span><span class="nx">imagelen</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">rlelen</span><span class="p">));</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-sla.c#L172-L217" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-sla.c:172-217</code></a>, <code>rle_encode()</code> expects <code>type = 0</code> for <code>photon</code> and <code>type = 1</code> for <code>photons</code> (which uses a completely different bit-reversed encoding with <code>run = count - 1</code> and <code>cmax = 128</code>). Passing <code>0</code> encodes every <code>.photons</code> layer in the wrong format.</p>
+<ol start="3">
+<li><strong><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L175-L203" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:175-203</code></a> only re-encodes when <code>SLA.legacy</code> is <code>true</code>:</strong></li>
+</ol>
+<p><code>SLA.legacy</code> is hardcoded to <code>false</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/init-work.js#L9" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/init-work.js:9</code></a>. When <code>alias &gt; 1</code>, <code>export.js</code> calls <code>photon.renderLayer</code>, which returns <code>{ image: red, end: count === 0, area }</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L528" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:528</code></a>) with no <code>layers</code> field. <code>generatePhotons()</code> still enters the <code>else</code> branch and calls <code>.reduce()</code> on <code>slices</code>, crashing on missing slice/sublayer entries:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">SLA</span><span class="p">.</span><span class="nx">legacy</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="p">...</span>
+<span class="w">        </span><span class="nx">coded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">encodeLayers</span><span class="p">(</span><span class="nx">converted</span><span class="p">,</span><span class="w"> </span><span class="s2">"photons"</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">codedlen</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slices</span><span class="p">.</span><span class="nx">reduce</span><span class="p">((</span><span class="nx">t</span><span class="p">,</span><span class="nx">l</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nx">t</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">reduce</span><span class="p">((</span><span class="nx">t</span><span class="p">,</span><span class="nx">a</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="nx">t</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">a</span><span class="p">.</span><span class="nx">length</span>
+<span class="w">            </span><span class="p">},</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">        </span><span class="p">},</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>aa2Err</code>: <code>TypeError: Cannot read properties of undefined (reading 'length')</code></li>
+<li><code>genErr</code>: <code>null</code> (when generating without the AA=2 failure)</li>
+<li><code>bytesLen</code>: <code>79490</code></li>
+<li><code>nanLift</code>: <code>true</code></li>
+<li><code>nanDrop</code>: <code>true</code></li>
+<li>Note: testing <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-sla.wasm" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-sla.wasm</code></a> directly in Node on <code>[255, 255, 255, 0, 0]</code> confirmed <code>rle_encode</code> with <code>type = 0</code> emits <code>[131, 2]</code> while <code>type = 1</code> emits <code>[65, 128]</code>. (The <code>nanLift</code> and <code>nanDrop</code> flags come from the separate header key bug in <a href="sla-03-photons-nan-speeds.html">sla-03-photons-nan-speeds.md</a>.)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>Minimal fix:</p>
+<ol>
+<li>Pass <code>rleType = format === 'photons' ? 1 : 0</code> (or <code>format</code>) from <code>sla_export()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/export.js#L107" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/export.js:107</code></a>) into <code>renderLayerWasm()</code> and pass it as the last argument of <code>wasm.rle_encode(..., rleType)</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L471" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:471</code></a>.</li>
+<li>In <code>generatePhotons()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L175" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:175</code></a>), check <code>if (SLA.legacy || !slices.length || slices.some(s =&gt; !s))</code>--or better yet, <code>if (SLA.legacy || (process.slaAntiAlias || 1) &gt; 1)</code> to match <code>generatePhoton()</code> at line 20--and encode the <code>conf.lines</code> rasters with <code>encodeLayers(converted, &quot;photons&quot;)</code> instead of assuming <code>conf.slices</code> is populated. (Even cleaner, keep <code>renderLayerWasm</code> active for <code>alias &gt; 1</code> once sublayer handling is wired up, since it already loops over <code>masks</code>.)</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ul>
+<li>Export a cube as <code>.photons</code> at <code>slaAntiAlias = 1</code> and verify the layer payload decodes cleanly using <code>type = 1</code> bit-reversed RLE rules.</li>
+<li>Export <code>.photons</code> at <code>slaAntiAlias = 2</code>, <code>4</code>, and <code>8</code> and confirm no <code>TypeError</code> is thrown and all layer counts match.</li>
+<li>Export <code>.photon</code> at <code>slaAntiAlias = 1</code> and <code>2</code> to make sure <code>type = 0</code> encoding stays unchanged.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-01-hollow-infill-crash.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-01-hollow-infill-crash</span></a>
+  <a class="pager-card right" href="sla-07-wasm-writepoly-uint16-overflow.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-07-wasm-writepoly-uint16-overflow</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

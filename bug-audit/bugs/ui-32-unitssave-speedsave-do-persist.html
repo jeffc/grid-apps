@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-32-unitssave-speedsave-do-persist - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">unitsSave() and speedSave() do not persist preference changes</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-32-unitssave-speedsave-do-persist</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-13">Plan: PR-UI-13</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-sync-preferences-and-speeds.html"><code>mass-fix-ui-sync-preferences-and-speeds</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-sync-preferences-and-speeds" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/944bf55dbaff3953659fd0a9f14d18af5920d755" target="_blank" rel="noopener noreferrer"><code>944bf55d</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-sync-preferences-and-speeds.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-sync-preferences-and-speeds" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-sync-preferences-and-speeds">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-32-unitssave-speedsave-do-persist.kmz" download>Download ui-32-unitssave-speedsave-do-persist.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Changing Preferences -&gt; Units (for example from <code>mm</code> to <code>in</code> in CAM mode) or toggling <code>showSpeeds</code> updates the live UI state but never persists the change to storage. Unless another setting happens to trigger a save later, reloading the page reverts both preferences to their prior values. Kiri:Moto should call <code>api.conf.save()</code> in both <code>unitsSave()</code> and <code>speedSave()</code>, matching <code>aniMeshSave()</code> right beside them.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-32-unitssave-speedsave-do-persist.png" alt="Side-by-side comparison showing units reverting to mm after reload because unitsSave() and speedSave() skip api.conf.save()" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Actual vs. expected preference persistence: <code>units</code> reverts to <code>&quot;mm&quot;</code> on reload because neither <code>unitsSave()</code> nor <code>speedSave()</code> calls <code>api.conf.save()</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-32-unitssave-speedsave-do-persist.kmz">ui-32-unitssave-speedsave-do-persist.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open Preferences and change <code>units</code> from <code>mm</code> to <code>in</code> (in CAM mode) or uncheck <code>show speeds</code>.</li>
+<li>Reload the page without editing any other setting.</li>
+<li>Both preferences revert to their previous values.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/preferences.js#L19-L27" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/preferences.js:19-27</code></a>, <code>unitsSave()</code> calls <code>api.conf.update({ controller: true })</code> and <code>platform.update_size()</code> without calling <code>api.conf.save()</code>, unlike <code>aniMeshSave()</code> directly underneath it:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">unitsSave</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">update</span><span class="p">({</span><span class="w"> </span><span class="nx">controller</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="nx">platform</span><span class="p">.</span><span class="nx">update_size</span><span class="p">();</span>
+<span class="p">}</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">aniMeshSave</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">update</span><span class="p">({</span><span class="w"> </span><span class="nx">controller</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">save</span><span class="p">();</span>
+<span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><code>updateSettings({ controller: true })</code> returns early at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L118-L121" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:118-121</code></a>, before reaching <code>api.conf.save()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L154" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:154</code></a>.</li>
+<li><code>speedSave()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/preferences.js#L58-L62" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/preferences.js:58-62</code></a>) updates <code>settings().controller.showSpeeds</code> and calls <code>api.view.update_speeds()</code>, also without calling <code>api.conf.save()</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>before</code>: <code>&quot;mm&quot;</code></li>
+<li><code>after</code>: <code>&quot;mm&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/preferences.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/preferences.js</code></a> or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js</code></a>.</p>
+<p>Minimal fix: add <code>api.conf.save();</code> to <code>unitsSave()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/preferences.js#L19-L27" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/preferences.js:19-27</code></a>) and <code>speedSave()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/preferences.js#L58-L62" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/preferences.js:58-62</code></a>).</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Switch <code>units</code> from <code>mm</code> to <code>in</code> in CAM mode, reload immediately, and confirm <code>in</code> persists.</li>
+<li>Toggle <code>showSpeeds</code>, reload immediately, and confirm the toggled state persists.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-31-modal-show-fails-cancel.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-31-modal-show-fails-cancel</span></a>
+  <a class="pager-card right" href="ui-33-updatespeeds-checks-settings-mode.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-33-updatespeeds-checks-settings-mode</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

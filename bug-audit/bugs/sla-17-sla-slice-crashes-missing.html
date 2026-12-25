@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-17-sla-slice-crashes-missing - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">sla_slice crashes on missing current.snap (Engine API) or empty slice arrays, and does not await PNG parsing</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-17-sla-slice-crashes-missing</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-14">Plan: PR-SLA-14</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-lifecycle-guards-and-defaults.html"><code>mass-fix-sla-lifecycle-guards-and-defaults</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-lifecycle-guards-and-defaults" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/25e160ecf638d54be998664a6b43d89809b91abd" target="_blank" rel="noopener noreferrer"><code>25e160ec</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-lifecycle-guards-and-defaults.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-lifecycle-guards-and-defaults" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-lifecycle-guards-and-defaults">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-17-sla-slice-crashes-missing.kmz" download>Download sla-17-sla-slice-crashes-missing.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>sla_slice</code> assumes a viewport snapshot has already been taken, never awaits asynchronous PNG decoding, and reads <code>slices.last().index</code> without checking whether any slices survived filtering. Calling <code>Engine.slice()</code> in SLA mode (or slicing outside arrange view) crashes immediately on <code>current.snap.url</code>, and slicing a part thinner than <code>slaSlice / 2</code> with <code>slaOpenTop = false</code> crashes on <code>slices.last().index</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-17-sla-slice-crashes-missing.png" alt="Screenshot showing sla_slice throwing TypeError when reading url from null current.snap" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Without a prior <code>client.snap()</code> call, <code>self.kiri_worker.current.snap</code> is <code>null</code> and <code>sla_slice</code> throws <code>TypeError: Cannot read properties of null (reading 'url')</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-17-sla-slice-crashes-missing.kmz">sla-17-sla-slice-crashes-missing.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li><strong>Missing snapshot:</strong> Run <code>Engine.slice()</code> in SLA mode (or trigger <code>prepareSlices()</code> outside arrange view). <code>self.kiri_worker.current.snap</code> is <code>null</code>, and <code>slice.js</code> throws <code>TypeError: Cannot read properties of null (reading 'url')</code>.</li>
+<li><strong>Empty slice list:</strong> Slice a flat mesh thinner than <code>slaSlice / 2</code> (for example, <code>0.01</code> mm at <code>slaSlice = 0.05</code>) with <code>slaOpenTop = false</code>. After empty slices are filtered out, <code>slices.last()</code> returns <code>null</code> and reading <code>.index</code> throws <code>TypeError: Cannot read properties of null (reading 'index')</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>All three defects sit in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L62-L81" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:62-81</code></a>:</p>
+<ul>
+<li><code>self.kiri_worker.current.snap</code> is initialized to <code>null</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L46" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:46</code></a> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L44-L48" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:44-48</code></a>). Neither <code>Engine.slice()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/engine.js#L179-L196" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/engine.js:179-196</code></a>) nor <code>prepareSlices()</code> outside arrange view (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L126-L135" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:126-135</code></a>) populates it, so <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L62" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:62</code></a> throws reading <code>.url</code> on <code>null</code>.</li>
+<li><code>img.parse(bin, (err, data) =&gt; ...)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L66-L70" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:66-70</code></a>) is asynchronous because <code>pngjs</code>'s <code>ChunkStream.prototype.read</code> defers via <code>process.nextTick</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/ext/pngjs.js#L455-L469" target="_blank" rel="noopener noreferrer"><code>src/ext/pngjs.js:455-469</code></a>, line <code>462</code>). <code>sla_slice</code> never awaits it before <code>onSliceDone</code>/<code>ondone</code> finishes, and it ignores <code>err</code> -- calling <code>samplePNG</code> on an unparsed image if decoding fails.</li>
+<li><code>AP.last()</code> returns <code>null</code> on an empty array (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/add/array.js#L138-L141" target="_blank" rel="noopener noreferrer"><code>src/add/array.js:138-141</code></a>). When <code>slices.filter(...)</code> yields <code>[]</code> and <code>!process.slaOpenTop &amp;&amp; !process.xray</code>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L79" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:79</code></a> reads <code>.index</code> on <code>null</code> and throws.</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">sws</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">self</span><span class="p">.</span><span class="nx">kiri_worker</span><span class="p">.</span><span class="nx">current</span><span class="p">.</span><span class="nx">snap</span><span class="p">.</span><span class="nx">url</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">b64</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">atob</span><span class="p">(</span><span class="nx">sws</span><span class="p">.</span><span class="nx">substring</span><span class="p">(</span><span class="nx">sws</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="s1">','</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">));</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">bin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="p">.</span><span class="kr">from</span><span class="p">(</span><span class="nx">b64</span><span class="p">,</span><span class="w"> </span><span class="nx">c</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">c</span><span class="p">.</span><span class="nx">charCodeAt</span><span class="p">(</span><span class="mf">0</span><span class="p">));</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">img</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">PNG</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">img</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">bin</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="nx">err</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">SLA</span><span class="p">.</span><span class="nx">preview</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">img</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">SLA</span><span class="p">.</span><span class="nx">previewSmall</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">samplePNG</span><span class="p">(</span><span class="nx">img</span><span class="p">,</span><span class="w"> </span><span class="nx">smallDims</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">smallDims</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">SLA</span><span class="p">.</span><span class="nx">previewLarge</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">samplePNG</span><span class="p">(</span><span class="nx">img</span><span class="p">,</span><span class="w"> </span><span class="nx">largeDims</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">largeDims</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">height</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaSlice</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0.05</span><span class="p">;</span>
+
+<span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">onSliceDone</span><span class="p">(</span><span class="nx">slices</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// remove empty slices</span>
+<span class="w">        </span><span class="nx">slices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">slices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slices</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">slice</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">tops</span><span class="p">.</span><span class="nx">length</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">process</span><span class="p">.</span><span class="nx">slaOpenTop</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">process</span><span class="p">.</span><span class="nx">xray</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// re-add last empty slice for closed top</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">cap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newSlice</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">height</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">cap</span><span class="p">.</span><span class="nx">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slices</span><span class="p">.</span><span class="nx">last</span><span class="p">().</span><span class="nx">index</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">slices</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">cap</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>snapErr</code>: <code>&quot;TypeError: Cannot read properties of null (reading 'url')&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Guard all three assumptions in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L62-L81" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:62-81</code></a>:</p>
+<ol>
+<li>Read <code>let sws = self.kiri_worker.current.snap?.url;</code> and skip preview decoding (or clear <code>SLA.preview*</code>) when <code>sws</code> is absent.</li>
+<li>Wrap <code>img.parse(bin, cb)</code> in a <code>Promise</code>, reject/skip on <code>err</code>, and <code>await</code> it before completing <code>onSliceDone</code> so exports always see decoded previews.</li>
+<li>Guard the cap-slice block with <code>if (!process.slaOpenTop &amp;&amp; !process.xray &amp;&amp; slices.length)</code> before reading <code>slices.last().index</code>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>Engine.slice()</code> in SLA mode without calling <code>client.snap()</code> and confirm slicing completes with no <code>TypeError</code>.</li>
+<li>Slice a <code>0.01</code> mm plate at <code>slaSlice = 0.05</code> with <code>slaOpenTop = false</code> and confirm no <code>TypeError</code> is thrown.</li>
+<li>Confirm UI exports immediately after slicing still include populated preview images.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-16-meta-js-estimateprinttime-omits.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-16-meta-js-estimateprinttime-omits</span></a>
+  <a class="pager-card right" href="sla-18-tall-sla-rafts-shrink.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-18-tall-sla-rafts-shrink</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

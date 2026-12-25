@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-19-wasm-polynest-inverts-hole - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">WASM polyNest inverts hole/island nesting and mis-nests solids in concave bounds</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-19-wasm-polynest-inverts-hole</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-03">Plan: PR-GEO-03</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-wasm-polynest-hole-nesting.html"><code>mass-fix-geo-wasm-polynest-hole-nesting</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-wasm-polynest-hole-nesting" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/7b83673e16ce56f2d2589f49087ee25bed80b486" target="_blank" rel="noopener noreferrer"><code>7b83673e</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-wasm-polynest-hole-nesting.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-wasm-polynest-hole-nesting" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-wasm-polynest-hole-nesting">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-19-wasm-polynest-inverts-hole.kmz" download>Download geo-19-wasm-polynest-inverts-hole.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The JavaScript <code>polyNest()</code> helper used after WASM geometry operations sorts polygons by descending <code>minx</code> instead of area, skips any polygon that already holds children, and checks containment using only axis-aligned bounding boxes (AABBs). As a result, a concentric outer-hole-island stack gets inverted (the hole swallows the island, leaving the outer solid filled), and a separate solid sitting inside the open notch of an L-shaped polygon gets swallowed as a hole. Kiri:Moto should replace <code>polyNest()</code> with area-sorted point-in-polygon nesting that respects even/odd nesting depth.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-19-wasm-polynest-inverts-hole.png" alt="Two-panel plot showing concentric squares where outer A loses its hole and a concave L-shape whose bounding box swallows a disjoint red square" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Left (Case A): concentric outer A (<code>w = 100</code>), hole B, and island C come out with outer A having <code>0</code> inner holes. Right (Case B): the disjoint red square lies inside the dashed AABB of the concave L-shape, so <code>polyNest()</code> attaches it as <code>L.inner</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-19-wasm-polynest-inverts-hole.kmz">geo-19-wasm-polynest-inverts-hole.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Enable WASM in FDM mode (<code>settings.controller.assembly = true</code>).</li>
+<li>Slice either (a) a hollow box containing a centered cylindrical boss/pin (outer A <code>[0,0]-[100,100]</code>, hole B <code>[10,10]-[90,90]</code>, island C <code>[30,30]-[70,70]</code>), or (b) an L-shaped extrusion with a separate small square placed inside the open quadrant of the L's bounding box.</li>
+<li>Both flow through <code>POLY.offset(..., { wasm })</code> or <code>POLY.union(..., { wasm: true })</code> into <code>polyNest()</code>. The concentric outer polygon loses its hole, and the disjoint solid near the L-shape is wrongly nested inside the L.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/wasm.js#L114-L139" target="_blank" rel="noopener noreferrer"><code>src/geo/wasm.js:114-139</code></a>, <code>polyNest()</code> makes three faulty assumptions:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">polyNest</span><span class="p">(</span><span class="nx">polys</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">polys</span><span class="p">.</span><span class="nx">sort</span><span class="p">((</span><span class="nx">a</span><span class="p">,</span><span class="nx">b</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">b</span><span class="p">.</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">minx</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">a</span><span class="p">.</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">minx</span><span class="p">;</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="c1">// from smallest to largest, check for enclosing bounds and nest</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="o">=</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">il</span><span class="o">=</span><span class="nx">polys</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">&lt;</span><span class="nx">il</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">smaller</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">polys</span><span class="p">[</span><span class="nx">i</span><span class="p">];</span>
+<span class="w">        </span><span class="c1">// prevent parent poly from being consumed</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">smaller</span><span class="p">.</span><span class="nx">inner</span><span class="p">)</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">j</span><span class="o">=</span><span class="nx">i</span><span class="o">+</span><span class="mf">1</span><span class="p">;</span><span class="w"> </span><span class="nx">j</span><span class="o">&lt;</span><span class="nx">il</span><span class="p">;</span><span class="w"> </span><span class="nx">j</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">larger</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">polys</span><span class="p">[</span><span class="nx">j</span><span class="p">];</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">larger</span><span class="p">.</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">contains</span><span class="p">(</span><span class="nx">smaller</span><span class="p">.</span><span class="nx">bounds</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">larger</span><span class="p">.</span><span class="nx">addInner</span><span class="p">(</span><span class="nx">smaller</span><span class="p">);</span>
+<span class="w">                </span><span class="k">break</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong>Sorting by <code>minx</code>, not area:</strong> Lines 115-117 order polygons by <code>b.bounds.minx - a.bounds.minx</code>, so for concentric squares A (<code>minx=0</code>), B (<code>minx=10</code>), and C (<code>minx=30</code>), the order is <code>[C, B, A]</code>. C gets attached to B first; then line 122 skips B because <code>smaller.inner</code> is truthy, leaving outer A with no hole and B owning C.</li>
+<li><strong>AABB-only containment:</strong> Line 125 calls <code>larger.bounds.contains(smaller.bounds)</code>. In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/bounds.js#L112-L114" target="_blank" rel="noopener noreferrer"><code>src/geo/bounds.js:112-114</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/bounds.js#L144-L151" target="_blank" rel="noopener noreferrer"><code>src/geo/bounds.js:144-151</code></a>, <code>Bounds.contains()</code> only delegates to <code>bounds.isNested(this)</code> (pure rectangle overlap). A disjoint solid sitting in the open notch of an L-shape fits inside the L's AABB and gets swallowed as a hole.</li>
+</ul>
+<p>This runs whenever <code>settings.controller.assembly = true</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L941-L945" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:941-945</code></a>) via <code>POLY.union</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L467-L473" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:467-473</code></a>), <code>POLY.offset</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L734-L738" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:734-738</code></a>), and <code>polyDiff</code> / <code>polyOffset</code> / <code>polyUnion</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/wasm.js#L76-L111" target="_blank" rel="noopener noreferrer"><code>src/geo/wasm.js:76-111</code></a>). This bug is distinct from <code>geo-01-wasm-poly-union-evenodd</code>, which covers <code>pftEvenOdd</code> inside <code>kiri-geo.cpp</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>nestedTopCount</code>: <code>1</code></li>
+<li><code>nestedInners</code>: <code>[{&quot;w&quot;: 100, &quot;inners&quot;: 0}]</code></li>
+<li><code>concaveTopCount</code>: <code>1</code></li>
+<li><code>concaveInners</code>: <code>[{&quot;w&quot;: 100, &quot;inners&quot;: 1}]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/wasm.js" target="_blank" rel="noopener noreferrer"><code>src/geo/wasm.js</code></a> or fixes <code>polyNest</code> nesting order.</p>
+<p>Replace the <code>minx</code> sort and AABB-only nesting loop in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/wasm.js#L114-L139" target="_blank" rel="noopener noreferrer"><code>src/geo/wasm.js:114-139</code></a> with exact point-in-polygon nesting (such as the existing <code>POLY.nest</code> helper), sorting by polygon area and using nesting-depth parity so holes attach to their enclosing outer polygon and islands remain separate top-level solids.</p>
+<p>Verification checks:</p>
+<ol>
+<li>Concentric A <code>[0,0]-[100,100]</code>, B <code>[10,10]-[90,90]</code>, and C <code>[30,30]-[70,70]</code> return two top-level solids: <code>A</code> with inner hole <code>B</code>, and standalone island <code>C</code>.</li>
+<li>An L-shape with a disjoint square inside its concave notch returns two top-level solids with <code>0</code> inner holes on the L-shape.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-13-mesh-extrude-crashes-large.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-13-mesh-extrude-crashes-large</span></a>
+  <a class="pager-card right" href="geo-20-wasm-polygon-serialization-truncat.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-20-wasm-polygon-serialization-truncat</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-17-minwork-fill-drops-output - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">minwork.fill drops output when concurrent &lt; 2; minwork.clip and minwork.sliceZ miss return after reject()</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-17-minwork-fill-drops-output</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-RUN-06">Plan: PR-RUN-06</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-worker-minion-pool-lifecycle-and-errors.html"><code>mass-fix-worker-minion-pool-lifecycle-and-errors</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-worker-minion-pool-lifecycle-and-errors" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/f5969aa31e71514d5c0e8f47462840ab4172b41f" target="_blank" rel="noopener noreferrer"><code>f5969aa3</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-worker-minion-pool-lifecycle-and-errors.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-worker-minion-pool-lifecycle-and-errors" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-worker-minion-pool-lifecycle-and-errors">Copy branch</button></span></div>
+  
+  <h2 id="summary">Summary</h2>
+<p>When <code>concurrent &lt; 2</code>, <code>minwork.fill()</code> passes a throwaway empty array <code>[]</code> to <code>POLY.fillArea()</code> instead of the caller's <code>output</code> array, silently dropping all generated fill geometry for callers like FDM <code>areaFill()</code>. In the same file, <code>minwork.clip()</code> and <code>minwork.sliceZ()</code> call <code>reject(...)</code> without returning, so they still fall through and enqueue work into <code>minionq</code>. Kiri:Moto should pass <code>output</code> in <code>minwork.fill()</code> and add <code>return</code> immediately after <code>reject(...)</code> in both <code>minwork.clip()</code> and <code>minwork.sliceZ()</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-17-minwork-fill-drops-output.png" alt="Comparison card for run-17 showing minwork.fill passing an empty array instead of output and clip/sliceZ enqueuing work after reject()" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>When <code>concurrent &lt; 2</code>, <code>fill()</code> passes <code>[]</code> instead of <code>output</code> (<code>true</code>), while <code>clip()</code> both rejects (<code>rejected=true</code>) and still enqueues into <code>minionq</code> (<code>enqueued=true</code>); <code>sliceZ()</code> misses <code>return</code> the same way.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> None (API/Node-only reproduction).</li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In a worker environment with <code>concurrent &lt; 2</code> (for example, <code>hardwareConcurrency &lt;= 3</code>), call <code>minwork.fill(polys, 45, 0.4, out)</code>. <code>out</code> remains empty because <code>POLY.fillArea()</code> mutates a new <code>[]</code> instead of <code>out</code>.</li>
+<li>In the same environment, call <code>minwork.clip(slice, polys, lines)</code> or <code>minwork.sliceZ(z, points, opts)</code>. The promise rejects, yet the task is still pushed onto <code>minionq</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>All three bugs sit in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js</code></a>:</p>
+<ol>
+<li><strong><code>minwork.fill</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L362-L367" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:362-367</code></a>):</strong> When <code>concurrent &lt; 2</code>, the fallback passes <code>[]</code> instead of <code>output</code> (unlike the multi-worker path at line 381, which calls <code>output.appendAll(fill)</code>):</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">fill</span><span class="p">(</span><span class="nx">polys</span><span class="p">,</span><span class="w"> </span><span class="nx">angle</span><span class="p">,</span><span class="w"> </span><span class="nx">spacing</span><span class="p">,</span><span class="w"> </span><span class="nx">output</span><span class="p">,</span><span class="w"> </span><span class="nx">minLen</span><span class="p">,</span><span class="w"> </span><span class="nx">maxLen</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Promise</span><span class="p">((</span><span class="nx">resolve</span><span class="p">,</span><span class="w"> </span><span class="nx">reject</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">concurrent</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">resolve</span><span class="p">(</span><span class="nx">POLY</span><span class="p">.</span><span class="nx">fillArea</span><span class="p">(</span><span class="nx">polys</span><span class="p">,</span><span class="w"> </span><span class="nx">angle</span><span class="p">,</span><span class="w"> </span><span class="nx">spacing</span><span class="p">,</span><span class="w"> </span><span class="p">[],</span><span class="w"> </span><span class="nx">minLen</span><span class="p">,</span><span class="w"> </span><span class="nx">maxLen</span><span class="p">));</span>
+<span class="w">                </span><span class="k">return</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p><code>POLY.fillArea</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L853-L854" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:853-854</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L903" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:903</code></a>) mutates and returns its <code>output</code> argument. Caller <code>areaFill</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1706-L1711" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1706-1711</code></a>) passes <code>output</code> and ignores the resolved value of the promise pushed onto <code>fillQ</code>, so all fill output is lost when <code>concurrent &lt; 2</code>.</p>
+<ol start="2">
+<li><strong><code>minwork.clip</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L387-L395" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:387-395</code></a>):</strong> Calls <code>reject(&quot;concurrent clip unavailable&quot;)</code> at line 390 with no <code>return</code>, falling through to <code>minwork.queue(...)</code> at line 394.</li>
+<li><strong><code>minwork.sliceZ</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L413-L428" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:413-428</code></a>):</strong> Calls <code>reject(&quot;concurrent slice unavaiable&quot;)</code> (note the typo in <code>&quot;unavaiable&quot;</code>) at line 416 with no <code>return</code>, falling through to <code>minwork.queue(...)</code> at line 428.</li>
+</ol>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>fillPassesEmptyArray</code>: <code>true</code></li>
+<li><code>clipMissingReturn</code>: <code>true</code></li>
+<li><code>sliceZMissingReturn</code>: <code>true</code></li>
+<li><code>clipEnqueued</code>: <code>true</code></li>
+<li><code>clipRejected</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <code>minwork.fill()</code>, <code>minwork.clip()</code>, or <code>minwork.sliceZ()</code>. (PR #548 only adds helical and thread fields to animation records in <code>worker.js</code>.)</p>
+<ol>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L365" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:365</code></a>, pass <code>output</code> instead of <code>[]</code>:
+<code>resolve(POLY.fillArea(polys, angle, spacing, output, minLen, maxLen));</code></li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L390" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:390</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L416" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:416</code></a>, return immediately after <code>reject(...)</code> (and optionally fix <code>&quot;unavaiable&quot;</code> -&gt; <code>&quot;unavailable&quot;</code>).</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>With <code>concurrent &lt; 2</code>, call <code>minwork.fill(polys, 45, 0.4, out)</code> and verify <code>out</code> contains the generated fill segments.</li>
+<li>With <code>concurrent &lt; 2</code>, call <code>minwork.clip(...)</code> and <code>minwork.sliceZ(...)</code> and verify both reject while <code>minionq.length</code> remains <code>0</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-16-unguarded-navigator-serviceworker.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-16-unguarded-navigator-serviceworker</span></a>
+  <a class="pager-card right" href="run-18-codec-tocodable-throws-null.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-18-codec-tocodable-throws-null</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

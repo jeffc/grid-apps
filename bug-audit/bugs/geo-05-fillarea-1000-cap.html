@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-05-fillarea-1000-cap - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">fillArea() caps scanline half-length at 1000 * spacing, leaving large parts unfilled</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-05-fillarea-1000-cap</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-08">Plan: PR-GEO-08</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-polygons-fillarea-and-unionfaces.html"><code>mass-fix-geo-polygons-fillarea-and-unionfaces</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-polygons-fillarea-and-unionfaces" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/86e73cc590318f6618d9c8b036f1084c2e8b75f2" target="_blank" rel="noopener noreferrer"><code>86e73cc5</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-polygons-fillarea-and-unionfaces.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-polygons-fillarea-and-unionfaces" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-polygons-fillarea-and-unionfaces">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-05-fillarea-1000-cap.kmz" download>Download geo-05-fillarea-1000-cap.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>fillArea()</code> builds each fill scanline to a fixed half-length of <code>1000 * spacing</code> instead of sizing it to cover the polygon bounding box. When a large part is sliced or machined with a fine spacing (for example, <code>300 mm</code> at <code>0.1 mm</code> spacing, where <code>1000 * 0.1</code> is only <code>100 mm</code>), every scanline stops short mid-part. That leaves huge sections of FDM solid infill and CAM leveling/area clearing toolpaths completely blank.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-05-fillarea-1000-cap.png" alt="Long 20x300 mm strip on the build plate showing fillArea stopping at Y=100 mm" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The banner reports a <code>20 x 300 mm</code> strip filled at <code>90 deg</code> with <code>0.1 mm</code> spacing: <code>398</code> endpoints were returned, stopping at <code>max Y = 100 mm</code> and leaving the top <code>200 mm</code> empty.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-05-fillarea-1000-cap.kmz">geo-05-fillarea-1000-cap.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node, create <code>const huge = newPolygon().centerRectangle({ x: 0, y: 0, z: 0 }, 300, 10)</code> and call <code>POLY.fillArea([huge], 0, 0.1)</code>.</li>
+<li>Check the min and max X of the returned points: <code>minX = 50.0</code> and <code>maxX = 150.0</code> instead of <code>-150.0</code> to <code>150.0</code>.</li>
+<li>For the <code>90 deg</code> strip case (<code>20 x 300 mm</code> at <code>0.1 mm</code> spacing), <code>fillArea()</code> returns <code>398</code> points reaching only <code>Y = 100 mm</code> instead of <code>300 mm</code>.</li>
+<li>In Kiri:Moto, slice a <code>300 mm</code> wide FDM part with <code>0.1</code>-<code>0.2 mm</code> solid fill spacing (at <code>0 deg</code> or <code>45 deg</code>), or run CAM Level / Area linear clearing with a fine stepover on a wide part.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L875-L878" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:875-878</code></a>, <code>fillArea()</code> scales <code>raySlope</code> to length <code>spacing</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/geo/polygons.js:875-878</span>
+<span class="w">    </span><span class="nx">raySlope</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newSlope</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="mf">0</span><span class="p">,</span>
+<span class="w">        </span><span class="nb">Math</span><span class="p">.</span><span class="nx">cos</span><span class="p">(</span><span class="nx">angle</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">DEG2RAD</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">spacing</span><span class="p">,</span>
+<span class="w">        </span><span class="nb">Math</span><span class="p">.</span><span class="nx">sin</span><span class="p">(</span><span class="nx">angle</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">DEG2RAD</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">spacing</span>
+<span class="w">    </span><span class="p">);</span>
+</code></pre></div>
+<p>Later, at lines 911 and 921-933, <code>start</code> begins at one corner of <code>bounds</code> and each scanline only reaches <code>+/-1000 * raySlope</code> from <code>start</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/geo/polygons.js:921-933</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">steps</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">lines</span><span class="p">.</span><span class="nx">push</span><span class="p">([</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">X</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">start</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">raySlope</span><span class="p">.</span><span class="nx">dx</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">1000</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">config</span><span class="p">.</span><span class="nx">clipper</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">Y</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">start</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">raySlope</span><span class="p">.</span><span class="nx">dy</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">1000</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">config</span><span class="p">.</span><span class="nx">clipper</span>
+<span class="w">            </span><span class="p">},{</span>
+<span class="w">                </span><span class="nx">X</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">start</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">raySlope</span><span class="p">.</span><span class="nx">dx</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">1000</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">config</span><span class="p">.</span><span class="nx">clipper</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">Y</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">start</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">raySlope</span><span class="p">.</span><span class="nx">dy</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">1000</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">config</span><span class="p">.</span><span class="nx">clipper</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">]);</span>
+<span class="w">        </span><span class="nx">start</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">stepX</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">start</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">stepY</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Because <code>|raySlope| == spacing</code>, every ray only extends <code>1000 * spacing</code> in each direction from <code>start</code>. Any part longer than <code>1000 * spacing</code> along the fill direction (when starting from the edge of <code>bounds</code>) gets cut off at <code>1000 * spacing</code>.</p>
+<p>Call sites affected include:</p>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1314" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1314</code></a> (<code>layerMakeSolid()</code>)</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-level.js#L52" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-level.js:52</code></a> (CAM Level op)</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L614" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:614</code></a> (<code>linearClear()</code>)</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>20 x 300 mm</code> strip filled at <code>90 deg</code> with <code>0.1 mm</code> spacing:<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-json"><span class="p">{</span>
+<span class="w">  </span><span class="nt">"totalPoints"</span><span class="p">:</span><span class="w"> </span><span class="mi">398</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"spanExpected"</span><span class="p">:</span><span class="w"> </span><span class="mi">300</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"actualMaxY"</span><span class="p">:</span><span class="w"> </span><span class="mi">100</span>
+<span class="p">}</span>
+</code></pre></div>
+</li>
+<li>The top <code>200 mm</code> of the <code>300 mm</code> strip had no fill lines at all.</li>
+<li><code>300 x 10 mm</code> rectangle filled at <code>0 deg</code> with <code>0.1 mm</code> spacing: fill lines only spanned <code>X</code> in <code>[50, 150]</code>, leaving <code>X</code> in <code>[-150, 50]</code> (two-thirds of the part) empty.</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/448" target="_blank" rel="noopener noreferrer">#448</a> (Closed, 2025-11-14) -- stock leveling can leave strip of uncut stock:</strong> Reports the CAM Level op leaving a strip of uncut stock in v4.3.4 (seen in inches, not reproduced in mm), an incomplete-coverage issue in the same op though likely a units or rounding cause rather than the 1000 * spacing scanline cap.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>Size the scanline half-length from the merged bounding box diagonal (which already reflects any <code>align</code> expansion from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L887-L900" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:887-900</code></a>) instead of multiplying by <code>1000</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">halfLen</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">SQRT</span><span class="p">(</span><span class="nx">SQR</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">width</span><span class="p">())</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">SQR</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">height</span><span class="p">()))</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">spacing</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">rayScale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">halfLen</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">spacing</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">rayDX</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">raySlope</span><span class="p">.</span><span class="nx">dx</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">rayScale</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">rayDY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">raySlope</span><span class="p">.</span><span class="nx">dy</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">rayScale</span><span class="p">;</span>
+</code></pre></div>
+<p>Then replace <code>raySlope.dx * 1000</code> and <code>raySlope.dy * 1000</code> at lines 924-928 with <code>rayDX</code> and <code>rayDY</code>. That guarantees every scanline crosses the entire bounding box at any angle and spacing, without growing past what the part actually needs.</p>
+<p>Quick checks after the change:</p>
+<ul>
+<li>Run <code>POLY.fillArea([rect300x10], 0, 0.1)</code> and confirm endpoints span <code>-150</code> to <code>150</code> on X.</li>
+<li>Run the <code>20 x 300 mm</code> strip at <code>90 deg</code>, <code>0.1 mm</code> spacing and confirm Y reaches <code>300 mm</code> (full span).</li>
+<li>Repeat at <code>45 deg</code> and <code>-45 deg</code> on a <code>300 x 300 mm</code> square with <code>0.1 mm</code> spacing to verify diagonal corners are covered.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-04-polygon-rotate-holes.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-04-polygon-rotate-holes</span></a>
+  <a class="pager-card right" href="geo-12-polygon-clean-corrupts-open.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-12-polygon-clean-corrupts-open</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

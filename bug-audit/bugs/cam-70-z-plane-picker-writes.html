@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-70-z-plane-picker-writes - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Z-plane picker writes NaN or stale lastY when clicking a widget without prior hover</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-70-z-plane-picker-writes</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-36">Plan: PR-CAM-36</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-imperial-units-and-zplane-picker.html"><code>mass-fix-cam-imperial-units-and-zplane-picker</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-imperial-units-and-zplane-picker" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/1869afa1dfe784f154a1c33026591a6ad53ef51b" target="_blank" rel="noopener noreferrer"><code>1869afa1</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-imperial-units-and-zplane-picker.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-imperial-units-and-zplane-picker" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-imperial-units-and-zplane-picker">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-70-z-plane-picker-writes.kmz" download>Download cam-70-z-plane-picker-writes.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>CAM's Z-plane picker (<code>cl-zplane.js</code>) never resets <code>lastY</code> between picks and ignores <code>int.point.y</code> on mouse-up. Note that clicking empty space or the build platform does <strong>not</strong> trigger this bug on <code>rel-next</code>, because <code>init-ui.js</code> unpacks <code>{ object, event }</code> and passes <code>null</code> into <code>onHoverUp</code>. However, clicking directly on a widget mesh without a preceding hover event during that pick (for example, a touch tap or synthetic <code>mousedown</code> + <code>mouseup</code>) passes <code>undefined</code> (writing <code>NaN</code>) or reuses the stale <code>lastY</code> from a previous pick.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-70-z-plane-picker-writes.gif" alt="Animated reproduction showing Z-plane picker retaining stale lastY across selections" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em><code>cl-zplane.js</code> keeps <code>lastY</code> from earlier selections and calls <code>ondone(lastY)</code> on mouse-up without reading <code>int.point.y</code> or checking <code>lastY !== undefined</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-70-z-plane-picker-writes.kmz">cam-70-z-plane-picker-writes.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, click the Z-plane picker button next to <code>z top</code> (or <code>ov_topz</code> in an operation).</li>
+<li>Click directly on a widget mesh without generating a <code>mousemove</code> hover event first during that pick (for example, via touch tap or a synthetic <code>mousedown</code> + <code>mouseup</code> sequence on the mesh).</li>
+<li>On the first pick, <code>lastY</code> is <code>undefined</code>, so <code>init-ui.js</code> writes <code>NaN</code>; after an earlier pick (such as <code>12.5</code>), it silently rewrites the old <code>12.5</code> value regardless of where you tapped.</li>
+<li>Clicking empty space or the platform does not trigger this because <code>init-ui.js</code> unpacks <code>{ object, event }</code> and passes <code>int = null</code> to <code>onHoverUp</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-zplane.js#L12-L41" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-zplane.js:12-41</code></a>, <code>lastY</code> is only updated inside <code>onHover</code> and is never reset in <code>zPlaneStart</code> or <code>zPlaneDone</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">onHover</span><span class="p">(</span><span class="nx">data</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="kr">int</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">data</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="kr">int</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">plane</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'top'</span><span class="p">)</span><span class="w"> </span><span class="nx">showZTop</span><span class="p">(</span><span class="nx">lastY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span><span class="w"> </span><span class="k">else</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">plane</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'bottom'</span><span class="p">)</span><span class="w"> </span><span class="nx">showZBottom</span><span class="p">(</span><span class="nx">lastY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">onHoverUp</span><span class="p">(</span><span class="kr">int</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="kr">int</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">ondone</span><span class="p">(</span><span class="nx">lastY</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">clearPops</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Tracing the empty-space path across <code>rel-next</code>:</p>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/mouse.js#L157-L161" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/mouse.js:157-161</code></a> passes <code>{ object, event }</code> to <code>onHoverUp</code>.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/input.js#L527-L529" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/input.js:527-529</code></a> emits <code>'mouse.hover.up'</code>.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-ui.js#L1013-L1019" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/init-ui.js:1013-1019</code></a> destructures <code>let { object, event } = rec;</code> before calling <code>env.hoverUp(object, event)</code>.</li>
+<li>When clicking empty space or the platform, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1223-L1228" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1223-1228</code></a> calls <code>mouseUpSelect(null, event)</code>, so <code>onHoverUp(int)</code> receives <code>null</code> and <code>if (int)</code> is <code>false</code>.</li>
+</ul>
+<p>When clicking a widget mesh (<code>int</code> truthy) without a prior <code>onHover</code> event during that pick, <code>onHoverUp</code> ignores <code>int.point.y</code> and passes stale or <code>undefined</code> <code>lastY</code> to <code>ondone</code>, which <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-ui.js#L582-L590" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/init-ui.js:582-590</code></a> converts with <code>parseFloat(undefined) / unit_scale</code> -&gt; <code>NaN</code> (or applies the old pick's <code>lastY</code>).</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<p>Clicking a widget without prior hover passes stale or <code>undefined</code> <code>lastY</code>, while empty-space clicks are safely ignored (<code>init-ui.js</code> unpacks <code>{ object, event }</code> and passes <code>int = null</code>).</p>
+<ul>
+<li><code>resetsLastY</code>: <code>false</code></li>
+<li><code>usesIntPointY</code>: <code>false</code></li>
+<li><code>unpacksObject</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <code>cl-zplane.js</code>.</p>
+<p>Reset <code>lastY = undefined</code> in <code>zPlaneStart</code> and <code>zPlaneDone</code>, and guard <code>onHoverUp</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-zplane.js#L12-L41" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-zplane.js:12-41</code></a> so it uses <code>int.point?.y ?? lastY</code> and skips <code>ondone</code> if still <code>undefined</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">onHoverUp</span><span class="p">(</span><span class="kr">int</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="kr">int</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kr">int</span><span class="p">.</span><span class="nx">point</span><span class="o">?</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="nx">lastY</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">y</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">ondone</span><span class="p">(</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">clearPops</span><span class="p">();</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Quick verification checks:</p>
+<ol>
+<li>Trigger a direct click/tap on a widget mesh without a prior <code>mousemove</code> hover and verify it picks <code>int.point.y</code> (or no-ops) instead of writing <code>NaN</code> or the previous pick's <code>lastY</code>.</li>
+<li>Confirm clicking empty space or the build platform still leaves the field unchanged.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-77-render-path-null-point.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-77-render-path-null-point</span></a>
+  <a class="pager-card right" href="fdm-02-adaptive-slice-nan.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-02-adaptive-slice-nan</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

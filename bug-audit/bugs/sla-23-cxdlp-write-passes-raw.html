@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-23-cxdlp-write-passes-raw - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">CXDLP.write() passes raw ArrayBuffer to DataReader, crashing read-write round-trips</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-23-cxdlp-write-passes-raw</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Medium</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-09">Plan: PR-SLA-09</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-cxdlp-reader-writer-roundtrip.html"><code>mass-fix-sla-cxdlp-reader-writer-roundtrip</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-cxdlp-reader-writer-roundtrip" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/c1cc6a300c51c00849de569902db9a2504d5c71a" target="_blank" rel="noopener noreferrer"><code>c1cc6a30</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-cxdlp-reader-writer-roundtrip.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-cxdlp-reader-writer-roundtrip" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-cxdlp-reader-writer-roundtrip">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-23-cxdlp-write-passes-raw.kmz" download>Download sla-23-cxdlp-write-passes-raw.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>CXDLP.write()</code> crashes with a <code>TypeError</code> whenever its preview images (<code>thumb</code>, <code>preview1</code>, <code>preview2</code>) are <code>ArrayBuffer</code> or <code>Uint8Array</code> instances instead of plain JavaScript arrays. Because <code>CXDLP.read()</code> populates those fields as <code>ArrayBuffer</code>s, any <code>read()</code>-to-<code>write()</code> round-trip fails immediately. <code>CXDLP.write()</code> should wrap <code>ArrayBuffer</code> and typed-array views in a <code>DataView</code> (or copy bytes directly) before passing them to <code>DataReader</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-23-cxdlp-write-passes-raw.png" alt="Side-by-side comparison showing parsed.thumb instanceof ArrayBuffer is true and parsed.write() throwing TypeError: this.view.getUint8 is not a function, contrasted with wrapping in new DataView(...)" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>After <code>CXDLP.read()</code>, <code>parsed.thumb</code> is an <code>ArrayBuffer</code>, so <code>parsed.write()</code> throws <code>TypeError: this.view.getUint8 is not a function</code> (note: the screenshot footer badge shows <code>HIGH</code>, while this report is rated <strong>Medium</strong> because UI export passes plain JS arrays and avoids this branch).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-23-cxdlp-write-passes-raw.kmz">sla-23-cxdlp-write-passes-raw.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Call <code>CXDLP.export(...)</code> with <code>26912</code>- and <code>168200</code>-element plain JS preview arrays.</li>
+<li>Parse the resulting buffer with <code>const parsed = new CXDLP().read(new DataView(buf))</code>.</li>
+<li>Confirm <code>parsed.thumb instanceof ArrayBuffer</code> is <code>true</code>.</li>
+<li>Call <code>parsed.write()</code>: it throws <code>TypeError: this.view.getUint8 is not a function</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>CXDLP.read()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_cxdlp.js#L74-L79" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_cxdlp.js:74-79</code></a>) calls <code>read.readBytes(26912)</code> and <code>read.readBytes(168200)</code> for <code>thumb</code>, <code>preview1</code>, and <code>preview2</code>. In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/add/class.js#L108-L128" target="_blank" rel="noopener noreferrer"><code>src/add/class.js:108-128</code></a>, <code>DataReader.readBytes()</code> returns an <code>ArrayBuffer</code>, and <code>DataReader.readU8()</code> calls <code>this.view.getUint8(this.pos++)</code>, expecting <code>this.view</code> to be a <code>DataView</code>.</p>
+<p>Inside <code>CXDLP.write()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_cxdlp.js#L184-L205" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_cxdlp.js:184-205</code></a>), <code>output.write_bytes</code> checks <code>array.byteLength</code> and passes the raw <code>ArrayBuffer</code> (or typed array) straight to <code>new DataReader(array)</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">array</span><span class="p">.</span><span class="nx">byteLength</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">len</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="nx">array</span><span class="p">.</span><span class="nx">byteLength</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="k">throw</span><span class="w"> </span><span class="sb">`invalid array length: </span><span class="si">${</span><span class="nx">array</span><span class="p">.</span><span class="nx">byteLength</span><span class="si">}</span><span class="sb"> != </span><span class="si">${</span><span class="nx">len</span><span class="si">}</span><span class="sb">`</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="c1">// ArrayBuffer</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">read</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">DataReader</span><span class="p">(</span><span class="nx">array</span><span class="p">);</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">&lt;</span><span class="nx">array</span><span class="p">.</span><span class="nx">byteLength</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">output</span><span class="p">.</span><span class="nx">writeU8</span><span class="p">(</span><span class="nx">read</span><span class="p">.</span><span class="nx">readU8</span><span class="p">());</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">array</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<p>Because neither <code>ArrayBuffer</code> nor <code>Uint8Array</code> implements <code>getUint8()</code>, the first loop iteration throws <code>TypeError: this.view.getUint8 is not a function</code>.</p>
+<p>Normal UI export in <code>sla_export</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/export.js#L156-L182" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/export.js:156-182</code></a>) passes plain JS arrays, so it takes the <code>array.length</code> branch and avoids this crash; only <code>read()</code>-to-<code>write()</code> round-trips or callers supplying <code>ArrayBuffer</code>/<code>Uint8Array</code> hit it, which is why severity is rated <strong>Medium</strong>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>thumbIsArrayBuffer</code>: <code>true</code></li>
+<li><code>writeErr</code>: <code>&quot;TypeError: this.view.getUint8 is not a function&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <code>x_cxdlp.js</code> or <code>DataReader</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/add/class.js" target="_blank" rel="noopener noreferrer"><code>src/add/class.js</code></a>. In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_cxdlp.js#L184-L205" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_cxdlp.js:184-205</code></a>, wrap <code>array</code> in a <code>Uint8Array</code> (handling both <code>ArrayBuffer</code> and typed-array views with <code>byteOffset</code>/<code>byteLength</code>) and write bytes directly, or wrap it in <code>new DataView(...)</code> before constructing <code>DataReader</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">ArrayBuffer</span><span class="p">.</span><span class="nx">isView</span><span class="p">(</span><span class="nx">array</span><span class="p">)</span>
+<span class="w">    </span><span class="o">?</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="p">(</span><span class="nx">array</span><span class="p">.</span><span class="nx">buffer</span><span class="p">,</span><span class="w"> </span><span class="nx">array</span><span class="p">.</span><span class="nx">byteOffset</span><span class="p">,</span><span class="w"> </span><span class="nx">array</span><span class="p">.</span><span class="nx">byteLength</span><span class="p">)</span>
+<span class="w">    </span><span class="o">:</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="p">(</span><span class="nx">array</span><span class="p">);</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">bytes</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">output</span><span class="p">.</span><span class="nx">writeU8</span><span class="p">(</span><span class="nx">bytes</span><span class="p">[</span><span class="nx">i</span><span class="p">]);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>CXDLP.export(...)</code> -&gt; <code>new CXDLP().read(new DataView(buf))</code> -&gt; <code>parsed.write()</code> and verify the output bytes match the original buffer.</li>
+<li>Call <code>CXDLP.write()</code> with <code>Uint8Array</code> subarrays (non-zero <code>byteOffset</code>) for <code>thumb</code>, <code>preview1</code>, and <code>preview2</code> and verify it completes without throwing.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-21-generatephotons-legacy-truncation.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-21-generatephotons-legacy-truncation</span></a>
+  <a class="pager-card right" href="sla-24-cxdlp-render-drops-vertical.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-24-cxdlp-render-drops-vertical</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

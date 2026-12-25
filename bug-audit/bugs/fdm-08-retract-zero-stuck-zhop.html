@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-08-retract-zero-stuck-zhop - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">retract()/unretract() Skips G11 and Leaves Z Stuck at Z-Hop Height When outputRetractDist === 0</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-08-retract-zero-stuck-zhop</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-09">Plan: PR-FDM-09</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-retract-zhop-and-scarf-seams.html"><code>mass-fix-fdm-retract-zhop-and-scarf-seams</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-retract-zhop-and-scarf-seams" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/667a589f8730899901502e664971d1f153da52d3" target="_blank" rel="noopener noreferrer"><code>667a589f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-retract-zhop-and-scarf-seams.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-retract-zhop-and-scarf-seams" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-retract-zhop-and-scarf-seams">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-08-retract-zero-stuck-zhop.kmz" download>Download fdm-08-retract-zero-stuck-zhop.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>fdm_export</code> stores the retraction distance (<code>retracted = retDist</code>) and treats that number as a boolean flag to tell whether filament is currently retracted. When <code>outputRetractDist</code> is <code>0</code>, <code>retract()</code> still emits <code>G10</code> (in firmware-retract mode) and still lifts Z for z-hop, but <code>unretract()</code> sees <code>!retracted</code> as true and returns immediately--leaving Z stuck above the layer height and omitting <code>G11</code> for the rest of the print. Kiri:Moto should track retraction state with a separate boolean flag rather than overloading <code>retDist</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-08-retract-zero-stuck-zhop.png" alt="Kiri:Moto preview of two square parts with Force Retract enabled and banner showing 222 extrusions printed above Z=2.2 mm" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Check the bottom banner: for <code>fdm08-zhop-a.stl</code> and <code>fdm08-zhop-b.stl</code> (<code>Model height = 2.0 mm</code>, <code>zHopDistance = 0.8 mm</code>, <code>retract = 0</code>, <code>Force Retract</code> checked), 222 extrusions print above <code>Z=2.2 mm</code>, including line 712 at <code>Z=2.25</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-08-retract-zero-stuck-zhop.kmz">fdm-08-retract-zero-stuck-zhop.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open <a href="../workspaces/fdm-08-retract-zero-stuck-zhop.kmz">fdm-08-retract-zero-stuck-zhop.kmz</a>, or place two 20 mm cubes separated by 20 mm in FDM mode.</li>
+<li><strong>Case A (z-hop):</strong> Set <code>outputRetractDist: 0</code> and enable z-hop (e.g. <code>zHopDistance: 0.4</code> or <code>0.8</code>), slice, prepare, and export G-code. After the first <code>; z-hop start</code> lift, there is no matching <code>; z-hop end</code> move, and subsequent printing stays raised above the layer height.</li>
+<li><strong>Case B (firmware retraction):</strong> Enable <code>device.fwRetract: true</code> (note <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/app/init-menu.js#L171" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/app/init-menu.js:171</code></a> hides <code>outputRetractDist</code> when firmware retraction is on) with <code>outputRetractDist: 0</code>, then export G-code. <code>G10</code> appears repeatedly with zero <code>G11</code> commands.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L396-L428" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:396-428</code></a>, <code>retracted</code> is used as both the retraction guard and the saved retraction length:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/fdm/work/export.js:396-428</span>
+<span class="w">    </span><span class="kd">function</span><span class="w"> </span><span class="nx">retract</span><span class="p">(</span><span class="nx">zhop</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">retracted</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// console.log({double_retract: zhop});</span>
+<span class="w">            </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">retracted</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">retDist</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">fwRetract</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">append</span><span class="p">(</span><span class="s1">'G10'</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">moveTo</span><span class="p">({</span><span class="nx">e</span><span class="o">:-</span><span class="nx">retracted</span><span class="p">},</span><span class="w"> </span><span class="nx">retSpeed</span><span class="p">,</span><span class="w"> </span><span class="sb">`e-retract </span><span class="si">${</span><span class="nx">retDist</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">zhop</span><span class="p">)</span><span class="w"> </span><span class="nx">moveTo</span><span class="p">({</span><span class="nx">z</span><span class="o">:</span><span class="nx">zpos</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">zhop</span><span class="p">},</span><span class="w"> </span><span class="nx">seekMMM</span><span class="p">,</span><span class="w"> </span><span class="s2">"z-hop start"</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">time</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="nx">retDist</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">retSpeed</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">60</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">2</span><span class="p">;</span><span class="w"> </span><span class="c1">// retraction time</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="kd">function</span><span class="w"> </span><span class="nx">unretract</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">retracted</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="c1">// console.log({engage:zhop});</span>
+<span class="w">        </span><span class="c1">// when enabled, resume previous Z</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">zhop</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nx">zpos</span><span class="p">)</span><span class="w"> </span><span class="nx">moveTo</span><span class="p">({</span><span class="nx">z</span><span class="o">:</span><span class="nx">zpos</span><span class="p">},</span><span class="w"> </span><span class="nx">seekMMM</span><span class="p">,</span><span class="w"> </span><span class="s2">"z-hop end"</span><span class="p">);</span>
+<span class="w">        </span><span class="c1">// re-engage retracted filament</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">fwRetract</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">append</span><span class="p">(</span><span class="s1">'G11'</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">moveTo</span><span class="p">({</span><span class="nx">e</span><span class="o">:</span><span class="nx">retracted</span><span class="p">},</span><span class="w"> </span><span class="nx">retSpeed</span><span class="p">,</span><span class="w"> </span><span class="sb">`e-engage </span><span class="si">${</span><span class="nx">retracted</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">retracted</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">        </span><span class="c1">// optional dwell after re-engaging filament to allow pressure to build</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">retDwell</span><span class="p">)</span><span class="w"> </span><span class="nx">dwell</span><span class="p">(</span><span class="nx">retDwell</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">time</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="nx">retDist</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">retSpeed</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">60</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">2</span><span class="p">;</span><span class="w"> </span><span class="c1">// retraction time</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>When <code>retDist</code> is <code>0</code>:</p>
+<ul>
+<li><code>retract()</code> runs <code>append('G10')</code> (if <code>fwRetract</code> is true) and <code>moveTo({z:zpos + zhop}, seekMMM, &quot;z-hop start&quot;)</code> (if <code>zhop</code> is set), while leaving <code>retracted = 0</code>.</li>
+<li>Because <code>retracted</code> is still <code>0</code>, the next <code>retract()</code> call slips right past <code>if (retracted) return;</code>.</li>
+<li><code>unretract()</code> exits early at <code>if (!retracted) return;</code>, so neither <code>; z-hop end</code> nor <code>G11</code> ever runs.</li>
+</ul>
+<p>Firmware-retract users can hit this easily without realizing it because <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/app/init-menu.js#L171-L172" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/app/init-menu.js:171-172</code></a> hides both <code>outputRetractDist</code> and <code>outputRetractSpeed</code> whenever <code>fwRetract</code> is enabled:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/fdm/app/init-menu.js:171-172</span>
+<span class="w">    </span><span class="nx">outputRetractDist</span><span class="o">:</span><span class="w">   </span><span class="nx">newInput</span><span class="p">(</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">ad_rdst_s</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="nx">title</span><span class="o">:</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">ad_rdst_l</span><span class="p">,</span><span class="w"> </span><span class="nx">convert</span><span class="o">:</span><span class="nx">toFloat</span><span class="p">,</span><span class="w"> </span><span class="nx">show</span><span class="o">:</span><span class="nx">notFwRetract</span><span class="p">}),</span>
+<span class="w">    </span><span class="nx">outputRetractSpeed</span><span class="o">:</span><span class="w">  </span><span class="nx">newInput</span><span class="p">(</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">ad_rrat_s</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="nx">title</span><span class="o">:</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">ad_rrat_l</span><span class="p">,</span><span class="w"> </span><span class="nx">convert</span><span class="o">:</span><span class="nx">toInt</span><span class="p">,</span><span class="w">   </span><span class="nx">show</span><span class="o">:</span><span class="nx">notFwRetract</span><span class="p">}),</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><strong>Stuck high-Z extrusion events:</strong> <code>222</code> (<code>stuckEvents: 222</code>)</li>
+<li><strong>Sample line:</strong><div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-gcode">line 712: G1 X168.4766 Y82.3600 E1.1102 F2246 (Z=2.25, part max Z=2.0)
+</code></pre></div>
+</li>
+<li><strong><code>G11</code> count emitted:</strong> <code>0</code> (<code>g11Count: 0</code>)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this bug.</p>
+<p>Track retraction state separately from the stored distance in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js</code></a>:</p>
+<ul>
+<li>Add <code>let isRetracted = false;</code> (keeping <code>retracted</code> purely for the numeric amount to restore when <code>retDist &gt; 0</code>).</li>
+<li>In <code>retract(zhop)</code>: guard with <code>if (isRetracted) return;</code>, set <code>isRetracted = true;</code>, and skip the <code>e-retract</code> move when <code>!fwRetract &amp;&amp; !retDist</code> (while still doing <code>G10</code> for <code>fwRetract</code> and <code>z-hop start</code> when <code>zhop</code> is set).</li>
+<li>In <code>unretract()</code>: guard with <code>if (!isRetracted) return;</code>, restore Z with <code>; z-hop end</code> when <code>zhop &amp;&amp; pos.z != zpos</code>, emit <code>G11</code> for <code>fwRetract</code> or <code>e-engage</code> when <code>retracted &gt; 0</code>, then reset <code>retracted = 0; isRetracted = false;</code>.</li>
+</ul>
+<p><strong>Quick checks to verify:</strong></p>
+<ul>
+<li>Export <code>fdm-08-retract-zero-stuck-zhop.kmz</code> and confirm every <code>; z-hop start</code> has a matching <code>; z-hop end</code> and zero extrusions print above the part's max Z.</li>
+<li>Enable <code>device.fwRetract: true</code> with <code>outputRetractDist: 0</code> and verify <code>G10</code> and <code>G11</code> counts match with no double retracts.</li>
+<li>Test a normal non-zero retraction (<code>outputRetractDist: 1.0</code>, <code>fwRetract: false</code>) and confirm <code>e-retract</code> / <code>e-engage</code> amounts stay unchanged.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-07-arc-export-seek-and-travel.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-07-arc-export-seek-and-travel</span></a>
+  <a class="pager-card right" href="fdm-10-range-edits-skip-invalidation.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-10-range-edits-skip-invalidation</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

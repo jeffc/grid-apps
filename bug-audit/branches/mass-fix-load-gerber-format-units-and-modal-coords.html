@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-load-gerber-format-units-and-modal-coords - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-LOAD-01</code></span>
+    <span class="badge prio-P0">P0 Critical</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">Loaders</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>26863bf4</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-load-gerber-format-units-and-modal-coords</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(load-gbr): parse %FS/%MOIN units, handle modal X/Y, and guard D01/simplify</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-load-gerber-format-units-and-modal-coords &amp;&amp; git checkout -b mass-fix-load-gerber-format-units-and-modal-coords FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-gerber-format-units-and-modal-coords" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-load-gerber-format-units-and-modal-coords" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-load-gerber-format-units-and-modal-coords &amp;&amp; git checkout -b mass-fix-load-gerber-format-units-and-modal-coords FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-LOAD-01">PR-LOAD-01 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/load-gerber-parse.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (4)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e/src/load/gbr.js" target="_blank" rel="noopener noreferrer">src/load/gbr.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e/src/geo/bounds.js" target="_blank" rel="noopener noreferrer">src/geo/bounds.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e/src/geo/point.js" target="_blank" rel="noopener noreferrer">src/geo/point.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e/src/geo/polygon.js" target="_blank" rel="noopener noreferrer">src/geo/polygon.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> All three critical/high parsing defects sit in src/load/gbr.js and break basic RS-274X Gerber imports outright.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Import the raw .gbr fixtures from load-02, load-14, and load-15; verify exact mm scaling under %FS/%MOIN, finite modal coordinates, and no crash after D03/simplify.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (3)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="load-02-gbr-hardcoded-format-units"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/load-02-gbr-hardcoded-format-units.html">load-02-gbr-hardcoded-format-units</a><span class="badge sev-Critical">Critical</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: CAM, Mesh</span><a class="badge badge-plan" href="../bugs/load-02-gbr-hardcoded-format-units.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Gerber parser hardcodes 1e6 divisor and ignores %FS format and %MOIN units</h3><p class="ba-bug-summary">The Gerber loader assumes every file uses millimeter units with 6 decimal digits (fact = 1000000) and leading-zero suppression in absolute mode.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/load-02-1inch-square.gbr" download>Download load-02-1inch-square.gbr</a><a class="dl-btn" href="../workspaces/load-02-gbr-hardcoded-format-units.kmz" download>Download load-02-gbr-hardcoded-format-units.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/load-02-gbr-hardcoded-format-units.png" alt="Before (b5858e7e) visual for load-02-gbr-hardcoded-format-units" loading="lazy"><div class="ba-caption">Gerber parser hardcoded 1e6 divisor and ignored %FSLAX24Y24 / %MOIN, parsing a 1-inch square as 0.01 mm (2540x too small).</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-load-gerber-format-units-and-modal-coords</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/load-02-gbr-hardcoded-format-units.png" alt="After (mass-fix-load-gerber-format-units-and-modal-coords) visual for load-02-gbr-hardcoded-format-units" loading="lazy"><div class="ba-caption">Honors format and inch units, parsing the 1-inch square as 25.4 mm (1 poly).</div></div></div></article><article class="ba-bug-card" id="load-14-gerber-parser-turns-modal"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/load-14-gerber-parser-turns-modal.html">load-14-gerber-parser-turns-modal</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: CAM, Mesh</span><a class="badge badge-plan" href="../bugs/load-14-gerber-parser-turns-modal.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Gerber parser turns modal omitted X/Y coordinates into NaN and poisons bounds</h3><p class="ba-bug-summary">The Gerber (RS-274X) parser does not track modal X and Y coordinates from the previous command.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/load-14-gerber-parser-turns-modal.kmz" download>Download load-14-gerber-parser-turns-modal.kmz</a><a class="dl-btn" href="../workspaces/load-14-modal-coord.gbr" download>Download load-14-modal-coord.gbr</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/load-14-gerber-parser-turns-modal.png" alt="Before (b5858e7e) visual for load-14-gerber-parser-turns-modal" loading="lazy"><div class="ba-caption">Omitted modal Y on X10000000D01* became NaN ([[-5,0],[5,&quot;NaN&quot;]]) and left bounds miny/maxy undefined.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-load-gerber-format-units-and-modal-coords</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/load-14-gerber-parser-turns-modal.png" alt="After (mass-fix-load-gerber-format-units-and-modal-coords) visual for load-14-gerber-parser-turns-modal" loading="lazy"><div class="ba-caption">Retains modal Y=0: pts=[[-5,0],[5,0]], bounds miny=undefined, maxy=undefined.</div></div></div></article><article class="ba-bug-card" id="load-15-gerber-parser-crashes-d01"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/load-15-gerber-parser-crashes-d01.html">load-15-gerber-parser-crashes-d01</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: CAM, Mesh</span><a class="badge badge-plan" href="../bugs/load-15-gerber-parser-crashes-d01.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Gerber parser crashes on D01 after D03 and on null return from poly.simplify()</h3><p class="ba-bug-summary">The Gerber parser throws an uncaught TypeError in two common situations: when a draw command (D01*) follows a pad flash (D03*) or precedes any move (D02*), and when a closed...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/load-15-gerber-parser-crashes-d01.kmz" download>Download load-15-gerber-parser-crashes-d01.kmz</a><a class="dl-btn" href="../workspaces/load-15-d03-then-d01.gbr" download>Download load-15-d03-then-d01.gbr</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/load-15-gerber-parser-crashes-d01.png" alt="Before (b5858e7e) visual for load-15-gerber-parser-crashes-d01" loading="lazy"><div class="ba-caption">Gerber threw TypeError on D01 after D03 and on collinear closed loop returning null from poly.simplify().</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-load-gerber-format-units-and-modal-coords</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/load-15-gerber-parser-crashes-d01.png" alt="After (mass-fix-load-gerber-format-units-and-modal-coords) visual for load-15-gerber-parser-crashes-d01" loading="lazy"><div class="ba-caption">Parses both cleanly (D03-&gt;D01 open=1, collinear closed=0, zero errors).</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 7 chunks &middot; 129 lines</span></summary><div class="rg-body"><p class="rg-intro">Honor Gerber %FS coordinate format, zero suppression, incremental mode, and %MOIN inch units, retain modal X/Y across omitted axes, anchor D01 lines after D03, and guard null returns from poly.simplify(). <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-gerber-format-units-and-modal-coords" target="_blank" rel="noopener noreferrer"><code>mass-fix-load-gerber-format-units-and-modal-coords</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e" target="_blank" rel="noopener noreferrer"><code>26863bf4</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/load-gerber-parse.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8103 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/load/gbr.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Parse RS-274X format/unit commands, maintain modal coordinates in mm, and guard D01/simplify edge cases.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e/src/load/gbr.js#L124-L160" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L124-L160</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 26863bf4</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">124
+125
+126
+127
+128
+129
+130
+131
+132
+133
+134
+135
+136
+137
+138
+139
+140
+141
+142
+143
+144
+145
+146
+147
+148
+149
+150
+151
+152
+153
+154
+155
+156
+157
+158
+159
+160</pre><pre class="rg-pre highlight"><code><span class="p">}</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">parseCoordinate</span><span class="p">(</span><span class="nx">raw</span><span class="p">,</span><span class="w"> </span><span class="nx">format</span><span class="p">,</span><span class="w"> </span><span class="nx">zeroSuppression</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">raw</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'.'</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">raw</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">sign</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">raw</span><span class="p">.</span><span class="nx">startsWith</span><span class="p">(</span><span class="s1">'-'</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">-</span><span class="mf">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">unsigned</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">raw</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="sr">/^[+-]/</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">totalDigits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">format</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">format</span><span class="p">[</span><span class="mf">1</span><span class="p">];</span>
+<span class="w">    </span><span class="c1">// Trailing-zero suppression omits trailing zeros, so pad on the right before parsing.</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">padded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zeroSuppression</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'trailing'</span>
+<span class="w">        </span><span class="o">?</span><span class="w"> </span><span class="nx">unsigned</span><span class="p">.</span><span class="nx">padEnd</span><span class="p">(</span><span class="nx">totalDigits</span><span class="p">,</span><span class="w"> </span><span class="s1">'0'</span><span class="p">)</span>
+<span class="w">        </span><span class="o">:</span><span class="w"> </span><span class="nx">unsigned</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">sign</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">parseInt</span><span class="p">(</span><span class="nx">padded</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">scaleToolShape</span><span class="p">(</span><span class="nx">shape</span><span class="p">,</span><span class="w"> </span><span class="nx">unitScale</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">shape</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">unitScale</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">shape</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">scaled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="nx">shape</span><span class="w"> </span><span class="p">};</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">scaled</span><span class="p">.</span><span class="nx">diameter</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="nx">scaled</span><span class="p">.</span><span class="nx">diameter</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="nx">unitScale</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">scaled</span><span class="p">.</span><span class="nx">xSize</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="nx">scaled</span><span class="p">.</span><span class="nx">xSize</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="nx">unitScale</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">scaled</span><span class="p">.</span><span class="nx">ySize</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="nx">scaled</span><span class="p">.</span><span class="nx">ySize</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="nx">unitScale</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">scaled</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">parse</span><span class="p">(</span><span class="nx">text</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">format</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="mf">4</span><span class="p">,</span><span class="w"> </span><span class="mf">6</span><span class="p">];</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">fact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1000000</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">zeroSuppression</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'leading'</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'absolute'</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">unitScale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">modalX</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">modalY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">tools</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">tool</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">parseInt ignored decimal points and trailing-zero suppression, turning coordinates like 15 with format 2.4 trailing into 15 instead of 150000. parseCoordinate handles both decimal and suppressed forms, scaleToolShape scales aperture dimensions to mm, and modalX/modalY track state in mm.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e/src/load/gbr.js#L171-L198" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L171-L198</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 26863bf4</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">171
+172
+173
+174
+175
+176
+177
+178
+179
+180
+181
+182
+183
+184
+185
+186
+187
+188
+189
+190
+191
+192
+193
+194
+195
+196
+197
+198</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">c</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="nx">c</span><span class="p">.</span><span class="nx">type</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'coordinateFormat'</span><span class="o">:</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">Array</span><span class="p">.</span><span class="nx">isArray</span><span class="p">(</span><span class="nx">c</span><span class="p">.</span><span class="nx">format</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">c</span><span class="p">.</span><span class="nx">format</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">format</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">c</span><span class="p">.</span><span class="nx">format</span><span class="p">;</span>
+<span class="w">                        </span><span class="nx">fact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">10</span><span class="w"> </span><span class="o">**</span><span class="w"> </span><span class="nx">format</span><span class="p">[</span><span class="mf">1</span><span class="p">];</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                    </span><span class="nx">zeroSuppression</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">c</span><span class="p">.</span><span class="nx">zeroSuppression</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="s1">'leading'</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">c</span><span class="p">.</span><span class="nx">mode</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="s1">'absolute'</span><span class="p">;</span>
+<span class="w">                    </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'units'</span><span class="o">:</span>
+<span class="w">                    </span><span class="nx">unitScale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">c</span><span class="p">.</span><span class="nx">units</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'in'</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">25.4</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">                    </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'toolDefinition'</span><span class="o">:</span>
+<span class="w">                    </span><span class="nx">tools</span><span class="p">[</span><span class="nx">c</span><span class="p">.</span><span class="nx">code</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">c</span><span class="p">.</span><span class="nx">shape</span><span class="p">;</span>
+<span class="w">                    </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'toolChange'</span><span class="o">:</span>
+<span class="w">                    </span><span class="nx">tool</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">code</span><span class="o">:</span><span class="w"> </span><span class="nx">c</span><span class="p">.</span><span class="nx">code</span><span class="p">,</span><span class="w"> </span><span class="nx">shape</span><span class="o">:</span><span class="w"> </span><span class="nx">scaleToolShape</span><span class="p">(</span><span class="nx">tools</span><span class="p">[</span><span class="nx">c</span><span class="p">.</span><span class="nx">code</span><span class="p">],</span><span class="w"> </span><span class="nx">unitScale</span><span class="p">)</span><span class="w"> </span><span class="p">};</span>
+<span class="w">                    </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'graphic'</span><span class="o">:</span>
+<span class="w">                    </span><span class="nx">c</span><span class="p">.</span><span class="nx">tool</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tool</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">code</span><span class="o">:</span><span class="w"> </span><span class="nx">tool</span><span class="p">.</span><span class="nx">code</span><span class="p">,</span><span class="w"> </span><span class="nx">shape</span><span class="o">:</span><span class="w"> </span><span class="nx">scaleToolShape</span><span class="p">(</span><span class="nx">tools</span><span class="p">[</span><span class="nx">tool</span><span class="p">.</span><span class="nx">code</span><span class="p">],</span><span class="w"> </span><span class="nx">unitScale</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">tool</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">c</span><span class="p">.</span><span class="nx">format</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">format</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">c</span><span class="p">.</span><span class="nx">fact</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fact</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">c</span><span class="p">.</span><span class="nx">zeroSuppression</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zeroSuppression</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">c</span><span class="p">.</span><span class="nx">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">mode</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">c</span><span class="p">.</span><span class="nx">unitScale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">unitScale</span><span class="p">;</span>
+<span class="w">                    </span><span class="k">return</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Tracespace emits coordinateFormat and units commands that gbr.js previously dropped, hardcoding 4.6 mm. Snapshotting format, fact, zeroSuppression, mode, unitScale, and scaled tool onto each command handles mid-file format or aperture changes.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e/src/load/gbr.js#L200-L226" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L200-L226</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 26863bf4</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">200
+201
+202
+203
+204
+205
+206
+207
+208
+209
+210
+211
+212
+213
+214
+215
+216
+217
+218
+219
+220
+221
+222
+223
+224
+225
+226</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="p">})</span>
+<span class="w">        </span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// Retain modal X/Y in millimeters when an axis is omitted from a command.</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">r</span><span class="p">.</span><span class="nx">coordinates</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">parsedX</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">parseCoordinate</span><span class="p">(</span><span class="nx">r</span><span class="p">.</span><span class="nx">coordinates</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">format</span><span class="p">,</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">zeroSuppression</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">fact</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">unitScale</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">modalX</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">mode</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'incremental'</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">modalX</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">parsedX</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">parsedX</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">r</span><span class="p">.</span><span class="nx">coordinates</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">parsedY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">parseCoordinate</span><span class="p">(</span><span class="nx">r</span><span class="p">.</span><span class="nx">coordinates</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">format</span><span class="p">,</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">zeroSuppression</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">fact</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">unitScale</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">modalY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">mode</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'incremental'</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">modalY</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">parsedY</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">parsedY</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">type</span><span class="o">:</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">graphic</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">tool</span><span class="o">:</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">tool</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">modalX</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">modalY</span>
+<span class="w">            </span><span class="p">};</span>
+<span class="w">        </span><span class="p">})</span>
+<span class="w">        </span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">tool</span><span class="p">,</span><span class="w"> </span><span class="nx">type</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">r</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">};</span>
+<span class="w">            </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">update</span><span class="p">(</span><span class="nx">pos</span><span class="p">);</span>
+<span class="w">            </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="nx">type</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'move'</span><span class="o">:</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">poly</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">last</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">x</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">last</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">last</span><span class="p">.</span><span class="nx">tool</span><span class="o">?</span><span class="p">.</span><span class="nx">code</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">tool</span><span class="o">?</span><span class="p">.</span><span class="nx">code</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="c1">// console.log('continuation');</span>
+<span class="w">                    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">When a Gerber command omits X or Y, RS-274X keeps the previous modal axis value. Parsing omitted axes with parseInt(undefined) yielded NaN. Comparing tool codes instead of object references also works when tool objects are copied with scaled shapes.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e/src/load/gbr.js#L231-L240" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L231-L240</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 26863bf4</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">231
+232
+233
+234
+235
+236
+237
+238
+239
+240</pre><pre class="rg-pre highlight"><code><span class="w">                    </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'segment'</span><span class="o">:</span>
+<span class="w">                    </span><span class="c1">// Anchor a new polyline at the prior modal position if D01 follows D03 or precedes D02.</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">poly</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">poly</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPolygon</span><span class="p">().</span><span class="nx">setOpen</span><span class="p">().</span><span class="nx">add</span><span class="p">(</span><span class="nx">last</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">last</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">                        </span><span class="nx">poly</span><span class="p">.</span><span class="nx">tool</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tool</span><span class="p">;</span>
+<span class="w">                        </span><span class="nx">polys</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">poly</span><span class="p">);</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                    </span><span class="nx">poly</span><span class="p">.</span><span class="nx">add</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">                    </span><span class="k">break</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">A D01 draw immediately after a D03 flash (or before any D02 move) has no open polyline yet; starting one at the prior modal position keeps the trace intact instead of crashing on poly.add().</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e/src/load/gbr.js#L281-L288" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L281-L288</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 26863bf4</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">281
+282
+283
+284
+285
+286
+287
+288</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="c1">// clean up gnarly overlapping lines</span>
+<span class="w">            </span><span class="c1">// make contiguous, simpler enclosed areas</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">simplified</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">simplify</span><span class="p">();</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">simplified</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">closed</span><span class="p">.</span><span class="nx">push</span><span class="p">(...</span><span class="nx">simplified</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">open</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">poly</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">poly.simplify() can return undefined for degenerate polygons. Checking before spreading avoids a TypeError on valid sparse Gerbers.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/load-gerber-parse.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Regression test for %FS/%MOIN scaling, modal coordinates, D01-after-D03, and simplify guard.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e/test/load-gerber-parse.mjs#L98-L106" target="_blank" rel="noopener noreferrer">test/load-gerber-parse.mjs#L98-L106</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 26863bf4</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">98
+99
+100
+101
+102
+103
+104
+105
+106</pre><pre class="rg-pre highlight"><code><span class="nx">M02</span><span class="o">*</span>
+<span class="sb">`);</span>
+<span class="sb">assert.equal(inchParsed.open.length, 1);</span>
+<span class="sb">const inchPts = inchParsed.open[0].points;</span>
+<span class="sb">assert.ok(Math.abs((inchPts[1].x - inchPts[0].x) - 25.4) &lt; 1e-6, `</span><span class="nx">expected</span><span class="w"> </span><span class="mf">25.4</span><span class="nx">mm</span><span class="w"> </span><span class="nx">span</span><span class="p">,</span><span class="w"> </span><span class="nx">got</span><span class="w"> </span><span class="nx">$</span><span class="p">{</span><span class="nx">inchPts</span><span class="p">[</span><span class="mf">1</span><span class="p">].</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">inchPts</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">x</span><span class="p">}</span><span class="sb">`);</span>
+<span class="sb">assert.ok(Math.abs(inchParsed.open[0].tool.shape.diameter - 0.508) &lt; 1e-6);</span>
+<span class="sb">assert.equal(inchParsed.circs.length, 1);</span>
+<span class="sb">assert.ok(Math.abs(inchParsed.circs[0].radius - 0.254) &lt; 1e-6);</span>
+</code></pre></div></td><td class="rg-why-cell">Parses RS-274X inputs with inch units, trailing-zero suppression, omitted modal axes, and D01 immediately after D03, verifying exact mm output and zero crashes.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e/test/load-gerber-parse.mjs#L141-L150" target="_blank" rel="noopener noreferrer">test/load-gerber-parse.mjs#L141-L150</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/26863bf4058b7a1ef80fadbc2cc9e5a4d95b795e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 26863bf4</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">141
+142
+143
+144
+145
+146
+147
+148
+149
+150</pre><pre class="rg-pre highlight"><code><span class="nx">M02</span><span class="o">*</span>
+<span class="sb">`);</span>
+<span class="sb">assert.equal(modal.open.length, 1);</span>
+<span class="sb">assert.deepEqual(</span>
+<span class="sb">    modal.open[0].points.map(p =&gt; [p.x, p.y]),</span>
+<span class="sb">    [[-5, -2.5], [5, -2.5], [5, 2.5]]</span>
+<span class="sb">);</span>
+<span class="sb">assert.equal(modal.circs.length, 1);</span>
+<span class="sb">assert.deepEqual([modal.circs[0].center.x, modal.circs[0].center.y], [5, 2.5]);</span>
+</code></pre></div></td><td class="rg-why-cell">Additional assertions covering the remaining edge cases in this PR.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-geo-path-emit-booleans-and-distance.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-geo-path-emit-booleans-and-distance</span></a>
+  <a class="pager-card right" href="mass-fix-load-gerber-tomesh-depth-and-traces.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-load-gerber-tomesh-depth-and-traces</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

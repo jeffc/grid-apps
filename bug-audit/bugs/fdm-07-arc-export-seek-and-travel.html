@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-07-arc-export-seek-and-travel - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">G2/G3 Arc Export Skips Post-Move Bookkeeping and Mishandles X/Y Mirroring</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-07-arc-export-seek-and-travel</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-08">Plan: PR-FDM-08</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-arc-export-seek-and-mirror.html"><code>mass-fix-fdm-arc-export-seek-and-mirror</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-arc-export-seek-and-mirror" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/7d679a38a9cf1621c28263062dc9f037af62de5e" target="_blank" rel="noopener noreferrer"><code>7d679a38</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-arc-export-seek-and-mirror.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-arc-export-seek-and-mirror" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-arc-export-seek-and-mirror">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-07-arc-export-seek-and-travel.kmz" download>Download fdm-07-arc-export-seek-and-travel.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>After emitting a <code>G2</code> or <code>G3</code> arc move, <code>fdm_export</code> hits an early <code>continue;</code> and skips updating <code>lastp</code>, <code>laste</code>, retraction flags, print time, distance, and progress macros. That leaves the next linear move measuring distance from the arc's start instead of its end, and drops any retract requested on the arc endpoint. On top of that, <code>outputInvertX</code> and <code>outputInvertY</code> mutate <code>out.center</code> in place and never flip arc direction (<code>clockwise</code>) when only one axis is mirrored.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-07-arc-export-seek-and-travel.png" alt="Kiri:Moto preview of fdm07-fdm-arc.stl cylinder with banner comparing normal and Invert X G2 arc lines" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Check the bottom banner for <code>fdm07-fdm-arc.stl</code>: mirroring X flips <code>X</code> and <code>I</code> (<code>158.0274</code> -&gt; <code>-158.0274</code>, <code>I25.3985</code> -&gt; <code>I-25.3985</code>), but leaves the command as <code>G2</code> (<code>sameDir=true</code>) instead of swapping to <code>G3</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-07-arc-export-seek-and-travel.kmz">fdm-07-arc-export-seek-and-travel.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open <a href="../workspaces/fdm-07-arc-export-seek-and-travel.kmz">fdm-07-arc-export-seek-and-travel.kmz</a> (or place a 30 mm diameter cylinder in FDM mode and enable <code>fdmArcEnabled: true</code>, e.g. <code>fdmArcTolerance: 0.05</code>, <code>fdmArcResolution: 10</code>).</li>
+<li>Slice, prepare, and export G-code, checking the <code>G1</code> move immediately after any <code>G2</code>/<code>G3</code> arc and checking whether the first arc emits a feedrate (<code>F</code>).</li>
+<li>Enable <code>outputInvertX: true</code> (with <code>outputInvertY: false</code>) and export again: the <code>G2</code>/<code>G3</code> direction stays unchanged even though X and I are negated.</li>
+<li>Export a second time with the same state in memory: because <code>out.center</code> was mutated in place, <code>center.x</code> flips back to its original sign.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>fdm_export</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L672-L681" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:672-681</code></a>), the <code>if (center)</code> block writes the arc and immediately executes <code>continue;</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/fdm/work/export.js:671-685</span>
+<span class="w">            </span><span class="c1">// G2,G3 arcs</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">center</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">outputInvertX</span><span class="p">)</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">outputInvertY</span><span class="p">)</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">emitMM</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">extrudeMM</span><span class="p">(</span><span class="nx">out</span><span class="p">.</span><span class="nx">distance</span><span class="p">,</span><span class="w"> </span><span class="nx">emitPerMM</span><span class="p">,</span><span class="w"> </span><span class="nx">emit</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">moveTo</span><span class="p">({</span><span class="w"> </span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">e</span><span class="o">:</span><span class="w"> </span><span class="nx">emitMM</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">speedMMM</span><span class="p">,</span><span class="w"> </span><span class="s1">'arc'</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">clockwise</span><span class="o">:</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">clockwise</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">center</span>
+<span class="w">                </span><span class="p">});</span>
+<span class="w">                </span><span class="nx">emitted</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">emitMM</span><span class="p">;</span>
+<span class="w">                </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">emit</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="o">-</span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// drop display only</span>
+<span class="w">                </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p>That early <code>continue;</code> causes three separate issues:</p>
+<ol>
+<li><strong>Skipped post-move updates:</strong> It jumps past <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L729-L749" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:729-749</code></a>, which handles <code>out.retract</code>, <code>time</code>, <code>distance</code>, <code>subst.progress</code>, <code>gcodeTrack</code>, <code>lastp = point</code>, and <code>laste = emit</code>. Because <code>lastp</code> stays at the arc start point, the next linear segment computes <code>dist = lastp ? lastp.distTo2D(point) : 0;</code> (line 688) across the chord instead of the new segment length.</li>
+<li><strong>In-place mutation of <code>out.center</code>:</strong> Lines 673-674 overwrite <code>center.x</code> and <code>center.y</code> directly on the <code>Output</code> object, so exporting again with X or Y inverted negates the offset back to the wrong sign.</li>
+<li><strong>Unflipped winding on single-axis mirroring:</strong> Line 677 always passes <code>clockwise: out.clockwise</code>. When exactly one of <code>outputInvertX</code> / <code>outputInvertY</code> is enabled (<code>Boolean(outputInvertX) !== Boolean(outputInvertY)</code>), mirroring reverses handedness, so <code>G2</code> must become <code>G3</code> and vice versa.</li>
+</ol>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><strong>Arc count exported:</strong> <code>40</code> (<code>arcCount: 40</code>)</li>
+<li><strong>Normal arc line:</strong><div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-gcode">G2 X158.0274 Y89.4998 I25.3985 J13.5755 E3.6336 ; arc
+</code></pre></div>
+</li>
+<li><strong>With X inverted (<code>outputInvertX: true</code>, <code>outputInvertY: false</code>):</strong><div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-gcode">G2 X-158.0274 Y89.4998 I-25.3985 J13.5755 E3.6336 ; arc
+</code></pre></div>
+</li>
+<li><strong>Direction stayed the same (<code>sameDir</code>):</strong> <code>true</code> (remained <code>G2</code> instead of <code>G3</code>)</li>
+<li><strong>First arc missing feedrate (<code>noFeedOnFirst</code>):</strong> <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/122" target="_blank" rel="noopener noreferrer">#122</a> (Open, 2021-03-03) -- Arc moves not compatible with RRF 2.x:</strong> Reports RepRapFirmware 2.x rejecting FDM G2/G3 arc output as bad parameters, in the same arc exporter though without mentioning skipped retract/progress updates or X/Y mirroring.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this bug.</p>
+<p>A minimal fix in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js</code></a>:</p>
+<ol>
+<li>Clone <code>center</code> instead of mutating <code>out.center</code>, and flip <code>clockwise</code> on single-axis mirroring:<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">const</span><span class="w"> </span><span class="nx">flipDir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Boolean</span><span class="p">(</span><span class="nx">outputInvertX</span><span class="p">)</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="nb">Boolean</span><span class="p">(</span><span class="nx">outputInvertY</span><span class="p">);</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">arcCenter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">outputInvertX</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">-</span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">outputInvertY</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">-</span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span>
+<span class="p">};</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">clockwise</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">flipDir</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">!</span><span class="nx">out</span><span class="p">.</span><span class="nx">clockwise</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">clockwise</span><span class="p">;</span>
+</code></pre></div>
+</li>
+<li>Remove the early <code>continue;</code> (or run the <code>out.retract</code>, <code>time</code>, <code>distance</code>, <code>subst.progress</code>, <code>gcodeTrack</code>, <code>lastp = point</code>, and <code>laste = emit</code> logic using <code>dist = out.distance</code> for arc moves, and call <code>unretract()</code> before extruding an arc if <code>emit &amp;&amp; retracted</code>).</li>
+</ol>
+<p><strong>Quick checks to verify:</strong></p>
+<ul>
+<li>Export <code>fdm-07-arc-export-seek-and-travel.kmz</code> and check that the <code>G1</code> immediately after a <code>G2</code>/<code>G3</code> extrudes only for its own segment length rather than the arc chord, and that <code>out.retract</code> at an arc endpoint still retracts.</li>
+<li>Export with <code>outputInvertX: true</code> and <code>outputInvertY: false</code> and verify <code>G2</code> swaps to <code>G3</code>; then export a second time and verify <code>I</code>/<code>J</code> signs stay identical.</li>
+<li>Export with both <code>outputInvertX: true</code> and <code>outputInvertY: true</code> and verify <code>G2</code> stays <code>G2</code> while both <code>I</code> and <code>J</code> are negated.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-06-infill-cache-range-leak.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-06-infill-cache-range-leak</span></a>
+  <a class="pager-card right" href="fdm-08-retract-zero-stuck-zhop.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-08-retract-zero-stuck-zhop</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

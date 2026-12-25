@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-16-files-rename-deletes-original - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Files.rename() deletes original catalog file and reports success even when get/put fails</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-16-files-rename-deletes-original</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-07">Plan: PR-UI-07</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-catalog-file-rename.html"><code>mass-fix-ui-catalog-file-rename</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-catalog-file-rename" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/b69755b319016a161ee4781d13356d6510ebe49f" target="_blank" rel="noopener noreferrer"><code>b69755b3</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-catalog-file-rename.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-catalog-file-rename" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-catalog-file-rename">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-16-files-rename-deletes-original.kmz" download>Download ui-16-files-rename-deletes-original.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>Files.rename()</code> ignores the <code>ok</code> flag passed to its <code>complete(ok, err)</code> callback and always overwrites the destination metadata, deletes the old metadata, saves the file list, and removes <code>file-${name}</code> from IndexedDB. When <code>db.get</code> returns no data (for example, a deferred file), it reports an error yet still wipes the original entry. When <code>db.put</code> fails, <code>IDBStore.prototype.put</code> invokes <code>callback(false)</code> with no error argument, so <code>Files.rename()</code> deletes the original file <em>and</em> reports success (<code>{}</code>). Kiri:Moto should abort without modifying metadata or deleting the original record whenever <code>!ok || err</code>, and check for existing destination names.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-16-files-rename-deletes-original.png" alt="Catalog rename result showing error &quot;no raw file&quot; while original entry is gone and new entry exists" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Even though <code>callback</code> returned <code>{&quot;error&quot;:[&quot;no raw file&quot;]}</code>, <code>origExists</code> became <code>false</code> and <code>newExists</code> became <code>true</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-16-files-rename-deletes-original.kmz">ui-16-files-rename-deletes-original.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Add a deferred file via <code>api.catalog.putDeferred('remote.stl', 'key')</code> (or trigger an IndexedDB write failure such as <code>QuotaExceededError</code> on an existing catalog file).</li>
+<li>Call <code>api.catalog.rename('remote.stl', 'renamed.stl', cb)</code> (or rename from the Recent Files dialog).</li>
+<li>Inspect the catalog and IndexedDB: the original entry is deleted and <code>renamed.stl</code> now exists (overwriting any prior entry with that name). On <code>put</code> failure, <code>cb</code> even receives <code>{}</code> (no error).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/files.js#L121-L141" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/files.js:121-141</code></a>, <code>complete(ok, err)</code> never inspects <code>ok</code> before running the destructive move and delete steps, and there is no check preventing overwrite of an existing <code>this.files[newname]</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/app/files.js:127-140</span>
+<span class="w">        </span><span class="kd">function</span><span class="w"> </span><span class="nx">complete</span><span class="p">(</span><span class="nx">ok</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">err</span><span class="p">)</span><span class="w"> </span><span class="nx">error</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">err</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">++</span><span class="nx">done</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">store</span><span class="p">.</span><span class="nx">files</span><span class="p">[</span><span class="nx">newname</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">store</span><span class="p">.</span><span class="nx">files</span><span class="p">[</span><span class="nx">name</span><span class="p">];</span>
+<span class="w">                </span><span class="ow">delete</span><span class="w"> </span><span class="nx">store</span><span class="p">.</span><span class="nx">files</span><span class="p">[</span><span class="nx">name</span><span class="p">];</span>
+<span class="w">                </span><span class="nx">saveFileList</span><span class="p">(</span><span class="nx">store</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">store</span><span class="p">.</span><span class="nx">db</span><span class="p">.</span><span class="nx">remove</span><span class="p">(</span><span class="sb">`file-</span><span class="si">${</span><span class="nx">name</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">callback</span><span class="p">(</span><span class="nx">error</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">{</span><span class="nx">error</span><span class="p">}</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{});</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">store</span><span class="p">.</span><span class="nx">db</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="sb">`file-</span><span class="si">${</span><span class="nx">name</span><span class="si">}</span><span class="sb">`</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="nx">vertices</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">vertices</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nx">complete</span><span class="p">(</span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="s1">'no raw file'</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">store</span><span class="p">.</span><span class="nx">db</span><span class="p">.</span><span class="nx">put</span><span class="p">(</span><span class="sb">`file-</span><span class="si">${</span><span class="nx">newname</span><span class="si">}</span><span class="sb">`</span><span class="p">,</span><span class="w"> </span><span class="nx">vertices</span><span class="p">,</span><span class="w"> </span><span class="nx">complete</span><span class="p">);</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="c1">// src/data/index.js:251-252</span>
+<span class="w">            </span><span class="nx">req</span><span class="p">.</span><span class="nx">onsuccess</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">event</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">callback</span><span class="p">(</span><span class="kc">true</span><span class="p">)</span><span class="w"> </span><span class="p">};</span>
+<span class="w">            </span><span class="nx">req</span><span class="p">.</span><span class="nx">onerror</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">event</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">callback</span><span class="p">(</span><span class="kc">false</span><span class="p">)</span><span class="w"> </span><span class="p">};</span>
+</code></pre></div>
+<p>Two failure paths hit this:</p>
+<ul>
+<li><strong>Missing raw file (<code>db.get</code> returns falsy):</strong> for deferred entries added via <code>putDeferred</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/files.js#L74-L80" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/files.js:74-80</code></a>), <code>complete(false, 'no raw file')</code> passes an error string so <code>callback({ error: ['no raw file'] })</code> reports the error -- yet lines 130-133 still overwrite <code>store.files[newname]</code>, delete <code>store.files[name]</code>, save the file list, and remove <code>file-${name}</code>.</li>
+<li><strong>Write failure (<code>db.put</code> fails):</strong> <code>IDBStore.prototype.put</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/index.js#L236-L262" target="_blank" rel="noopener noreferrer"><code>src/data/index.js:236-262</code></a>, lines 252 and 260) calls <code>callback(false)</code> with no second <code>err</code> argument. <code>error</code> stays <code>[]</code>, the original metadata and IndexedDB record are deleted, and <code>callback({})</code> reports success.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>callbackResult</code>: <code>{ &quot;error&quot;: [&quot;no raw file&quot;] }</code></li>
+<li><code>origExists</code>: <code>false</code></li>
+<li><code>newExists</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <code>Files.rename()</code> or <code>IDBStore.prototype.put()</code>.</p>
+<p>Guard the move and delete on <code>ok &amp;&amp; !err</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/files.js#L121-L141" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/files.js:121-141</code></a>, and reject colliding <code>newname</code> entries (plus return a default error string if <code>!ok &amp;&amp; !err</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="kd">function</span><span class="w"> </span><span class="nx">complete</span><span class="p">(</span><span class="nx">ok</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">err</span><span class="p">)</span><span class="w"> </span><span class="nx">error</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">err</span><span class="p">);</span>
+<span class="w">            </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">ok</span><span class="p">)</span><span class="w"> </span><span class="nx">error</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="s1">'rename failed'</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">++</span><span class="nx">done</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">ok</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">error</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="k">return</span><span class="w"> </span><span class="nx">callback</span><span class="p">({</span><span class="w"> </span><span class="nx">error</span><span class="w"> </span><span class="p">});</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="nx">store</span><span class="p">.</span><span class="nx">files</span><span class="p">[</span><span class="nx">newname</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">store</span><span class="p">.</span><span class="nx">files</span><span class="p">[</span><span class="nx">name</span><span class="p">];</span>
+<span class="w">                </span><span class="ow">delete</span><span class="w"> </span><span class="nx">store</span><span class="p">.</span><span class="nx">files</span><span class="p">[</span><span class="nx">name</span><span class="p">];</span>
+<span class="w">                </span><span class="nx">saveFileList</span><span class="p">(</span><span class="nx">store</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">store</span><span class="p">.</span><span class="nx">db</span><span class="p">.</span><span class="nx">remove</span><span class="p">(</span><span class="sb">`file-</span><span class="si">${</span><span class="nx">name</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">callback</span><span class="p">({});</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Attempt to rename a deferred catalog entry (<code>no raw file</code>) and confirm <code>origExists === true</code>, <code>newExists === false</code>, and <code>callback</code> reports an error.</li>
+<li>Stub <code>db.put</code> to call <code>callback(false)</code> and confirm the original file remains intact and <code>callback</code> returns <code>{ error: [...] }</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-15-widgets-replace-hijacks-file.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-15-widgets-replace-hijacks-file</span></a>
+  <a class="pager-card right" href="ui-25-buffergeometry-addgroup-given-cumu.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-25-buffergeometry-addgroup-given-cumu</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

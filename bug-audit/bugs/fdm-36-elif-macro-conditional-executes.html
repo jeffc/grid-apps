@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-36-elif-macro-conditional-executes - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">;; ELIF macro conditional executes after an earlier ;; IF match and slices 6 chars instead of 8</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-36-elif-macro-conditional-executes</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-14">Plan: PR-FDM-14</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-export-macros-fan-and-speed.html"><code>mass-fix-fdm-export-macros-fan-and-speed</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-export-macros-fan-and-speed" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/303b4d51324ff99b73f8c1b99ee957f00975dce2" target="_blank" rel="noopener noreferrer"><code>303b4d51</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-export-macros-fan-and-speed.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-export-macros-fan-and-speed" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-export-macros-fan-and-speed">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-36-elif-macro-conditional-executes.kmz" download>Download fdm-36-elif-macro-conditional-executes.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In <code>fdm_export</code>'s G-code macro evaluator, <code>;; ELIF </code> checks <code>!subon</code> instead of <code>!ifhit</code>, so when an <code>;; IF</code> matches followed by a false <code>;; ELIF</code> and a true second <code>;; ELIF</code>, both the <code>;; IF</code> and second <code>;; ELIF</code> branches run. It also calls <code>line.substring(6)</code> (copied from <code>;; IF </code>) instead of <code>line.substring(8)</code>, leaving a leading <code>&quot;F &quot;</code> in the text passed to <code>constReplace()</code>. Kiri:Moto should slice <code>8</code> characters and gate <code>;; ELIF </code> on <code>!ifhit</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-36-elif-macro-conditional-executes.png" alt="Macro conditional output on layer 0 executing both branch A and branch C in the same IF/ELIF/ELIF block" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On layer <code>0</code>, the <code>;; IF</code> branch (<code>branchA: true</code>) and the second <code>;; ELIF</code> branch (<code>branchC: true</code>) both run inside the same conditional block.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-36-elif-macro-conditional-executes.kmz">fdm-36-elif-macro-conditional-executes.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Add the following lines to <code>device.gcodeLayer</code>:
+<ul>
+<li><code>;; IF { layer === 0 }</code></li>
+<li><code>; branch A</code></li>
+<li><code>;; ELIF { layer === 1 }</code></li>
+<li><code>; branch B</code></li>
+<li><code>;; ELIF { layer &gt;= 0 }</code></li>
+<li><code>; branch C</code></li>
+<li><code>;; END</code></li>
+</ul>
+</li>
+<li>Slice and prepare a 2-layer cube, then export G-code.</li>
+<li>Inspect layer <code>0</code>: both <code>; branch A</code> and <code>; branch C</code> appear in the output.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Inside <code>appendSub()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L246-L258" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:246-258</code></a>, the <code>;; ELIF </code> branch has two mistakes:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">line</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="s1">';; ELIF '</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">line</span><span class="p">.</span><span class="nx">substring</span><span class="p">(</span><span class="mf">6</span><span class="p">).</span><span class="nx">trim</span><span class="p">();</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">evil</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">print</span><span class="p">.</span><span class="nx">constReplace</span><span class="p">(</span><span class="nx">line</span><span class="p">,</span><span class="w"> </span><span class="nx">subst</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">666</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">subon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">!</span><span class="nx">subon</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">evil</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">ifhit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ifhit</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">subon</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">line</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="s1">';; ELSE'</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">subon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">!</span><span class="nx">ifhit</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">subon</span><span class="p">;</span>
+</code></pre></div>
+<ul>
+<li>Line <code>254</code> writes <code>subon = !subon &amp;&amp; evil;</code> instead of <code>subon = !ifhit &amp;&amp; evil;</code> (compare <code>;; ELSE</code> right below, which checks <code>!ifhit</code>). After <code>;; IF</code> matches (<code>subon = true, ifhit = true</code>), a false first <code>;; ELIF</code> resets <code>subon</code> to <code>false</code>, allowing a second true <code>;; ELIF</code> to evaluate <code>!false &amp;&amp; evil</code> and run.</li>
+<li>Line <code>252</code> writes <code>line.substring(6).trim()</code> instead of <code>line.substring(8).trim()</code>, leaving a leading <code>&quot;F &quot;</code>. For braced conditions like <code>;; ELIF { layer === 1 }</code>, <code>print.constReplace(..., 0, 666)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js#L306-L333" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js:306-333</code></a>) extracts only the <code>{...}</code> substring and masks the leftover <code>&quot;F &quot;</code>, though brace-less conditions keep the <code>&quot;F &quot;</code> prefix and evaluate as a truthy string.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>branchA</code>: <code>true</code></li>
+<li><code>branchC</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Slice <code>8</code> characters for <code>;; ELIF </code> and check <code>!ifhit</code> instead of <code>!subon</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L246-L258" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:246-258</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">line</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="s1">';; ELIF '</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">line</span><span class="p">.</span><span class="nx">substring</span><span class="p">(</span><span class="mf">8</span><span class="p">).</span><span class="nx">trim</span><span class="p">();</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">evil</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">print</span><span class="p">.</span><span class="nx">constReplace</span><span class="p">(</span><span class="nx">line</span><span class="p">,</span><span class="w"> </span><span class="nx">subst</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">666</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">subon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">!</span><span class="nx">ifhit</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">evil</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">ifhit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ifhit</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">subon</span><span class="p">;</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export the 2-layer cube with the <code>IF</code> / <code>ELIF</code> / <code>ELIF</code> / <code>END</code> snippet above and confirm layer <code>0</code> emits only <code>; branch A</code> (not <code>; branch C</code>).</li>
+<li>Confirm layer <code>1</code> emits only <code>; branch B</code> (not <code>; branch C</code>).</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-23-sliceone-mutates-process-slicesupp.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-23-sliceone-mutates-process-slicesupp</span></a>
+  <a class="pager-card right" href="fdm-41-slice-toprouteflat-throws-typeerro.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-41-slice-toprouteflat-throws-typeerro</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

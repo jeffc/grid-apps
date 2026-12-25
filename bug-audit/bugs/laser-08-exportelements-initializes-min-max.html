@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>laser-08-exportelements-initializes-min-max - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">exportElements initializes min/max bounds to {0,0} instead of +/-Infinity</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>laser-08-exportelements-initializes-min-max</code></span>
+    <span class="badge badge-neutral">Laser/2D</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: LASER, DRAG, WJET, WEDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LASER-02">Plan: PR-LASER-02</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-laser-export-elements-mutation-and-bounds.html"><code>mass-fix-laser-export-elements-mutation-and-bounds</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-laser-export-elements-mutation-and-bounds" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/7b27d8d0868ec497d209085a6286e611d1ec9cec" target="_blank" rel="noopener noreferrer"><code>7b27d8d0</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-laser-export-elements-mutation-and-bounds.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-laser-export-elements-mutation-and-bounds" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-laser-export-elements-mutation-and-bounds">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/laser-08-exportelements-initializes-min-max.kmz" download>Download laser-08-exportelements-initializes-min-max.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>exportElements()</code> initializes <code>min</code> and <code>max</code> to <code>{x:0, y:0}</code> instead of <code>Infinity</code> and <code>-Infinity</code>. Whenever all cut paths sit strictly in positive coordinates or strictly in negative coordinates, the origin <code>(0,0)</code> gets pulled into the computed bounding box -- breaking <code>ctOriginBounds</code> zeroing, offsetting <code>ctOriginCenter</code> centering, and inflating SVG <code>width</code>, <code>height</code>, and <code>viewBox</code>. Kiri:Moto should seed <code>min</code> at <code>{x:Infinity, y:Infinity}</code> and <code>max</code> at <code>{x:-Infinity, y:-Infinity}</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/laser-08-exportelements-initializes-min-max.png" alt="Side-by-side diagram showing a 40x40 square at [10..50, 20..60] stretched to viewBox 0 0 50 60 with forced min (0,0) instead of viewBox 0 0 40 40" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>With <code>ctOriginBounds: true</code> on a <code>40x40</code> square at <code>[10..50, 20..60]</code>, <code>rel-next</code> pins <code>min</code> at <code>(0,0)</code> (yellow dot), leaving G-code at <code>X=10..50, Y=20..60</code> and setting <code>viewBox=&quot;0 0 50 60&quot;</code> instead of <code>&quot;0 0 40 40&quot;</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/laser-08-exportelements-initializes-min-max.kmz">laser-08-exportelements-initializes-min-max.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Call <code>LASER.exportGCode(settings, data)</code> (or <code>exportSVG</code>) with <code>ctOriginBounds: true</code>, <code>ctOriginCenter: false</code>, and cut points spanning <code>[10..50, 20..60]</code>.</li>
+<li><code>min</code> remains <code>{x:0, y:0}</code>, so G-code stays at <code>X=10..50, Y=20..60</code> instead of shifting to <code>[0..40, 0..40]</code>, and SVG <code>viewBox</code> is <code>&quot;0 0 50 60&quot;</code> instead of <code>&quot;0 0 40 40&quot;</code>.</li>
+<li>With <code>ctOriginCenter: true</code>, points shift by <code>(-25, -30)</code> to <code>X=-15..25, Y=-10..30</code> instead of centering to <code>[-20..20, -20..20]</code>.</li>
+<li>With strictly negative coordinates <code>[-50..-10, -60..-20]</code>, <code>max</code> remains <code>{x:0, y:0}</code>, again giving <code>viewBox=&quot;0 0 50 60&quot;</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L449-L466" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:449-466</code></a>, both bounds start at zero before the <code>Math.min</code> / <code>Math.max</code> pass over every output point:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">min</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="nx">x</span><span class="o">:</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="mf">0</span><span class="p">},</span>
+<span class="w">        </span><span class="nx">max</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="nx">x</span><span class="o">:</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="mf">0</span><span class="p">},</span>
+<span class="w">        </span><span class="nx">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="nx">w</span><span class="o">:</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">h</span><span class="o">:</span><span class="mf">0</span><span class="p">};</span>
+
+<span class="w">    </span><span class="c1">// compute bounds for entire output</span>
+<span class="w">    </span><span class="nx">output</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">layer</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">layer</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">out</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">point</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">outputInvertX</span><span class="p">)</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">outputInvertY</span><span class="p">)</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="nx">size</span><span class="p">.</span><span class="nx">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">size</span><span class="p">.</span><span class="nx">h</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+</code></pre></div>
+<ul>
+<li>Because <code>ctSliceSingle</code> defaults to <code>true</code> across all four 2D modes (<code>defaults.js</code> lines <code>676</code>, <code>723</code>, <code>768</code>, and <code>808</code>), tile centering at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L360" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:360</code></a> is skipped, so single-slice parts routinely stay off-origin.</li>
+<li>Downstream origin shifts and SVG sizing (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L469-L515" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:469-515</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L618-L619" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:618-619</code></a>) inherit the skewed <code>min</code>, <code>max</code>, and <code>size</code>.</li>
+</ul>
+<p>This issue is distinct from <code>laser-02</code> (SVG double-shift Y / <code>viewBox</code> clip) and <code>laser-05</code> (in-place point mutation).</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>posViewBox</code>: <code>&quot;0 0 50 60&quot;</code></li>
+<li><code>posGcode</code>: <code>{ &quot;x&quot;: [10, 50], &quot;y&quot;: [20, 60] }</code></li>
+<li><code>ctrViewBox</code>: <code>&quot;0 0 50 60&quot;</code></li>
+<li><code>ctrGcode</code>: <code>{ &quot;x&quot;: [-15, 25], &quot;y&quot;: [-10, 30] }</code></li>
+<li><code>negViewBox</code>: <code>&quot;0 0 50 60&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>PRs #493 and #494 edit <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js</code></a> for concentric fill and arrange-view translation, without touching <code>exportElements</code> bounds initialization.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L449-L450" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:449-450</code></a>, initialize:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">min</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="kc">Infinity</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="kc">Infinity</span><span class="p">},</span>
+<span class="w">        </span><span class="nx">max</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="kc">Infinity</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="kc">Infinity</span><span class="p">},</span>
+</code></pre></div>
+<p>(If <code>output</code> can be empty, guard <code>if (!isFinite(min.x)) { min.x = min.y = max.x = max.y = 0; }</code> right after the loop.)</p>
+<p>Verification checks:</p>
+<ol>
+<li><code>[10..50, 20..60]</code> with <code>ctOriginBounds: true, ctOriginCenter: false</code> emits G-code <code>[0..40, 0..40]</code> and SVG <code>viewBox=&quot;0 0 40 40&quot;</code>.</li>
+<li><code>[10..50, 20..60]</code> with <code>ctOriginCenter: true</code> centers G-code to <code>[-20..20, -20..20]</code> and SVG <code>viewBox=&quot;0 0 40 40&quot;</code>.</li>
+<li><code>[-50..-10, -60..-20]</code> emits SVG <code>viewBox=&quot;0 0 40 40&quot;</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="laser-17-packer-fit-simple-overflows.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">laser-17-packer-fit-simple-overflows</span></a>
+  <a class="pager-card right" href="laser-10-ctoutclean-no-op-because.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">laser-10-ctoutclean-no-op-because</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

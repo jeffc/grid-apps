@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-11-oprough-inverts-omitthru - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">OpRough cutout pass inverts omitthru via outline: !op.omitthru</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-11-oprough-inverts-omitthru</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-18">Plan: PR-CAM-18</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-oprough-omitthru-and-stock-center.html"><code>mass-fix-cam-oprough-omitthru-and-stock-center</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-oprough-omitthru-and-stock-center" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/97c5acbd717163dc290238d172ac85f04c4b30f6" target="_blank" rel="noopener noreferrer"><code>97c5acbd</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-oprough-omitthru-and-stock-center.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-oprough-omitthru-and-stock-center" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-oprough-omitthru-and-stock-center">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-11-oprough-omitthru-true.kmz" download>Download cam-11-oprough-omitthru-true.kmz</a><a class="dl-btn" href="../workspaces/cam-11-oprough-omitthru-false.kmz" download>Download cam-11-oprough-omitthru-false.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In <code>OpRough.slice</code>, the cutout pass passes <code>outline: !op.omitthru</code> to <code>OpArea</code>, which inverts the meaning of the &quot;omit through&quot; setting for <code>area.inner</code> hole polygons. When <code>omitthru</code> is <code>true</code>, <code>outline</code> becomes <code>false</code> so inner hole polygons are kept on the cutout pass; when <code>omitthru</code> is <code>false</code>, <code>outline</code> becomes <code>true</code> so <code>OpArea</code> deletes <code>area.inner</code> and skips inner hole cutouts. <code>OpRough</code> should pass <code>outline: Boolean(op.omitthru)</code> (or <code>outline: op.omitthru</code>) instead of negating it.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-11-oprough-inverts-omitthru.png" alt="Side-by-side comparison of OpRough with omitthru true and false on a plate with a center through hole" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Comparing <code>omitthru: true</code> (<a href="../workspaces/cam-11-oprough-omitthru-true.kmz">cam-11-oprough-omitthru-true.kmz</a>) and <code>omitthru: false</code> (<a href="../workspaces/cam-11-oprough-omitthru-false.kmz">cam-11-oprough-omitthru-false.kmz</a>) on a plate with a 20 mm center through hole.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-11-oprough-omitthru-true.kmz">cam-11-oprough-omitthru-true.kmz</a>, <a href="../workspaces/cam-11-oprough-omitthru-false.kmz">cam-11-oprough-omitthru-false.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, load a 60x60x10 mm plate with a 20 mm through hole in the center.</li>
+<li>Add a <code>rough</code> operation with <code>inside: false</code>, <code>all: false</code>, and <code>leave: 0</code>.</li>
+<li>Toggle <code>omitthru: true</code> vs <code>omitthru: false</code>, slice, and inspect the <code>cutout</code> sub-operation passed to <code>OpArea</code>.</li>
+<li>With <code>omitthru: true</code>, the cutout pass receives <code>outline: false</code> (keeping <code>area.inner</code>), while with <code>omitthru: false</code>, it receives <code>outline: true</code> (deleting <code>area.inner</code>).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>OpRough.slice</code> flattens both the outer boundary and shrunk inner hole polygons into <code>areas</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-rough.js#L30" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-rough.js:30</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-rough.js#L94" target="_blank" rel="noopener noreferrer"><code>94</code></a>). When <code>cutOutside &amp;&amp; !op.all</code>, it builds the cutout <code>OpArea</code> pass (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-rough.js#L91-L116" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-rough.js:91-116</code></a>) with <code>outline: !op.omitthru</code> on line 108:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="nx">ops_list</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nx">OpArea</span><span class="p">(</span><span class="nx">state</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">rename</span><span class="o">:</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">rename</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="s2">"cutout"</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">spindle</span><span class="o">:</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">spindle</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">direction</span><span class="o">:</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">direction</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'climb'</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s1">'conventional'</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s1">'climb'</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">tool</span><span class="o">:</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">tool</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">rate</span><span class="o">:</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">rate</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">plunge</span><span class="o">:</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">plunge</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">mode</span><span class="o">:</span><span class="w"> </span><span class="s1">'trace'</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">tr_type</span><span class="o">:</span><span class="w"> </span><span class="s1">'none'</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">down</span><span class="o">:</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">down</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">expand</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">smooth</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">outline</span><span class="o">:</span><span class="w"> </span><span class="o">!</span><span class="nx">op</span><span class="p">.</span><span class="nx">omitthru</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">ov_botz</span><span class="o">:</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">ov_botz</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">ov_topz</span><span class="o">:</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">ov_topz</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">rotated</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">areas</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">[</span><span class="nx">widget</span><span class="p">.</span><span class="nx">id</span><span class="p">]</span><span class="o">:</span><span class="w"> </span><span class="nx">areas</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">toArray</span><span class="p">())</span><span class="w"> </span><span class="p">},</span>
+<span class="w">                </span><span class="nx">surfaces</span><span class="o">:</span><span class="w"> </span><span class="p">{},</span>
+<span class="w">                </span><span class="nx">thru</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span>
+<span class="w">            </span><span class="p">}));</span>
+</code></pre></div>
+<p>Inside <code>OpArea.slice</code>:</p>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L116" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:116</code></a> re-nests closed polygons so through holes live under <code>area.inner</code>.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L186-L189" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:186-189</code></a> removes <code>area.inner</code> only when <code>outline</code> is truthy:</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">outline</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// remove inner voids when processing outline only</span>
+<span class="w">                </span><span class="nx">area</span><span class="p">.</span><span class="nx">inner</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li>Meanwhile, in <code>clear</code> mode (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L218-L220" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:218-220</code></a>), <code>op.omitthru</code> removes matching <code>thruHoles</code> from <code>shadow</code>, which is why the clearing pass behaves as expected while the cutout pass passes the inverted <code>outline: !op.omitthru</code> flag.</li>
+<li>In <code>trace</code> mode with <code>tr_type === 'none'</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L333-L336" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:333-336</code></a>), <code>OpArea</code> emits <code>area</code> directly without checking <code>op.omitthru</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>cutsInHoleOmitThruTrue</code>: <code>0</code></li>
+<li><code>cutsInHoleOmitThruFalse</code>: <code>288</code></li>
+<li><code>lenTrue</code>: <code>6047</code></li>
+<li><code>lenFalse</code>: <code>12375</code></li>
+</ul>
+<p>The counts above reflect the total <code>OpRough</code> G-code output, where the <code>clear</code> pass (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L218-L220" target="_blank" rel="noopener noreferrer"><code>op-area.js:218-220</code></a>) skips through-hole clearing when <code>omitthru: true</code> (shorter output, <code>6047</code> vs <code>12375</code>). On the <code>cutout</code> pass itself, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-rough.js#L108" target="_blank" rel="noopener noreferrer"><code>op-rough.js:108</code></a> still passes <code>outline: !op.omitthru</code> verbatim on <code>rel-next @ b5858e7e</code>, inverting <code>outline</code> against <code>op.omitthru</code>.</p>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>Change line 108 of <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-rough.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-rough.js</code></a> from <code>outline: !op.omitthru</code> to <code>outline: Boolean(op.omitthru)</code> (or <code>outline: op.omitthru</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                </span><span class="nx">smooth</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">outline</span><span class="o">:</span><span class="w"> </span><span class="nb">Boolean</span><span class="p">(</span><span class="nx">op</span><span class="p">.</span><span class="nx">omitthru</span><span class="p">),</span>
+<span class="w">                </span><span class="nx">ov_botz</span><span class="o">:</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">ov_botz</span><span class="p">,</span>
+</code></pre></div>
+<p>Also check <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L186-L189" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:186-189</code></a> together with <code>tr_type: 'none'</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L333-L336" target="_blank" rel="noopener noreferrer"><code>op-area.js:333-336</code></a>): verify whether the cutout pass is supposed to emit <code>area.inner</code> paths when <code>omitthru</code> is <code>false</code> (note that <code>omitthru</code> only matches actual through holes in <code>clear</code> mode, whereas <code>outline: true</code> strips all <code>area.inner</code> voids, including non-through pockets if present).</p>
+<p>Tests to verify:</p>
+<ol>
+<li>Run <code>OpRough</code> with <code>inside: false, all: false, omitthru: true</code> on a plate with a through hole and confirm the <code>cutout</code> sub-op receives <code>outline: true</code> and skips the hole.</li>
+<li>Run with <code>omitthru: false</code> and confirm the <code>cutout</code> sub-op receives <code>outline: false</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-10-open-trace-paths.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-10-open-trace-paths</span></a>
+  <a class="pager-card right" href="cam-13-opdrill-fromtop-workspace.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-13-opdrill-fromtop-workspace</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

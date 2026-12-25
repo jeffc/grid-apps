@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-26-cam-export-g20-g21 - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">cam_export G20/G21 and bed-bound macros ignore center origin and leave units stale</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-26-cam-export-g20-g21</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-09">Plan: PR-CAM-09</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-export-arcs-and-units.html"><code>mass-fix-cam-export-arcs-and-units</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-export-arcs-and-units" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/6f4581bf59c9db5d19af451959648d5e3d49d57d" target="_blank" rel="noopener noreferrer"><code>6f4581bf</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-export-arcs-and-units.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-export-arcs-and-units" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-export-arcs-and-units">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-26-cam-export-g20-g21.kmz" download>Download cam-26-cam-export-g20-g21.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Four related defects affect unit switching and bed-bound macro constants in <code>cam_export</code>. First, <code>consts.left/right/top/bottom</code> test the <code>offset</code> object for truthiness (always true), so <code>camOriginCenter</code> is ignored. Second, the <code>; Bed left:...</code> header comment prints in millimeters before <code>gcodePre</code> triggers <code>G20</code>. Third, <code>G20</code> never scales <code>consts.stock_z</code> into inches. Fourth, <code>G21</code> resets <code>factor = 1</code> without resetting the bed-bound constants back to millimeters.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-26-cam-export-g20-g21.png" alt="Tormach 24R G20 export printing uncentered millimeter bed bounds, unscaled stock_z, and stale inch right bound after G21" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On <code>Tormach 24R with ETS</code> with <code>G20</code> and <code>camOriginCenter: true</code>, <code>; Bed</code> stays in uncentered millimeters (<code>0..678.18</code>), <code>stock_z</code> stays <code>20</code>, and <code>right</code> remains <code>26.7</code> inches even after <code>G21</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-26-cam-export-g20-g21.kmz">cam-26-cam-export-g20-g21.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Select <code>Tormach 24R with ETS</code> (<code>G20</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/cam/Tormach.24R.json#L5-L8" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/cam/Tormach.24R.json:5-8</code></a>, bed dimensions in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/cam/Tormach.24R.json#L24-L30" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/cam/Tormach.24R.json:24-30</code></a>).</li>
+<li>Enable <code>camOriginCenter: true</code>.</li>
+<li>Slice, prepare, and export G-code (optionally adding a custom <code>gcode</code> op echoing <code>{stock_z}</code> under <code>G20</code> and <code>{right}</code> after <code>G21</code>).</li>
+<li>Check the header <code>; Bed left:0 right:678.18 top:1524 bottom:0</code>: it is neither centered nor converted to inches, <code>sz</code> prints <code>20</code> (mm), and <code>r</code> stays <code>26.7</code> (in) after <code>G21</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>All four issues occur in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js</code></a>:</p>
+<ol>
+<li><strong>Center origin ignored (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L59-L81" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:59-81</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L161-L169" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:161-169</code></a>):</strong> <code>offset</code> is initialized as an object <code>{ x, y, z }</code> (lines 59-63), so <code>offset ? ... : ...</code> at lines 73-76 and 163-166 is always truthy; <code>camOriginCenter</code> is never referenced in <code>export.js</code>.</li>
+<li><strong>Bed comment emitted before <code>G20</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L430-L436" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:430-436</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L495-L496" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:495-496</code></a>):</strong> Line 434 outputs <code>; Bed left:{left} right:{right} top:{top} bottom:{bottom}</code> while <code>factor</code> is still <code>1</code>, before <code>filterEmit(gcodePre, consts)</code> on line 496 sees <code>G20</code>.</li>
+<li><strong><code>stock_z</code> not scaled in <code>G20</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L161-L166" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:161-166</code></a>):</strong> <code>consts.stock_z</code> is initialized in mm on line 80 and never multiplied by <code>factor</code> when <code>G20</code> runs.</li>
+<li><strong>Bed bounds stale after <code>G21</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L167-L169" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:167-169</code></a>):</strong> <code>G21</code> resets <code>factor = 1</code> without restoring <code>consts.top/left/right/bottom</code> (or <code>consts.stock_z</code>).</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">line</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="s1">'G20'</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">factor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">25.4</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">consts</span><span class="p">.</span><span class="nx">top</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">offset</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">dev</span><span class="p">.</span><span class="nx">bedDepth</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">dev</span><span class="p">.</span><span class="nx">bedDepth</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">consts</span><span class="p">.</span><span class="nx">left</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">offset</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">dev</span><span class="p">.</span><span class="nx">bedWidth</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">consts</span><span class="p">.</span><span class="nx">right</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">offset</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">dev</span><span class="p">.</span><span class="nx">bedWidth</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">dev</span><span class="p">.</span><span class="nx">bedWidth</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">consts</span><span class="p">.</span><span class="nx">bottom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">offset</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">dev</span><span class="p">.</span><span class="nx">bedDepth</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">line</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="s1">'G21'</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">factor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>bedLine</code>: <code>&quot;; Bed left:0 right:678.18 top:1524 bottom:0&quot;</code></li>
+<li><code>szLine</code>: <code>&quot;; sz=20&quot;</code></li>
+<li><code>rLine</code>: <code>&quot;; r=26.7&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Compute bed bounds and <code>stock_z</code> in one helper keyed on <code>!process.camOriginCenter</code> (matching the intended boolean check) and <code>factor</code>, call it on both <code>G20</code> and <code>G21</code>, and resolve the initial unit mode from <code>gcodePre</code> before printing the <code>; Bed</code> header line in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">updateUnitBounds</span><span class="p">(</span><span class="nx">nextFactor</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">factor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">nextFactor</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">isCorner</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">!</span><span class="nx">process</span><span class="p">.</span><span class="nx">camOriginCenter</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">consts</span><span class="p">.</span><span class="nx">top</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">isCorner</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">dev</span><span class="p">.</span><span class="nx">bedDepth</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">dev</span><span class="p">.</span><span class="nx">bedDepth</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">consts</span><span class="p">.</span><span class="nx">left</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">isCorner</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">dev</span><span class="p">.</span><span class="nx">bedWidth</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">consts</span><span class="p">.</span><span class="nx">right</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">isCorner</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">dev</span><span class="p">.</span><span class="nx">bedWidth</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">dev</span><span class="p">.</span><span class="nx">bedWidth</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">consts</span><span class="p">.</span><span class="nx">bottom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">isCorner</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">dev</span><span class="p">.</span><span class="nx">bedDepth</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">consts</span><span class="p">.</span><span class="nx">stock_z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">stockZMm</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>PR #548 touches <code>export.js</code> only for helical/arc <code>G2</code>/<code>G3</code> handling, not <code>G20</code>/<code>G21</code> unit switching or bed-bound macros.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export on <code>Tormach 24R with ETS</code> with <code>camOriginCenter: true</code>; confirm <code>; Bed</code> prints centered inch bounds (<code>-13.35..13.35</code> in X) instead of <code>0..678.18</code>.</li>
+<li>In a custom <code>gcode</code> op under <code>G20</code>, confirm <code>{stock_z}</code> scales by <code>1 / 25.4</code>.</li>
+<li>Emit <code>G21</code> followed by <code>{right}</code>; confirm <code>{right}</code> returns to millimeters (<code>339.09</code> when centered).</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-25-cam-export-dwell-time.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-25-cam-export-dwell-time</span></a>
+  <a class="pager-card right" href="cam-27-slicer-topo-js-treats.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-27-slicer-topo-js-treats</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

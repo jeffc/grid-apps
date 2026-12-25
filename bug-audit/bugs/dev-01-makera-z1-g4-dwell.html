@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dev-01-makera-z1-g4-dwell - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Makera Z1 profile emits G4 P4000 (4,000-second spindle dwell) instead of G4 P4</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>dev-01-makera-z1-g4-dwell</code></span>
+    <span class="badge badge-neutral">Device Profiles</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-pr-Fixed">Fixed PR #531</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#OPEN-05">Plan: OPEN-05 (Open PR #531)</a>
+  </div>
+  
+  <div class="download-row"><a class="dl-btn" href="../workspaces/dev-01-makera-z1-g4-dwell.kmz" download>Download dev-01-makera-z1-g4-dwell.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The Makera Z1 CAM device profile tells the machine to pause for 4,000 seconds (66 minutes and 40 seconds) right after starting the spindle. Makera Z1 firmware reads the <code>P</code> parameter of <code>G4</code> in seconds, not milliseconds, so the profile should emit <code>G4 P4</code> for a 4-second spin-up pause.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/dev-01-makera-z1-g4-dwell.png" alt="Kiri:Moto CAM preview for dev01-makera-z1.stl with banner comparing G4 P4000 against expected G4 P4" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Compare the red &quot;ACTUAL&quot; panel showing <code>G4 P4000</code> (4,000 seconds, or 66m 40s) with the green &quot;EXPECTED&quot; panel showing <code>G4 P4</code> (4 seconds). Note that the captured UI dropdown displays <code>Any.Generic.Grbl</code> (matching the <code>; Target:</code> line in the exported header).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/dev-01-makera-z1-g4-dwell.kmz">dev-01-makera-z1-g4-dwell.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch Kiri:Moto to <strong>CAM</strong> mode.</li>
+<li>Select the <code>Makera.Z1</code> device profile (<code>Makera Z1</code>).</li>
+<li>Add a simple cut operation on a block (such as an Outline op).</li>
+<li>Slice, preview, and export G-code.</li>
+<li>Check the line right after <code>M3 S...</code>: it emits <code>G4 P4000</code> instead of <code>G4 P4</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/cam/Makera.Z1.json#L24-L27" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/cam/Makera.Z1.json:24-27</code></a>, the <code>gcodeSpindle</code> macro array starts the spindle and waits using a millisecond value (<code>4000</code>) instead of seconds (<code>4</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-json"><span class="w">    </span><span class="nt">"gcodeSpindle"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="s2">"M3 S{spindle}"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"G4 P4000"</span>
+<span class="w">    </span><span class="p">],</span>
+</code></pre></div>
+<p>By comparison, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/cam/Makera.Carvera.Air.json#L24-L27" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/cam/Makera.Carvera.Air.json:24-27</code></a> (the profile Makera Z1 was modeled after) sets <code>&quot;G4 P4&quot;</code>. Because Makera Z1 firmware interprets <code>G4 P</code> in seconds, <code>G4 P4000</code> stalls the job for over an hour right after spindle startup.</p>
+<p>(While editing this file, note that <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/cam/Makera.Z1.json#L21-L23" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/cam/Makera.Z1.json:21-23</code></a> also says <code>&quot;G4 P{time} ; dwell for {time}ms&quot;</code> in <code>gcodeDwell</code>, whereas <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/cam/Makera.Carvera.Air.json#L21-L23" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/cam/Makera.Carvera.Air.json:21-23</code></a> says <code>&quot;; dwell for {time}s&quot;</code>--worth checking if Z1 dwell ops expect seconds too.)</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li>Recorded dwell line (with CRLF <code>\r</code> line ending):</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-gcode">G4 P4000
+</code></pre></div>
+<ul>
+<li>Exported G-code header (lines ended with <code>\r</code>):</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-gcode">; Generated by Kiri:Moto 4.7.4
+; Thu Dec 24 2026 01:40:04 GMT-0500 (Eastern Standard Time)
+; Bed left:0 right:200 top:200 bottom:0
+; Stock X:40 Y:40 Z:12
+; Target: Any.Generic.Grbl
+; --- process ---
+; camArcEnabled = false
+; camArcResolution = 5
+; camArcTolerance = 0.25
+; camAreaSpindle = 1000
+; camAreaTool = 1000
+; camAreaMode = clear
+; camAreaClear = offset
+; camAreaTrace = none
+</code></pre></div>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/pull/531" target="_blank" rel="noopener noreferrer">PR #531</a> (<em>&quot;Fix Makera Z1 spindle dwell: G4 P4000 -&gt; G4 P4&quot;</em>, targeting <code>rel-next</code>) fixes the bug with a one-line change in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/cam/Makera.Z1.json#L24-L27" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/cam/Makera.Z1.json:24-27</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-diff"><span class="w"> </span>    "gcodeSpindle": [
+<span class="w"> </span>        "M3 S{spindle}",
+<span class="gd">-        "G4 P4000"</span>
+<span class="gi">+        "G4 P4"</span>
+<span class="w"> </span>    ],
+</code></pre></div>
+<p><strong>Remaining gap to keep in mind:</strong> PR #531 only updates <code>gcodeSpindle</code>. It does not touch the <code>gcodeDwell</code> comment or units in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/cam/Makera.Z1.json#L21-L23" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/cam/Makera.Z1.json:21-23</code></a> (<code>&quot;G4 P{time} ; dwell for {time}ms&quot;</code>), which still differs from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/cam/Makera.Carvera.Air.json#L22" target="_blank" rel="noopener noreferrer"><code>Makera.Carvera.Air.json:22</code></a> (<code>&quot;; dwell for {time}s&quot;</code>). Confirm whether Z1 dwell operations should also use seconds.</p>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="dev-02-wjet-drag-missing-macros.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">dev-02-wjet-drag-missing-macros</span></a>
+  <a class="pager-card right" href="dev-03-snapmaker-power-token.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">dev-03-snapmaker-power-token</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

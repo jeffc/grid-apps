@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-fdm-infill-cache-and-nested-islands - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-FDM-04</code></span>
+    <span class="badge prio-P1">P1 High</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">FDM</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/add32bdea5249fd51338184ac5cb38cc21d2c15d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>add32bde</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-fdm-infill-cache-and-nested-islands</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(fdm): stop range infill cache leak and duplicate nested-island sparse infill</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-fdm-infill-cache-and-nested-islands &amp;&amp; git checkout -b mass-fix-fdm-infill-cache-and-nested-islands FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-infill-cache-and-nested-islands" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-fdm-infill-cache-and-nested-islands" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-fdm-infill-cache-and-nested-islands &amp;&amp; git checkout -b mass-fix-fdm-infill-cache-and-nested-islands FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-FDM-04">PR-FDM-04 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/fdm-infill-cache-and-islands.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (5)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/add32bdea5249fd51338184ac5cb38cc21d2c15d/src/kiri/mode/fdm/work/slice.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/slice.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/add32bdea5249fd51338184ac5cb38cc21d2c15d/src/geo/polygon.js" target="_blank" rel="noopener noreferrer">src/geo/polygon.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/add32bdea5249fd51338184ac5cb38cc21d2c15d/src/geo/point.js" target="_blank" rel="noopener noreferrer">src/geo/point.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/add32bdea5249fd51338184ac5cb38cc21d2c15d/src/geo/polygons.js" target="_blank" rel="noopener noreferrer">src/geo/polygons.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/add32bdea5249fd51338184ac5cb38cc21d2c15d/src/kiri/run/worker.js" target="_blank" rel="noopener noreferrer">src/kiri/run/worker.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Both bugs corrupt sparse infill generation inside fdm/work/slice.js; keeping them in one PR lets reviewers verify both range transitions and nested holes together.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Slice fdm-06 and fdm-12 .kmz files and inspect layer previews confirming infill reverts outside ranges and nested islands are filled exactly once.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (2)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="fdm-06-infill-cache-range-leak"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/fdm-06-infill-cache-range-leak.html">fdm-06-infill-cache-range-leak</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: FDM</span><a class="badge badge-plan" href="../bugs/fdm-06-infill-cache-range-leak.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Sparse Infill Cache Leaks Range-Override Infill Into Later Non-Range Layers</h3><p class="ba-bug-summary">When a layer-range override changes sparse infill density without changing the infill pattern type, Kiri:Moto clones the overridden infill into the normal layers above that range as...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/fdm-06-infill-cache-range-leak.kmz" download>Download fdm-06-infill-cache-range-leak.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">GIF</span></div><img class="zoomable" src="../screenshots/fdm-06-infill-cache-range-leak.gif" alt="Before (b5858e7e) visual for fdm-06-infill-cache-range-leak" loading="lazy"><div class="ba-caption">Range override 60% hex on layers 3..5 leaked via infill cache into layers 7 and 10 (3713 moves vs 197 base).</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-fdm-infill-cache-and-nested-islands</code>)</span><span class="badge badge-impl">GIF</span></div><img class="zoomable" src="../screenshots/after/fdm-06-infill-cache-range-leak.gif" alt="After (mass-fix-fdm-infill-cache-and-nested-islands) visual for fdm-06-infill-cache-range-leak" loading="lazy"><div class="ba-caption">Layer 2 has 197 moves, Layer 4 has 3713, Layer 7 reverted to 197, and Layer 10 stayed at 197.</div></div></div></article><article class="ba-bug-card" id="fdm-12-duplicate-sparse-infill-double"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/fdm-12-duplicate-sparse-infill-double.html">fdm-12-duplicate-sparse-infill-double</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: FDM</span><a class="badge badge-plan" href="../bugs/fdm-12-duplicate-sparse-infill-double.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Duplicate sparse infill (double extrusion) for islands nested inside holes</h3><p class="ba-bug-summary">When a layer has an island nested inside a hole of a surrounding outer ring (for example, a solid pin inside a concentric hollow tube), sparse infill clipped to the island is appended...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/fdm-12-duplicate-sparse-infill-double.kmz" download>Download fdm-12-duplicate-sparse-infill-double.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/fdm-12-duplicate-sparse-infill-double.png" alt="Before (b5858e7e) visual for fdm-12-duplicate-sparse-infill-double" loading="lazy"><div class="ba-caption">Outer ring top and inner pin top both received 7 fill_sparse segments inside R &lt; 7.5 mm.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-fdm-infill-cache-and-nested-islands</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/fdm-12-duplicate-sparse-infill-double.png" alt="After (mass-fix-fdm-infill-cache-and-nested-islands) visual for fdm-12-duplicate-sparse-infill-double" loading="lazy"><div class="ba-caption">Outer ring has 0 segments inside the pin; inner pin owns 20 segments (single pass).</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">3 files &middot; 7 chunks &middot; 100 lines</span></summary><div class="rg-body"><p class="rg-intro">Include sparse infill settings and range-exit transitions in the infill cache key so range overrides never leak onto later layers, and exclude inner holes while assigning each infill segment to only its smallest enclosing top. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-infill-cache-and-nested-islands" target="_blank" rel="noopener noreferrer"><code>mass-fix-fdm-infill-cache-and-nested-islands</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/add32bdea5249fd51338184ac5cb38cc21d2c15d" target="_blank" rel="noopener noreferrer"><code>add32bde</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/fdm-infill-cache-and-islands.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8103 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/mode/fdm/work/slice.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Invalidate sparse infill cache across range transitions and assign each infill polygon to one non-hole top.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/add32bdea5249fd51338184ac5cb38cc21d2c15d/src/kiri/mode/fdm/work/slice.js#L812-L817" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/slice.js#L812-L817</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/add32bdea5249fd51338184ac5cb38cc21d2c15d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ add32bde</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">812
+813
+814
+815
+816
+817</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">processSparseInfill</span><span class="p">(</span><span class="nx">plo</span><span class="p">,</span><span class="w"> </span><span class="nx">phi</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">lastType</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">lastFillKey</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">lastWasRange</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">promises</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">isConcurrent</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">[]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">div</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">divide</span><span class="p">(</span><span class="nx">plo</span><span class="p">,</span><span class="w"> </span><span class="nx">phi</span><span class="p">,</span><span class="w"> </span><span class="nx">promises</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="mf">0.8</span><span class="p">,</span><span class="w"> </span><span class="mf">0.2</span><span class="w"> </span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="p">]);</span></code></pre></div></td><td class="rg-why-cell">Track the previous layer&#x27;s full fill-setting signature and whether it came from a range override.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/add32bdea5249fd51338184ac5cb38cc21d2c15d/src/kiri/mode/fdm/work/slice.js#L822-L839" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/slice.js#L822-L839</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/add32bdea5249fd51338184ac5cb38cc21d2c15d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ add32bde</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">822
+823
+824
+825
+826
+827
+828
+829
+830
+831
+832
+833
+834
+835
+836
+837
+838
+839</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">newType</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">params</span><span class="p">.</span><span class="nx">sliceFillType</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">fillKey</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+<span class="w">                </span><span class="nx">newType</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">params</span><span class="p">.</span><span class="nx">sliceFillSparse</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">params</span><span class="p">.</span><span class="nx">sliceFillRepeat</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">params</span><span class="p">.</span><span class="nx">sliceFillAngle</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">params</span><span class="p">.</span><span class="nx">sliceFillOverlap</span><span class="p">,</span>
+<span class="w">            </span><span class="p">].</span><span class="nx">join</span><span class="p">(</span><span class="s1">'|'</span><span class="p">);</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">downParams</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">down</span><span class="o">?</span><span class="p">.</span><span class="nx">params</span><span class="p">;</span>
+<span class="w">            </span><span class="c1">// Disable cloning when leaving a range override or when any sparse-fill setting changed.</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">canCache</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">params</span><span class="p">.</span><span class="nx">_range</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">true</span>
+<span class="w">                </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">lastWasRange</span>
+<span class="w">                </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">downParams</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">downParams</span><span class="p">.</span><span class="nx">_range</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">true</span><span class="p">)</span>
+<span class="w">                </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">lastType</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">newType</span>
+<span class="w">                </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">lastFillKey</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">fillKey</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">layerSparseFill</span><span class="p">(</span><span class="nx">slice</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">settings</span><span class="p">,</span></code></pre></div></td><td class="rg-why-cell">Previously only type === lastType was checked, so leaving a range that altered density, repeat, angle, or overlap kept cloning the range&#x27;s cached infill onto normal layers below/above. Checking both range flags and every fill parameter forces regeneration on transitions.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/add32bdea5249fd51338184ac5cb38cc21d2c15d/src/kiri/mode/fdm/work/slice.js#L846-L855" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/slice.js#L846-L855</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/add32bdea5249fd51338184ac5cb38cc21d2c15d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ add32bde</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">846
+847
+848
+849
+850
+851
+852
+853
+854
+855</pre><pre class="rg-pre highlight"><code><span class="w">                </span><span class="nx">height</span><span class="o">:</span><span class="w"> </span><span class="nx">sliceHeight</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">type</span><span class="o">:</span><span class="w"> </span><span class="nx">newType</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">cache</span><span class="o">:</span><span class="w"> </span><span class="nx">canCache</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">promises</span>
+<span class="w">            </span><span class="p">});</span>
+<span class="w">            </span><span class="nx">lastType</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newType</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">lastFillKey</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fillKey</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">lastWasRange</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">params</span><span class="p">.</span><span class="nx">_range</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">        </span><span class="p">},</span><span class="w"> </span><span class="s2">"infill"</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">promises</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">Pass canCache into layerSparseFill and update lastFillKey/lastWasRange for the next layer.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/add32bdea5249fd51338184ac5cb38cc21d2c15d/src/kiri/mode/fdm/work/slice.js#L1501-L1522" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/slice.js#L1501-L1522</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/add32bdea5249fd51338184ac5cb38cc21d2c15d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ add32bde</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">1501
+1502
+1503
+1504
+1505
+1506
+1507
+1508
+1509
+1510
+1511
+1512
+1513
+1514
+1515
+1516
+1517
+1518
+1519
+1520
+1521
+1522</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">node</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">ctre</span><span class="p">.</span><span class="nx">m_AllPolys</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">poly</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">POLY</span><span class="p">.</span><span class="nx">fromClipperNode</span><span class="p">(</span><span class="nx">node</span><span class="p">,</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">targetTop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">smallestArea</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">Infinity</span><span class="p">;</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">top</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">tops</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// Skip tops where the infill segment falls inside an inner hole boundary.</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">poly</span><span class="p">.</span><span class="nx">isInside</span><span class="p">(</span><span class="nx">top</span><span class="p">.</span><span class="nx">poly</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">top</span><span class="p">.</span><span class="nx">poly</span><span class="p">.</span><span class="nx">inner</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">top</span><span class="p">.</span><span class="nx">poly</span><span class="p">.</span><span class="nx">inner</span><span class="p">.</span><span class="nx">some</span><span class="p">(</span><span class="nx">hole</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">isInside</span><span class="p">(</span><span class="nx">hole</span><span class="p">)))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">area</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">top</span><span class="p">.</span><span class="nx">poly</span><span class="p">.</span><span class="nx">area</span><span class="p">());</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">area</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">smallestArea</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">smallestArea</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">area</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">targetTop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">top</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">targetTop</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">targetTop</span><span class="p">.</span><span class="nx">fill_sparse</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">poly</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">When a part has a nested island inside a hole of an outer ring, isInside(outer) is true for both the outer ring and the island, duplicating sparse infill. Skipping tops where the segment lies inside a hole and picking the smallest enclosing top assigns each segment once.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/run/worker.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Keep the worker-thread sparse infill clipper aligned with slice.js.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/add32bdea5249fd51338184ac5cb38cc21d2c15d/src/kiri/run/worker.js#L399-L421" target="_blank" rel="noopener noreferrer">src/kiri/run/worker.js#L399-L421</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/add32bdea5249fd51338184ac5cb38cc21d2c15d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ add32bde</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">399
+400
+401
+402
+403
+404
+405
+406
+407
+408
+409
+410
+411
+412
+413
+414
+415
+416
+417
+418
+419
+420
+421</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="p">},</span><span class="w"> </span><span class="nx">data</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">polys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">codec</span><span class="p">.</span><span class="nx">decode</span><span class="p">(</span><span class="nx">data</span><span class="p">.</span><span class="nx">clips</span><span class="p">);</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">poly</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">polys</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">targetTop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">smallestArea</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">Infinity</span><span class="p">;</span>
+<span class="w">                    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">top</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">tops</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="c1">// Match layerSparseFill: exclude inner holes and assign each segment to one top.</span>
+<span class="w">                        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">poly</span><span class="p">.</span><span class="nx">isInside</span><span class="p">(</span><span class="nx">top</span><span class="p">.</span><span class="nx">poly</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">                        </span><span class="p">}</span>
+<span class="w">                        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">top</span><span class="p">.</span><span class="nx">poly</span><span class="p">.</span><span class="nx">inner</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">top</span><span class="p">.</span><span class="nx">poly</span><span class="p">.</span><span class="nx">inner</span><span class="p">.</span><span class="nx">some</span><span class="p">(</span><span class="nx">hole</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">isInside</span><span class="p">(</span><span class="nx">hole</span><span class="p">)))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">                        </span><span class="p">}</span>
+<span class="w">                        </span><span class="kd">let</span><span class="w"> </span><span class="nx">area</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">top</span><span class="p">.</span><span class="nx">poly</span><span class="p">.</span><span class="nx">area</span><span class="p">());</span>
+<span class="w">                        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">area</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">smallestArea</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="nx">smallestArea</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">area</span><span class="p">;</span>
+<span class="w">                            </span><span class="nx">targetTop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">top</span><span class="p">;</span>
+<span class="w">                        </span><span class="p">}</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">targetTop</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">targetTop</span><span class="p">.</span><span class="nx">fill_sparse</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">poly</span><span class="p">);</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Threaded infill clipping runs in worker.js rather than slice.js. Applying the same inner-hole exclusion and smallest-area selection stops threaded slices from double-filling nested islands.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/fdm-infill-cache-and-islands.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Regression test for range infill cache invalidation and single assignment of nested-island infill.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/add32bdea5249fd51338184ac5cb38cc21d2c15d/test/fdm-infill-cache-and-islands.mjs#L147-L150" target="_blank" rel="noopener noreferrer">test/fdm-infill-cache-and-islands.mjs#L147-L150</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/add32bdea5249fd51338184ac5cb38cc21d2c15d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ add32bde</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">147
+148
+149
+150</pre><pre class="rg-pre highlight"><code><span class="k">await</span><span class="w"> </span><span class="nx">module</span><span class="p">.</span><span class="nx">link</span><span class="p">(</span><span class="nx">specifier</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">mocks</span><span class="p">[</span><span class="nx">specifier</span><span class="p">];</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">values</span><span class="p">,</span><span class="w"> </span><span class="sb">`unexpected import </span><span class="si">${</span><span class="nx">specifier</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">vm</span><span class="p">.</span><span class="nx">SyntheticModule</span><span class="p">(</span><span class="nb">Object</span><span class="p">.</span><span class="nx">keys</span><span class="p">(</span><span class="nx">values</span><span class="p">),</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">Checks Clipper executes again when exiting a range override (not cloning stale range infill) and confirms segments inside an island inside a hole land only in the island&#x27;s fill_sparse.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/add32bdea5249fd51338184ac5cb38cc21d2c15d/test/fdm-infill-cache-and-islands.mjs#L201-L217" target="_blank" rel="noopener noreferrer">test/fdm-infill-cache-and-islands.mjs#L201-L217</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/add32bdea5249fd51338184ac5cb38cc21d2c15d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ add32bde</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">201
+202
+203
+204
+205
+206
+207
+208
+209
+210
+211
+212
+213
+214
+215
+216
+217</pre><pre class="rg-pre highlight"><code>
+<span class="c1">// fdm-06: layer 0 generates 0.1, layer 1 clones 0.1, layers 2-3 generate 0.6, layer 4 MUST regenerate 0.1, layer 5 clones 0.1.</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">slices</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">_clone_sparse</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">slices</span><span class="p">[</span><span class="mf">1</span><span class="p">].</span><span class="nx">_clone_sparse</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">slices</span><span class="p">[</span><span class="mf">2</span><span class="p">].</span><span class="nx">_clone_sparse</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">slices</span><span class="p">[</span><span class="mf">3</span><span class="p">].</span><span class="nx">_clone_sparse</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">slices</span><span class="p">[</span><span class="mf">4</span><span class="p">].</span><span class="nx">_clone_sparse</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">,</span><span class="w"> </span><span class="s1">'layer immediately after range must not clone range infill'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">slices</span><span class="p">[</span><span class="mf">5</span><span class="p">].</span><span class="nx">_clone_sparse</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="s1">'subsequent matching non-range layer can clone restored infill'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">fillCallLog</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">c</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">c</span><span class="p">.</span><span class="nx">density</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span><span class="w"> </span><span class="mf">0.1</span><span class="p">,</span><span class="w"> </span><span class="mf">0.6</span><span class="p">,</span><span class="w"> </span><span class="mf">0.6</span><span class="p">,</span><span class="w"> </span><span class="mf">0.1</span><span class="p">,</span><span class="w"> </span><span class="mf">0.1</span><span class="p">,</span><span class="w"> </span><span class="mf">0.1</span><span class="p">]);</span>
+<span class="c1">// 7 layers total (0..6): layers 1, 5, and 6 reuse sparse infill via _clone_sparse, so Clipper runs 4 times (layers 0, 2, 3, 4).</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">clipperExecCount</span><span class="p">,</span><span class="w"> </span><span class="mf">4</span><span class="p">,</span><span class="w"> </span><span class="sb">`expected 4 Clipper runs (layers 0,2,3,4), got </span><span class="si">${</span><span class="nx">clipperExecCount</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+
+<span class="c1">// fdm-12: pinSeg belongs ONLY to innerPin, ringSeg belongs ONLY to outerRing.</span>
+<span class="kd">const</span><span class="w"> </span><span class="p">[</span><span class="nx">topOuter</span><span class="p">,</span><span class="w"> </span><span class="nx">topPin</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">slices</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">tops</span><span class="p">;</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">topOuter</span><span class="p">.</span><span class="nx">fill_sparse</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">topOuter</span><span class="p">.</span><span class="nx">fill_sparse</span><span class="p">[</span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="nx">ringSeg</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">topPin</span><span class="p">.</span><span class="nx">fill_sparse</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Additional assertions covering the remaining edge cases in this PR.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-fdm-slice-sentinel-and-flat-meshes.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-fdm-slice-sentinel-and-flat-meshes</span></a>
+  <a class="pager-card right" href="mass-fix-fdm-vase-mode-inner-holes.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-fdm-vase-mode-inner-holes</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

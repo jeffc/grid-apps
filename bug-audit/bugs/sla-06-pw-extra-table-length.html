@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-06-pw-extra-table-length - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">PW writer emits corrupt EXTRA table length (24 for 56-byte payload) and inconsistent table lengths</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-06-pw-extra-table-length</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-10">Plan: PR-SLA-10</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-pw-table-lengths-and-version.html"><code>mass-fix-sla-pw-table-lengths-and-version</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-pw-table-lengths-and-version" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/14d19c6cb3fda1992fd4d797d23c6865fa6fb3dc" target="_blank" rel="noopener noreferrer"><code>14d19c6c</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-pw-table-lengths-and-version.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-pw-table-lengths-and-version" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-pw-table-lengths-and-version">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-06-pw-extra-table-length.kmz" download>Download sla-06-pw-extra-table-length.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Anycubic PW exports (<code>pwmo</code>, <code>pm4n</code>, <code>pm5s</code>, and other v516-v518 formats) write a bogus length of <code>24</code> in the <code>EXTRA</code> section header even though the writer reserves and emits <code>56</code> bytes of payload (<code>72</code> bytes including the 16-byte section header). On top of that, the writer mixes two different conventions across sections: <code>HEADER</code> and <code>LAYERDEF</code> record payload-only length, while <code>PREVIEW</code>, <code>PREVIEW2</code>, <code>MACHINE</code>, <code>MODEL</code>, and <code>SUBIMGS</code> include the 16-byte mark+length header.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-06-pw-extra-table-length.png" alt="Kiri:Moto SLA mode showing a test block and a banner comparing the declared 24-byte EXTRA table length with the actual 56-byte payload" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The banner flags the mismatch inside the exported PW binary at offset <code>75524</code>: the <code>EXTRA</code> header claims <code>24</code> bytes, while <code>56</code> payload bytes actually follow before the <code>MACHINE</code> table.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-06-pw-extra-table-length.kmz">sla-06-pw-extra-table-length.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Call <code>PW.encode()</code> for a v516 (<code>pwmo</code>), v517 (<code>pm4n</code>), or v518 (<code>pm5s</code>) Anycubic format with a mock 3-layer print.</li>
+<li>Locate each table header (12-byte ASCII mark followed by a little-endian <code>uint32</code> length at <code>offset + 12</code>, written by <code>BinaryWriter.writeTable()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L640-L643" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_pw.js:640-643</code></a>).</li>
+<li>Compare the declared length in the <code>EXTRA</code> table header against the byte distance to the <code>MACHINE</code> table header. <code>EXTRA</code> declares <code>24</code> while emitting <code>56</code> payload bytes (<code>72</code> bytes total).</li>
+<li>Compare the other table headers: <code>HEADER</code> and <code>LAYERDEF</code> exclude the 16-byte header, whereas <code>PREVIEW</code>, <code>PREVIEW2</code>, <code>MACHINE</code>, <code>MODEL</code>, and <code>SUBIMGS</code> include it.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Each table header written by <code>writeTable()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L640-L643" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_pw.js:640-643</code></a>) is 16 bytes (<code>MARK_SIZE = 12</code> at line 6, plus a 4-byte <code>uint32</code> length). In <code>writeAnycubic()</code>, line 162 correctly reserves <code>let extraSize = 16 + 56;</code>, yet <code>writeExtra()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L338-L354" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_pw.js:338-354</code></a>) hardcodes <code>24</code> while writing two 28-byte lift stages (each stage is one <code>uint32</code> plus six <code>float32</code> values = <code>28</code> bytes, so <code>2 * 28 = 56</code> payload bytes):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">writeExtra</span><span class="p">(</span><span class="nx">writer</span><span class="p">,</span><span class="w"> </span><span class="nx">process</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeTable</span><span class="p">(</span><span class="s2">"EXTRA"</span><span class="p">,</span><span class="w"> </span><span class="mf">24</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeU32</span><span class="p">(</span><span class="mf">2</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">slaBasePeelDist</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">slaBasePeelLiftRate</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">slaPeelDropRate</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="mf">0</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="mf">0</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">slaPeelDropRate</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeU32</span><span class="p">(</span><span class="mf">2</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">slaPeelDist</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">slaPeelLiftRate</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">slaPeelDropRate</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="mf">0</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="mf">0</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">slaPeelDropRate</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Separately, the table writers disagree on whether <code>length</code> passed to <code>writeTable()</code> covers only the payload or also the 16-byte mark+length header:</p>
+<ul>
+<li><strong>Payload only:</strong> <code>writeHeader</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L265" target="_blank" rel="noopener noreferrer"><code>x_pw.js:265</code></a>, <code>headerLength</code> = <code>84</code>/<code>92</code>/<code>96</code>) and <code>writeLayerDefinitions</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L324" target="_blank" rel="noopener noreferrer"><code>x_pw.js:324</code></a>, <code>4 + layers.length * 32</code>).</li>
+<li><strong>Includes 16-byte header:</strong> <code>writePreview</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L298" target="_blank" rel="noopener noreferrer"><code>x_pw.js:298</code></a>, <code>28 + data.length</code>), <code>writePreview2</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L306" target="_blank" rel="noopener noreferrer"><code>x_pw.js:306</code></a>, <code>28 + data.length</code>), <code>writeMachine</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L361" target="_blank" rel="noopener noreferrer"><code>x_pw.js:361</code></a>, <code>156</code>/<code>224</code>), <code>writeModel</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L395" target="_blank" rel="noopener noreferrer"><code>x_pw.js:395</code></a>, <code>48</code>), and <code>writeSubLayerDefinitions</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L407" target="_blank" rel="noopener noreferrer"><code>x_pw.js:407</code></a>, <code>24 + layers.length * 44</code>).</li>
+</ul>
+<p>Note that Kiri:Moto's own <code>readPreview()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L559" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_pw.js:559</code></a> computes <code>dataLength: length - 28</code>, so it assumes the header-inclusive convention for <code>PREVIEW</code>. External Anycubic slicers and parsers that expect consistent payload lengths (or expect <code>EXTRA</code> to report <code>56</code>) will mis-size sections when reading these files.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>totalBytes</code>: <code>75768</code></li>
+<li><code>extraIdx</code>: <code>75524</code></li>
+<li><code>declaredLen</code>: <code>24</code></li>
+<li><code>actualPayloadLen</code>: <code>56</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>Forum thread <a href="https://forum.grid.space/t/sla-slicer-normal-layer-exposure-time-is-same-as-base-exposure-time/2994" target="_blank" rel="noopener noreferrer">SLA Slicer, normal layer exposure time is same as base exposure time</a> (2026-05-28, forum.grid.space):</strong> Reporter exported an Anycubic .pm3n file and saw base exposure time applied to every layer plus inconsistent layer heights in UVTools (patched on dev), different symptoms in the same Anycubic PW/PM3 export family.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>Minimal fix:</p>
+<ol>
+<li>Change <code>writer.writeTable(&quot;EXTRA&quot;, 24);</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L339" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_pw.js:339</code></a> to <code>56</code> (if payload-only) or <code>72</code> (if header-inclusive), matching the chosen convention.</li>
+<li>Confirm the exact length convention expected by Photon Workshop fixtures for v516 (<code>pwmo</code>), v517 (<code>pm4n</code>), and v518 (<code>pm5s</code>), then make <code>writeHeader</code>, <code>writePreview</code>, <code>writePreview2</code>, <code>writeLayerDefinitions</code>, <code>writeExtra</code>, <code>writeMachine</code>, <code>writeModel</code>, and <code>writeSubLayerDefinitions</code>--plus <code>readPreview()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_pw.js#L559" target="_blank" rel="noopener noreferrer"><code>x_pw.js:559</code></a>--all follow that same convention.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ul>
+<li>Encode <code>pwmo</code>, <code>pm4n</code>, and <code>pm5s</code> with a 3-layer test print and assert every table's declared length matches the actual bytes written before the next table offset (including <code>EXTRA</code> = <code>56</code> payload bytes / <code>72</code> total bytes).</li>
+<li>Round-trip the exported buffer through <code>PW.read()</code> and verify <code>readPreview()</code> returns the exact preview byte length without clipping or overrun.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-05-hollow-ignores-opentop-base.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-05-hollow-ignores-opentop-base</span></a>
+  <a class="pager-card right" href="sla-10-multi-widget-photon-photons.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-10-multi-widget-photon-photons</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-cam-export-arcs-and-units - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-CAM-09</code></span>
+    <span class="badge prio-P1">P1 High</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">CAM</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/6f4581bf59c9db5d19af451959648d5e3d49d57d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>6f4581bf</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-cam-export-arcs-and-units</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(cam): fix G2/G3 arc invert/scale corruption and G20/G21 origin macros</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-cam-export-arcs-and-units &amp;&amp; git checkout -b mass-fix-cam-export-arcs-and-units FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-export-arcs-and-units" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-cam-export-arcs-and-units" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-cam-export-arcs-and-units &amp;&amp; git checkout -b mass-fix-cam-export-arcs-and-units FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-CAM-09">PR-CAM-09 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/cam-export-arcs-and-units.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (3)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/6f4581bf59c9db5d19af451959648d5e3d49d57d/src/kiri/mode/cam/work/prepare.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/prepare.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/6f4581bf59c9db5d19af451959648d5e3d49d57d/src/kiri/mode/cam/work/export.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/export.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/6f4581bf59c9db5d19af451959648d5e3d49d57d/src/kiri/mode/fdm/work/export.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/export.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Both bugs corrupt G-code coordinates or modal units emitted by cam_export in export.js; grouping them keeps coordinate-transform and unit-state checks in one review.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Export CAM G-code from cam-04 and cam-26 .kmz files with axis invert, SCALE, G20/G21, and center origin enabled; confirm no I/J tokens on G1 moves and valid bed-bound macros.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (2)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="cam-04-export-arc-invert-scale"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/cam-04-export-arc-invert-scale.html">cam-04-export-arc-invert-scale</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: CAM</span><a class="badge badge-plan" href="../bugs/cam-04-export-arc-invert-scale.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">cam_export corrupts G2/G3 arcs under invert or SCALE and can append I/J to G1</h3><p class="ba-bug-summary">When exporting CAM G-code with outputInvertX, outputInvertY, or a ;; SCALE preamble directive, cam_export transforms arc endpoint coordinates (out.point) without transforming...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/cam-04-export-arc-invert-scale.kmz" download>Download cam-04-export-arc-invert-scale.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/cam-04-export-arc-invert-scale.png" alt="Before (b5858e7e) visual for cam-04-export-arc-invert-scale" loading="lazy"><div class="ba-caption">On rel-next, outputInvertX left the cylinder arc as G2 with unflipped I5.2770 instead of swapping to G3 with negated I.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-cam-export-arcs-and-units</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/cam-04-export-arc-invert-scale.png" alt="After (mass-fix-cam-export-arcs-and-units) visual for cam-04-export-arc-invert-scale" loading="lazy"><div class="ba-caption">On mass-fix-cam-export-arcs-and-units, outputInvertX swaps G2 -&gt; G3 and negates I (5.277 -&gt; -5.277) with 0 G1 lines carrying I/J.</div></div></div></article><article class="ba-bug-card" id="cam-26-cam-export-g20-g21"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/cam-26-cam-export-g20-g21.html">cam-26-cam-export-g20-g21</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: CAM</span><a class="badge badge-plan" href="../bugs/cam-26-cam-export-g20-g21.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">cam_export G20/G21 and bed-bound macros ignore center origin and leave units stale</h3><p class="ba-bug-summary">Four related defects affect unit switching and bed-bound macro constants in cam_export.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/cam-26-cam-export-g20-g21.kmz" download>Download cam-26-cam-export-g20-g21.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/cam-26-cam-export-g20-g21.png" alt="Before (b5858e7e) visual for cam-26-cam-export-g20-g21" loading="lazy"><div class="ba-caption">On rel-next, cam_export emitted uncentered Bed bounds (left:0 right:678.18), unscaled stock_z=20 under G20, and stale right=26.7 after G21.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-cam-export-arcs-and-units</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/cam-26-cam-export-g20-g21.png" alt="After (mass-fix-cam-export-arcs-and-units) visual for cam-26-cam-export-g20-g21" loading="lazy"><div class="ba-caption">On mass-fix-cam-export-arcs-and-units, G20 Bed header is &quot;; Bed left:-13.35 right:13.35 top:30 bottom:-30&quot;, G21 Bed header is &quot;; Bed left:-339.09 right:339.09 top:762 bottom:-762&quot;, stock_z under G20 is 1.000 in, and after G21 right=339.09 mm and stock_z=25.4 mm.</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 9 chunks &middot; 165 lines</span></summary><div class="rg-body"><p class="rg-intro">Transform G2/G3 arc I/J centers for scale and axis invert, flip G2/G3 on reflections, downgrade non-uniform XY scaled arcs to G1, derive the arc token flag from emitted gv, and sync bed-bound and stock_z macros with camOriginCenter and modal G20/G21 units. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-export-arcs-and-units" target="_blank" rel="noopener noreferrer"><code>mass-fix-cam-export-arcs-and-units</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/6f4581bf59c9db5d19af451959648d5e3d49d57d" target="_blank" rel="noopener noreferrer"><code>6f4581bf</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/cam-export-arcs-and-units.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8101 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/mode/cam/work/export.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Keep arc centers/directions valid under scale/invert/downgrade and keep unit macros aligned with G20/G21.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/6f4581bf59c9db5d19af451959648d5e3d49d57d/src/kiri/mode/cam/work/export.js#L52-L56" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/export.js#L52-L56</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/6f4581bf59c9db5d19af451959648d5e3d49d57d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 6f4581bf</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">52
+53
+54
+55
+56</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="nx">laserOp</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">stock</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">settings</span><span class="p">.</span><span class="nx">stock</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">{},</span>
+<span class="w">        </span><span class="nx">stockZMm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">stock</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">zmax</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">stock</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">runbox</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">Save the unscaled millimeter stock Z before modal G20/G21 updates overwrite consts.stock_z.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/6f4581bf59c9db5d19af451959648d5e3d49d57d/src/kiri/mode/cam/work/export.js#L73-L96" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/export.js#L73-L96</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/6f4581bf59c9db5d19af451959648d5e3d49d57d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 6f4581bf</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">73
+74
+75
+76
+77
+78
+79
+80
+81
+82
+83
+84
+85
+86
+87
+88
+89
+90
+91
+92
+93
+94
+95
+96</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="nx">tool_name</span><span class="o">:</span><span class="w"> </span><span class="s2">"unknown"</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">top</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">left</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">right</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">bottom</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">time_sec</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">time_ms</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">time</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">stock_z</span><span class="o">:</span><span class="w"> </span><span class="nx">stockZMm</span>
+<span class="w">        </span><span class="p">};</span>
+
+<span class="w">    </span><span class="c1">// Keep bed bounds and stock_z synchronized with origin mode and modal G20/G21 units.</span>
+<span class="w">    </span><span class="kd">function</span><span class="w"> </span><span class="nx">updateUnitBounds</span><span class="p">(</span><span class="nx">nextFactor</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">factor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">nextFactor</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">isCorner</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">!</span><span class="nx">spro</span><span class="p">.</span><span class="nx">camOriginCenter</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">consts</span><span class="p">.</span><span class="nx">top</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">isCorner</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">dev</span><span class="p">.</span><span class="nx">bedDepth</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">dev</span><span class="p">.</span><span class="nx">bedDepth</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">consts</span><span class="p">.</span><span class="nx">left</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">isCorner</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">dev</span><span class="p">.</span><span class="nx">bedWidth</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">consts</span><span class="p">.</span><span class="nx">right</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">isCorner</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">dev</span><span class="p">.</span><span class="nx">bedWidth</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">dev</span><span class="p">.</span><span class="nx">bedWidth</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">consts</span><span class="p">.</span><span class="nx">bottom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">isCorner</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">dev</span><span class="p">.</span><span class="nx">bedDepth</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">consts</span><span class="p">.</span><span class="nx">stock_z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">stockZMm</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">stockZMm</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="nx">updateUnitBounds</span><span class="p">(</span><span class="mf">1</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">updateUnitBounds computes top/left/right/bottom and stock_z from !spro.camOriginCenter and the active factor (1 for mm, 1/25.4 for inches) so corner vs center origin and unit switches never drift out of sync.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/6f4581bf59c9db5d19af451959648d5e3d49d57d/src/kiri/mode/cam/work/export.js#L174-L182" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/export.js#L174-L182</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/6f4581bf59c9db5d19af451959648d5e3d49d57d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 6f4581bf</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">174
+175
+176
+177
+178
+179
+180
+181
+182</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">line</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="s1">'G20'</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">updateUnitBounds</span><span class="p">(</span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">25.4</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">line</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="s1">'G21'</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">updateUnitBounds</span><span class="p">(</span><span class="mf">1</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">append</span><span class="p">(</span><span class="nx">line</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Route inline G20 and G21 lines through updateUnitBounds so switching units updates stock_z as well as all four bed bounds.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/6f4581bf59c9db5d19af451959648d5e3d49d57d/src/kiri/mode/cam/work/export.js#L308-L313" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/export.js#L308-L313</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/6f4581bf59c9db5d19af451959648d5e3d49d57d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 6f4581bf</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">308
+309
+310
+311
+312
+313</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="nx">gn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`G</span><span class="si">${</span><span class="nx">gv</span><span class="si">}</span><span class="sb">`</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">speed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">speed</span><span class="p">,</span>
+<span class="w">            </span><span class="c1">// Derive arc flag from the emitted command gv so G1 downgrades never append I/J.</span>
+<span class="w">            </span><span class="nx">arc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">gv</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">gv</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">3</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">center</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">center</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">nl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">compact_output</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">lastGn</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">gn</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">[]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="nx">gn</span><span class="p">],</span></code></pre></div></td><td class="rg-why-cell">When a move is forced down to G1 (for example helical plunge dz &lt; 0), testing out.emit still evaluated true for arc and appended I/J onto a G1 line. Using gv === 2 || gv === 3 keeps I/J strictly on G2/G3 commands.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/6f4581bf59c9db5d19af451959648d5e3d49d57d/src/kiri/mode/cam/work/export.js#L440-L468" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/export.js#L440-L468</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/6f4581bf59c9db5d19af451959648d5e3d49d57d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 6f4581bf</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">440
+441
+442
+443
+444
+445
+446
+447
+448
+449
+450
+451
+452
+453
+454
+455
+456
+457
+458
+459
+460
+461
+462
+463
+464
+465
+466
+467
+468</pre><pre class="rg-pre highlight"><code>
+<span class="w">    </span><span class="nx">section</span><span class="p">(</span><span class="s1">'header'</span><span class="p">);</span>
+<span class="w">    </span><span class="c1">// Match header bed bounds to the modal unit set by gcodePre before emitting comments.</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">headerFactor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">preLine</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">gcodePre</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">trimmed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">preLine</span><span class="p">.</span><span class="nx">trim</span><span class="p">();</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">trimmed</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="s1">'G20'</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">headerFactor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">25.4</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">trimmed</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="s1">'G21'</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">headerFactor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="nx">updateUnitBounds</span><span class="p">(</span><span class="nx">headerFactor</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">stripComments</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">append</span><span class="p">(</span><span class="sb">`; Generated by Kiri:Moto </span><span class="si">${</span><span class="nx">version</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">append</span><span class="p">(</span><span class="sb">`; </span><span class="si">${</span><span class="ow">new</span><span class="w"> </span><span class="nb">Date</span><span class="p">().</span><span class="nx">toString</span><span class="p">()</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">filterEmit</span><span class="p">([</span><span class="s2">"; Bed left:{left} right:{right} top:{top} bottom:{bottom}"</span><span class="p">],</span><span class="w"> </span><span class="nx">consts</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">append</span><span class="p">(</span><span class="sb">`; Stock X:</span><span class="si">${</span><span class="nx">stock</span><span class="p">.</span><span class="nx">x</span><span class="o">?</span><span class="p">.</span><span class="nx">round</span><span class="p">(</span><span class="mf">2</span><span class="p">)</span><span class="si">}</span><span class="sb"> Y:</span><span class="si">${</span><span class="nx">stock</span><span class="p">.</span><span class="nx">y</span><span class="o">?</span><span class="p">.</span><span class="nx">round</span><span class="p">(</span><span class="mf">2</span><span class="p">)</span><span class="si">}</span><span class="sb"> Z:</span><span class="si">${</span><span class="nx">stock</span><span class="p">.</span><span class="nx">z</span><span class="o">?</span><span class="p">.</span><span class="nx">round</span><span class="p">(</span><span class="mf">2</span><span class="p">)</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">append</span><span class="p">(</span><span class="sb">`; Target: </span><span class="si">${</span><span class="nx">settings</span><span class="p">.</span><span class="nx">filter</span><span class="p">[</span><span class="nx">settings</span><span class="p">.</span><span class="nx">mode</span><span class="p">]</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">append</span><span class="p">(</span><span class="s2">"; --- process ---"</span><span class="p">);</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">pk</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="nx">spro</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">pk</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="s2">"ops"</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">pk</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="s2">"op2"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">append</span><span class="p">(</span><span class="s2">"; "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">pk</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s2">" = "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">spro</span><span class="p">[</span><span class="nx">pk</span><span class="p">]);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="c1">// Reset to metric before replaying gcodePre so pre-G20 lines keep millimeter values.</span>
+<span class="w">    </span><span class="nx">updateUnitBounds</span><span class="p">(</span><span class="mf">1</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Pre-scan gcodePre for modal G20/G21 so header comments print bed bounds in the file&#x27;s active unit, then reset to metric before replaying gcodePre so commands emitted prior to G20 stay in mm.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/6f4581bf59c9db5d19af451959648d5e3d49d57d/src/kiri/mode/cam/work/export.js#L470-L474" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/export.js#L470-L474</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/6f4581bf59c9db5d19af451959648d5e3d49d57d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 6f4581bf</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">470
+471
+472
+473
+474</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">toolz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="nx">ctool</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">isOffset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">offset</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="nx">offset</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">offset</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">offset</span><span class="p">.</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">flipArc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nb">Boolean</span><span class="p">(</span><span class="nx">spro</span><span class="p">.</span><span class="nx">outputInvertX</span><span class="p">)</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="nb">Boolean</span><span class="p">(</span><span class="nx">spro</span><span class="p">.</span><span class="nx">outputInvertY</span><span class="p">))</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="p">((</span><span class="nx">scale</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">scale</span><span class="p">.</span><span class="nx">y</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">nonUniformXY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">scale</span><span class="p">.</span><span class="nx">x</span><span class="p">)</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">scale</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">    </span><span class="c1">// remap points as necessary for origins, offsets, inversions</span></code></pre></div></td><td class="rg-why-cell">Compute reflection parity across both outputInvertX/Y flags and negative XY scale, and detect non-uniform XY scale once up front before remapping points.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/6f4581bf59c9db5d19af451959648d5e3d49d57d/src/kiri/mode/cam/work/export.js#L508-L529" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/export.js#L508-L529</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/6f4581bf59c9db5d19af451959648d5e3d49d57d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 6f4581bf</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">508
+509
+510
+511
+512
+513
+514
+515
+516
+517
+518
+519
+520
+521
+522
+523
+524
+525
+526
+527
+528
+529</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">spro</span><span class="p">.</span><span class="nx">outputInvertY</span><span class="p">)</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">spro</span><span class="p">.</span><span class="nx">camOriginTop</span><span class="p">)</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">zmax</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">out</span><span class="p">.</span><span class="nx">center</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="nx">out</span><span class="p">.</span><span class="nx">emit</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">emit</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">3</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">nonUniformXY</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="c1">// Non-uniform XY scaling turns circular arcs into ellipses; fall back to linear.</span>
+<span class="w">                    </span><span class="nx">out</span><span class="p">.</span><span class="nx">emit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">out</span><span class="p">.</span><span class="nx">center</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">out</span><span class="p">.</span><span class="nx">center</span><span class="p">.</span><span class="nx">mod</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">out</span><span class="p">.</span><span class="nx">center</span><span class="p">.</span><span class="nx">mod</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">                        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">scale</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="nx">out</span><span class="p">.</span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="nx">scale</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">                            </span><span class="nx">out</span><span class="p">.</span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="nx">scale</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">                        </span><span class="p">}</span>
+<span class="w">                        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">spro</span><span class="p">.</span><span class="nx">outputInvertX</span><span class="p">)</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">out</span><span class="p">.</span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">                        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">spro</span><span class="p">.</span><span class="nx">outputInvertY</span><span class="p">)</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">out</span><span class="p">.</span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">flipArc</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">out</span><span class="p">.</span><span class="nx">emit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">emit</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">3</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">2</span><span class="p">;</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Non-uniform XY scaling turns circular arcs into ellipses, so downgrade those to G1 and clear center. Uniformly scaled/inverted arcs transform center once (guarded by out.center.mod) and swap G2/G3 whenever handedness flips.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/cam-export-arcs-and-units.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node regression test for arc inversion/scaling/downgrade and G20/G21 bed-bound macros.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/6f4581bf59c9db5d19af451959648d5e3d49d57d/test/cam-export-arcs-and-units.mjs#L97-L136" target="_blank" rel="noopener noreferrer">test/cam-export-arcs-and-units.mjs#L97-L136</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/6f4581bf59c9db5d19af451959648d5e3d49d57d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 6f4581bf</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">97
+98
+99
+100
+101
+102
+103
+104
+105
+106
+107
+108
+109
+110
+111
+112
+113
+114
+115
+116
+117
+118
+119
+120
+121
+122
+123
+124
+125
+126
+127
+128
+129
+130
+131
+132
+133
+134
+135
+136</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">arcLine</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lines</span><span class="p">.</span><span class="nx">find</span><span class="p">(</span><span class="nx">l</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">startsWith</span><span class="p">(</span><span class="s1">'G3 '</span><span class="p">));</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">arcLine</span><span class="p">,</span><span class="w"> </span><span class="sb">`expected G3 line after invertX, got:\n</span><span class="si">${</span><span class="nx">lines</span><span class="p">.</span><span class="nx">join</span><span class="p">(</span><span class="s1">'\n'</span><span class="p">)</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">arcLine</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'X-10.0'</span><span class="p">),</span><span class="w"> </span><span class="sb">`expected X-10.0 in </span><span class="si">${</span><span class="nx">arcLine</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">arcLine</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'I-10'</span><span class="p">),</span><span class="w"> </span><span class="sb">`expected I-10 in </span><span class="si">${</span><span class="nx">arcLine</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="c1">// cam-04: outputInvertX + outputInvertY negates X, Y, I, J and keeps G2</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">lines</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">runExport</span><span class="p">({</span><span class="w"> </span><span class="nx">process</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">outputInvertX</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">outputInvertY</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">output</span><span class="o">:</span><span class="w"> </span><span class="nx">makeArcOutput</span><span class="p">()</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">arcLine</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lines</span><span class="p">.</span><span class="nx">find</span><span class="p">(</span><span class="nx">l</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">startsWith</span><span class="p">(</span><span class="s1">'G2 '</span><span class="p">));</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">arcLine</span><span class="p">,</span><span class="w"> </span><span class="sb">`expected G2 line after invertX+invertY, got:\n</span><span class="si">${</span><span class="nx">lines</span><span class="p">.</span><span class="nx">join</span><span class="p">(</span><span class="s1">'\n'</span><span class="p">)</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">arcLine</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'X-10.0'</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">arcLine</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'Y10.0'</span><span class="p">),</span><span class="w"> </span><span class="nx">arcLine</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">arcLine</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'I-10'</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">arcLine</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'J0'</span><span class="p">),</span><span class="w"> </span><span class="nx">arcLine</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="c1">// cam-04: SCALE {"X":-1} mirrors arc center and flips G2 -&gt; G3; uniform SCALE {"X":2,"Y":2} scales center</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">mirrored</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">runExport</span><span class="p">({</span><span class="w"> </span><span class="nx">device</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">gcodePre</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s1">';; SCALE {"X":-1}'</span><span class="p">]</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">output</span><span class="o">:</span><span class="w"> </span><span class="nx">makeArcOutput</span><span class="p">()</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">arcMirror</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">mirrored</span><span class="p">.</span><span class="nx">find</span><span class="p">(</span><span class="nx">l</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">startsWith</span><span class="p">(</span><span class="s1">'G3 '</span><span class="p">));</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">arcMirror</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">arcMirror</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'I-10'</span><span class="p">),</span><span class="w"> </span><span class="sb">`expected mirrored G3 I-10, got </span><span class="si">${</span><span class="nx">mirrored</span><span class="p">.</span><span class="nx">join</span><span class="p">(</span><span class="s1">'\n'</span><span class="p">)</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">scaled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">runExport</span><span class="p">({</span><span class="w"> </span><span class="nx">device</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">gcodePre</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s1">';; SCALE {"X":2,"Y":2}'</span><span class="p">]</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">output</span><span class="o">:</span><span class="w"> </span><span class="nx">makeArcOutput</span><span class="p">()</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">arcScale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">scaled</span><span class="p">.</span><span class="nx">find</span><span class="p">(</span><span class="nx">l</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">startsWith</span><span class="p">(</span><span class="s1">'G2 '</span><span class="p">));</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">arcScale</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">arcScale</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'I20'</span><span class="p">),</span><span class="w"> </span><span class="sb">`expected scaled G2 I20, got </span><span class="si">${</span><span class="nx">scaled</span><span class="p">.</span><span class="nx">join</span><span class="p">(</span><span class="s1">'\n'</span><span class="p">)</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="c1">// cam-04: non-uniform XY SCALE downgrades arc to G1 without I/J</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">lines</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">runExport</span><span class="p">({</span><span class="w"> </span><span class="nx">device</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">gcodePre</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s1">';; SCALE {"X":2,"Y":1}'</span><span class="p">]</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">output</span><span class="o">:</span><span class="w"> </span><span class="nx">makeArcOutput</span><span class="p">()</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">lines</span><span class="p">.</span><span class="nx">some</span><span class="p">(</span><span class="nx">l</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">startsWith</span><span class="p">(</span><span class="s1">'G2 '</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">startsWith</span><span class="p">(</span><span class="s1">'G3 '</span><span class="p">)),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">lines</span><span class="p">.</span><span class="nx">some</span><span class="p">(</span><span class="nx">l</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">' I'</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">' J'</span><span class="p">)),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="c1">// cam-04: dz &lt; 0 downgrades arc to G1 without emitting I or J tokens</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">lines</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">runExport</span><span class="p">({</span><span class="w"> </span><span class="nx">output</span><span class="o">:</span><span class="w"> </span><span class="nx">makeArcOutput</span><span class="p">({</span><span class="w"> </span><span class="nx">dz</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="mf">1</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">g1Line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lines</span><span class="p">.</span><span class="nx">find</span><span class="p">(</span><span class="nx">l</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">startsWith</span><span class="p">(</span><span class="s1">'G1 '</span><span class="p">));</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">g1Line</span><span class="p">,</span><span class="w"> </span><span class="s1">'expected downgraded G1 line'</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="o">!</span><span class="nx">g1Line</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">' I'</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">g1Line</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">' J'</span><span class="p">),</span><span class="w"> </span><span class="sb">`G1 must not carry I/J: </span><span class="si">${</span><span class="nx">g1Line</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Checks invertX, invertX+Y, negative/uniform SCALE, non-uniform XY downgrade, and dz &lt; 0 G1 downgrade emit valid directions and never leak I/J onto G1.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/6f4581bf59c9db5d19af451959648d5e3d49d57d/test/cam-export-arcs-and-units.mjs#L145-L169" target="_blank" rel="noopener noreferrer">test/cam-export-arcs-and-units.mjs#L145-L169</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/6f4581bf59c9db5d19af451959648d5e3d49d57d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 6f4581bf</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">145
+146
+147
+148
+149
+150
+151
+152
+153
+154
+155
+156
+157
+158
+159
+160
+161
+162
+163
+164
+165
+166
+167
+168
+169</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">bedLine</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lines</span><span class="p">.</span><span class="nx">find</span><span class="p">(</span><span class="nx">l</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">startsWith</span><span class="p">(</span><span class="s1">'; Bed '</span><span class="p">));</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">bedLine</span><span class="p">,</span><span class="w"> </span><span class="s1">'missing ; Bed header'</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">match</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">bedLine</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="sr">/left:([-\d.]+)\s+right:([-\d.]+)/</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">match</span><span class="p">,</span><span class="w"> </span><span class="sb">`unexpected bed line: </span><span class="si">${</span><span class="nx">bedLine</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nb">Number</span><span class="p">(</span><span class="nx">match</span><span class="p">[</span><span class="mf">1</span><span class="p">])</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="p">(</span><span class="o">-</span><span class="mf">13.35</span><span class="p">))</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">,</span><span class="w"> </span><span class="sb">`expected left -13.35, got </span><span class="si">${</span><span class="nx">match</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nb">Number</span><span class="p">(</span><span class="nx">match</span><span class="p">[</span><span class="mf">2</span><span class="p">])</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">13.35</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">,</span><span class="w"> </span><span class="sb">`expected right 13.35, got </span><span class="si">${</span><span class="nx">match</span><span class="p">[</span><span class="mf">2</span><span class="p">]</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">szLine</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lines</span><span class="p">.</span><span class="nx">find</span><span class="p">(</span><span class="nx">l</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">startsWith</span><span class="p">(</span><span class="s1">'; sz='</span><span class="p">));</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">szLine</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nb">Number</span><span class="p">(</span><span class="nx">szLine</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">5</span><span class="p">))</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">,</span><span class="w"> </span><span class="sb">`expected stock_z=1 in, got </span><span class="si">${</span><span class="nx">szLine</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="c1">// cam-26: G21 after G20 restores bed bounds and stock_z to millimeters</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">lines</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">runExport</span><span class="p">({</span>
+<span class="w">        </span><span class="nx">process</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">camOriginCenter</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">},</span>
+<span class="w">        </span><span class="nx">device</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">gcodePre</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="s1">'G20'</span><span class="p">,</span><span class="w"> </span><span class="s1">'; sz={stock_z}'</span><span class="p">,</span><span class="w"> </span><span class="s1">'G21'</span><span class="p">,</span><span class="w"> </span><span class="s1">'; r={right}'</span><span class="p">,</span><span class="w"> </span><span class="s1">'; szmm={stock_z}'</span><span class="p">]</span><span class="w"> </span><span class="p">},</span>
+<span class="w">        </span><span class="nx">stock</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">40</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">40</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">25.4</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">szLine</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lines</span><span class="p">.</span><span class="nx">find</span><span class="p">(</span><span class="nx">l</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">startsWith</span><span class="p">(</span><span class="s1">'; sz='</span><span class="p">));</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">szLine</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nb">Number</span><span class="p">(</span><span class="nx">szLine</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">5</span><span class="p">))</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">,</span><span class="w"> </span><span class="sb">`expected stock_z=1 in, got </span><span class="si">${</span><span class="nx">szLine</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">rLine</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lines</span><span class="p">.</span><span class="nx">find</span><span class="p">(</span><span class="nx">l</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">startsWith</span><span class="p">(</span><span class="s1">'; r='</span><span class="p">));</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">rLine</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nb">Number</span><span class="p">(</span><span class="nx">rLine</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">4</span><span class="p">))</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">339.09</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">,</span><span class="w"> </span><span class="sb">`expected right=339.09 mm after G21, got </span><span class="si">${</span><span class="nx">rLine</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">szMmLine</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lines</span><span class="p">.</span><span class="nx">find</span><span class="p">(</span><span class="nx">l</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">startsWith</span><span class="p">(</span><span class="s1">'; szmm='</span><span class="p">));</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">szMmLine</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nb">Number</span><span class="p">(</span><span class="nx">szMmLine</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">7</span><span class="p">))</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">25.4</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">,</span><span class="w"> </span><span class="sb">`expected stock_z=25.4 mm after G21, got </span><span class="si">${</span><span class="nx">szMmLine</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Checks G20 with camOriginCenter prints centered inch bounds and stock_z=1, then G21 restores mm bounds and stock_z=25.4.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-cam-widget-shadow-cache-and-overhangs.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-cam-widget-shadow-cache-and-overhangs</span></a>
+  <a class="pager-card right" href="mass-fix-cam-prepare-coastline-and-retracts.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-cam-prepare-coastline-and-retracts</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-14-topo4-lathe-closing-cut - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Topo.latheWorker appends a 360 deg closing cut on linear axial passes</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-14-topo4-lathe-closing-cut</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Critical">Critical</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-04">Plan: PR-CAM-04</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-topo4-lathe-closing-and-step.html"><code>mass-fix-cam-topo4-lathe-closing-and-step</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-topo4-lathe-closing-and-step" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/65770ca309fd05646eefb2152ca09489e8bd4e35" target="_blank" rel="noopener noreferrer"><code>65770ca3</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-topo4-lathe-closing-and-step.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-topo4-lathe-closing-and-step" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-topo4-lathe-closing-and-step">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-14-topo4-lathe-closing-cut.kmz" download>Download cam-14-topo4-lathe-closing-cut.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>On the single-worker CPU lathe path (<code>Topo.latheWorker</code>), every axial pass ends by appending a copy of its first point rotated <code>-360 deg</code>, even when <code>linear: true</code> (the default <code>camLatheLinear</code> setting). <code>OpLathe.prepare</code> writes that closing point as a cutting move, dragging the tool diagonally back to the pass start while rotating a full revolution at cutting depth. <code>Topo.latheWorker</code> should wrap the closing-point push in <code>if (!linear)</code> to match <code>Topo.latheMinions</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-14-topo4-lathe-closing-cut.png" alt="Single-worker CPU lathe path appending a 360-degree closing cut during linear axial passes" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Because <code>Topo.latheWorker</code> omits the <code>if (!linear)</code> check, each linear pass ends with a cutting move back to <code>points[0]</code> at <code>A = points[0].a - 360</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-14-topo4-lathe-closing-cut.kmz">cam-14-topo4-lathe-closing-cut.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Run Kiri:Moto CAM in Node or a browser without worker minions (<code>SharedArrayBuffer</code> disabled or <code>minions.running &lt;= 1</code>), with <code>webGPU: false</code>.</li>
+<li>Enable indexed stock (<code>camStockIndexed: true</code>) and load a cylinder aligned along X (for example, 10 mm radius, 40 mm length).</li>
+<li>Add a <code>lathe</code> operation with <code>linear: true</code> (default), <code>angle: 15</code>, and <code>webGPU: false</code>.</li>
+<li>Slice, prepare, and inspect <code>slice.camLines[0].points</code> or the exported G-code: every pass appends a closing cutting move back to <code>points[0].x, points[0].z</code> with <code>A = points[0].a - 360</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>Topo.lathe</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L359-L368" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:359-368</code></a> dispatches to <code>latheWorker</code> whenever <code>!this.gpu &amp;&amp; !(minions?.running &gt; 1)</code>. In <code>Topo.latheWorker</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L511-L523" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:511-523</code></a>), lines 518-519 unconditionally push <code>repeat.clone().setA(repeat.a - 360)</code> onto <code>slice.camLines[0]</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">slice</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">paths</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">poly</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">camLines</span><span class="p">[</span><span class="mf">0</span><span class="p">];</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">poly</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s1">'empty'</span><span class="p">,</span><span class="w"> </span><span class="nx">slice</span><span class="p">);</span>
+<span class="w">                </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="c1">// repeat first point 360 degrees progressed</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">repeat</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">points</span><span class="p">[</span><span class="mf">0</span><span class="p">];</span>
+<span class="w">            </span><span class="nx">slice</span><span class="p">.</span><span class="nx">camLines</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">push</span><span class="p">(</span><span class="nx">repeat</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">setA</span><span class="p">(</span><span class="nx">repeat</span><span class="p">.</span><span class="nx">a</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">360</span><span class="p">));</span>
+<span class="w">            </span><span class="nx">slice</span><span class="p">.</span><span class="nx">output</span><span class="p">()</span>
+<span class="w">                </span><span class="p">.</span><span class="nx">setLayer</span><span class="p">(</span><span class="s2">"lathe"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">line</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">lineColor</span><span class="w"> </span><span class="p">})</span>
+<span class="w">                </span><span class="p">.</span><span class="nx">addPoly</span><span class="p">(</span><span class="nx">poly</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">applyRotations</span><span class="p">().</span><span class="nx">move</span><span class="p">({</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">zoff</span><span class="p">,</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">}));</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p><code>Topo.latheMinions</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L599-L613" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:599-613</code></a>) guards that exact push behind <code>if (!linear)</code> (lines 605-609), whereas <code>latheWorker</code> omits the guard. Because <code>camLatheLinear</code> defaults to <code>true</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L537" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:537</code></a>), the default single-worker CPU lathe configuration hits this bug. <code>OpLathe.prepare</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-lathe.js#L65-L78" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-lathe.js:65-78</code></a>) outputs every point in <code>slice.camLines</code> with <code>camOut(point)</code> (default <code>emit = 1</code>, a cutting move), turning the appended point into a full 360 deg diagonal cut at depth. <code>poly.clone().applyRotations()</code> at line 522 runs after the push, so the bad return segment also appears in the preview layer.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>lineCount</code>: <code>323</code></li>
+<li><code>aMoveCount</code>: <code>24</code></li>
+<li><code>srcCheck</code>: <code>{ &quot;hasClosingPush&quot;: true, &quot;hasLinearClosingCheck&quot;: false }</code></li>
+<li><code>tail</code> (last 6 lines recorded):</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-gcode">G1 A-270.0
+G1 A-285.0
+G1 A-300.0000
+G1 A-315.0000
+G1 A-330.0000
+G1 A-345.0000
+</code></pre></div>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Match <code>Topo.latheMinions</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L605-L609" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:605-609</code></a>) by guarding the closing push in <code>Topo.latheWorker</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L517-L519" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:517-519</code></a>) with <code>if (!linear)</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">linear</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// repeat first point 360 degrees progressed</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">repeat</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">points</span><span class="p">[</span><span class="mf">0</span><span class="p">];</span>
+<span class="w">    </span><span class="nx">slice</span><span class="p">.</span><span class="nx">camLines</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">push</span><span class="p">(</span><span class="nx">repeat</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">setA</span><span class="p">(</span><span class="nx">repeat</span><span class="p">.</span><span class="nx">a</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">360</span><span class="p">));</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>No open PR modifies <code>topo4.js</code> or <code>op-lathe.js</code>.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>lathe</code> with <code>linear: true</code>, <code>webGPU: false</code>, and no minions; confirm the final point of each pass stays at the end of the axial scanline instead of jumping back to <code>points[0]</code> with <code>A - 360</code>.</li>
+<li>Run <code>lathe</code> with <code>linear: false</code> and confirm rotary passes still close the 360 deg loop as before.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-12-ophelical-pitch-zero-hang.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-12-ophelical-pitch-zero-hang</span></a>
+  <a class="pager-card right" href="cam-15-helical-deselect-wipes-all.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-15-helical-deselect-wipes-all</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

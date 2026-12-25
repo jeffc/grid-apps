@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-03-arctopath-drops-final-point - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">arcToPath() off-by-one loop drops the last intermediate point of every arc and helix</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-03-arctopath-drops-final-point</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM, FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-06">Plan: PR-GEO-06</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-arctopath-and-arc-helpers.html"><code>mass-fix-geo-arctopath-and-arc-helpers</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-arctopath-and-arc-helpers" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/898df26f6f16315b968000abb904ddf40d034e2f" target="_blank" rel="noopener noreferrer"><code>898df26f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-arctopath-and-arc-helpers.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-arctopath-and-arc-helpers" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-arctopath-and-arc-helpers">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-03-arctopath-drops-final-point.kmz" download>Download geo-03-arctopath-drops-final-point.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>arcToPath()</code> stops its loop one iteration early (<code>i &lt;= steps - 2</code>), skipping the last intermediate point before the arc's end point. Every caller appends the end point expecting one segment left to go, so the final chord ends up twice as long in angle (and twice the Z step on helical cuts). That makes helical bores uneven near the bottom and leaves a flat double-length tail on rendered <code>G2</code>/<code>G3</code> arcs.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-03-arctopath-drops-final-point.png" alt="Yellow cylinder model in CAM mode showing the quarter-circle angle gap summary" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The banner lists a quarter-circle arc's angles (<code>[0, 15, 30, 45, 60, 90]</code>) and step sizes (<code>[15, 15, 15, 15, 30]</code>), where the final jump to <code>90 deg</code> is twice as wide as the rest.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-03-arctopath-drops-final-point.kmz">geo-03-arctopath-drops-final-point.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node (with <code>globalThis.self = globalThis</code> and a minimal <code>THREE</code> stub), import <code>arcToPath</code> from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js</code></a> and <code>newPoint</code> from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js</code></a>.</li>
+<li>Call <code>arcToPath(newPoint(10, 0, 0), newPoint(0, 10, 1), 16, { clockwise: false, center: newPoint(0, 0, 0) })</code> and inspect the angles of the returned points.</li>
+<li>Call <code>arcToPath(newPoint(10, 0, 0), newPoint(10, 0, 10), 8, { clockwise: false, center: newPoint(0, 0, 0) })</code> for a full helical turn.</li>
+<li>In Kiri:Moto, run a CAM Helical op with a low segment count or finish pass (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js</code></a>), or load <code>G2</code>/<code>G3</code> G-code into print preview (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js</code></a>).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>arcToPath()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js#L697-L727" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js:697-727</code></a> splits the arc into <code>steps</code> equal increments (<code>step</code> in angle, <code>zStep</code> in Z) starting at <code>i = 0</code> (<code>start</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/geo/paths.js:702-724</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">steps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">samePoint</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">arcdivs</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">floor</span><span class="p">(</span><span class="nx">arcdivs</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">ofFull</span><span class="p">),</span><span class="w"> </span><span class="mf">4</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">step</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">samePoint</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">PI</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="nx">clockwise</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">-</span><span class="mf">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">ad</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">steps</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">zStart</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">start</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">zStep</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">dz</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">steps</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">rot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">a1</span><span class="p">;</span>
+<span class="p">...</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">arr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span><span class="w"> </span><span class="c1">// point accumulator</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="nx">steps</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">2</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">isNaN</span><span class="p">(</span><span class="nx">center</span><span class="p">.</span><span class="nx">r</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">isNaN</span><span class="p">(</span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">isNaN</span><span class="p">(</span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">({</span><span class="w"> </span><span class="nx">malfomed_arc</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">radius</span><span class="p">,</span><span class="w"> </span><span class="nx">clockwise</span><span class="p">,</span><span class="w"> </span><span class="nx">start</span><span class="p">,</span><span class="w"> </span><span class="nx">end</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">});</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">arr</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">newPoint</span><span class="p">(</span>
+<span class="w">            </span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">cos</span><span class="p">(</span><span class="nx">rot</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">r</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">sin</span><span class="p">(</span><span class="nx">rot</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">r</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">zStart</span><span class="p">,</span>
+<span class="w">        </span><span class="p">));</span>
+<span class="w">        </span><span class="nx">zStart</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">zStep</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">rot</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">step</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>With <code>end</code> sitting at <code>i = steps</code>, the loop needs to emit <code>i = 0</code> through <code>i = steps - 1</code> so there is one <code>step</code> gap left before the caller adds <code>end</code>. Stopping at <code>i &lt;= steps - 2</code> skips <code>i = steps - 1</code> every time.</p>
+<p>Both callers rely on <code>arcToPath()</code> stopping one step short of <code>end</code>, not two:</p>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L122-L227" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:122-227</code></a> calls <code>arcToPath()</code> for full helix turns (line 122), the final partial turn (line 152), curved center entry (line 184, followed by <code>newPoint(radius, 0, 0)</code> at line 194), and the bottom finish circle (line 218, followed by <code>poly.append(finalEnd.clone().setZ(zBottom))</code> at lines 224-226).</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js#L582-L587" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js:582-587</code></a> (<code>G2G3()</code>) outputs each point from <code>arcToPath()</code> and then appends <code>point</code> (the arc endpoint) at line 587.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li>Quarter-circle test (<code>steps = 6</code>, so 5 returned points plus the caller-appended <code>90 deg</code> endpoint):<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-json"><span class="p">{</span>
+<span class="w">  </span><span class="nt">"pointCount"</span><span class="p">:</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"anglesDeg"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">15</span><span class="p">,</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span><span class="w"> </span><span class="mi">45</span><span class="p">,</span><span class="w"> </span><span class="mi">60</span><span class="p">,</span><span class="w"> </span><span class="mi">90</span><span class="p">],</span>
+<span class="w">  </span><span class="nt">"gapsDeg"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mi">15</span><span class="p">,</span><span class="w"> </span><span class="mi">15</span><span class="p">,</span><span class="w"> </span><span class="mi">15</span><span class="p">,</span><span class="w"> </span><span class="mi">15</span><span class="p">,</span><span class="w"> </span><span class="mi">30</span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+</li>
+<li>90 deg arc with <code>arcdivs = 16</code> (<code>steps = 4</code>): returned only 3 points at <code>0 deg</code>, <code>22.5 deg</code>, and <code>45.0 deg</code>, skipping <code>67.5 deg</code>.</li>
+<li>Full circle helix with <code>arcdivs = 8</code> (<code>start = (10, 0, 0)</code>, <code>end = (10, 0, 10)</code>): returned 7 points (<code>0 deg</code> through <code>270 deg</code>, Z from <code>0</code> to <code>7.5</code>), skipping <code>315 deg</code> (Z <code>8.75</code>).</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>Change the loop bound in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js#L713" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js:713</code></a> from <code>i &lt;= steps - 2</code> to <code>i &lt; steps</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">steps</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<p>That emits all <code>steps</code> points (<code>i = 0</code> through <code>i = steps - 1</code>), leaving a single <code>step</code> gap (in both angle and Z) before the endpoint appended by the caller.</p>
+<p>Quick checks after the change:</p>
+<ul>
+<li>Quarter circle with <code>arcdivs = 24</code> (<code>steps = 6</code>) returns 6 points (<code>0 deg</code>..<code>75 deg</code>), so adding <code>90 deg</code> gives uniform <code>15 deg</code> gaps.</li>
+<li>Quarter circle with <code>arcdivs = 16</code> (<code>steps = 4</code>) returns 4 points (<code>0 deg</code>, <code>22.5 deg</code>, <code>45 deg</code>, <code>67.5 deg</code>).</li>
+<li>Full circle helix with <code>arcdivs = 8</code> returns 8 points (<code>0 deg</code>..<code>315 deg</code>, ending at Z <code>8.75</code>) before closing back to <code>360 deg</code> / Z <code>10</code>.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-02-csg-key-collision.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-02-csg-key-collision</span></a>
+  <a class="pager-card right" href="geo-04-polygon-rotate-holes.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-04-polygon-rotate-holes</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

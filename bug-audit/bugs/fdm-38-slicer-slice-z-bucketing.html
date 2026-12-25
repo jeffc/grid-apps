@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-38-slicer-slice-z-bucketing - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">slicer.slice Z-bucketing drops negative-Z slices, breaks at zMax &lt;= 0, and misses boundaries</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-38-slicer-slice-z-bucketing</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, SLA, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-04">Plan: PR-GEO-04</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-slicer-z-bucketing-and-zero-span.html"><code>mass-fix-geo-slicer-z-bucketing-and-zero-span</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-slicer-z-bucketing-and-zero-span" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/d55f46b992fbf677442718c9a6be9e6186081fea" target="_blank" rel="noopener noreferrer"><code>d55f46b9</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-slicer-z-bucketing-and-zero-span.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-slicer-z-bucketing-and-zero-span" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-slicer-z-bucketing-and-zero-span">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-38-slicer-slice-z-bucketing.kmz" download>Download fdm-38-slicer-slice-z-bucketing.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>slicer.slice()</code> computes Z-bucket indices over <code>0..zMax</code> instead of <code>zMin..zMax</code> and uses an exclusive upper bucket bound. That silently drops every slice at <code>Z &lt; 0</code>, empties all buckets whenever <code>zMax &lt;= 0</code> (yielding zero slices), and leaves triangles ending right on a bucket boundary out of the next bucket up. Kiri:Moto should normalize bucket indices across <code>zMin..zMax</code>, clamp them to <code>[0, bucketCount - 1]</code>, and use an inclusive upper bucket bound.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-38-slicer-slice-z-bucketing.png" alt="Z-bucketing output dropping negative-Z slices -10 through -2 while retaining only 0 through 10" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Given <code>zIndexes</code> spanning <code>-10</code> to <code>10</code>, <code>slicer.slice()</code> drops every negative slice (<code>-10, -8, -6, -4, -2</code>) and returns only <code>[0, 2, 4, 6, 8, 10]</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-38-slicer-slice-z-bucketing.kmz">fdm-38-slicer-slice-z-bucketing.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<p>Call <code>slicer.slice(points, options)</code> with any of these cases:</p>
+<ol>
+<li><strong>Zero or negative <code>zMax</code>:</strong> A mesh with <code>zMax === 0</code> (for example, an FDM part fully dropped by <code>zCut &gt;= bounds.max.z</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L327-L333" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:327-333</code></a>, or a negative-Z STL with <code>zMin = -10, zMax = 0, zInc = 2, bucketMin = 5</code>). <code>zScale</code> becomes <code>Infinity</code>, <code>bm</code> becomes <code>NaN</code>, every slice logs <code>missing_bucket</code>, and <code>output.slices</code> is <code>[]</code>. (When <code>zMax &lt; 0</code>, <code>zScale &lt; 0</code> and <code>bM &lt;= 0</code>, also emptying every bucket.)</li>
+<li><strong>Mixed negative and positive Z:</strong> A mesh spanning <code>zMin = -10</code> to <code>zMax = 10</code> with <code>zInc = 2</code>, <code>bucketMin = 10</code>, <code>bucketMax = 10</code>. Slices at <code>-10, -8, -6, -4, -2</code> get negative bucket indices, log <code>missing_bucket</code>, and disappear from <code>output.slices</code>.</li>
+<li><strong>Bucket boundary triangle:</strong> A mesh spanning <code>z = [0, 10]</code> with <code>bucketCount = 10</code> (<code>zScale = 1</code>), <code>under = true</code> or <code>both = true</code>, and slices at <code>[4, 5]</code>. A triangle spanning <code>z = [4, 5]</code> gets <code>bm = 4, bM = 5</code> and enters only bucket <code>4</code> (<code>j &lt; bM</code>), while slice <code>z = 5</code> lands in bucket <code>5</code>, missing the <code>[4, 5]</code> triangle.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L139-L208" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:139-208</code></a>, bucket scaling and indexing assume <code>zMin === 0</code> and <code>zMax &gt; 0</code>, and use an exclusive <code>j &lt; bM</code> loop:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">zScale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="nx">zMax</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">bucketCount</span><span class="p">);</span>
+<span class="p">...</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">zm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">p1</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">p2</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">p3</span><span class="p">.</span><span class="nx">z</span><span class="p">)),</span>
+<span class="w">                </span><span class="nx">zM</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">p1</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">p2</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">p3</span><span class="p">.</span><span class="nx">z</span><span class="p">),</span>
+<span class="w">                </span><span class="nx">bm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">floor</span><span class="p">(</span><span class="nx">zm</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">zScale</span><span class="p">),</span>
+<span class="w">                </span><span class="nx">bM</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">ceil</span><span class="p">(</span><span class="nx">zM</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">zScale</span><span class="p">),</span><span class="w"> </span><span class="nx">bucketCount</span><span class="p">);</span>
+<span class="w">            </span><span class="c1">// add point to all buckets in range</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="nx">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">bm</span><span class="p">;</span><span class="w"> </span><span class="nx">j</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">bM</span><span class="p">;</span><span class="w"> </span><span class="nx">j</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">bucket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">buckets</span><span class="p">[</span><span class="nx">j</span><span class="p">].</span><span class="nx">points</span><span class="p">;</span>
+<span class="p">...</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">l</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zIndexes</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">l</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zIndexes</span><span class="p">[</span><span class="nx">i</span><span class="p">],</span>
+<span class="w">            </span><span class="nx">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">bucketCount</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">:</span>
+<span class="w">            </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">floor</span><span class="p">(</span><span class="nx">z</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">zScale</span><span class="p">),</span><span class="w"> </span><span class="nx">bucketCount</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">),</span>
+<span class="w">            </span><span class="nx">bucket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">buckets</span><span class="p">[</span><span class="nx">index</span><span class="p">];</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">bucket</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">bucket</span><span class="p">.</span><span class="nx">slices</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">({</span><span class="w"> </span><span class="nx">missing_bucket</span><span class="o">:</span><span class="w"> </span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">index</span><span class="w"> </span><span class="p">});</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>Four issues sit in these lines:</p>
+<ul>
+<li><code>zScale = 1 / (zMax / bucketCount)</code> divides by <code>zMax</code> instead of <code>zSpan = zMax - zMin</code>, causing <code>Infinity</code> when <code>zMax === 0</code> and negative indices when <code>zMax &lt; 0</code>.</li>
+<li><code>zm = Math.max(0, ...)</code> discards negative triangle Z minima.</li>
+<li><code>Math.floor(z * zScale)</code> does not subtract <code>zMin</code> or clamp lower than <code>0</code>.</li>
+<li><code>bM = Math.min(Math.ceil(zM * zScale), bucketCount)</code> with <code>j &lt; bM</code> leaves triangles ending on boundary <code>k</code> out of bucket <code>k</code>, breaking <code>under</code>/<code>both</code> slices and floating-point boundary hits.</li>
+</ul>
+<p>This is distinct from <code>fdm-02</code> (adaptive slicing <code>zGen</code>/index) and <code>fdm-15</code>/<code>run-09</code> (the <code>zSpan == 0</code> early return at lines <code>155-157</code>).</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>zIndexes</code>: <code>[-10, -8, -6, -4, -2, 0, 2, 4, 6, 8, 10]</code></li>
+<li><code>sliceZs</code>: <code>[0, 2, 4, 6, 8, 10]</code></li>
+<li><code>seenBuckets</code>: <code>[0, 2, 4, 6, 8, 10]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Normalize against <code>zMin</code> and <code>zSpan = zMax - zMin</code>, clamp both ends into <code>[0, bucketCount - 1]</code>, and use an inclusive upper bucket index (<code>j &lt;= bM</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">zSpan</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zMax</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">zMin</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">zScale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zSpan</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">bucketCount</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">zSpan</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="p">...</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">zm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">p1</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">p2</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">p3</span><span class="p">.</span><span class="nx">z</span><span class="p">),</span>
+<span class="w">                </span><span class="nx">zM</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">p1</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">p2</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">p3</span><span class="p">.</span><span class="nx">z</span><span class="p">),</span>
+<span class="w">                </span><span class="nx">bm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">floor</span><span class="p">((</span><span class="nx">zm</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">zMin</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">zScale</span><span class="p">),</span><span class="w"> </span><span class="nx">bucketCount</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">)),</span>
+<span class="w">                </span><span class="nx">bM</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">floor</span><span class="p">((</span><span class="nx">zM</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">zMin</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">zScale</span><span class="p">),</span><span class="w"> </span><span class="nx">bucketCount</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">));</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="nx">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">bm</span><span class="p">;</span><span class="w"> </span><span class="nx">j</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="nx">bM</span><span class="p">;</span><span class="w"> </span><span class="nx">j</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">bucket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">buckets</span><span class="p">[</span><span class="nx">j</span><span class="p">].</span><span class="nx">points</span><span class="p">;</span>
+<span class="p">...</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">bucketCount</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">:</span>
+<span class="w">        </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">floor</span><span class="p">((</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">zMin</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">zScale</span><span class="p">),</span><span class="w"> </span><span class="nx">bucketCount</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">));</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Slice a mesh spanning <code>z = [-10, 10]</code> with <code>zInc = 2</code> and confirm all 11 slice Zs (<code>-10..10</code>) are returned with zero <code>missing_bucket</code> logs.</li>
+<li>Slice a mesh spanning <code>z = [-10, 0]</code> and confirm slices populate instead of returning <code>[]</code>.</li>
+<li>With <code>z = [0, 10]</code>, <code>bucketCount = 10</code>, and <code>under = true</code>, confirm a slice at <code>z = 5.0</code> sees triangles spanning <code>z = [4, 5]</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-26-manual-support-supportupdate-mixes.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-26-manual-support-supportupdate-mixes</span></a>
+  <a class="pager-card right" href="fdm-42-platform-layout-reads-plate.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-42-platform-layout-reads-plate</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

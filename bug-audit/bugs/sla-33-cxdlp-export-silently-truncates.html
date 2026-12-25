@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-33-cxdlp-export-silently-truncates - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">CXDLP.export silently truncates default slaLayerOff (0.1 -&gt; 0) and leaves height at 0</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-33-cxdlp-export-silently-truncates</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-08">Plan: PR-SLA-08</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-cxdlp-export-layers-and-thumbnails.html"><code>mass-fix-sla-cxdlp-export-layers-and-thumbnails</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-cxdlp-export-layers-and-thumbnails" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/5a58c20434e9887512569ba5c98b2bb66ca98d80" target="_blank" rel="noopener noreferrer"><code>5a58c204</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-cxdlp-export-layers-and-thumbnails.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-cxdlp-export-layers-and-thumbnails" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-cxdlp-export-layers-and-thumbnails">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-33-cxdlp-export-silently-truncates.kmz" download>Download sla-33-cxdlp-export-silently-truncates.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>CXDLP.export</code> copies fractional exposure and lift settings--including the default <code>slaLayerOff = 0.1</code> seconds--straight into fields serialized by <code>ArrayWriter.writeU16</code>, which truncates them with bitwise shifts. Default off-delay becomes <code>0</code>, and fractional exposure or lift distances silently lose their decimal parts. It also never assigns <code>cxdlp.height</code> (leaving it at <code>0</code>) or <code>cxdlp.down_speed</code> (leaving it at default <code>150</code>).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-33-cxdlp-export-silently-truncates.png" alt="Table comparing CXDLP exported fields against input values: light_off 0 vs 0.1, light_on 7 vs 7.5, base_light_on 30 vs 30.5, lift_dist/base_lift_dist 6/5 vs 6.5/5.5, and height 0" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Every fractional timing and lift field is silently truncated to an integer (<code>light_off: 0.1 -&gt; 0</code>, <code>light_on: 7.5 -&gt; 7</code>), and <code>height</code> stays <code>0</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-33-cxdlp-export-silently-truncates.kmz">sla-33-cxdlp-export-silently-truncates.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Call <code>CXDLP.export</code> using plain JS arrays for <code>thumb</code>, <code>preview1</code>, and <code>preview2</code> (avoiding <code>sla-23-cxdlp-write-passes-raw</code>) and settings <code>slaLayerOff = 0.1</code> (the default), <code>slaLayerOn = 7.5</code>, <code>slaBaseOn = 30.5</code>, <code>slaPeelDist = 6.5</code>, and <code>slaBasePeelDist = 5.5</code>.</li>
+<li>Read the exported buffer back with <code>new CXDLP().read(new DataView(buf))</code>.</li>
+<li>Inspect the parsed fields: <code>light_off === 0</code>, <code>light_on === 7</code>, <code>base_light_on === 30</code>, <code>lift_dist === 6</code>, <code>base_lift_dist === 5</code>, <code>height === 0</code>, and <code>down_speed === 150</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_cxdlp.js#L312-L331" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_cxdlp.js:312-331</code></a>, <code>CXDLP.export</code> assigns SLA process settings--including <code>slaLayerOff</code>, which defaults to <code>0.1</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L390" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:390</code></a>--directly onto <code>cxdlp</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// x_cxdlp.js:321-330</span>
+<span class="w">    </span><span class="nx">cxdlp</span><span class="p">.</span><span class="nx">light_on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaLayerOn</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">cxdlp</span><span class="p">.</span><span class="nx">light_off</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaLayerOff</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">// cxdlp.light_pwm = 255;</span>
+<span class="w">    </span><span class="nx">cxdlp</span><span class="p">.</span><span class="nx">lift_dist</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaPeelDist</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">cxdlp</span><span class="p">.</span><span class="nx">lift_speed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaPeelLiftRate</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">60</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">cxdlp</span><span class="p">.</span><span class="nx">base_layers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaBaseLayers</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">cxdlp</span><span class="p">.</span><span class="nx">base_light_on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaBaseOn</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">// cxdlp.base_light_pwm = 255;</span>
+<span class="w">    </span><span class="nx">cxdlp</span><span class="p">.</span><span class="nx">base_lift_dist</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaBasePeelDist</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">cxdlp</span><span class="p">.</span><span class="nx">base_lift_speed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaBasePeelLiftRate</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">60</span><span class="p">;</span>
+<span class="c1">// src/add/class.js:28-31</span>
+<span class="w">    </span><span class="nx">writeU16</span><span class="p">(</span><span class="nx">v</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">array</span><span class="p">[</span><span class="k">this</span><span class="p">.</span><span class="nx">pos</span><span class="o">++</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">v</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mf">8</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xff</span><span class="p">;</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">array</span><span class="p">[</span><span class="k">this</span><span class="p">.</span><span class="nx">pos</span><span class="o">++</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">v</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mh">0xff</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>When <code>CXDLP.write</code> serializes those fields (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_cxdlp.js#L215-L236" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_cxdlp.js:215-236</code></a>), <code>ArrayWriter.writeU16</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/add/class.js#L28-L31" target="_blank" rel="noopener noreferrer"><code>src/add/class.js:28-31</code></a>) performs <code>(v &gt;&gt; 8) &amp; 0xff</code> and <code>v &amp; 0xff</code>, silently truncating any fractional part toward zero. <code>CXDLP.export</code> also never sets <code>cxdlp.height</code> or <code>cxdlp.down_speed</code>, leaving them at their defaults (<code>0</code> and <code>150</code>) from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_cxdlp.js#L13-L25" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_cxdlp.js:13-25</code></a>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>light_off</code>: <code>0</code> (input <code>0.1</code>)</li>
+<li><code>light_on</code>: <code>7</code> (input <code>7.5</code>)</li>
+<li><code>base_light_on</code>: <code>30</code> (input <code>30.5</code>)</li>
+<li><code>lift_dist</code>: <code>6</code> (input <code>6.5</code>)</li>
+<li><code>base_lift_dist</code>: <code>5</code> (input <code>5.5</code>)</li>
+<li><code>height</code>: <code>0</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <code>x_cxdlp.js</code>. In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_cxdlp.js#L215-L236" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_cxdlp.js:215-236</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_cxdlp.js#L312-L331" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_cxdlp.js:312-331</code></a>:</p>
+<ol>
+<li>Confirm the CXDLP v1/v2 field types expected by target printers (if those slots are fixed-point or float fields rather than raw <code>U16</code> integers, encode them in the matching format; if integer-only, round intentionally with <code>Math.round</code> / clamp minimum <code>1</code> where needed rather than truncating <code>0.1</code> to <code>0</code>).</li>
+<li>Assign <code>cxdlp.height = layers.length * process.slaSlice</code> (and <code>cxdlp.down_speed</code> from process settings when present).</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export a CXDLP with <code>slaLayerOff = 0.1</code>, <code>slaLayerOn = 7.5</code>, <code>slaBaseOn = 30.5</code>, <code>slaPeelDist = 6.5</code>, and <code>slaBasePeelDist = 5.5</code> and confirm read-back values are not silently truncated to <code>0</code>/<code>7</code>/<code>30</code>/<code>6</code>/<code>5</code>.</li>
+<li>Confirm <code>parsed.height</code> equals <code>layers.length * process.slaSlice</code> instead of <code>0</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-32-ctb-readlayerrecord-reads-inside.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-32-ctb-readlayerrecord-reads-inside</span></a>
+  <a class="pager-card right" href="sla-19-slasupportpoints-default-ui-bounds.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-19-slasupportpoints-default-ui-bounds</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

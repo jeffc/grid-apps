@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-02-csg-key-collision - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">CSG.indexVertices drops the delimiter in vertex keys, welding unrelated corners</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-02-csg-key-collision</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-Critical">Critical</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: Mesh:Tool, CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-02">Plan: PR-GEO-02</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-vertex-and-point-hash-keys.html"><code>mass-fix-geo-vertex-and-point-hash-keys</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-vertex-and-point-hash-keys" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/df69ab7fddd7f44ec71ca35f150d8dd29562adf9" target="_blank" rel="noopener noreferrer"><code>df69ab7f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-vertex-and-point-hash-keys.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-vertex-and-point-hash-keys" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-vertex-and-point-hash-keys">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-02-csg-key-collision.kmz" download>Download geo-02-csg-key-collision.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>CSG.indexVertices()</code> builds its deduplication key by joining scaled <code>x</code>, <code>y</code>, and <code>z</code> integers with an empty string (<code>''</code>). Because there is no separator between the three numbers, different 3D coordinates produce the exact same string key. When that happens, Kiri:Moto treats distinct vertices as duplicates and silently welds unrelated triangles together before sending the mesh to Manifold.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-02-csg-key-collision.png" alt="Side-by-side comparison showing a clean 30x18x30 mm stepped block on the left and the same mesh mangled after CSG.fromPositionArray on the right" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Left: the original <code>30x18x30</code> mm stepped block (<code>20</code> vertices, <code>9,900 mm^3</code>). Right: the same mesh after passing through <code>CSG.fromPositionArray()</code> -&gt; <code>CSG.toPositionArray()</code> (<code>19</code> vertices, <code>4,428 mm^3</code>, <code>-55.3%</code> volume). Corners <code>(30, 3, 0)</code> and <code>(3, 0, 30)</code> sit <code>40.5 mm</code> apart, yet both hash to <code>&quot;30000003000000&quot;</code>, so the top corner collapses diagonally down to the base.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-02-csg-key-collision.kmz">geo-02-csg-key-collision.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Build a <code>30x18x30</code> mm stepped L-block by unioning two boxes: <code>[0..30] x [3..18] x [0..8]</code> (has bottom corner <code>(30, 3, 0)</code>) and <code>[3..18] x [0..18] x [0..30]</code> (has top corner <code>(3, 0, 30)</code>).</li>
+<li>Pass its flat vertex position array through <code>CSG.fromPositionArray()</code> and <code>CSG.toPositionArray()</code> (you can also hit this in Mesh:Tool during <code>union</code>, <code>difference</code>, <code>intersect</code>, or <code>subtract</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/mesh/work.js#L181-L211" target="_blank" rel="noopener noreferrer"><code>src/mesh/work.js:181-211</code></a>, or during Gerber PCB import at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/gbr.js#L101-L119" target="_blank" rel="noopener noreferrer"><code>src/load/gbr.js:101-119</code></a>).</li>
+<li>Open the downloaded <code>.kmz</code> to inspect the original and returned meshes side by side: corner <code>(3, 0, 30)</code> is welded onto <code>(30, 3, 0)</code>, silently dropping over half the part's volume.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>indexVertices()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/csg.js#L90-L116" target="_blank" rel="noopener noreferrer"><code>src/geo/csg.js:90-116</code></a> multiplies each coordinate by <code>100000</code>, truncates it to a 32-bit integer with <code>| 0</code>, and joins the three integers with <code>''</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/geo/csg.js:101-113</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+<span class="w">            </span><span class="p">((</span><span class="nx">temp</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">100000</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="mf">0</span><span class="p">),</span>
+<span class="w">            </span><span class="p">((</span><span class="nx">temp</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">100000</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="mf">0</span><span class="p">),</span>
+<span class="w">            </span><span class="p">((</span><span class="nx">temp</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">100000</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span>
+<span class="w">        </span><span class="p">].</span><span class="nx">join</span><span class="p">(</span><span class="s1">''</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">ip</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">cache</span><span class="p">[</span><span class="nx">key</span><span class="p">];</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ip</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">index</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">ip</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">index</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">ipos</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">cache</span><span class="p">[</span><span class="nx">key</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">ipos</span><span class="o">++</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">vertices</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">temp</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">temp</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">temp</span><span class="p">.</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>With no delimiter, digits slide freely across axis boundaries:</p>
+<ul>
+<li><code>(1, 0, 10)</code> -&gt; <code>[100000, 0, 1000000]</code> -&gt; <code>&quot;10000001000000&quot;</code></li>
+<li><code>(10, 1, 0)</code> -&gt; <code>[1000000, 100000, 0]</code> -&gt; <code>&quot;10000001000000&quot;</code></li>
+</ul>
+<p>Both entries hit the same <code>cache[key]</code> slot, so <code>index.push(ip)</code> maps the second vertex onto the first vertex's coordinates and never pushes it to <code>vertices</code>. The same collision hits small float inputs too: <code>1.5e-5, 1.25e-4, 3.5e-5</code> scales to <code>[1, 12, 3]</code> (<code>&quot;1123&quot;</code>), and <code>1.15e-4, 2.5e-5, 3.5e-5</code> scales to <code>[11, 2, 3]</code> (<code>&quot;1123&quot;</code>).</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li>On the <code>30x18x30</code> mm stepped L-block run through Kiri:Moto's <code>CSG.indexVertices()</code> and <code>CSG.fromPositionArray()</code> -&gt; <code>CSG.toPositionArray()</code> (no error thrown):<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-json"><span class="p">{</span>
+<span class="w">  </span><span class="nt">"origVertCount"</span><span class="p">:</span><span class="w"> </span><span class="mi">20</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"indexedVertCount"</span><span class="p">:</span><span class="w"> </span><span class="mi">19</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"origTriCount"</span><span class="p">:</span><span class="w"> </span><span class="mi">36</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"corruptTriCount"</span><span class="p">:</span><span class="w"> </span><span class="mi">36</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"origVolumeMm3"</span><span class="p">:</span><span class="w"> </span><span class="mi">9900</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"corruptVolumeMm3"</span><span class="p">:</span><span class="w"> </span><span class="mi">4428</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"volumeLossPct"</span><span class="p">:</span><span class="w"> </span><span class="mf">55.3</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"collidingKey"</span><span class="p">:</span><span class="w"> </span><span class="s2">"30000003000000"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"distanceMm"</span><span class="p">:</span><span class="w"> </span><span class="mf">40.5</span>
+<span class="p">}</span>
+</code></pre></div>
+</li>
+<li>Other integer-millimeter pairs collide the same way:
+<ul>
+<li><code>(1, 0, 10)</code> and <code>(10, 1, 0)</code> both produce <code>&quot;10000001000000&quot;</code>.</li>
+<li><code>(1, 0, 20)</code> and <code>(10, 2, 0)</code> both produce <code>&quot;10000002000000&quot;</code>.</li>
+<li><code>(2, 0, 50)</code> and <code>(20, 5, 0)</code> both produce <code>&quot;20000005000000&quot;</code>.</li>
+</ul>
+</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>Add a delimiter between coordinates in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/csg.js#L101-L105" target="_blank" rel="noopener noreferrer"><code>src/geo/csg.js:101-105</code></a> (a template literal or <code>.join(',')</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`</span><span class="si">${</span><span class="p">(</span><span class="nx">temp</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">100000</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="mf">0</span><span class="si">}</span><span class="sb">,</span><span class="si">${</span><span class="p">(</span><span class="nx">temp</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">100000</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="mf">0</span><span class="si">}</span><span class="sb">,</span><span class="si">${</span><span class="p">(</span><span class="nx">temp</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">100000</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="mf">0</span><span class="si">}</span><span class="sb">`</span><span class="p">;</span>
+</code></pre></div>
+<p>That keeps all three signed integer fields unambiguous without changing the quantization tolerance (<code>1e-5</code> units). Note that <code>| 0</code> returns <code>0</code> for <code>-0</code> in JavaScript, so signed zero will still merge cleanly.</p>
+<p>Quick checks after the change:</p>
+<ul>
+<li>Confirm <code>(1, 0, 10)</code>, <code>(10, 1, 0)</code>, and <code>(0, 0, 0)</code> return 3 distinct vertices and <code>index: [0, 1, 2]</code>.</li>
+<li>Confirm the 3-vertex repro from above returns <code>outVertCount: 3</code> and <code>index: [0, 1, 2]</code>.</li>
+<li>Confirm two truly identical vertices (and <code>0</code> vs <code>-0</code>) still weld to the same index.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-01-wasm-poly-union-evenodd.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-01-wasm-poly-union-evenodd</span></a>
+  <a class="pager-card right" href="geo-03-arctopath-drops-final-point.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-03-arctopath-drops-final-point</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

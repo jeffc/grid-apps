@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-06-infill-cache-range-leak - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Sparse Infill Cache Leaks Range-Override Infill Into Later Non-Range Layers</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-06-infill-cache-range-leak</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-04">Plan: PR-FDM-04</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-infill-cache-and-nested-islands.html"><code>mass-fix-fdm-infill-cache-and-nested-islands</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-infill-cache-and-nested-islands" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/add32bdea5249fd51338184ac5cb38cc21d2c15d" target="_blank" rel="noopener noreferrer"><code>add32bde</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-infill-cache-and-nested-islands.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-infill-cache-and-nested-islands" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-infill-cache-and-nested-islands">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-06-infill-cache-range-leak.kmz" download>Download fdm-06-infill-cache-range-leak.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When a layer-range override changes sparse infill density without changing the infill pattern type, Kiri:Moto clones the overridden infill into the normal layers above that range as long as the part cross-section stays the same. Because the cache check only looks at whether the current layer is in a range and whether the pattern name matches the previous layer, the first layer after the range copies the stale infill from the layer below--and every later matching layer copies it upward again. Kiri:Moto should disable cloning whenever the layer below came from a range override (or whenever infill settings like density, angle, repeat, or overlap differ from the layer below).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-06-infill-cache-range-leak.gif" alt="Animated four-step FDM layer slider walkthrough showing layer 2 at 10% hex infill, layer 4 at 60% hex inside range 3-5, and layers 7 and 10 stuck at 60% hex" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Stepping the preview slider through <code>fdm06-range-leak.stl</code> (<code>Ranges: 3 - 5 = 60%</code> hex): layer 2 uses sparse <code>10%</code> hex (<code>197</code> moves), layer 4 jumps to <code>60%</code> hex (<code>3713</code> moves), and non-range layers 7 and 10 stay stuck at <code>60%</code> hex (<code>3713</code> moves) instead of reverting to <code>10%</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-06-infill-cache-range-leak.kmz">fdm-06-infill-cache-range-leak.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open <a href="../workspaces/fdm-06-infill-cache-range-leak.kmz">fdm-06-infill-cache-range-leak.kmz</a> (a box with a range override on layers <code>3 - 5</code> raising <code>hex</code> infill to 60% over a 10% base, <code>Layer Height: 0.5</code>, <code>Base Layers: 1</code>, <code>Top Layers: 1</code>).</li>
+<li>Or create a 20x20x10 mm box in FDM mode with <code>sliceFillType: &quot;hex&quot;</code> (or <code>&quot;grid&quot;</code> / <code>&quot;triangle&quot;</code>) and <code>sliceFillSparse: 0.2</code>, then add a range override on layers 5-10 with <code>sliceFillSparse: 0.6</code> using the same fill type.</li>
+<li>Slice and inspect the extrusion move count per layer above the range. Every sparse layer after the range keeps the dense override infill until the geometry changes or solid top layers begin.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>processSparseInfill</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L832" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:832</code></a>, Kiri:Moto computes whether a slice is allowed to reuse the layer below's sparse infill:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/fdm/work/slice.js:821-835</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">newType</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">params</span><span class="p">.</span><span class="nx">sliceFillType</span><span class="p">;</span>
+<span class="nx">layerSparseFill</span><span class="p">(</span><span class="nx">slice</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">settings</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">process</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">device</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">lineWidth</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">spacing</span><span class="o">:</span><span class="w"> </span><span class="nx">fillOffset</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">density</span><span class="o">:</span><span class="w"> </span><span class="nx">params</span><span class="p">.</span><span class="nx">sliceFillSparse</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">bounds</span><span class="o">:</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">getBoundingBox</span><span class="p">(),</span>
+<span class="w">    </span><span class="nx">height</span><span class="o">:</span><span class="w"> </span><span class="nx">sliceHeight</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">type</span><span class="o">:</span><span class="w"> </span><span class="nx">newType</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">cache</span><span class="o">:</span><span class="w"> </span><span class="nx">params</span><span class="p">.</span><span class="nx">_range</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">lastType</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">newType</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">promises</span>
+<span class="p">});</span>
+<span class="nx">lastType</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newType</span><span class="p">;</span>
+</code></pre></div>
+<p>That expression checks only <code>params._range !== true &amp;&amp; lastType === newType</code>. It never checks whether <code>slice.down.params._range === true</code>, and it never checks whether <code>sliceFillSparse</code> (or other fill parameters like repeat, angle, or overlap) changed between <code>slice.down</code> and <code>slice</code>.</p>
+<p>Inside <code>layerSparseFill</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1408-L1427" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1408-1427</code></a>), a fixed pattern (<code>fill_fixed[type]</code>) with matching geometry fingerprints sets <code>slice._clone_sparse = true</code> and returns early:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/fdm/work/slice.js:1408-1427</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">skippable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">cache</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">fill_fixed</span><span class="p">[</span><span class="nx">type</span><span class="p">]</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">miss</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="c1">// if the layer below has the same fingerprint,</span>
+<span class="c1">// we may be able to clone the infill instead of regenerating it</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">skippable</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">fingerprintSame</span><span class="p">(</span><span class="nx">down</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// the fill fingerprint can slightly different because of solid projections</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">down</span><span class="p">.</span><span class="nx">_fill_finger</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">POLY</span><span class="p">.</span><span class="nx">fingerprintCompare</span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">_fill_finger</span><span class="p">,</span><span class="w"> </span><span class="nx">down</span><span class="p">.</span><span class="nx">_fill_finger</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">&lt;</span><span class="nx">tops</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// the layer below may not have infill computed if it's solid</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">down</span><span class="p">.</span><span class="nx">tops</span><span class="p">[</span><span class="nx">i</span><span class="p">].</span><span class="nx">fill_sparse</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">miss</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="c1">// mark for infill cloning if nothing is missing</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">miss</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">slice</span><span class="p">.</span><span class="nx">_clone_sparse</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">            </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>When the range ends, the very next layer has <code>params._range !== true</code>, the same <code>lastType</code>, and the same cross-section fingerprint, so it clones the dense infill from the last layer of the range. Then every layer after that clones it from the layer below it, carrying the leaked density through the rest of the constant cross-section.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<p>Extrusion move counts per layer (<code>layerStats</code>) for the audited workspace (<code>before</code> = <code>197</code>, <code>inside</code> = <code>3713</code>, <code>after</code> = <code>3713</code>):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Extrusion moves</th>
+<th>Region</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td><code>163</code></td>
+<td>Bottom solid layer</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td><code>197</code></td>
+<td>Global sparse infill (<code>before</code>)</td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td><code>197</code></td>
+<td>Global sparse infill (<code>before</code>)</td>
+</tr>
+<tr>
+<td><code>3</code>-<code>5</code></td>
+<td><code>3713</code></td>
+<td>Inside range <code>3 - 5</code> (<code>inside</code>)</td>
+</tr>
+<tr>
+<td><code>6</code>-<code>11</code></td>
+<td><code>3713</code></td>
+<td>Outside range, should match layers 1-2 (<code>after</code> leaked)</td>
+</tr>
+<tr>
+<td><code>12</code></td>
+<td><code>162</code></td>
+<td>Top solid layer</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this bug.</p>
+<p>A minimal fix in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L832" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:832</code></a> is to include the previous layer's range flag and infill density (and any other fill overrides such as repeat/angle/overlap) in the cache check:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">downParams</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">down</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">down</span><span class="p">.</span><span class="nx">params</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">process</span><span class="p">);</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">sameDensity</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">downParams</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">downParams</span><span class="p">.</span><span class="nx">sliceFillSparse</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">params</span><span class="p">.</span><span class="nx">sliceFillSparse</span><span class="p">;</span>
+<span class="c1">// also compare repeat/angle/overlap if range-editable</span>
+<span class="nx">cache</span><span class="o">:</span><span class="w"> </span><span class="nx">params</span><span class="p">.</span><span class="nx">_range</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">downParams</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">downParams</span><span class="p">.</span><span class="nx">_range</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">true</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">lastType</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">newType</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">sameDensity</span><span class="p">,</span>
+</code></pre></div>
+<p>(Alternatively, track <code>lastDensity</code> alongside <code>lastType</code>--or <code>lastFillKey</code> covering all sparse-fill parameters--and skip caching whenever <code>lastWasRange</code> is true or the key changed.)</p>
+<p><strong>Quick checks to verify:</strong></p>
+<ul>
+<li>Slice <code>fdm-06-infill-cache-range-leak.kmz</code> and confirm layers <code>6</code>-<code>11</code> return to <code>197</code> moves instead of <code>3713</code>.</li>
+<li>Test two back-to-back ranges with different densities and the same <code>sliceFillType</code>, making sure the second range and the layers after it each use their own density.</li>
+<li>Test a range that changes only <code>sliceFillType</code> and verify the layer after the range still regenerates the global pattern.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-05-vase-mode-inner-holes.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-05-vase-mode-inner-holes</span></a>
+  <a class="pager-card right" href="fdm-07-arc-export-seek-and-travel.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-07-arc-export-seek-and-travel</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

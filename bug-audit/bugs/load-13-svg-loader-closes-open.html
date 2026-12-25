@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-13-svg-loader-closes-open - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">SVG loader closes open &lt;path&gt; elements and drops 2-point &lt;line&gt;/&lt;path&gt; segments</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-13-svg-loader-closes-open</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-09">Plan: PR-LOAD-09</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-svg-viewbox-units-and-open-paths.html"><code>mass-fix-load-svg-viewbox-units-and-open-paths</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-svg-viewbox-units-and-open-paths" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/a3fef28df1ea61a570546bd41dc952910a0e712b" target="_blank" rel="noopener noreferrer"><code>a3fef28d</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-svg-viewbox-units-and-open-paths.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-svg-viewbox-units-and-open-paths" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-svg-viewbox-units-and-open-paths">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-13-svg-loader-closes-open.kmz" download>Download load-13-svg-loader-closes-open.kmz</a><a class="dl-btn" href="../workspaces/load-13-open-path-line.svg" download>Download load-13-open-path-line.svg</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The SVG loader treats unclosed <code>&lt;path&gt;</code> elements as closed polygons and silently throws away every 2-point <code>&lt;line&gt;</code> or <code>&lt;path&gt;</code> segment. When extruded or used for CAM trace operations, open paths get closed back to their start point into solid loops instead of staying open polylines, and single straight lines vanish completely. Kiri:Moto should keep 2-point line segments (especially when <code>opt.flat</code> is set for CAM trace) and mark unclosed <code>&lt;path&gt;</code> shapes with <code>open = true</code> without breaking closed primitives like <code>&lt;rect&gt;</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-13-svg-loader-closes-open.png" alt="Side-by-side comparison of load-13-open-path-line.svg showing the actual closed triangle with the line dropped on the left versus the expected line and open L-shaped path on the right" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On the left (<code>rel-next</code>), the top 2-point <code>&lt;line&gt;</code> disappears and the unclosed L-shaped <code>&lt;path&gt;</code> gets forced closed into a triangle (<code>open=false</code>); on the right, both shapes stay open.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-13-svg-loader-closes-open.kmz">load-13-svg-loader-closes-open.kmz</a>, <a href="../workspaces/load-13-open-path-line.svg">load-13-open-path-line.svg</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Call <code>SVG.parse('&lt;svg&gt;&lt;line x1=&quot;0&quot; y1=&quot;0&quot; x2=&quot;10&quot; y2=&quot;0&quot;/&gt;&lt;path d=&quot;M 0 5 L 10 5 L 10 15&quot;/&gt;&lt;/svg&gt;', { flat: true })</code> (or load <a href="../workspaces/load-13-open-path-line.svg">load-13-open-path-line.svg</a>).</li>
+<li>Inspect the returned polygon array.</li>
+<li>Observe that only 1 polygon is returned (the <code>&lt;line&gt;</code> is dropped) and the open <code>&lt;path&gt;</code> has <code>open === false</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Inside <code>parse</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/svg.js#L37-L51" target="_blank" rel="noopener noreferrer"><code>src/load/svg.js:37-51</code></a>, each Three.js <code>subPath</code> is sampled into points, filtered by point count, and converted into a Kiri:Moto polygon:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">sub</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">path</span><span class="p">.</span><span class="nx">subPaths</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">sub</span><span class="p">.</span><span class="nx">curves</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">curve</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">length</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">curve</span><span class="p">.</span><span class="nx">getLength</span><span class="p">();</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">segs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">curve</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'LineCurve'</span><span class="w"> </span><span class="o">?</span>
+<span class="w">                    </span><span class="mf">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">ceil</span><span class="p">(</span><span class="nx">length</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">rez</span><span class="p">),</span><span class="w"> </span><span class="nx">segmin</span><span class="p">);</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="nx">curve</span><span class="p">.</span><span class="nx">getPoints</span><span class="p">(</span><span class="nx">segs</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}).</span><span class="nx">flat</span><span class="p">();</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">points</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">poly</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPolygon</span><span class="p">().</span><span class="nx">addPoints</span><span class="p">(</span><span class="nx">points</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="nx">p</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">))).</span><span class="nx">clean</span><span class="p">();</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">poly</span><span class="p">.</span><span class="nx">appearsClosed</span><span class="p">())</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">points</span><span class="p">.</span><span class="nx">pop</span><span class="p">();</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'polyline'</span><span class="p">)</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">setOpen</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">poly</span><span class="p">.</span><span class="nx">_svg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">width</span><span class="p">,</span><span class="w"> </span><span class="nx">miter</span><span class="w"> </span><span class="p">};</span>
+<span class="w">            </span><span class="nx">polys</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">poly</span><span class="p">);</span>
+</code></pre></div>
+<p>Two issues sit right next to each other:</p>
+<ul>
+<li><code>if (points.length &lt; 3) continue;</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/svg.js#L44-L46" target="_blank" rel="noopener noreferrer"><code>src/load/svg.js:44-46</code></a>) drops every single-segment <code>LineCurve</code>, since <code>curve.getPoints(1)</code> returns exactly 2 points. That eliminates <code>&lt;line&gt;</code>, 2-point <code>&lt;path d=&quot;M 0 0 L 10 0&quot;&gt;</code>, and 2-point <code>&lt;polyline&gt;</code> elements alike.</li>
+<li><code>if (type === 'polyline') poly.setOpen(true);</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/svg.js#L49" target="_blank" rel="noopener noreferrer"><code>src/load/svg.js:49</code></a>) ignores <code>sub.autoClose</code>, so unclosed <code>&lt;path&gt;</code> elements stay <code>open === false</code>.</li>
+</ul>
+<p>In Three's bundled loader, <code>Path</code> defaults <code>autoClose = false</code> (<code>src/ext/three.js:34424</code>). It sets <code>autoClose = true</code> on <code>Z</code>/<code>z</code> commands (<code>src/ext/three.js:79368-79371</code>) and <code>&lt;polygon&gt;</code> nodes (line 79620), while keeping <code>autoClose = false</code> on <code>&lt;polyline&gt;</code> (<code>src/ext/three.js:79655</code>) and <code>&lt;line&gt;</code> (<code>src/ext/three.js:79704</code>). Because <code>parseRectNode</code> (<code>src/ext/three.js:79516-79589</code>) also leaves <code>autoClose = false</code> on <code>&lt;rect&gt;</code>, a fix cannot blindly check <code>!sub.autoClose</code> without guarding closed primitives or <code>poly.appearsClosed()</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>count</code>: <code>1</code> (the <code>&lt;line&gt;</code> element was dropped)</li>
+<li><code>shapes</code>:</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-json"><span class="p">[</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"open"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"pts"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="mi">-5</span><span class="p">],</span>
+<span class="w">      </span><span class="p">[</span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="mi">-5</span><span class="p">],</span>
+<span class="w">      </span><span class="p">[</span><span class="mi">10</span><span class="p">,</span><span class="w"> </span><span class="mi">-15</span><span class="p">]</span>
+<span class="w">    </span><span class="p">]</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">]</span>
+</code></pre></div>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/svg.js" target="_blank" rel="noopener noreferrer"><code>src/load/svg.js</code></a>.</p>
+<p>Lower the minimum point guard to <code>points.length &lt; 2</code> (or gate 2-point segments on <code>opt.flat</code> if 3D extrusion requires closed loops) and mark open subpaths using both <code>sub.autoClose</code> and primitive/closure checks so <code>&lt;rect&gt;</code> and already-closed paths stay closed:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">points</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">continue</span><span class="p">;</span>
+<span class="p">}</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">poly</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPolygon</span><span class="p">().</span><span class="nx">addPoints</span><span class="p">(</span><span class="nx">points</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="nx">p</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">))).</span><span class="nx">clean</span><span class="p">();</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">closed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">appearsClosed</span><span class="p">();</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">closed</span><span class="p">)</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">points</span><span class="p">.</span><span class="nx">pop</span><span class="p">();</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">isClosedPrimitive</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'rect'</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'circle'</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'ellipse'</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'polygon'</span><span class="p">;</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'polyline'</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'line'</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">isClosedPrimitive</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">sub</span><span class="p">.</span><span class="nx">autoClose</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">closed</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">poly</span><span class="p">.</span><span class="nx">setOpen</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Parse <a href="../workspaces/load-13-open-path-line.svg">load-13-open-path-line.svg</a> with <code>{ flat: true }</code> and verify 2 shapes are returned, both with <code>open === true</code>.</li>
+<li>Parse a <code>&lt;path&gt;</code> ending in <code>Z</code> and a <code>&lt;rect&gt;</code>, and verify both still produce closed polygons (<code>open === false</code>).</li>
+<li>Verify a 2-point <code>&lt;polyline&gt;</code> and 2-point <code>&lt;path d=&quot;M 0 0 L 10 0&quot;&gt;</code> are preserved instead of dropped.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-11-dxf-loader-silently-drops.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-11-dxf-loader-silently-drops</span></a>
+  <a class="pager-card right" href="load-19-stl-parse-crashes-files.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-19-stl-parse-crashes-files</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

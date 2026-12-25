@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-06-png-loader-object-crash - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">file.js types.png resolves an object instead of an array, crashing widgets.replace()</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-06-png-loader-object-crash</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-12">Plan: PR-LOAD-12</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-png-array-resolve-and-errors.html"><code>mass-fix-load-png-array-resolve-and-errors</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-png-array-resolve-and-errors" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/aee4b9065a6d03ec0dc06c8977b98078da60e7ea" target="_blank" rel="noopener noreferrer"><code>aee4b906</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-png-array-resolve-and-errors.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-png-array-resolve-and-errors" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-png-array-resolve-and-errors">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-06-tiny-heightmap.png" download>Download load-06-tiny-heightmap.png</a><a class="dl-btn" href="../workspaces/load-06-png-loader-object-crash.kmz" download>Download load-06-png-loader-object-crash.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Every loader in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/file.js" target="_blank" rel="noopener noreferrer"><code>src/load/file.js</code></a>'s <code>types</code> table resolves to an array of <code>{ mesh, file }</code> records -- except <code>types.png</code>, which resolves a bare <code>{ mesh: vertices, file }</code> object. Callers like widget replacement expect an array and index <code>data[0].mesh</code>, which crashes because <code>data[0]</code> is <code>undefined</code>.</p>
+<p>A second error also occurs before <code>types.png</code> returns: <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/png.js" target="_blank" rel="noopener noreferrer"><code>src/load/png.js</code></a> destructures <code>output</code> from <code>pngjs</code> without checking <code>err</code> or <code>output === null</code>, so parse errors crash with a <code>TypeError</code> instead of rejecting cleanly through <code>opt.error</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-06-png-loader-object-crash.png" alt="Placeholder block in CAM mode with PNG loader crash banner" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Placeholder block in CAM mode; the bottom banner shows the <code>TypeError</code> thrown inside <code>png.js</code> during <code>load_data(png)</code> and notes the expected error handling plus array return shape.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-06-tiny-heightmap.png">load-06-tiny-heightmap.png</a>, <a href="../workspaces/load-06-png-loader-object-crash.kmz">load-06-png-loader-object-crash.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>For the <code>types.png</code> contract bug: select a widget in Kiri:Moto, run <code>api.widgets.replace()</code>, and pick a valid PNG file (or call <code>load(pngFile)</code> and read <code>data[0].mesh</code>).</li>
+<li>Observe <code>types.png</code> resolves <code>{ mesh, file }</code> instead of <code>[{ mesh, file }]</code>, so <code>data[0]</code> is <code>undefined</code>.</li>
+<li>For the <code>png.js</code> error path: call <code>load_data()</code> with PNG input that causes <code>pngjs</code> to pass a <code>null</code> <code>output</code> to the callback in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/png.js#L34-L35" target="_blank" rel="noopener noreferrer"><code>src/load/png.js:34-35</code></a>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/file.js#L45-L51" target="_blank" rel="noopener noreferrer"><code>src/load/file.js:45-51</code></a>, <code>types.png</code> passes <code>done(vertices)</code> a bare object instead of wrapping it in an array like <code>stl</code>, <code>obj</code>, <code>3mf</code>, <code>svg</code>, <code>dxf</code>, and <code>gbr</code> do:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">png</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">file</span><span class="p">,</span><span class="w"> </span><span class="nx">resolve</span><span class="p">,</span><span class="w"> </span><span class="nx">reject</span><span class="p">,</span><span class="w"> </span><span class="nx">opt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">pngLoad</span><span class="p">.</span><span class="nx">PNG</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="p">...</span><span class="nx">opt</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">done</span><span class="p">(</span><span class="nx">vertices</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">resolve</span><span class="p">({</span><span class="w"> </span><span class="nx">mesh</span><span class="o">:</span><span class="w"> </span><span class="nx">vertices</span><span class="p">,</span><span class="w"> </span><span class="nx">file</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">},</span>
+<span class="w">            </span><span class="nx">error</span><span class="p">(</span><span class="nx">err</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">reject</span><span class="p">(</span><span class="nx">err</span><span class="p">)</span><span class="w"> </span><span class="p">}</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">    </span><span class="p">},</span>
+</code></pre></div>
+<p>Compare that with <code>types.stl</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/file.js#L14-L18" target="_blank" rel="noopener noreferrer"><code>src/load/file.js:14-18</code></a>), which returns <code>[{ mesh: ..., file }]</code>. In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/widgets.js#L65-L69" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/widgets.js:65-69</code></a>, <code>replace()</code> assumes the promise resolves an array and reads <code>data[0].mesh</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">$</span><span class="p">(</span><span class="s1">'load-file'</span><span class="p">).</span><span class="nx">onchange</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">event</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">load</span><span class="p">(</span><span class="nx">event</span><span class="p">.</span><span class="nx">target</span><span class="p">.</span><span class="nx">files</span><span class="p">[</span><span class="mf">0</span><span class="p">])</span>
+<span class="w">                </span><span class="p">.</span><span class="nx">then</span><span class="p">(</span><span class="nx">data</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">onload</span><span class="p">(</span><span class="nx">data</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">mesh</span><span class="p">))</span>
+<span class="w">                </span><span class="p">.</span><span class="k">catch</span><span class="p">(</span><span class="nx">error</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">({</span><span class="nx">error</span><span class="p">}));</span>
+<span class="w">        </span><span class="p">};</span>
+</code></pre></div>
+<p>When <code>types.png</code> succeeds, <code>data[0]</code> is <code>undefined</code>, throwing <code>TypeError: Cannot read properties of undefined (reading 'mesh')</code>.</p>
+<p>Separately, inside <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/png.js#L30-L36" target="_blank" rel="noopener noreferrer"><code>src/load/png.js:30-36</code></a>, <code>parse()</code> never reads <code>opt.error</code> and never checks <code>err</code> or <code>!output</code> in the <code>img.parse</code> callback:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">parse</span><span class="p">(</span><span class="nx">bin</span><span class="p">,</span><span class="w"> </span><span class="nx">opt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">img</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">PNG</span><span class="p">();</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">progress</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">opt</span><span class="p">.</span><span class="nx">progress</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">noop</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">ondone</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">opt</span><span class="p">.</span><span class="nx">done</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">noop</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">img</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">bin</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="nx">err</span><span class="p">,</span><span class="w"> </span><span class="nx">output</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">width</span><span class="p">,</span><span class="w"> </span><span class="nx">height</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">output</span><span class="p">;</span>
+</code></pre></div>
+<p>Even though <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/file.js#L49" target="_blank" rel="noopener noreferrer"><code>src/load/file.js:49</code></a> passes <code>error(err) { reject(err) }</code>, any <code>pngjs</code> error leaves <code>output</code> as <code>null</code> and crashes line 35 when destructuring <code>width</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>error</code>: <code>&quot;TypeError: Cannot destructure property 'width' of 'output' as it is null.&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>Forum thread <a href="https://forum.grid.space/t/importing-grayscale-png-for-2-5d-height-map-carving/2776" target="_blank" rel="noopener noreferrer">Importing grayscale PNG for 2.5D height map carving</a> (2025-09-30, forum.grid.space):</strong> Reports PNG and JPG height-map imports producing nothing after clicking Convert in v4.3.2 (marked fixed for the next release), a related failure in the same image-import feature rather than the types.png object return crash in widgets.replace().</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<ol>
+<li>Wrap the resolved object in an array in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/file.js#L48" target="_blank" rel="noopener noreferrer"><code>src/load/file.js:48</code></a>:<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="nx">done</span><span class="p">(</span><span class="nx">vertices</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">resolve</span><span class="p">([{</span><span class="w"> </span><span class="nx">mesh</span><span class="o">:</span><span class="w"> </span><span class="nx">vertices</span><span class="p">,</span><span class="w"> </span><span class="nx">file</span><span class="w"> </span><span class="p">}])</span><span class="w"> </span><span class="p">},</span>
+</code></pre></div>
+</li>
+<li>Guard the <code>img.parse</code> callback in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/png.js#L30-L35" target="_blank" rel="noopener noreferrer"><code>src/load/png.js:30-35</code></a> so <code>opt.error</code> is called instead of crashing on <code>null</code>:<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">onerror</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">opt</span><span class="p">.</span><span class="nx">error</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">noop</span><span class="p">;</span>
+<span class="nx">img</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">bin</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="nx">err</span><span class="p">,</span><span class="w"> </span><span class="nx">output</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">err</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">!</span><span class="nx">output</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">onerror</span><span class="p">(</span><span class="nx">err</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="s1">'failed to parse PNG'</span><span class="p">));</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">width</span><span class="p">,</span><span class="w"> </span><span class="nx">height</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">output</span><span class="p">;</span>
+</code></pre></div>
+</li>
+</ol>
+<p>Tests to verify:</p>
+<ol>
+<li>Calling <code>load_data()</code> with a valid PNG resolves <code>[{ mesh, file }]</code> (an array of length <code>1</code>), and <code>widgets.replace()</code> loads <code>data[0].mesh</code> cleanly.</li>
+<li>Calling <code>load_data()</code> with a corrupt/invalid PNG rejects through <code>opt.error</code> instead of throwing an unhandled <code>TypeError</code> inside the <code>pngjs</code> callback.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-04-obj-negative-indices.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-04-obj-negative-indices</span></a>
+  <a class="pager-card right" href="load-07-3mf-transform-leaves-translations.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-07-3mf-transform-leaves-translations</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

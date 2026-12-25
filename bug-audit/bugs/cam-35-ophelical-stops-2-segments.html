@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-35-ophelical-stops-2-segments - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">OpHelical stops short per turn and fails to reach zBottom without finish pass</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-35-ophelical-stops-2-segments</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-03">Plan: PR-CAM-03</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-ophelical-pitch-and-geometry.html"><code>mass-fix-cam-ophelical-pitch-and-geometry</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-ophelical-pitch-and-geometry" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/c6a8e8aa7cf13d67ae87534139c935a1c304f699" target="_blank" rel="noopener noreferrer"><code>c6a8e8aa</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-ophelical-pitch-and-geometry.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-ophelical-pitch-and-geometry" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-ophelical-pitch-and-geometry">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-35-ophelical-stops-2-segments.kmz" download>Download cam-35-ophelical-stops-2-segments.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>OpHelical</code> relies on <code>arcToPath</code>, which stops its loop at <code>i &lt;= steps - 2</code> and drops the final intermediate vertex on every turn as well as the end point. On top of that <code>arcToPath</code> defect (see <a href="geo-03-arctopath-drops-final-point.html"><code>geo-03-arctopath-drops-final-point</code></a>), <code>OpHelical.slice</code> never appends <code>finalEnd</code> unless <code>finish &amp;&amp; !reverse</code>, so disabling the bottom finish pass or enabling <code>reverse</code> leaves the helix short of <code>zBottom</code>. Kiri:Moto should fix the loop bound in <code>arcToPath</code> and explicitly append <code>finalEnd</code> on the final helical arc regardless of <code>finish</code> or <code>reverse</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-35-ophelical-stops-2-segments.png" alt="Plot of OpHelical final partial pass stopping at Z=6.4 and angle -36 degrees instead of reaching Z=6" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On a <code>20</code>-segment cylinder with <code>finish: false</code>, the final partial pass produces <code>19</code> points, ending at angle <code>-36 deg</code> and <code>Z = 6.4</code> instead of reaching <code>expectedEndZ = 6</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-35-ophelical-stops-2-segments.kmz">cam-35-ophelical-stops-2-segments.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Create a cylindrical hole (for example, <code>20</code> sides, height <code>10</code> mm) and slice an <code>OpHelical</code> op with <code>down: 4</code>, <code>finish: false</code> (or <code>reverse: true</code>), <code>entry: 'neutral'</code>, and <code>exit: 'neutral'</code>.</li>
+<li>Inspect the emitted polyline XY angles and Z coordinates: each full turn (<code>numSegs = 20</code>) jumps from <code>324 deg</code> straight to <code>0 deg</code> (skipping <code>342 deg</code>), and the final partial pass stops above <code>zBottom</code> instead of landing at <code>finalEnd</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>OpHelical.slice</code> builds each full turn (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L122-L128" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:122-128</code></a>) and the final partial turn (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L149-L158" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:149-158</code></a>) with <code>arcToPath</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ofCircle</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0.001</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="c1">//circle down to final point</span>
+<span class="w">                        </span><span class="nx">poly</span><span class="p">.</span><span class="nx">addPoints</span><span class="p">(</span>
+<span class="w">                            </span><span class="nx">arcToPath</span><span class="p">(</span><span class="nx">startPoint</span><span class="p">.</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">currentZ</span><span class="p">),</span><span class="w"> </span><span class="nx">finalEnd</span><span class="p">,</span><span class="w"> </span><span class="nx">numSegs</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                                </span><span class="nx">clockwise</span><span class="p">,</span>
+<span class="w">                                </span><span class="nx">radius</span><span class="p">,</span>
+<span class="w">                                </span><span class="nx">center</span><span class="p">,</span>
+<span class="w">                            </span><span class="p">})</span>
+<span class="w">                        </span><span class="p">);</span>
+<span class="w">                    </span><span class="p">}</span>
+</code></pre></div>
+<p>Two distinct issues combine here:</p>
+<ul>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js#L702-L727" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js:702-727</code></a>, <code>arcToPath</code> loops <code>for (let i = 0; i &lt;= steps - 2; i++)</code> (line 713), omitting both intermediate vertex <code>i = steps - 1</code> and <code>end</code>. That underlying bug is already published as <code>geo-03-arctopath-drops-final-point</code>. On full turns (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L122-L128" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:122-128</code></a>), the next turn starts at <code>i = 0</code> at <code>startPoint.setZ(bottom)</code>, so each full turn drops 1 intermediate vertex (<code>342 deg</code> on a <code>20</code>-segment cylinder), merging the last 2 arc segments into 1 chord (which cuts inside the wall on exterior bosses).</li>
+<li>Specific to <code>OpHelical</code>: <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L149-L158" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:149-158</code></a> never appends <code>finalEnd</code> unless <code>finish &amp;&amp; !reverse</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L216-L227" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:216-227</code></a>. Even if <code>geo-03</code> is fixed so <code>i = steps - 1</code> is emitted, <code>OpHelical</code> with <code>finish = false</code> or <code>reverse = true</code> will still stop 1 step short of <code>zBottom</code> (today it stops 2 steps short). On a <code>20</code>-segment cylinder with <code>toBottom = 2</code> mm and <code>down = 4</code> (<code>ofFull = 0.5</code>), <code>steps = 10</code>, stopping at <code>zBottom + 0.4</code> mm; smaller partial turns (such as <code>toBottom &lt;= 0.8</code> mm) clamp <code>steps</code> to <code>4</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>pointCount</code>: <code>19</code></li>
+<li><code>lastAngle</code>: <code>-36</code></li>
+<li><code>lastZ</code>: <code>6.4</code></li>
+<li><code>expectedEndZ</code>: <code>6</code></li>
+<li><code>appendsOnlyFinish</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. (No open PR modifies <code>op-helical.js</code> or <code>arcToPath</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js</code></a>.)</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L149-L158" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:149-158</code></a>, append <code>finalEnd.clone()</code> directly after the final <code>arcToPath(...)</code> call so the polyline reaches <code>zBottom</code> even when <code>finish</code> is false or <code>reverse</code> is true. Pair that with fixing <code>arcToPath</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js#L702-L727" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js:702-727</code></a> (<code>i &lt;= steps - 1</code>) to stop dropping the last intermediate vertex on every turn.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Slice the <code>20</code>-segment hole with <code>finish: false</code> and confirm the final point lands at <code>Z = 6</code> (not <code>6.4</code>).</li>
+<li>Slice with <code>reverse: true</code> and confirm the helix still reaches <code>zBottom</code> cleanly.</li>
+<li>Inspect a full turn on the <code>20</code>-segment cylinder and verify the <code>342 deg</code> vertex is present with no chord shortcut.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-33-oprough-all-true-opshadow.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-33-oprough-all-true-opshadow</span></a>
+  <a class="pager-card right" href="cam-36-ophelical-fromtop-starts-above.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-36-ophelical-fromtop-starts-above</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

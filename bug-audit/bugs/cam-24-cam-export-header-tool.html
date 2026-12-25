@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-24-cam-export-header-tool - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">cam_export keys header toolz by Tool object, dropping every tool except the last</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-24-cam-export-header-tool</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-10">Plan: PR-CAM-10</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-export-header-dwell-and-rml.html"><code>mass-fix-cam-export-header-dwell-and-rml</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-export-header-dwell-and-rml" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/86ed3cd3e56aa2398f2ae004b2538cd6b1396ff5" target="_blank" rel="noopener noreferrer"><code>86ed3cd3</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-export-header-dwell-and-rml.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-export-header-dwell-and-rml" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-export-header-dwell-and-rml">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-24-cam-export-header-tool.kmz" download>Download cam-24-cam-export-header-tool.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In <code>cam_export</code>, the <code>; --- tools ---</code> G-code header map stores entries under <code>toolz[out.tool]</code>, where <code>out.tool</code> is a <code>Tool</code> class instance with no custom <code>toString()</code>. Every tool coerces to the property key <code>&quot;[object Object]&quot;</code>, overwriting all earlier tools so the exported header only lists the last tool used in the job. <code>cam_export</code> should key <code>toolz</code> by a unique scalar identifier such as <code>out.tool.getID()</code> or <code>out.tool.getNumber()</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-24-cam-export-header-tool.png" alt="Exported G-code header listing only tool #2 in a job that uses both tool #1 and tool #2" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Even though the job executes moves with Tool #1 before <code>M6 T2</code>, <code>; --- tools ---</code> only prints <code>; tool#=2</code> because both tools overwrote <code>toolz[&quot;[object Object]&quot;]</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-24-cam-export-header-tool.kmz">cam-24-cam-export-header-tool.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, load a box and disable comment stripping (<code>gcodeStrip: false</code>, since <code>gcodeStrip</code> defaults to <code>true</code>).</li>
+<li>Add a <code>rough</code> op using Tool #1 and an <code>outline</code> op using Tool #2.</li>
+<li>Slice, prepare, and export G-code.</li>
+<li>Inspect the <code>; --- tools ---</code> header block: Tool #1 is missing and only Tool #2 appears.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L446-L462" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:446-462</code></a> initializes <code>let toolz = {}, ctool;</code> (line 446) and records each tool change at line 460:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">out</span><span class="p">.</span><span class="nx">tool</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">tool</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="nx">ctool</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">ctool</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">tool</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">toolz</span><span class="p">[</span><span class="nx">out</span><span class="p">.</span><span class="nx">tool</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ctool</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p>Each <code>out.tool</code> is a <code>Tool</code> instance created via <code>new Tool(settings, toolID)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L212-L220" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:212-220</code></a>). <code>Tool</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/core/tool.js#L6-L41" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/core/tool.js:6-41</code></a>) defines no <code>toString()</code> override, so JavaScript converts every instance to <code>&quot;[object Object]&quot;</code> when used as a plain object key. Every subsequent tool overwrites the same slot, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L487-L494" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:487-494</code></a> emits only the final tool under <code>; --- tools ---</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>toolLines</code>:
+<ul>
+<li><code>; --- tools ---</code></li>
+<li><code>; tool#=2 flute=3 len=20 unit=metric</code></li>
+</ul>
+</li>
+<li>Full <code>head</code> excerpt:</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-gcode">; Generated by Kiri:Moto 4.7.4
+; Thu Dec 24 2026 12:41:24 GMT-0500 (Eastern Standard Time)
+; Bed left:0 right: top: bottom:0
+; Stock X:20 Y:20 Z:10
+; Target: Generic.Grbl
+; --- process ---
+; camFastFeed = 1000
+; camFastFeedZ = 500
+; --- tools ---
+; tool#=2 flute=3 len=20 unit=metric
+G0 X0.0 Y0.0 F1000
+G0 Z10.0
+G1 X5.0 Z0.0 F500
+M6 T2
+G0 X5.0 Y0.0 F1000
+G0 Z10.0
+G1 X10.0 Z0.0 F500
+</code></pre></div>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report for the dropped-tools overwrite was found, though earlier related reports covered <code>Tool</code> object coercion in the same header:</p>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/323" target="_blank" rel="noopener noreferrer">#323</a> (Closed, 2024-12-19, <code>related</code>) -- gcode --- tools -- section in comments not complete:</strong> Reported <code>&quot;; tool=[object Object] flute=undefined len=undefined metric=undefined&quot;</code> in the <code>&quot;; --- tools ---&quot;</code> header (closed same day); the printed fields were fixed while <code>toolz[out.tool]</code> still keys by the <code>Tool</code> object.</li>
+<li><strong>Forum thread <a href="https://forum.grid.space/t/gcode-comments-for-tools/2287" target="_blank" rel="noopener noreferrer">GCode comments for tools</a> (2024-12-19, topic, <code>related</code>):</strong> Originating forum thread for GitHub #323 showing the same <code>Tool</code> object coercion (<code>&quot;[object Object]&quot;</code>) in the <code>&quot;; --- tools ---&quot;</code> G-code header.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Key <code>toolz</code> by <code>out.tool.getID()</code> (or <code>out.tool.getNumber()</code>) in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L460" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:460</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">out</span><span class="p">.</span><span class="nx">tool</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">tool</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="nx">ctool</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">ctool</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">tool</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">toolz</span><span class="p">[</span><span class="nx">out</span><span class="p">.</span><span class="nx">tool</span><span class="p">.</span><span class="nx">getID</span><span class="p">()]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ctool</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>PR #548 touches <code>export.js</code> only for helical/arc <code>G2</code>/<code>G3</code> handling and I/J scaling/inversion, not the <code>toolz</code> header map.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export a two-tool job with <code>gcodeStrip: false</code>; confirm <code>; --- tools ---</code> lists both Tool #1 and Tool #2.</li>
+<li>Repeat with three tools where the third op reuses Tool #1; confirm Tool #1 and Tool #2 each appear once without duplicating Tool #1.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-20-roland-rml-export-checks.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-20-roland-rml-export-checks</span></a>
+  <a class="pager-card right" href="cam-25-cam-export-dwell-time.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-25-cam-export-dwell-time</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

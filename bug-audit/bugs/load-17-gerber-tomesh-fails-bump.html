@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-17-gerber-tomesh-fails-bump - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Gerber toMesh() fails to bump inner polygon depths when wrapping and drops trace-only files</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-17-gerber-tomesh-fails-bump</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-02">Plan: PR-LOAD-02</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-gerber-tomesh-depth-and-traces.html"><code>mass-fix-load-gerber-tomesh-depth-and-traces</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-gerber-tomesh-depth-and-traces" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/9d29776b10f6aa8ce45f234943aa9c3decd77e62" target="_blank" rel="noopener noreferrer"><code>9d29776b</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-gerber-tomesh-depth-and-traces.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-gerber-tomesh-depth-and-traces" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-gerber-tomesh-depth-and-traces">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-17-gerber-tomesh-fails-bump.kmz" download>Download load-17-gerber-tomesh-fails-bump.kmz</a><a class="dl-btn" href="../workspaces/load-17-trace-only.gbr" download>Download load-17-trace-only.gbr</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When <code>GBR.toMesh()</code> wraps multiple top-level shapes inside an enclosing board rectangle, it increments <code>depth</code> only on the top-level roots in <code>nest</code> instead of every flattened polygon in <code>flat</code>. Nested inner islands or holes stay stuck at depth <code>1</code> alongside their parent, so both get subtracted together and <code>low</code> (depth <code>2</code>) ends up empty. On top of that, trace-only Gerbers with no flashed pads or closed areas exit early and return an empty mesh.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-17-gerber-tomesh-fails-bump.png" alt="Comparison card showing trace-only Gerber returning mesh length 0 and nested depths [0,0,1] becoming [1,1,1] instead of [1,2,1] when wrapping" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On the left (<code>rel-next</code>), a trace-only Gerber returns <code>length = 0</code>, and bumping <code>nest</code> turns flattened depths <code>[0, 0, 1]</code> into <code>[1, 1, 1]</code> (all depth <code>1</code>, leaving the inner child un-bumped).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-17-gerber-tomesh-fails-bump.kmz">load-17-gerber-tomesh-fails-bump.kmz</a>, <a href="../workspaces/load-17-trace-only.gbr">load-17-trace-only.gbr</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li><strong>Trace-only file:</strong> Parse <a href="../workspaces/load-17-trace-only.gbr">load-17-trace-only.gbr</a> (open traces only, no flashes or closed polygons) and call <code>GBR.toMesh()</code>. Observe it returns an empty <code>Float32Array(0)</code>.</li>
+<li><strong>Nested shapes with <code>nest.length &gt; 1</code>:</strong> Parse a Gerber containing two disjoint outer closed squares where one encloses a smaller closed square (<code>nest.length === 2</code>, flattened depths <code>[0, 0, 1]</code>), then run the wrapping block in <code>GBR.toMesh()</code>. Observe depths become <code>[1, 1, 1]</code> instead of <code>[1, 1, 2]</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>First, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/gbr.js#L22-L30" target="_blank" rel="noopener noreferrer"><code>src/load/gbr.js:22-30</code></a> exits immediately on <code>if (nest.length === 0) return [].toFloat32();</code> before <code>open</code> traces are ever expanded at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/gbr.js#L64-L97" target="_blank" rel="noopener noreferrer"><code>src/load/gbr.js:64-97</code></a> (specifically lines 78-88). Lines 73-75 also return <code>top[0]</code> early when <code>mid.length === 0</code>, skipping open traces when there is a single outer shape with no inner shapes.</p>
+<p>Second, <code>polygons.nest(..., true)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L285-L295" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:285-295</code></a>) assigns <code>depth = 0</code> to roots and <code>depth = 1</code> to nested children. Then <code>n.flattenTo(flat, [], true)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/gbr.js#L28" target="_blank" rel="noopener noreferrer"><code>src/load/gbr.js:28</code></a>, implemented in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1427-L1445" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1427-1445</code></a>) flattens every root and child into <code>flat</code> and clears <code>n.inner = undefined</code>. When the wrapping block runs at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/gbr.js#L36-L49" target="_blank" rel="noopener noreferrer"><code>src/load/gbr.js:36-49</code></a>, it iterates <code>nest</code> instead of <code>flat</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">nest</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">opt</span><span class="p">.</span><span class="nx">offset</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">2</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">bounds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">nest</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">bounds</span><span class="p">;</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">nest</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">merge</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">bounds</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">rect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPolygon</span><span class="p">().</span><span class="nx">centerRectangle</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">center</span><span class="p">(</span><span class="mf">0</span><span class="p">),</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">width</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">offset</span><span class="p">,</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">height</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">offset</span><span class="p">);</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">n</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">nest</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">n</span><span class="p">.</span><span class="nx">depth</span><span class="o">++</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">flat</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">rect</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">debug</span><span class="p">({</span><span class="w"> </span><span class="nx">bounds</span><span class="p">,</span><span class="w"> </span><span class="nx">flat</span><span class="w"> </span><span class="p">});</span>
+<span class="w">        </span><span class="nx">opt</span><span class="p">.</span><span class="nx">raise</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">z1</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Because <code>nest</code> holds only the depth-0 roots, the depth-1 child inside <code>flat</code> is never incremented to depth <code>2</code>. Both parent and child end up in <code>mid</code> (depth <code>1</code>, line 66) and are subtracted together from <code>top</code>, leaving <code>low</code> (depth <code>2</code>, line 95) empty. (As a side effect, line 38 <code>const bounds = nest[0].bounds</code> also mutates <code>nest[0]</code>'s cached <code>_bounds</code> in place.)</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>traceMeshLen</code>: <code>0</code></li>
+<li><code>nestLen</code>: <code>2</code></li>
+<li><code>depthsBefore</code>: <code>[0, 0, 1]</code></li>
+<li><code>depthsAfter</code>: <code>[1, 1, 1]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/gbr.js" target="_blank" rel="noopener noreferrer"><code>src/load/gbr.js</code></a>.</p>
+<ol>
+<li>
+<p>At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/gbr.js#L43-L45" target="_blank" rel="noopener noreferrer"><code>src/load/gbr.js:43-45</code></a>, bump <code>depth</code> on <code>flat</code> instead of <code>nest</code> (and clone <code>nest[0].bounds</code> before merging so the cached bounds are not mutated):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">n</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">flat</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">n</span><span class="p">.</span><span class="nx">depth</span><span class="o">++</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+</li>
+<li>
+<p>Move or guard the <code>nest.length === 0</code> early return at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/gbr.js#L25" target="_blank" rel="noopener noreferrer"><code>src/load/gbr.js:25</code></a> so <code>open</code> traces are still expanded when there are no closed shapes or flashes (and only return empty when both <code>nest</code> and <code>open</code> are empty).</p>
+</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>GBR.toMesh()</code> on <a href="../workspaces/load-17-trace-only.gbr">load-17-trace-only.gbr</a> and confirm the returned <code>Float32Array</code> is non-empty.</li>
+<li>Run the two-outer-square plus inner-square case and verify depths after wrapping are <code>[1, 1, 2]</code> (matching the inner child shifted to depth <code>2</code>) so <code>low</code> is populated.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-16-gerber-parser-drops-arcs.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-16-gerber-parser-drops-arcs</span></a>
+  <a class="pager-card right" href="load-18-obj-quad-ngon-triangulation.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-18-obj-quad-ngon-triangulation</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

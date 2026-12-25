@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-67-unit-conversion-bugs-contour - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Unit conversion bugs in contour/lathe leave, lathe offsets, and Z-plane hover preview</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-67-unit-conversion-bugs-contour</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Forum</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-36">Plan: PR-CAM-36</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-imperial-units-and-zplane-picker.html"><code>mass-fix-cam-imperial-units-and-zplane-picker</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-imperial-units-and-zplane-picker" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/1869afa1dfe784f154a1c33026591a6ad53ef51b" target="_blank" rel="noopener noreferrer"><code>1869afa1</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-imperial-units-and-zplane-picker.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-imperial-units-and-zplane-picker" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-imperial-units-and-zplane-picker">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-67-unit-conversion-bugs-contour.kmz" download>Download cam-67-unit-conversion-bugs-contour.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Three CAM inputs mishandle inches (<code>in</code>) mode because unit flags or scaling are missing. Contour and lathe <code>leave</code> omit <code>units</code>, storing raw display numbers that <code>topo3</code> and <code>topo4</code> treat as millimeters (<code>0.1 in</code> leaves <code>0.1 mm</code> instead of <code>2.54 mm</code>). Lathe <code>offStart</code> and <code>offEnd</code> also omit <code>units</code>, yet <code>topo4</code> multiplies them by <code>25.4</code> when in inches mode, so toggling <code>mm</code>/<code>in</code> scales the cut range by 25.4x. Finally, hovering the Z-plane picker button passes unscaled <code>input.value</code> straight to <code>showZTop</code>/<code>showZBottom</code>, placing the preview plane at <code>1 mm</code> instead of <code>25.4 mm</code> for a <code>1 in</code> input.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-67-unit-conversion-bugs-contour.gif" alt="Animated reproduction showing unit conversion mismatches in contour/lathe leave, lathe offsets, and Z-plane hover preview" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>In inches mode, <code>leave</code> and lathe offsets miss unit metadata and the Z-plane hover preview places the plane at raw display values in millimeters.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-67-unit-conversion-bugs-contour.kmz">cam-67-unit-conversion-bugs-contour.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch CAM workspace units to inches (<code>in</code>).</li>
+<li>Add a <code>contour</code> (or <code>lathe</code>) op and set <code>leave stock</code> to <code>0.1</code>: slicing adds <code>0.1 mm</code> directly to Z instead of <code>2.54 mm</code>.</li>
+<li>In <code>mm</code> mode, set a <code>lathe</code> op's <code>offset start</code> to <code>2</code>, then switch to <code>in</code>: the field still displays <code>2</code>, and <code>topo4</code> offsets the start by <code>2 * 25.4 = 50.8 mm</code>.</li>
+<li>Set <code>camZTop</code> to <code>1</code> (<code>1 in = 25.4 mm</code>) and hover the Z-plane picker button: the green preview plane drops to <code>1 mm</code> instead of <code>25.4 mm</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>All three bugs trace back to <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js</code></a> (where <code>const units = true</code> is defined at line 21 for <code>inputs.js:814</code>'s <code>addUnits</code> hook), <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-menu.js#L37-L55" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/init-menu.js:37-55</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-ui.js#L572-L590" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/init-ui.js:572-590</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/cam/app/cl-ops.js:219-222,428,469-473</span>
+<span class="w">    </span><span class="kd">function</span><span class="w"> </span><span class="nx">selector</span><span class="p">(</span><span class="nx">type</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">input</span><span class="p">,</span><span class="w"> </span><span class="nx">event</span><span class="p">,</span><span class="w"> </span><span class="nx">opt</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">which</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">opt</span><span class="o">?</span><span class="p">.</span><span class="nx">top</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s1">'top'</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">opt</span><span class="o">?</span><span class="p">.</span><span class="nx">bottom</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s1">'bottom'</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s1">'unknown'</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">input</span><span class="p">.</span><span class="nx">value</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">leave</span><span class="o">:</span><span class="w"> </span><span class="nx">UC</span><span class="p">.</span><span class="nx">newInput</span><span class="p">(</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">cf_leav_s</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">title</span><span class="o">:</span><span class="w"> </span><span class="nx">LANG</span><span class="p">.</span><span class="nx">cf_leav_l</span><span class="p">,</span><span class="w"> </span><span class="nx">convert</span><span class="o">:</span><span class="w"> </span><span class="nx">toFloat</span><span class="p">,</span><span class="w"> </span><span class="nx">bound</span><span class="o">:</span><span class="w"> </span><span class="nx">UC</span><span class="p">.</span><span class="nx">bound</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">100</span><span class="p">)</span><span class="w"> </span><span class="p">}),</span>
+<span class="w">        </span><span class="nx">offStart</span><span class="o">:</span><span class="w"> </span><span class="nx">UC</span><span class="p">.</span><span class="nx">newInput</span><span class="p">(</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">ci_laso_s</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">title</span><span class="o">:</span><span class="w"> </span><span class="nx">LANG</span><span class="p">.</span><span class="nx">ci_laso_l</span><span class="p">,</span><span class="w"> </span><span class="nx">convert</span><span class="o">:</span><span class="w"> </span><span class="nx">toFloat</span><span class="p">}),</span>
+<span class="w">        </span><span class="nx">offEnd</span><span class="o">:</span><span class="w"> </span><span class="nx">UC</span><span class="p">.</span><span class="nx">newInput</span><span class="p">(</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">ci_laeo_s</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">title</span><span class="o">:</span><span class="w"> </span><span class="nx">LANG</span><span class="p">.</span><span class="nx">ci_laeo_l</span><span class="p">,</span><span class="w"> </span><span class="nx">convert</span><span class="o">:</span><span class="w"> </span><span class="nx">toFloat</span><span class="p">}),</span>
+<span class="w">        </span><span class="nx">leave</span><span class="o">:</span><span class="w"> </span><span class="nx">UC</span><span class="p">.</span><span class="nx">newInput</span><span class="p">(</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">cf_leav_s</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">title</span><span class="o">:</span><span class="w"> </span><span class="nx">LANG</span><span class="p">.</span><span class="nx">cf_leav_l</span><span class="p">,</span><span class="w"> </span><span class="nx">convert</span><span class="o">:</span><span class="w"> </span><span class="nx">toFloat</span><span class="p">,</span><span class="w"> </span><span class="nx">bound</span><span class="o">:</span><span class="w"> </span><span class="nx">UC</span><span class="p">.</span><span class="nx">bound</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">100</span><span class="p">)</span><span class="w"> </span><span class="p">}),</span>
+<span class="c1">// src/kiri/mode/cam/app/init-ui.js:572-576</span>
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">zPlaneShow</span><span class="p">({</span><span class="w"> </span><span class="nx">which</span><span class="p">,</span><span class="w"> </span><span class="nx">value</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">value</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">which</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'top'</span><span class="p">)</span><span class="w"> </span><span class="nx">showZTop</span><span class="p">(</span><span class="nx">value</span><span class="p">);</span><span class="w"> </span><span class="k">else</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">which</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'bottom'</span><span class="p">)</span><span class="w"> </span><span class="nx">showZBottom</span><span class="p">(</span><span class="nx">value</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong>Contour and lathe <code>leave</code>:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L428" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:428</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L469-L473" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:469-473</code></a> omit <code>units</code>, while <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L48" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:48</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L413" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:413</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L938" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:938</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L976" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:976</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L66-L68" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:66-68</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L224" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:224</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L495" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:495</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L506" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:506</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L583" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:583</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L594" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:594</code></a> add <code>leave</code> directly to millimeter Z coordinates.</li>
+<li><strong>Lathe <code>offStart</code> and <code>offEnd</code>:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L469-L473" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:469-473</code></a> omits <code>units</code>, while <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L112-L113" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:112-113</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L199-L200" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:199-200</code></a> multiply them by <code>this.units</code> (<code>25.4</code> in inches mode), silently rescaling stored values by 25.4x on unit switches.</li>
+<li><strong>Z-plane hover preview:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L219-L240" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:219-240</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-menu.js#L37-L55" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/init-menu.js:37-55</code></a> pass <code>parseFloat(input.value)</code> (display units) to <code>cam.zplane.show</code>, and <code>zPlaneShow</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-ui.js#L572-L590" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/init-ui.js:572-590</code></a>) passes <code>value</code> unscaled to <code>showZTop</code>/<code>showZBottom</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-stock.js#L49-L73" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-stock.js:49-73</code></a>, which expects millimeters), unlike <code>zPlaneSelect</code> which divides by <code>api.view.unit_scale()</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>hasLeaveUnits</code>: <code>false</code></li>
+<li><code>hasOffStartUnits</code>: <code>false</code></li>
+<li><code>hasZPlaneScale</code>: <code>false</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<ul>
+<li><strong>Forum thread <a href="https://forum.grid.space/t/possible-imperial-units-bug/2984" target="_blank" rel="noopener noreferrer">Possible imperial units bug</a> (<code>2026-05-05</code>, <code>topic</code>, <code>direct</code>):</strong> Reports that the <code>'leave stock'</code> option may stay in mm in an imperial lathe workspace (the same thread also notes a 36&quot; Z move after each lathe operation).</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes contour/lathe <code>leave</code>, lathe offsets, or <code>zPlaneShow</code> (PR #523 adds <code>leave</code> with unit conversion to <code>outline</code> only).</p>
+<ol>
+<li>Add <code>units</code> to <code>contour.leave</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L428" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:428</code></a>), <code>lathe.leave</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L473" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:473</code></a>), and <code>lathe.offStart</code>/<code>lathe.offEnd</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L469-L470" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:469-470</code></a>), and stop multiplying <code>offStart</code>/<code>offEnd</code> by <code>this.units</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L112-L113" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:112-113</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo4.js#L199-L200" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo4.js:199-200</code></a> (so all three store millimeters internally like other CAM inputs).</li>
+<li>Scale <code>value</code> in <code>zPlaneShow</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-ui.js#L572-L576" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/init-ui.js:572-576</code></a>) by dividing by <code>api.view.unit_scale()</code> to match <code>zPlaneSelect</code>.</li>
+</ol>
+<p>Quick verification checks:</p>
+<ol>
+<li>In inches mode, set <code>contour</code> and <code>lathe</code> <code>leave</code> to <code>0.1</code> and confirm stored values equal <code>2.54 mm</code>.</li>
+<li>Set <code>lathe</code> <code>offStart</code> to <code>2 mm</code>, switch to <code>in</code>, and confirm the field converts to <code>~0.0787 in</code> and the cut range stays at <code>2 mm</code>.</li>
+<li>Set <code>camZTop</code> to <code>1 in</code>, hover the Z-plane picker button, and verify the preview plane appears at <code>25.4 mm</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-66-trace-operation-wires-revbone.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-66-trace-operation-wires-revbone</span></a>
+  <a class="pager-card right" href="cam-68-cam-animation-stock-toggle.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-68-cam-animation-stock-toggle</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

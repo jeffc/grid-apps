@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-31-trace-mode-ignores-tr - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Trace mode ignores tr_offz on single-pass offset=&#x27;none&#x27; traces and ignores thru when down=0</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-31-trace-mode-ignores-tr</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-pr-Partial">Partial PR #519</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-16">Plan: PR-CAM-16</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-trace-open-paths-and-offz.html"><code>mass-fix-cam-trace-open-paths-and-offz</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-trace-open-paths-and-offz" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/d2c09c1e85dfae46f7504cf2ebccf5191eb3d79c" target="_blank" rel="noopener noreferrer"><code>d2c09c1e</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-trace-open-paths-and-offz.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-trace-open-paths-and-offz" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-trace-open-paths-and-offz">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-31-trace-mode-ignores-tr.kmz" download>Download cam-31-trace-mode-ignores-tr.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In the default CAM Trace configuration (<code>offset: 'none'</code>, <code>down: 0</code>, <code>thru: false</code>), setting a Z offset (<code>tr_offz</code>) is silently discarded on single-pass traces. Separately, enabling <code>thru</code> with step-down (<code>down</code>) set to <code>0</code> is silently ignored, leaving the cut at the trace's own minimum Z instead of going down to <code>zBottom</code>. Kiri:Moto should honor <code>op.thru</code> when <code>down === 0</code> and apply <code>area.setZ(z)</code> whenever <code>tr_offz</code> is non-zero as well as for multi-pass or through traces.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-31-trace-mode-ignores-tr.png" alt="Trace mode bug showing tr_offz ignored on single-pass offset='none' traces and thru ignored when down=0" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On default single-pass <code>offset: 'none'</code> traces, <code>tr_offz</code> is dropped by <code>clampZ(...)</code>, and with <code>down: 0</code>, <code>op.thru</code> is never consulted when computing <code>zs</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-31-trace-mode-ignores-tr.kmz">cam-31-trace-mode-ignores-tr.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Add a Trace operation on a top edge (<code>Z = 10</code>) of a <code>20x20x10</code> mm box with default settings (<code>mode: 'follow'</code>, <code>offset: 'none'</code>, <code>down: 0</code>, <code>thru: false</code>) and set <code>offz = 2</code>.</li>
+<li>Slice and inspect the output Z height: the toolpath stays at <code>Z = 10</code> instead of moving down to <code>Z = 8</code>.</li>
+<li>Separately, set <code>down = 0</code> and <code>thru = true</code> on a trace at <code>Z = 5</code> and slice: <code>zs</code> becomes <code>[ bounds.min.z ]</code>, ignoring <code>op.thru</code> instead of descending to <code>zBottom</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Default values in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L622-L635" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:622-635</code></a> ship with <code>camTraceType = 'follow'</code>, <code>camTraceOffset = 'none'</code>, <code>camTraceDown = 0</code>, <code>camTraceOffZ = 0</code>, and <code>camTraceThru = 0</code>. <code>OpTrace</code> forwards those fields in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-trace.js#L43-L45" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-trace.js:43-45</code></a> to <code>OpArea.slice</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L322-L337" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:322-337</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">mode</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'trace'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">tr_over</span><span class="p">,</span><span class="w"> </span><span class="nx">tr_offz</span><span class="p">,</span><span class="w"> </span><span class="nx">tr_type</span><span class="w">  </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">op</span><span class="p">;</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">zs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">down</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">base_util</span><span class="p">.</span><span class="nx">lerp</span><span class="p">(</span><span class="nx">zTop</span><span class="p">,</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">thru</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">zBottom</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">zBottom</span><span class="p">,</span><span class="w"> </span><span class="nx">area</span><span class="p">.</span><span class="nx">minZ</span><span class="p">()),</span><span class="w"> </span><span class="nx">down</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="p">];</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">zroc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">zinc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">zs</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">tr_offz</span><span class="p">)</span><span class="w"> </span><span class="nx">zs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zs</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">z</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">tr_offz</span><span class="p">);</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">zs</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">slice</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newLayer</span><span class="p">(</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">layers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">output</span><span class="p">();</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">shadow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">base</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">state</span><span class="p">.</span><span class="nx">shadow</span><span class="p">.</span><span class="nx">base</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">shadowAt</span><span class="p">(</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">outs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">tr_type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'none'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="c1">// todo: move this out of the zs loop and only setZ when needed</span>
+<span class="w">                        </span><span class="nx">area</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">area</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+<span class="w">                        </span><span class="nx">outs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="nx">zs</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">thru</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">area</span><span class="p">.</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">z</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">clampZ</span><span class="p">(</span><span class="nx">area</span><span class="p">,</span><span class="w"> </span><span class="nx">zTop</span><span class="p">,</span><span class="w"> </span><span class="nx">zBottom</span><span class="p">)</span><span class="w"> </span><span class="p">];</span>
+<span class="w">                    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<ul>
+<li>Line 324 sets <code>zs = [ bounds.min.z ]</code> whenever <code>down</code> is <code>0</code>, ignoring <code>op.thru</code> completely.</li>
+<li>Line 327 subtracts <code>tr_offz</code> from <code>zs</code>, yet line 336 only calls <code>area.setZ(z)</code> when <code>zs.length &gt; 1 || op.thru</code>. On a single-pass <code>tr_type === 'none'</code> trace with <code>thru</code> falsy, it falls back to <code>clampZ(area, zTop, zBottom)</code>, dropping <code>z</code> and <code>tr_offz</code> without warning.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>srcCheck.hasOffzZeroGuard</code>: <code>false</code></li>
+<li><code>srcCheck.passesDown</code>: <code>true</code></li>
+<li><code>srcCheck.passesThru</code>: <code>true</code></li>
+<li><code>srcCheck.passesOffz</code>: <code>true</code></li>
+<li><code>live.uniqueZ_offz2</code>: <code>[]</code></li>
+<li><code>live.uniqueZ_thru</code>: <code>[]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/pull/519" target="_blank" rel="noopener noreferrer">PR #519</a> (<em>Add &quot;continuous&quot; mode to the trace op</em>) partially addresses this. Remaining gap: &quot;PR #519 fixes both cases only when continuous mode applies (op.continuous true, closed planar loop, zTop &gt; zTarget): down = 0 uses [zTarget] and tr_type === 'none' calls area.setZ(z). Default non-continuous, open, and 3D traces still fall back to [bounds.min.z] (ignoring thru when down = 0) and clampZ (ignoring tr_offz on single-pass offset='none'). Other overlapping PRs do not touch these lines.&quot;</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L322-L337" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:322-337</code></a>:</p>
+<ul>
+<li>Line 324: use <code>op.thru ? [ zBottom ] : [ bounds.min.z ]</code> when <code>down</code> is falsy.</li>
+<li>Line 336: check <code>zs.length &gt; 1 || op.thru || tr_offz</code> before choosing <code>area.setZ(z)</code> (or subtract <code>tr_offz</code> from the clamped points when keeping 3D slopes).</li>
+</ul>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run a single-pass <code>offset: 'none'</code>, <code>down: 0</code>, <code>thru: false</code>, <code>offz: 2</code> trace on a <code>Z = 10</code> edge and confirm output Z equals <code>8</code>.</li>
+<li>Run a <code>down: 0</code>, <code>thru: true</code> trace on a <code>Z = 5</code> feature and confirm output Z reaches <code>zBottom</code>.</li>
+<li>Confirm a sloped 3D trace with <code>tr_offz: 0</code>, <code>down: 0</code>, <code>thru: false</code> still preserves its clamped 3D Z profile.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-30-oparea-prepare-passes-undefined.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-30-oparea-prepare-passes-undefined</span></a>
+  <a class="pager-card right" href="cam-33-oprough-all-true-opshadow.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-33-oprough-all-true-opshadow</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

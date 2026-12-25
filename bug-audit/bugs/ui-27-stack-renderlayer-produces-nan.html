@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-27-stack-renderlayer-produces-nan - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Stack.renderLayer() produces NaN vertices for Layers.addLine() Point objects</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-27-stack-renderlayer-produces-nan</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-08">Plan: PR-UI-08</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-stack-buffergeometry-and-addline.html"><code>mass-fix-ui-stack-buffergeometry-and-addline</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-stack-buffergeometry-and-addline" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/fc5d19ab0cfa8658ccacd354e722c5033b05167c" target="_blank" rel="noopener noreferrer"><code>fc5d19ab</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-stack-buffergeometry-and-addline.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-stack-buffergeometry-and-addline" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-stack-buffergeometry-and-addline">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-27-stack-renderlayer-produces-nan.kmz" download>Download ui-27-stack-renderlayer-produces-nan.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>Layers.addLine(p1, p2)</code> appends two <code>Point</code> objects (<code>{x, y, z}</code>) to <code>layer.lines</code>, but <code>Stack.renderLayer()</code> reads <code>layer.lines</code> as a flat array of numbers with stride 3. Pushing <code>Point</code> objects (and trailing <code>undefined</code> when the length is not divisible by 3) into a <code>Float32BufferAttribute</code> or <code>LineSegmentsGeometry</code> turns line vertices into <code>NaN</code>, breaking debug line rendering such as FDM xray and CAM <code>topo3</code> debug output. Kiri:Moto should unpack <code>p.x, p.y, p.z</code> for each <code>Point</code> in <code>layer.lines</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-27-stack-renderlayer-produces-nan.png" alt="Side-by-side comparison showing Stack.renderLayer() producing NaN vertices from Point objects in layer.lines" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Actual vs. expected vertex packing in <code>Stack.renderLayer()</code>: treating <code>Point</code> objects as raw floats produces <code>NaN</code> vertex values (<code>nanCount: 1</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-27-stack-renderlayer-produces-nan.kmz">ui-27-stack-renderlayer-produces-nan.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Trigger FDM xray debug (<code>api.devel.xray([0])</code>, hitting <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1200-L1207" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1200-1207</code></a>) or CAM <code>topo3</code> debug (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L1047-L1052" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:1047-1052</code></a>), both of which call <code>.addLine(p1, p2)</code> with <code>Point</code> objects.</li>
+<li>Inspect the resulting <code>LineSegments</code> geometry <code>position</code> buffer created by <code>Stack.renderLayer()</code>.</li>
+<li>The buffer contains <code>NaN</code> values because <code>vert.push(lines[i], lines[i+1], lines[i+2])</code> pushes <code>{x, y, z}</code> objects (and <code>undefined</code> when <code>lines.length % 3 !== 0</code>).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/stack.js#L462-L480" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/stack.js:462-480</code></a>, <code>Stack.renderLayer()</code> loops over <code>layer.lines</code> with <code>i += 3</code> and feeds the elements straight into <code>vert</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="c1">// for now, line segments inherit the last color</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="o">=</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">il</span><span class="o">=</span><span class="nx">lines</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">&lt;</span><span class="nx">il</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">vert</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">lines</span><span class="p">[</span><span class="nx">i</span><span class="p">],</span><span class="w"> </span><span class="nx">lines</span><span class="p">[</span><span class="nx">i</span><span class="o">+</span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="nx">lines</span><span class="p">[</span><span class="nx">i</span><span class="o">+</span><span class="mf">2</span><span class="p">]);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="c1">// ensure at least one group using the default color settings</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">grp</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">grp</span><span class="p">.</span><span class="nx">push</span><span class="p">([</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="kc">Infinity</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">]);</span>
+<span class="w">                </span><span class="nx">mat</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">shared</span><span class="p">(</span><span class="nx">label</span><span class="p">,</span><span class="w"> </span><span class="s1">'line'</span><span class="p">,</span><span class="w"> </span><span class="nx">color</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">createLineMaterial</span><span class="p">(</span><span class="nx">color</span><span class="p">)));</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">mat</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">m</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">m</span><span class="p">.</span><span class="nx">visible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">defstate</span><span class="p">);</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">&lt;</span><span class="nx">grp</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">grp</span><span class="p">[</span><span class="nx">i</span><span class="p">];</span>
+<span class="w">                </span><span class="nx">geo</span><span class="p">.</span><span class="nx">addGroup</span><span class="p">(</span><span class="nx">g</span><span class="p">[</span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="nx">g</span><span class="p">[</span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="nx">g</span><span class="p">[</span><span class="mf">2</span><span class="p">]);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">fat</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// LineSegmentsGeometry does not support setFromPoints()</span>
+<span class="w">                </span><span class="nx">geo</span><span class="p">.</span><span class="nx">setPositions</span><span class="p">(</span><span class="nx">vert</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">geo</span><span class="p">.</span><span class="nx">setAttribute</span><span class="p">(</span><span class="s1">'position'</span><span class="p">,</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Float32BufferAttribute</span><span class="p">(</span><span class="nx">vert</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">));</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><code>Layers.addLine(p1, p2)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/layers.js#L108-L111" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/layers.js:108-111</code></a>) pushes two <code>Point</code> objects onto <code>this.current.lines</code>. <code>Layers.addLines(lines)</code> without <code>options</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/layers.js#L120-L138" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/layers.js:120-138</code></a>) delegates to <code>this.addLine(...)</code>.</li>
+<li><code>Slice.output()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/slice.js#L36-L43" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/slice.js:36-43</code></a>) returns <code>new Layers()</code>.</li>
+<li>Both callers exist on <code>rel-next</code>: FDM xray at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1200-L1207" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1200-1207</code></a> (with <code>slice.lines</code> filled at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L467-L472" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:467-472</code></a> when <code>process.xray</code> is set) and CAM <code>topo3</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L1047-L1052" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:1047-1052</code></a> (passing <code>newPoint(...)</code>).</li>
+<li>Note: this bug is distinct from <code>ui-25-buffergeometry-addgroup-given-cumu</code> (<code>geo.addGroup</code> cumulative end index bug in <code>stack.js</code> and <code>layers.js</code>).</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>nanCount</code>: <code>1</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/stack.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/stack.js</code></a> or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/layers.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/layers.js</code></a>.</p>
+<p>Minimal fix: in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/stack.js#L462-L480" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/stack.js:462-480</code></a>, iterate each element of <code>layer.lines</code> by 1 and push <code>p.x, p.y, p.z</code> when the entry is a <code>Point</code> object (keeping numeric pass-through only if any caller passes flat numbers).</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Pass two <code>Point</code> objects through <code>Layers.addLine(p1, p2)</code> and <code>Stack.renderLayer()</code>, then confirm <code>position.array</code> holds the six finite coordinates and zero <code>NaN</code> values.</li>
+<li>Run <code>api.devel.xray([0])</code> in FDM mode and confirm the xray lines render without <code>NaN</code> vertex positions.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-26-ui-sync-saves-linetype.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-26-ui-sync-saves-linetype</span></a>
+  <a class="pager-card right" href="ui-28-newinput-throws-referenceerror-opt.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-28-newinput-throws-referenceerror-opt</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

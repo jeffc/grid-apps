@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-09-temp-bed-macro-overwrite - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Duplicate Keys in updateParams() Overwrite First-Layer Temperature Macros on Layer 0</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-09-temp-bed-macro-overwrite</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-14">Plan: PR-FDM-14</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-export-macros-fan-and-speed.html"><code>mass-fix-fdm-export-macros-fan-and-speed</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-export-macros-fan-and-speed" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/303b4d51324ff99b73f8c1b99ee957f00975dce2" target="_blank" rel="noopener noreferrer"><code>303b4d51</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-export-macros-fan-and-speed.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-export-macros-fan-and-speed" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-export-macros-fan-and-speed">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-09-temp-bed-macro-overwrite.kmz" download>Download fdm-09-temp-bed-macro-overwrite.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Inside <code>updateParams()</code>, Kiri:Moto correctly computes first-layer nozzle and bed temperatures (<code>nozzleTemp</code> and <code>bedTemp</code>) for layer 0, then puts duplicate keys at the bottom of the same <code>Object.assign(subst, { ... })</code> object literal that overwrite them with <code>params.outputTemp</code> and <code>params.outputBedTemp</code>. Any G-code macro running on layer 0 (<code>gcodeLayer</code>, <code>gcodeFeature</code>, <code>gcodeChange</code>, <code>gcodeTrack</code>) receives the regular-layer temperatures instead of the first-layer values. Removing the duplicate keys (and setting <code>temp: nozzleTemp</code>) fixes it.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-09-temp-bed-macro-overwrite.png" alt="Kiri:Moto preview of fdm09-macros.stl with banner showing layer 0 macro emitted bed=60 instead of firstLayerBedTemp=85" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Look at the bottom banner for <code>fdm09-macros.stl</code>: <code>firstLayerBedTemp</code> is <code>85</code> and <code>outputBedTemp</code> is <code>60</code>, yet the layer-0 <code>gcodeLayer</code> macro printed <code>;; TEST L=0 temp=200 bed=60 bed2=60</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-09-temp-bed-macro-overwrite.kmz">fdm-09-temp-bed-macro-overwrite.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open <a href="../workspaces/fdm-09-temp-bed-macro-overwrite.kmz">fdm-09-temp-bed-macro-overwrite.kmz</a>, or in FDM mode set <code>firstLayerNozzleTemp: 215</code>, <code>outputTemp: 200</code>, <code>firstLayerBedTemp: 65</code> (or <code>85</code>), and <code>outputBedTemp: 55</code> (or <code>60</code>).</li>
+<li>Add a macro line such as <code>M104 S{temp} ; bed={bed_temp} tbed={temp_bed}</code> to <code>device.gcodeLayer</code> (or use a profile like Snapmaker U1 whose <code>gcodeChange</code> emits <code>M104 S{temp}</code> / <code>M109 S{temp}</code>).</li>
+<li>Slice, prepare, and export G-code, then inspect the expanded macro line on layer <code>0</code>. It prints the regular-layer temperatures instead of the first-layer ones.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L164-L185" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:164-185</code></a>, <code>updateParams(layer, params)</code> computes <code>nozzleTemp</code> and <code>bedTemp</code> with the <code>layer === 0</code> first-layer check, writes <code>temp_bed: bedTemp</code> and <code>bed_temp: bedTemp</code>, and then immediately defines <code>temp</code>, <code>temp_bed</code>, and <code>bed_temp</code> again inside the exact same object literal:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/fdm/work/export.js:164-185</span>
+<span class="w">        </span><span class="nx">nozzleTemp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">layer</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span>
+<span class="w">            </span><span class="nx">params</span><span class="p">.</span><span class="nx">firstLayerNozzleTemp</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">params</span><span class="p">.</span><span class="nx">outputTemp</span><span class="w"> </span><span class="o">:</span>
+<span class="w">            </span><span class="nx">params</span><span class="p">.</span><span class="nx">outputTemp</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">params</span><span class="p">.</span><span class="nx">firstLayerNozzleTemp</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">bedTemp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">layer</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span>
+<span class="w">            </span><span class="nx">params</span><span class="p">.</span><span class="nx">firstLayerBedTemp</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">params</span><span class="p">.</span><span class="nx">outputBedTemp</span><span class="w"> </span><span class="o">:</span>
+<span class="w">            </span><span class="nx">params</span><span class="p">.</span><span class="nx">outputBedTemp</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">params</span><span class="p">.</span><span class="nx">firstLayerBedTemp</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">fanSpeedBase</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">params</span><span class="p">.</span><span class="nx">firstLayerFanSpeed</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">fanSpeed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">layer</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="p">(</span><span class="nx">params</span><span class="p">.</span><span class="nx">outputFanLayer</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="o">?</span>
+<span class="w">            </span><span class="nx">params</span><span class="p">.</span><span class="nx">outputFanSpeed</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">fanSpeedBase</span><span class="p">;</span>
+<span class="w">        </span><span class="nb">Object</span><span class="p">.</span><span class="nx">assign</span><span class="p">(</span><span class="nx">subst</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">temp_bed</span><span class="o">:</span><span class="w"> </span><span class="nx">bedTemp</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">bed_temp</span><span class="o">:</span><span class="w"> </span><span class="nx">bedTemp</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">fan_speed</span><span class="o">:</span><span class="w"> </span><span class="nx">fanSpeed</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">fan_speed_base</span><span class="o">:</span><span class="w"> </span><span class="nx">fanSpeedBase</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">speed</span><span class="o">:</span><span class="w"> </span><span class="nx">fanSpeed</span><span class="p">,</span><span class="w"> </span><span class="c1">// legacy</span>
+<span class="w">            </span><span class="nx">retract_speed</span><span class="o">:</span><span class="w"> </span><span class="nx">retSpeed</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">retract_distance</span><span class="o">:</span><span class="w"> </span><span class="nx">retDist</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">temp</span><span class="o">:</span><span class="w"> </span><span class="nx">params</span><span class="p">.</span><span class="nx">outputTemp</span><span class="p">,</span><span class="w"> </span><span class="c1">// range</span>
+<span class="w">            </span><span class="nx">temp_bed</span><span class="o">:</span><span class="w"> </span><span class="nx">params</span><span class="p">.</span><span class="nx">outputBedTemp</span><span class="p">,</span><span class="w"> </span><span class="c1">// range</span>
+<span class="w">            </span><span class="nx">bed_temp</span><span class="o">:</span><span class="w"> </span><span class="nx">params</span><span class="p">.</span><span class="nx">outputBedTemp</span><span class="p">,</span><span class="w"> </span><span class="c1">// range</span>
+<span class="w">        </span><span class="p">});</span>
+</code></pre></div>
+<p>In JavaScript, later keys in an object literal silently replace earlier ones with the same name:</p>
+<ul>
+<li>Lines 182-183 overwrite <code>temp_bed</code> and <code>bed_temp</code> from lines 174-175 with <code>params.outputBedTemp</code>.</li>
+<li>Line 181 sets <code>temp</code> to <code>params.outputTemp</code> directly, bypassing the <code>nozzleTemp</code> variable computed on lines 164-166.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><strong><code>firstLayerBedTemp</code>:</strong> <code>85</code></li>
+<li><strong><code>outputBedTemp</code>:</strong> <code>60</code></li>
+<li><strong>Emitted layer-0 <code>gcodeLayer</code> line:</strong><div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-gcode">;; TEST L=0 temp=200 bed=60 bed2=60
+</code></pre></div>
+</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>Forum thread <a href="https://forum.grid.space/t/firstlayer-nozzle-bed-temp-overrides/1042" target="_blank" rel="noopener noreferrer">firstLayer{Nozzle,Bed}Temp Overrides</a> (2023-09-23, forum.grid.space):</strong> Asks why default firstLayerNozzleTemp and firstLayerBedTemp values overrode outputTemp and outputBedTemp in startup G-code, the reverse of this duplicate-key overwrite bug.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this bug.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L173-L184" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:173-184</code></a>, drop the duplicate lines 182-183 and assign <code>temp: nozzleTemp</code> instead of <code>params.outputTemp</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="nb">Object</span><span class="p">.</span><span class="nx">assign</span><span class="p">(</span><span class="nx">subst</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">temp</span><span class="o">:</span><span class="w"> </span><span class="nx">nozzleTemp</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">temp_bed</span><span class="o">:</span><span class="w"> </span><span class="nx">bedTemp</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">bed_temp</span><span class="o">:</span><span class="w"> </span><span class="nx">bedTemp</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">fan_speed</span><span class="o">:</span><span class="w"> </span><span class="nx">fanSpeed</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">fan_speed_base</span><span class="o">:</span><span class="w"> </span><span class="nx">fanSpeedBase</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">speed</span><span class="o">:</span><span class="w"> </span><span class="nx">fanSpeed</span><span class="p">,</span><span class="w"> </span><span class="c1">// legacy</span>
+<span class="w">    </span><span class="nx">retract_speed</span><span class="o">:</span><span class="w"> </span><span class="nx">retSpeed</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">retract_distance</span><span class="o">:</span><span class="w"> </span><span class="nx">retDist</span><span class="p">,</span>
+<span class="p">});</span>
+</code></pre></div>
+<p>Note that <code>nozzleTemp</code> and <code>bedTemp</code> already read from <code>params</code>, so range overrides on layers above <code>0</code> still work.</p>
+<p><strong>Quick checks to verify:</strong></p>
+<ul>
+<li>Export <code>fdm-09-temp-bed-macro-overwrite.kmz</code> and confirm layer 0 emits <code>bed=85</code> and <code>bed2=85</code> (and layer 1 drops to <code>60</code>).</li>
+<li>Test <code>firstLayerNozzleTemp</code> different from <code>outputTemp</code> and confirm <code>{temp}</code> uses <code>firstLayerNozzleTemp</code> on layer 0 and <code>outputTemp</code> on layer 1+.</li>
+<li>Test with <code>firstLayerBedTemp: 0</code> / unset and confirm it still falls back to <code>outputBedTemp</code>.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-42-platform-layout-reads-plate.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-42-platform-layout-reads-plate</span></a>
+  <a class="pager-card right" href="fdm-15-decodeslices-crashes-typeerror-fla.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-15-decodeslices-crashes-typeerror-fla</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

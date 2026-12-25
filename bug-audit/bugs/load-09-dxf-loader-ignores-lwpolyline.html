@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-09-dxf-loader-ignores-lwpolyline - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">DXF loader ignores LWPOLYLINE and POLYLINE bulge (code 42) arc segments</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-09-dxf-loader-ignores-lwpolyline</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Medium</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-06">Plan: PR-LOAD-06</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-dxf-lwpolyline-bulge-arcs.html"><code>mass-fix-load-dxf-lwpolyline-bulge-arcs</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-dxf-lwpolyline-bulge-arcs" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/b6bb1992fe3e1d32cb761bd66932663322847fa1" target="_blank" rel="noopener noreferrer"><code>b6bb1992</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-dxf-lwpolyline-bulge-arcs.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-dxf-lwpolyline-bulge-arcs" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-dxf-lwpolyline-bulge-arcs">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-09-dxf-loader-ignores-lwpolyline.kmz" download>Download load-09-dxf-loader-ignores-lwpolyline.kmz</a><a class="dl-btn" href="../workspaces/load-09-bulge-circle.dxf" download>Download load-09-bulge-circle.dxf</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The DXF loader ignores vertex bulge values (group code <code>42</code>) in both <code>LWPOLYLINE</code> and <code>POLYLINE</code> entities. Every curved arc segment gets flattened into a straight chord between endpoints, and a standard 2-vertex closed circle encoded with <code>bulge = 1</code> collapses into a single degenerate 2-point segment. Kiri:Moto should read group code <code>42</code> on every vertex and sample circular arc points between consecutive vertices whenever <code>bulge !== 0</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-09-dxf-loader-ignores-lwpolyline.png" alt="DXF bulge circle imported as a flat 2-point segment from (0,0) to (10,0) instead of a circle" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>A 2-vertex closed <code>LWPOLYLINE</code> circle with <code>bulge = 1</code> imports as just <code>2</code> points: <code>[0, 0]</code> and <code>[10, 0]</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-09-dxf-loader-ignores-lwpolyline.kmz">load-09-dxf-loader-ignores-lwpolyline.kmz</a>, <a href="../workspaces/load-09-bulge-circle.dxf">load-09-bulge-circle.dxf</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Pass <a href="../workspaces/load-09-bulge-circle.dxf">load-09-bulge-circle.dxf</a> (containing <code>LWPOLYLINE</code> with <code>70=1</code>, vertex <code>(0,0)</code> <code>bulge=1</code>, vertex <code>(10,0)</code> <code>bulge=1</code>) to <code>DXF.parse(..., { flat: true })</code> or import it into Kiri:Moto.</li>
+<li>Inspect the parsed polygon vertices: instead of a sampled circle of diameter <code>10</code>, only <code>2</code> points come back (<code>[0, 0]</code> and <code>[10, 0]</code>).</li>
+<li>Rounded rectangles and filleted contours encoded with <code>LWPOLYLINE</code>/<code>POLYLINE</code> bulge values similarly turn into sharp straight chords.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Neither <code>parseVertex()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L313-L333" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:313-333</code></a>) nor <code>parseLWPolyline()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L335-L375" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:335-375</code></a>) parses group code <code>'42'</code> (<code>bulge = tan(sweep / 4)</code>). In fact, <code>'42'</code> does not appear anywhere in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">code</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'70'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">closed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nb">parseInt</span><span class="p">(</span><span class="nx">value</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">code</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'10'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">currentPoint</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">points</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">currentPoint</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">currentPoint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">value</span><span class="p">),</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">};</span>
+<span class="w">        </span><span class="p">}</span>
+
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">code</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'20'</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">currentPoint</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">currentPoint</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">value</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">code</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'0'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<p>Both <code>parse()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L74-L90" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:74-90</code></a>) and <code>convertEntityToPoints()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L890-L891" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:890-891</code></a>) pass <code>entity.points</code> straight through without expanding arcs. For a single 2-vertex closed <code>LWPOLYLINE</code> circle, <code>load-03</code>'s dedup bug does not delete it (the lone polygon hits <code>pc === p</code>), and <code>clean()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1276-L1279" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1276-1279</code></a>) returns <code>this</code> when Clipper yields <code>0</code> points, leaving a 2-point degenerate line segment instead of a circle.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>count</code>: <code>1</code></li>
+<li><code>pts</code>: <code>[[0, 0], [10, 0]]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug (PR #521 touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js</code></a> only to add layer listing, layer filtering, and preview support; it does not parse bulge code <code>42</code>).</p>
+<ol>
+<li>In <code>parseVertex()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L313-L333" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:313-333</code></a>) and <code>parseLWPolyline()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L335-L375" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:335-375</code></a>), parse <code>if (code === '42' &amp;&amp; currentPoint) currentPoint.bulge = parseFloat(value);</code>.</li>
+<li>Add a small <code>expandBulgePoints(points, closed, maxSegmentLenOrAngle)</code> helper used by <code>parse()</code> and <code>convertEntityToPoints()</code>: for each consecutive pair <code>(p0, p1)</code> (wrapping last-to-first when <code>closed</code>), if <code>p0.bulge</code> is non-zero, compute the included angle <code>4 * Math.atan(bulge)</code>, chord length, radius, and arc center, then emit intermediate sampled arc points before <code>p1</code>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Parse <a href="../workspaces/load-09-bulge-circle.dxf">load-09-bulge-circle.dxf</a> and confirm the output forms a closed circle centered at <code>(5, 0)</code> with radius <code>5</code> and well over <code>2</code> points.</li>
+<li>Parse a rounded rectangle with mixed <code>bulge = 0</code> straight edges and <code>bulge = +/-0.41421356</code> quarter-arcs (both CW and CCW) and confirm arcs bow in the correct direction.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-08-3mf-extractitems-crashes-multi.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-08-3mf-extractitems-crashes-multi</span></a>
+  <a class="pager-card right" href="load-10-dxf-spline-ignores-rational.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-10-dxf-spline-ignores-rational</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-19-workspace-save-writes-ws - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">workspace.save() writes ws-widgets immediately while debouncing IndexedDB widget saves by 1500 ms</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-19-workspace-save-writes-ws</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-02">Plan: PR-UI-02</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-workspace-save-tabs-focus-and-debounce.html"><code>mass-fix-ui-workspace-save-tabs-focus-and-debounce</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-workspace-save-tabs-focus-and-debounce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/2c328b1e43cc1c2468a0a5dcdc2468d40fcbc2d5" target="_blank" rel="noopener noreferrer"><code>2c328b1e</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-workspace-save-tabs-focus-and-debounce.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-workspace-save-tabs-focus-and-debounce" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-workspace-save-tabs-focus-and-debounce">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-19-workspace-save-writes-ws.kmz" download>Download ui-19-workspace-save-writes-ws.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Calling <code>workspace.save()</code> (for example with <code>Cmd+S</code>) writes the <code>ws-widgets</code> ID list to storage right away and shows <code>&quot;workspace saved&quot;</code>, while each widget's IndexedDB save is still waiting behind a 1500 ms timer. Reloading within that 1.5-second window drops newly added widgets or reverts recent edits. Deleting a widget does not cancel its pending <code>_save_timer</code> either, so a deleted widget can leave an orphaned <code>ws-save-*</code> entry in IndexedDB once the timer fires. Kiri:Moto should flush widget state immediately during <code>workspace.save()</code> and cancel any pending save timer when deleting a widget.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-19-workspace-save-writes-ws.png" alt="Side-by-side comparison showing workspace.save() writing ws-widgets immediately while the 1500 ms IndexedDB save timer stays pending" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Actual vs. expected state after <code>workspace.save()</code>: <code>localStorage['ws-widgets']</code> updates immediately while <code>widget._save_timer</code> is still pending for 1500 ms.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-19-workspace-save-writes-ws.kmz">ui-19-workspace-save-writes-ws.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load a widget, or move/rotate an existing widget.</li>
+<li>Press <code>Cmd+S</code> (which calls <code>api.space.save()</code>). The <code>&quot;workspace saved&quot;</code> alert appears immediately and <code>localStorage['ws-widgets']</code> includes the widget ID.</li>
+<li>Reload the page within 1.5 seconds. Because <code>widget.saveState()</code> was called without a callback, <code>ws-save-${id}</code> has not been written to IndexedDB yet, so the widget is missing or reverts to its prior state.</li>
+<li>Separately, add or select a widget (scheduling <code>_save_timer</code>) and delete it within 1.5 seconds. Neither delete path cancels <code>_save_timer</code>, so the timer can fire afterward and write an orphaned <code>ws-save-${id}</code> record back into IndexedDB.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/workspace.js#L114-L136" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/workspace.js:114-136</code></a>, <code>save()</code> invokes <code>widget.saveState()</code> with no <code>ondone</code> callback, writes <code>ws-widgets</code> synchronously, deletes stale keys with <code>FILES.deleteFilter(...)</code>, and displays <code>&quot;workspace saved&quot;</code> immediately:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">widgets</span><span class="p">.</span><span class="nx">each</span><span class="p">(</span><span class="nx">widget</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">synth</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">newWidgets</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">id</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">oldWidgets</span><span class="p">.</span><span class="nx">remove</span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">id</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">widget</span><span class="p">.</span><span class="nx">saveState</span><span class="p">();</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">ann</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">widgets</span><span class="p">.</span><span class="nx">annotate</span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">id</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">ann</span><span class="p">.</span><span class="nx">file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">meta</span><span class="p">.</span><span class="nx">file</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">ann</span><span class="p">.</span><span class="nx">url</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">meta</span><span class="p">.</span><span class="nx">url</span><span class="p">;</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="nx">SDB</span><span class="p">.</span><span class="nx">setItem</span><span class="p">(</span><span class="s1">'ws-widgets'</span><span class="p">,</span><span class="w"> </span><span class="nx">o2js</span><span class="p">(</span><span class="nx">newWidgets</span><span class="p">));</span>
+<span class="w">    </span><span class="nx">oldWidgets</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">wid</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">Widget</span><span class="p">.</span><span class="nx">deleteFromState</span><span class="p">(</span><span class="nx">wid</span><span class="p">);</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="c1">// eliminate dangling saved widgets</span>
+<span class="w">    </span><span class="nx">FILES</span><span class="p">.</span><span class="nx">deleteFilter</span><span class="p">(</span><span class="nx">key</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">newWidgets</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="nx">key</span><span class="p">.</span><span class="nx">substring</span><span class="p">(</span><span class="mf">8</span><span class="p">))</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="s2">"ws-save-"</span><span class="p">,</span><span class="w"> </span><span class="s2">"ws-savf"</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">quiet</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="s2">"workspace saved"</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/widget.js#L96-L116" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/widget.js:96-116</code></a>, calling <code>saveState()</code> without a callback defers the IndexedDB <code>put('ws-save-' + this.id, ...)</code> call inside a 1500 ms <code>setTimeout</code> stored on <code>widget._save_timer</code>.</li>
+<li>Neither <code>platformDelete</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L680-L702" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:680-702</code></a>) nor <code>Widget.deleteFromState</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/widget.js#L392-L394" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/widget.js:392-394</code></a>) calls <code>clearTimeout(widget._save_timer)</code>. A callback-less <code>saveState()</code> scheduled by selecting a widget (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L343" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:343</code></a> via <code>update_selected</code>) or by <code>workspace.save()</code> can therefore write back <code>ws-save-${id}</code> after deletion.</li>
+<li><code>auto_save()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/workspace.js#L56-L64" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/workspace.js:56-64</code></a>) also adds a 1000 ms debounce before calling <code>save(true)</code>, extending the delay before state hits IndexedDB. This issue is distinct from <code>ui-02</code> (synth tabs).</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>inLocalStorageNow</code>: <code>true</code></li>
+<li><code>hasDebounceTimer</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. Open PRs #521 and #538 touch <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js</code></a> in unrelated functions (<code>loadDXFDialog</code> and <code>platformUpdateStock</code>).</p>
+<p>Minimal fix:</p>
+<ol>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/workspace.js#L114-L136" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/workspace.js:114-136</code></a>, flush each widget's IndexedDB save synchronously (for example, by passing an <code>ondone</code> callback or adding an immediate option to <code>widget.saveState()</code>) and show <code>&quot;workspace saved&quot;</code> once those saves complete.</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L680-L702" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:680-702</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/widget.js#L392-L394" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/widget.js:392-394</code></a>, call <code>clearTimeout(widget._save_timer)</code> and clear the timer reference before removing the widget's saved state.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Call <code>api.space.save()</code>, reload within 500 ms, and confirm newly added widgets and transforms persist.</li>
+<li>Verify <code>widget._save_timer</code> is cleared after <code>workspace.save()</code> completes.</li>
+<li>Add or select a widget, delete it within 500 ms, wait 2 seconds, and confirm no orphaned <code>ws-save-${id}</code> record appears in IndexedDB.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-18-selection-groups-applies-move.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-18-selection-groups-applies-move</span></a>
+  <a class="pager-card right" href="ui-20-multi-widget-obj-export.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-20-multi-widget-obj-export</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-20-roland-rml-export-checks - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Roland RML export checks speed instead of emit, misclassifying rapids as Z cuts</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-20-roland-rml-export-checks</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-10">Plan: PR-CAM-10</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-export-header-dwell-and-rml.html"><code>mass-fix-cam-export-header-dwell-and-rml</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-export-header-dwell-and-rml" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/86ed3cd3e56aa2398f2ae004b2538cd6b1396ff5" target="_blank" rel="noopener noreferrer"><code>86ed3cd3</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-export-header-dwell-and-rml.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-export-header-dwell-and-rml" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-export-header-dwell-and-rml">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-20-roland-rml-export-checks.kmz" download>Download cam-20-roland-rml-export-checks.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In Roland RML export (<code>gcodeFExt: &quot;rml&quot;</code>), <code>cam_export</code> chooses between a cutting command (<code>Z</code>) and a pen-up rapid move (<code>PU</code>) by testing <code>if (speed)</code> instead of <code>if (out.emit)</code>. Because op-transition rapids carry a positive <code>feedRate</code> with <code>emit = 0</code>, they are exported as <code>Z</code> cutting commands; meanwhile, <code>coastlineMove</code> cutting moves carry <code>emit = 1</code> with <code>speed = 0</code>, so they are exported as <code>PU</code> rapids. The RML branch should test <code>out.emit</code> instead of <code>speed</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-20-roland-rml-export-checks.png" alt="Roland RML export branching on speed instead of emit, swapping PU and Z commands" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Checking <code>if (speed)</code> flips op-change rapid retracts (<code>emit = 0, speed &gt; 0</code>) into <code>Z</code> cuts and <code>coastlineMove</code> cuts (<code>emit = 1, speed = 0</code>) into <code>PU</code> rapids.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-20-roland-rml-export-checks.kmz">cam-20-roland-rml-export-checks.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, select device <code>Roland MDX-50</code> (<code>&quot;file-ext&quot;: &quot;rml&quot;</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/cam/Roland.MDX-50.json#L1-L5" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/cam/Roland.MDX-50.json:1-5</code></a>, mapped to <code>gcodeFExt</code> by <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L128" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:128</code></a>).</li>
+<li>Load a box and add two milling operations (for example, <code>rough</code> and <code>outline</code>).</li>
+<li>Slice, prepare, and export <code>.rml</code>.</li>
+<li>Inspect op-transition moves (from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L545-L551" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:545-551</code></a>) and coastline moves (from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L415-L419" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:415-419</code></a>): rapids with non-zero speed emit <code>VS{feed};Z{x},{y},{zSafe};</code>, while zero-speed cuts emit <code>PU{x},{y};</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>cam_export</code> sets <code>isRML = device.gcodeFExt?.toLowerCase() === 'rml'</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L31" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:31</code></a>. Inside the <code>if (isRML)</code> block at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L352-L362" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:352-362</code></a>, line 354 checks <code>speed</code> rather than <code>out.emit</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="c1">// temp hack to support RML1 dialect from a file extensions trigger</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isRML</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">speed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">newFeed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">append</span><span class="p">(</span><span class="sb">`VS</span><span class="si">${</span><span class="nx">feed</span><span class="si">}</span><span class="sb">;`</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="nx">nl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="nx">axis</span><span class="p">.</span><span class="nx">Z</span><span class="p">,</span><span class="w"> </span><span class="nx">add0</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">),</span><span class="w"> </span><span class="s2">","</span><span class="p">,</span><span class="w"> </span><span class="nx">add0</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">),</span><span class="w"> </span><span class="s2">","</span><span class="p">,</span><span class="w"> </span><span class="nx">add0</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">),</span><span class="w"> </span><span class="s2">";"</span><span class="p">];</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">nl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"PU"</span><span class="p">,</span><span class="w"> </span><span class="nx">add0</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">),</span><span class="w"> </span><span class="s2">","</span><span class="p">,</span><span class="w"> </span><span class="nx">add0</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">),</span><span class="w"> </span><span class="s2">";"</span><span class="p">];</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>That disagrees with how <code>prepare.js</code> constructs moves:</p>
+<ul>
+<li>Op-change rapid retracts and travels (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L545-L551" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:545-551</code></a>) pass <code>emit = 0</code> with <code>speed = feedRate</code> (&gt; 0), so <code>if (speed)</code> treats them as cutting <code>Z</code> moves with <code>VS{feed};</code>.</li>
+<li><code>coastlineMove</code> cuts (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L415-L419" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:415-419</code></a>) pass <code>emit = 1</code> with <code>speed = 0</code>, so <code>if (speed)</code> treats them as <code>PU</code> pen-up rapids.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>lineCount</code>: <code>15</code></li>
+<li><code>hasCoastPU</code>: <code>true</code></li>
+<li><code>hasRetractZ</code>: <code>true</code></li>
+<li>First 10 lines of exported G-code (with <code>gcodeFExt: &quot;rml&quot;</code>; body lines after line 10 contain both <code>PU</code> and <code>Z</code> moves checked by <code>hasCoastPU</code> / <code>hasRetractZ</code>):</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-gcode">; Generated by Kiri:Moto 4.7.4
+; Thu Dec 24 2026 12:41:17 GMT-0500 (Eastern Standard Time)
+; Bed left:0 right: top: bottom:0
+; Stock X:20 Y:20 Z:10
+; Target: Generic.Grbl
+; --- process ---
+; camFastFeed = 1000
+; camFastFeedZ = 500
+; --- tools ---
+; tool#=1 flute=6 len=20 unit=metric
+</code></pre></div>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Branch on <code>out.emit</code> instead of <code>speed</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L354" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:354</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isRML</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">out</span><span class="p">.</span><span class="nx">emit</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">newFeed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">append</span><span class="p">(</span><span class="sb">`VS</span><span class="si">${</span><span class="nx">feed</span><span class="si">}</span><span class="sb">;`</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">nl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="nx">axis</span><span class="p">.</span><span class="nx">Z</span><span class="p">,</span><span class="w"> </span><span class="nx">add0</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">),</span><span class="w"> </span><span class="s2">","</span><span class="p">,</span><span class="w"> </span><span class="nx">add0</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">),</span><span class="w"> </span><span class="s2">","</span><span class="p">,</span><span class="w"> </span><span class="nx">add0</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">),</span><span class="w"> </span><span class="s2">";"</span><span class="p">];</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">nl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"PU"</span><span class="p">,</span><span class="w"> </span><span class="nx">add0</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">),</span><span class="w"> </span><span class="s2">","</span><span class="p">,</span><span class="w"> </span><span class="nx">add0</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">),</span><span class="w"> </span><span class="s2">";"</span><span class="p">];</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Overlapping open PRs do not touch the RML1 <code>if (speed)</code> branch in <code>export.js</code>.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export a two-op job with <code>Roland MDX-50</code> (<code>gcodeFExt: &quot;rml&quot;</code>); confirm op-change rapid moves emit <code>PU...;</code> instead of <code>Z...;</code>.</li>
+<li>Confirm a <code>coastlineMove</code> (<code>emit = 1, speed = 0</code>) emits <code>Z...;</code> instead of <code>PU...;</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-76-widget-shadow-cache-stays.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-76-widget-shadow-cache-stays</span></a>
+  <a class="pager-card right" href="cam-24-cam-export-header-tool.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-24-cam-export-header-tool</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

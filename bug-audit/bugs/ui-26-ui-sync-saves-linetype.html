@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-26-ui-sync-saves-linetype - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">ui_sync() saves lineType and detail before dropdown options are populated</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-26-ui-sync-saves-linetype</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, LASER, DRAG, WJET, WEDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-13">Plan: PR-UI-13</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-sync-preferences-and-speeds.html"><code>mass-fix-ui-sync-preferences-and-speeds</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-sync-preferences-and-speeds" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/944bf55dbaff3953659fd0a9f14d18af5920d755" target="_blank" rel="noopener noreferrer"><code>944bf55d</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-sync-preferences-and-speeds.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-sync-preferences-and-speeds" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-sync-preferences-and-speeds">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-26-ui-sync-saves-linetype.kmz" download>Download ui-26-ui-sync-saves-linetype.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>On startup, <code>ui_sync()</code> calls <code>preferences.lineTypeSave()</code> and <code>preferences.detailSave()</code> before <code>api.mode.set()</code> and <code>api.conf.update_fields()</code> populate the <code>lineType</code> and <code>detail</code> <code>&lt;select&gt;</code> elements. Because those dropdowns are still empty, <code>detailSave()</code> never sends <code>client.config({ base: { clipperClean: rez } })</code>, leaving the worker stuck at its default <code>clipperClean = 250</code> on boot instead of the user's saved <code>controller.detail</code> setting (or even the default <code>&quot;50&quot;</code>, which maps to <code>500</code>). Kiri:Moto should run <code>lineTypeSave()</code> and <code>detailSave()</code> after <code>api.conf.update_fields()</code> finishes populating the dropdowns.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-26-ui-sync-saves-linetype.png" alt="Side-by-side comparison showing detailSave() executing before mode.set() and update_fields() populate the dropdowns" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Actual vs. expected startup order: <code>detailSave()</code> runs at offset <code>6542</code> before <code>api.mode.set()</code> (<code>6865</code>) and <code>api.conf.update_fields()</code> (<code>7030</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-26-ui-sync-saves-linetype.kmz">ui-26-ui-sync-saves-linetype.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Set Preferences -&gt; Detail to <code>100</code> (which should send <code>clipperClean: 50</code> to the worker) and reload the page.</li>
+<li>During <code>ui_sync()</code>, <code>ui.detail.options</code> is still empty when <code>preferences.detailSave()</code> runs, so <code>options[selectedIndex]</code> is <code>undefined</code> and <code>client.config({ base: { clipperClean: 50 } })</code> is never called.</li>
+<li>The worker stays on its default <code>clipperClean = 250</code> until the user manually changes the Detail dropdown.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/sync.js#L189-L207" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/sync.js:189-207</code></a>, <code>ui_sync()</code> invokes <code>preferences.lineTypeSave()</code> and <code>preferences.detailSave()</code> before <code>api.mode.set(...)</code> (line 201, which calls <code>update_fields()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/mode.js#L99" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/mode.js:99</code></a>) and before <code>api.conf.update_fields()</code> (line 207):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">preferences</span><span class="p">.</span><span class="nx">setThreaded</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">preferences</span><span class="p">.</span><span class="nx">lineTypeSave</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">preferences</span><span class="p">.</span><span class="nx">detailSave</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">visuals</span><span class="p">.</span><span class="nx">update_stats</span><span class="p">();</span>
+
+<span class="w">    </span><span class="c1">// optional set-and-lock mode (hides mode menu)</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">SETMODE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">SETUP</span><span class="p">.</span><span class="nx">mode</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">SETUP</span><span class="p">.</span><span class="nx">mode</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+
+<span class="w">    </span><span class="c1">// optional set-and-lock device (hides device menu)</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">DEVNAME</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">SETUP</span><span class="p">.</span><span class="nx">dev</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">SETUP</span><span class="p">.</span><span class="nx">dev</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+
+<span class="w">    </span><span class="c1">// setup default mode and enable mode locking, if set</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">mode</span><span class="p">.</span><span class="nx">set</span><span class="p">(</span><span class="nx">SETMODE</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">STARTMODE</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">current</span><span class="p">.</span><span class="nx">mode</span><span class="p">,</span><span class="w"> </span><span class="nx">SETMODE</span><span class="p">);</span>
+
+<span class="w">    </span><span class="c1">// fill device list</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">devices</span><span class="p">.</span><span class="nx">refresh</span><span class="p">();</span>
+
+<span class="w">    </span><span class="c1">// update ui fields from settings</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">update_fields</span><span class="p">();</span>
+</code></pre></div>
+<p>On initial boot, <code>ui.lineType</code> and <code>ui.detail</code> are created as empty <code>&lt;select&gt;</code> elements (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/inputs.js#L879-L919" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/inputs.js:879-919</code></a>), so <code>detailSave()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/preferences.js#L29-L56" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/preferences.js:29-56</code></a>) sees <code>options[selectedIndex] === undefined</code> and skips calling <code>client.config({ base: { clipperClean: rez } })</code>. Because <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/preferences.js#L50" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/preferences.js:50</code></a> is the only <code>client.config(...)</code> caller in <a href="https://github.com/GridSpace/grid-apps/tree/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/</code></a>, the worker remains at default <code>base.config.clipperClean = 250</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/base.js#L736" target="_blank" rel="noopener noreferrer"><code>src/geo/base.js:736</code></a>) on startup -- mismatching <code>&quot;100&quot;</code> (<code>50</code>), <code>&quot;25&quot;</code> (<code>1000</code>), and even default <code>controller.detail: &quot;50&quot;</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L975" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:975</code></a>, which maps to <code>500</code>).</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>detailSaveAt</code>: <code>6542</code></li>
+<li><code>modeSetAt</code>: <code>6865</code></li>
+<li><code>updateFieldsAt</code>: <code>7030</code></li>
+<li><code>runsBeforePopulated</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. Open PR #527 only wraps the <code>mod-x</code> click handler in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/sync.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/sync.js</code></a> and does not touch <code>ui_sync()</code>, <code>lineTypeSave()</code>, or <code>detailSave()</code>.</p>
+<p>Minimal fix: move <code>preferences.lineTypeSave()</code> and <code>preferences.detailSave()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/sync.js#L189-L207" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/sync.js:189-207</code></a> to run after <code>api.conf.update_fields()</code> (or read the saved values directly from <code>settings().controller</code> instead of reading DOM dropdown options during startup).</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Save Detail = <code>&quot;100&quot;</code>, reload the page, and confirm the worker receives <code>client.config({ base: { clipperClean: 50 } })</code> on boot.</li>
+<li>Repeat with default Detail = <code>&quot;50&quot;</code> and confirm <code>clipperClean</code> is set to <code>500</code>, not <code>250</code>.</li>
+<li>Import a workspace with different <code>lineType</code> and <code>detail</code> values and confirm both remain intact after <code>ui.sync()</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-23-platform-select-hardcodes-shift.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-23-platform-select-hardcodes-shift</span></a>
+  <a class="pager-card right" href="ui-27-stack-renderlayer-produces-nan.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-27-stack-renderlayer-produces-nan</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

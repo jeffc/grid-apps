@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-39-orbit-touch-pinch-checks - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Orbit touch pinch checks signed dx &lt; 200 and mismatches reverseZoom sign vs touchstart</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-39-orbit-touch-pinch-checks</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-09">Plan: PR-UI-09</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom.html"><code>mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/996cfec208bccfe31bf88887b1fc342e8bdcbfe6" target="_blank" rel="noopener noreferrer"><code>996cfec2</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-39-orbit-touch-pinch-checks.kmz" download>Download ui-39-orbit-touch-pinch-checks.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Two-finger pinch handling in <code>Orbit</code> has two small sign bugs. First, it compares signed <code>dx &lt; 200</code> instead of <code>Math.abs(dx) &lt; 200</code>, so whenever touch 0 is to the left of touch 1 (<code>dx &lt; 0</code>), even a wide horizontal pinch is routed into the layer slider instead of zooming. Second, <code>touchmove</code> negates <code>distance</code> when <code>scope.reverseZoom</code> is enabled (the default in Kiri:Moto and Mesh:Tool), while <code>touchstart</code> always saves positive <code>dollyStart</code>, forcing the first pinch move to zoom in regardless of pinch direction.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-39-orbit-touch-pinch-checks.png" alt="Side-by-side comparison showing signed dx &lt; 200 hijacking wide horizontal pinches into the layer slider and the first move inverting zoom direction" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>A wide horizontal pinch with <code>dx = -300</code> satisfies signed <code>dx &lt; 200</code> and hijacks the layer slider, while the first <code>touchmove</code> uses the opposite <code>reverseZoom</code> sign from <code>touchstart</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-39-orbit-touch-pinch-checks.kmz">ui-39-orbit-touch-pinch-checks.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open Kiri:Moto with touch events or mobile emulation (<code>controller.reverseZoom</code> defaults to <code>true</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L987" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:987</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/main/mesh.js#L96-L135" target="_blank" rel="noopener noreferrer"><code>src/main/mesh.js:96-135</code></a> sets the same default).</li>
+<li>Dispatch <code>touchstart</code> with <code>touch[0] = (50, 300)</code> and <code>touch[1] = (350, 300)</code> (<code>dx = -300</code>, 300 px apart horizontally), then move the fingers further apart in <code>touchmove</code>. Because <code>dx = -300 &lt; 200</code> and <code>|dy/dx| = 0 &lt; 1</code>, <code>touchSlide</code> becomes <code>true</code> and drives <code>slider(...)</code> instead of zooming.</li>
+<li>Repeat with a vertical pinch (<code>|dy/dx| &gt;= 1</code>): <code>touchstart</code> stores <code>dollyStart.y = +distance</code> while <code>touchmove</code> sets <code>dollyEnd.y = -distance</code>, so the first move computes a negative <code>dollyDelta.y</code> and calls <code>dollyIn(0.5)</code> even when spreading fingers apart.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/orbit.js#L663-L690" target="_blank" rel="noopener noreferrer"><code>src/moto/orbit.js:663-690</code></a>, <code>touchmove</code> handles both the <code>reverseZoom</code> negation and the slider hijack test:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">scope</span><span class="p">.</span><span class="nx">reverseZoom</span><span class="p">)</span><span class="w"> </span><span class="nx">distance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">distance</span><span class="p">;</span>
+
+<span class="w">                    </span><span class="nx">dollyEnd</span><span class="p">.</span><span class="nx">set</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">distance</span><span class="p">);</span>
+<span class="w">                    </span><span class="nx">dollyDelta</span><span class="p">.</span><span class="nx">subVectors</span><span class="p">(</span><span class="nx">dollyEnd</span><span class="p">,</span><span class="w"> </span><span class="nx">dollyStart</span><span class="p">);</span>
+
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">touchSlide</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">dy</span><span class="o">/</span><span class="nx">dx</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">slider</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">dx</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">200</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">touchSlide</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">                        </span><span class="nx">slider</span><span class="p">(</span><span class="nx">lastDY</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">(</span><span class="nx">lastDY</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">ddy</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">ddy</span><span class="p">);</span>
+<span class="w">                        </span><span class="nx">lastDY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ddy</span><span class="p">;</span>
+<span class="w">                    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">dollyDelta</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="nx">scope</span><span class="p">.</span><span class="nx">dollyOut</span><span class="p">(</span><span class="mf">0.5</span><span class="p">);</span>
+<span class="w">                        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">dollyDelta</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="nx">scope</span><span class="p">.</span><span class="nx">dollyIn</span><span class="p">(</span><span class="mf">0.5</span><span class="p">);</span>
+<span class="w">                        </span><span class="p">}</span>
+<span class="w">                    </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong>Signed <code>dx &lt; 200</code> (line 676):</strong> When finger 0 is left of finger 1, <code>dx</code> is negative, so <code>dx &lt; 200</code> is always <code>true</code> regardless of how wide the pinch is. Because <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/input.js#L183-L205" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/input.js:183-205</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L178" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:178</code></a> provide a truthy <code>slider</code> callback in Kiri:Moto and Mesh:Tool, horizontal pinches in that finger order get captured by <code>touchSlide = true</code>.</li>
+<li><strong>Unmatched <code>reverseZoom</code> sign:</strong> <code>touchstart</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/orbit.js#L606-L615" target="_blank" rel="noopener noreferrer"><code>src/moto/orbit.js:606-615</code></a>, line 614) always writes <code>dollyStart.set(0, distance)</code> with positive <code>distance</code>, whereas <code>touchmove</code> (line 671) negates <code>distance</code> when <code>scope.reverseZoom</code> is <code>true</code>. On the first move, <code>dollyDelta.y = -d2 - d1 &lt; 0</code>, so it always calls <code>scope.dollyIn(0.5)</code>. Subsequent moves recover only because line 688 runs <code>dollyStart.copy(dollyEnd)</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>hasSignedDxCheck</code>: <code>true</code> (signed <code>dx &lt; 200</code> check present in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/orbit.js#L676" target="_blank" rel="noopener noreferrer"><code>src/moto/orbit.js:676</code></a>)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/orbit.js" target="_blank" rel="noopener noreferrer"><code>src/moto/orbit.js</code></a>.</p>
+<p>Apply the same <code>scope.reverseZoom</code> negation when recording <code>dollyStart</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/orbit.js#L606-L615" target="_blank" rel="noopener noreferrer"><code>src/moto/orbit.js:606-615</code></a>, and compare <code>Math.abs(dx) &lt; 200</code> at line 676:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// touchstart (src/moto/orbit.js:614):</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">scope</span><span class="p">.</span><span class="nx">reverseZoom</span><span class="p">)</span><span class="w"> </span><span class="nx">distance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">distance</span><span class="p">;</span>
+<span class="nx">dollyStart</span><span class="p">.</span><span class="nx">set</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">distance</span><span class="p">);</span>
+
+<span class="c1">// touchmove (src/moto/orbit.js:676):</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">touchSlide</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">dy</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">dx</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">slider</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">dx</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">200</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<p>Quick checks to verify:</p>
+<ol>
+<li>Dispatch a wide horizontal pinch (<code>dx = -300</code>, <code>dy = 0</code>) and confirm <code>touchSlide</code> stays <code>false</code> and the camera zooms instead of moving the layer slider.</li>
+<li>With <code>reverseZoom = true</code>, dispatch a vertical pinch spreading fingers apart and confirm the very first <code>touchmove</code> zooms in the expected direction instead of flipping.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-37-trackball-setposition-compounds-or.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-37-trackball-setposition-compounds-or</span></a>
+  <a class="pager-card right" href="ui-40-space-js-onresize-resets.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-40-space-js-onresize-resets</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

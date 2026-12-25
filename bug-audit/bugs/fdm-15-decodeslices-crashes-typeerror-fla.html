@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-15-decodeslices-crashes-typeerror-fla - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">decodeSlices crashes with TypeError on flat/zero-height meshes</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-15-decodeslices-crashes-typeerror-fla</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-03">Plan: PR-FDM-03</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-slice-sentinel-and-flat-meshes.html"><code>mass-fix-fdm-slice-sentinel-and-flat-meshes</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-slice-sentinel-and-flat-meshes" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/5acb344947725ac8ace58073d062d96f43f37a0e" target="_blank" rel="noopener noreferrer"><code>5acb3449</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-slice-sentinel-and-flat-meshes.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-slice-sentinel-and-flat-meshes" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-slice-sentinel-and-flat-meshes">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-15-decodeslices-crashes-typeerror-fla.kmz" download>Download fdm-15-decodeslices-crashes-typeerror-fla.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When the geometry slicer receives a flat or zero-height mesh, it returns an empty object <code>{}</code> instead of <code>{ slices: [] }</code>. FDM's <code>decodeSlices()</code> immediately calls <code>output.slices.map(...)</code> without checking whether <code>output.slices</code> exists, throwing an unhandled <code>TypeError</code>. Kiri:Moto should either return <code>{ slices: [] }</code> from the slicer or guard for a missing <code>slices</code> array in <code>decodeSlices()</code> and finish cleanly with an empty slice list or an error message.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-15-decodeslices-crashes-typeerror-fla.png" alt="Screenshot of FDM slicing crashing in decodeSlices with TypeError on a flat zero-height mesh" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Slicing a flat mesh triggers an unhandled <code>TypeError: Cannot read properties of undefined (reading 'map')</code> inside <code>decodeSlices</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-15-decodeslices-crashes-typeerror-fla.kmz">fdm-15-decodeslices-crashes-typeerror-fla.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open Kiri:Moto in FDM mode and load the workspace above (or any flat STL mesh where all vertices lie at <code>z = 0</code>, so <code>zSpan === 0</code>).</li>
+<li>Start slicing.</li>
+<li>Observe that <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L155-L157" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:155-157</code></a> returns <code>{}</code> and <code>decodeSlices</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L450-L455" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:450-455</code></a> throws <code>TypeError: Cannot read properties of undefined (reading 'map')</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L139-L157" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:139-157</code></a>, the slicer checks <code>zSpan == 0 || zSum == 0 || points.length == 0</code> and returns <code>{}</code> rather than <code>{ slices: [] }</code>. Note that line 139 and line 155 use strict equality (<code>zSpan == 0</code>), not <code>&lt;= 0</code>: a mesh positioned so <code>bounds.max.z - zCut &lt; bounds.min.z</code> produces a negative <code>zSpan</code> (<code>!= 0</code>), skips line 156, and returns <code>{ slices: [] }</code> instead (which fails later in FDM slicing rather than hitting this bug).</p>
+<p>On the FDM side, <code>decodeSlices</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L450-L455" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:450-455</code></a> reads <code>output.slices.map(...)</code> unconditionally:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">decodeSlices</span><span class="p">(</span><span class="nx">output</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// post process slices and re-incorporate missing meta-data</span>
+<span class="w">        </span><span class="nx">slices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">output</span><span class="p">.</span><span class="nx">slices</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">data</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">clip</span><span class="p">,</span><span class="w"> </span><span class="nx">lines</span><span class="p">,</span><span class="w"> </span><span class="nx">groups</span><span class="p">,</span><span class="w"> </span><span class="nx">changes</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">data</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">data</span><span class="p">.</span><span class="nx">tops</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">slice</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newSlice</span><span class="p">(</span><span class="nx">z</span><span class="p">).</span><span class="nx">addTops</span><span class="p">(</span><span class="nx">data</span><span class="p">.</span><span class="nx">tops</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">minArea</span><span class="o">:</span><span class="w"> </span><span class="nx">CONSTANTS</span><span class="p">.</span><span class="nx">MIN_POLY_AREA</span><span class="w"> </span><span class="p">});</span>
+</code></pre></div>
+<p>Because <code>output</code> is <code>{}</code>, <code>output.slices</code> is <code>undefined</code>, throwing before any error reporting runs. The same <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L155-L157" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:155-157</code></a> return shape also affects SLA (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L210-L215" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:210-215</code></a>) and overlaps with <code>run-09-slicer-slice-returns-zero</code> in the Runtime/API category (and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L238" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:238</code></a>).</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>err</code>: <code>TypeError: Cannot read properties of undefined (reading 'map')</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Guard <code>output?.slices</code> in <code>decodeSlices</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L450-L455" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:450-455</code></a>) and return <code>{ slices: [] }</code> (along with matching empty defaults) from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L155-L157" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:155-157</code></a> when <code>zSpan == 0 || zSum == 0 || points.length == 0</code>, so both FDM and SLA callers receive a consistent shape.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Slice a completely flat STL mesh (all vertices at <code>z = 0</code>) in FDM mode and confirm no <code>TypeError</code> is thrown.</li>
+<li>Confirm empty-mesh and zero-point inputs return <code>{ slices: [] }</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js</code></a>.</li>
+<li>Verify SLA mode still handles flat meshes cleanly after updating <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L155-L157" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:155-157</code></a>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-09-temp-bed-macro-overwrite.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-09-temp-bed-macro-overwrite</span></a>
+  <a class="pager-card right" href="fdm-16-basic-thin-wall-detection.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-16-basic-thin-wall-detection</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

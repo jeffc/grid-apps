@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-22-step-exporters-emit-dangling - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">STEP exporters emit dangling EDGE_LOOP IDs and NaN DIRECTION vectors on degenerate edges</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-22-step-exporters-emit-dangling</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: Mesh, Void</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-13">Plan: PR-LOAD-13</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-step-units-and-degenerate-edges.html"><code>mass-fix-load-step-units-and-degenerate-edges</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-step-units-and-degenerate-edges" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/ac6fbeb43334cb3b31fcea147848c9e0d2b9a6c9" target="_blank" rel="noopener noreferrer"><code>ac6fbeb4</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-step-units-and-degenerate-edges.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-step-units-and-degenerate-edges" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-step-units-and-degenerate-edges">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-22-step-exporters-emit-dangling.kmz" download>Download load-22-step-exporters-emit-dangling.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When exporting a mesh with degenerate zero-length edges, <code>meshToSTEP()</code> emits <code>EDGE_LOOP</code> entries pointing to entity IDs that were never written to the file. On the same kind of input (including distinct vertices that collide after <code>toFixed(6)</code> rounding), <code>meshToSTEPWithFaces()</code> divides by zero and writes <code>DIRECTION('',(NaN,NaN,NaN))</code> into the STEP output. Kiri:Moto should reject degenerate edges before recording <code>orientedEdgeId</code> or appending <code>DIRECTION</code>/<code>VECTOR</code>/<code>LINE</code>/<code>EDGE_CURVE</code> rows.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-22-step-exporters-emit-dangling.png" alt="Comparison card showing dangling ID #22 in EDGE_LOOP from meshToSTEP and NaN DIRECTION vector #25 from meshToSTEPWithFaces on rel-next" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On <code>rel-next</code>, <code>meshToSTEP()</code> references missing entity <code>#22</code> inside <code>#21=EDGE_LOOP('',(#22,#27,#32));</code>, and <code>meshToSTEPWithFaces()</code> emits <code>#25=DIRECTION('',(NaN,NaN,NaN));</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-22-step-exporters-emit-dangling.kmz">load-22-step-exporters-emit-dangling.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li><strong>Dangling ID in <code>meshToSTEP</code>:</strong> Call <code>meshToSTEP([{ v1:{x:0,y:0,z:0}, v2:{x:0,y:0,z:0}, v3:{x:1,y:0,z:0} }])</code>. Inspect the output: <code>EDGE_LOOP</code> references <code>#22</code>, which is never defined in the file.</li>
+<li><strong><code>NaN</code> vector in <code>meshToSTEPWithFaces</code>:</strong> Call <code>meshToSTEPWithFaces([{ v1:{x:0.0000009,y:0,z:0}, v2:{x:0.0000014,y:0,z:0}, v3:{x:10,y:0,z:0} }, { v1:{x:0.0000009,y:0,z:0}, v2:{x:10,y:0,z:0}, v3:{x:5,y:10,z:0} }])</code>. Inspect the output: <code>#25=DIRECTION('',(NaN,NaN,NaN));</code> appears in the STEP text.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Both exporters check <code>len &lt; 1e-10</code> too late -- after mutating the output structures in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/step.js" target="_blank" rel="noopener noreferrer"><code>src/load/step.js</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="nx">orientedEdgeIds</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">orientedEdgeId</span><span class="p">);</span>
+<span class="w">            </span><span class="c1">// ...</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">len</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-10</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="sb">`Warning: Degenerate edge in face </span><span class="si">${</span><span class="nx">faceIdx</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">                </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="c1">// src/load/step.js:419-423 &amp; 564-569:</span>
+<span class="w">            </span><span class="nx">stepBuffer</span><span class="p">.</span><span class="nx">append</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">stepBuffer</span><span class="p">.</span><span class="nx">append</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="s1">''</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">stepBuffer</span><span class="p">.</span><span class="nx">append</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="sb">`#</span><span class="si">${</span><span class="nx">directionId</span><span class="si">}</span><span class="sb">=DIRECTION('',(</span><span class="si">${</span><span class="p">(</span><span class="nx">dx</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">len</span><span class="p">).</span><span class="nx">toFixed</span><span class="p">(</span><span class="mf">6</span><span class="p">)</span><span class="si">}</span><span class="sb">,</span><span class="si">${</span><span class="p">(</span><span class="nx">dy</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">len</span><span class="p">).</span><span class="nx">toFixed</span><span class="p">(</span><span class="mf">6</span><span class="p">)</span><span class="si">}</span><span class="sb">,</span><span class="si">${</span><span class="p">(</span><span class="nx">dz</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">len</span><span class="p">).</span><span class="nx">toFixed</span><span class="p">(</span><span class="mf">6</span><span class="p">)</span><span class="si">}</span><span class="sb">));\n`</span><span class="p">;</span>
+<span class="c1">// ...</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">edgeData</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">getOrCreateEdge</span><span class="p">(</span><span class="nx">v1</span><span class="p">,</span><span class="w"> </span><span class="nx">v2</span><span class="p">,</span><span class="w"> </span><span class="nx">edgeBuffer</span><span class="p">);</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">edgeData</span><span class="p">.</span><span class="nx">len</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-10</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">console</span><span class="p">.</span><span class="nx">warn</span><span class="p">(</span><span class="sb">`Warning: Degenerate edge in surface </span><span class="si">${</span><span class="nx">surfaceIdx</span><span class="si">}</span><span class="sb">, outline </span><span class="si">${</span><span class="nx">outlineIdx</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">                    </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li>In <code>meshToSTEP</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/step.js#L160-L189" target="_blank" rel="noopener noreferrer"><code>src/load/step.js:160-189</code></a>), <code>orientedEdgeId</code> is pushed onto <code>orientedEdgeIds</code> at line 166 before the <code>len &lt; 1e-10</code> guard at lines 176-179 skips emitting the entity, so line 188 writes <code>#21=EDGE_LOOP('',(#22,#27,#32));</code> with <code>#22</code> missing.</li>
+<li>In <code>meshToSTEPWithFaces</code>, <code>getOrCreateEdge</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/step.js#L401-L430" target="_blank" rel="noopener noreferrer"><code>src/load/step.js:401-430</code></a>) divides <code>dx / len</code>, <code>dy / len</code>, and <code>dz / len</code> and appends <code>DIRECTION</code>/<code>VECTOR</code>/<code>LINE</code>/<code>EDGE_CURVE</code> entities to <code>stepBuffer.append</code> before the caller checks <code>edgeData.len &lt; 1e-10</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/step.js#L564-L569" target="_blank" rel="noopener noreferrer"><code>src/load/step.js:564-569</code></a>. Then <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/step.js#L589-L591" target="_blank" rel="noopener noreferrer"><code>src/load/step.js:589-591</code></a> flushes <code>edgeBuffer.append</code> straight into <code>faceStepData</code>. Two distinct vertices that round to the same <code>toFixed(6)</code> key in <code>getOrCreateVertex</code> (line 379) trigger <code>len === 0</code> and produce <code>(NaN,NaN,NaN)</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>loopLine</code>: <code>#21=EDGE_LOOP('',(#22,#27,#32));</code></li>
+<li><code>missingIds</code>: <code>[&quot;22&quot;]</code></li>
+<li><code>nanLine</code>: <code>#25=DIRECTION('',(NaN,NaN,NaN));</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/step.js" target="_blank" rel="noopener noreferrer"><code>src/load/step.js</code></a>.</p>
+<ol>
+<li>In <code>meshToSTEP</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/step.js#L160-L189" target="_blank" rel="noopener noreferrer"><code>src/load/step.js:160-189</code></a>), move the <code>len &lt; 1e-10</code> check ahead of allocating <code>orientedEdgeId</code> and pushing it into <code>orientedEdgeIds</code>.</li>
+<li>In <code>getOrCreateEdge</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/step.js#L401-L430" target="_blank" rel="noopener noreferrer"><code>src/load/step.js:401-430</code></a>), compute <code>len</code> and return early (e.g., <code>return { len }</code>) before allocating IDs, dividing by <code>len</code>, or appending to <code>stepBuffer.append</code> when <code>len &lt; 1e-10</code>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run the degenerate triangle test on <code>meshToSTEP</code> and confirm every <code>#N</code> referenced by <code>EDGE_LOOP</code> exists in the STEP output.</li>
+<li>Run the quantized vertex collision test on <code>meshToSTEPWithFaces</code> and confirm the STEP output contains no <code>NaN</code> tokens.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-18-obj-quad-ngon-triangulation.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-18-obj-quad-ngon-triangulation</span></a>
+  <a class="pager-card right" href="load-23-step-meshtostepwithfaces-swaps-out.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-23-step-meshtostepwithfaces-swaps-out</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-18-codec-tocodable-throws-null - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">codec.toCodable() throws on null and turns array booleans into truthy {} objects</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-18-codec-tocodable-throws-null</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-RUN-11">Plan: PR-RUN-11</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-codec-tocodable-null-and-booleans.html"><code>mass-fix-codec-tocodable-null-and-booleans</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-codec-tocodable-null-and-booleans" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/c7dcb3f7ce18d24185994d5a27bb379c26a745f9" target="_blank" rel="noopener noreferrer"><code>c7dcb3f7</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-codec-tocodable-null-and-booleans.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-codec-tocodable-null-and-booleans" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-codec-tocodable-null-and-booleans">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/run-18-codec-tocodable-throws-null.kmz" download>Download run-18-codec-tocodable-throws-null.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>codec.toCodable()</code> strips functions from objects before passing them to workers, but it has <code>case 'boolean':</code> commented out and never guards against <code>null</code> (or <code>undefined</code>). Boolean elements inside arrays become truthy empty objects <code>{}</code>, and <code>null</code> values (plus <code>undefined</code> inside arrays or at top level) throw <code>TypeError: Cannot convert undefined or null to object</code>. <code>codec.toCodable()</code> should return primitives (<code>boolean</code>, <code>string</code>, <code>number</code>, <code>null</code>, <code>undefined</code>) directly instead of passing them to <code>Object.entries()</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-18-codec-tocodable-throws-null.png" alt="Diagnostic table for run-18 showing boolean array elements becoming empty objects and null or undefined throwing TypeError" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em><code>{ flags: [false, true], direct: false }</code> comes back as <code>{&quot;flags&quot;:[{},{}],&quot;direct&quot;:false}</code>, while <code>{ a: null }</code> and <code>[undefined]</code> both throw <code>TypeError: Cannot convert undefined or null to object</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/run-18-codec-tocodable-throws-null.kmz">run-18-codec-tocodable-throws-null.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Call <code>toCodable({ flags: [false, true], direct: false })</code>: the direct boolean property is preserved, but the array becomes <code>[{}, {}]</code>.</li>
+<li>Call <code>toCodable({ a: null })</code> or <code>toCodable([undefined])</code>: throws <code>TypeError: Cannot convert undefined or null to object</code>.</li>
+<li>In concurrent FDM/SLA slicing, this path runs through <code>minwork.sliceZ</code> whenever <code>options</code> or custom <code>process</code> fields (such as <code>process.ranges</code>) contain a <code>null</code> value or a boolean array element. (Default FDM/SLA <code>process</code> profiles do not contain <code>null</code> or boolean-array fields.)</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/codec.js#L21-L52" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/codec.js:21-52</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="c1">// case 'boolean':</span>
+<span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="s1">'string'</span><span class="o">:</span>
+<span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="s1">'number'</span><span class="o">:</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nx">object</span><span class="p">;</span>
+<span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="s1">'object'</span><span class="o">:</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">Array</span><span class="p">.</span><span class="nx">isArray</span><span class="p">(</span><span class="nx">object</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="nx">object</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">v</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">toCodable</span><span class="p">(</span><span class="nx">v</span><span class="p">));</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">break</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">o</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="p">[</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">val</span><span class="p">]</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nb">Object</span><span class="p">.</span><span class="nx">entries</span><span class="p">(</span><span class="nx">object</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="ow">typeof</span><span class="w"> </span><span class="nx">val</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">case</span><span class="w"> </span><span class="s1">'function'</span><span class="o">:</span>
+<span class="w">                </span><span class="k">break</span><span class="p">;</span>
+<span class="w">            </span><span class="k">case</span><span class="w"> </span><span class="s1">'object'</span><span class="o">:</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">Array</span><span class="p">.</span><span class="nx">isArray</span><span class="p">(</span><span class="nx">val</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">val</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">val</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">v</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">toCodable</span><span class="p">(</span><span class="nx">v</span><span class="p">));</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">val</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">toCodable</span><span class="p">(</span><span class="nx">val</span><span class="p">);</span>
+</code></pre></div>
+<ul>
+<li>Because <code>// case 'boolean':</code> is commented out at line 25, top-level booleans and boolean elements passed recursively from <code>Array.map(v =&gt; toCodable(v))</code> (lines 31 and 42) fall through to <code>Object.entries(false)</code> / <code>Object.entries(true)</code>, returning <code>{}</code>. Direct boolean object properties survive only because the <code>default:</code> branch at line 46 copies them untouched.</li>
+<li>Neither line 29 nor line 40 checks <code>!== null</code> before treating <code>typeof === 'object'</code> as a plain object, so <code>null</code> hits <code>Object.entries(null)</code> at line 36 and throws <code>TypeError</code>. <code>undefined</code> inside an array or at top level hits <code>Object.entries(undefined)</code> and throws the same error.</li>
+<li><code>minwork.sliceZ</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L413-L438" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:413-438</code></a>, specifically line 423) passes <code>options</code> through <code>codec.toCodable(options)</code>. Those options come via <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L213-L225" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:213-225</code></a> from FDM (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L327-L356" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:327-356</code></a>) and SLA (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L195-L206" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:195-206</code></a>). (This is distinct from <code>run-17-minwork-fill-drops-output</code>, which covers the missing <code>return</code> after <code>reject()</code> in <code>minwork.sliceZ</code>.)</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>boolArr</code>: <code>{&quot;flags&quot;:[{},{}],&quot;direct&quot;:false}</code></li>
+<li><code>nullErr</code>: <code>TypeError: Cannot convert undefined or null to object</code></li>
+<li><code>undefErr</code>: <code>TypeError: Cannot convert undefined or null to object</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/codec.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/codec.js</code></a> or <code>minwork.sliceZ()</code>. (PR #548 only adds helical and thread fields to animation records in <code>worker.js</code>.)</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/codec.js#L21-L52" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/codec.js:21-52</code></a>:</p>
+<ol>
+<li>Guard <code>if (object === null || object === undefined) return object;</code> at the top of <code>toCodable()</code>.</li>
+<li>Uncomment <code>case 'boolean':</code> (and handle <code>case 'undefined':</code>) so primitives return as-is.</li>
+<li>Guard <code>val === null</code> inside the object loop before recursing into <code>toCodable(val)</code>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Verify <code>toCodable({ flags: [false, true], direct: false })</code> returns <code>{ flags: [false, true], direct: false }</code>.</li>
+<li>Verify <code>toCodable({ a: null })</code> returns <code>{ a: null }</code> and <code>toCodable([undefined])</code> returns <code>[undefined]</code> without throwing.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-17-minwork-fill-drops-output.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-17-minwork-fill-drops-output</span></a>
+  <a class="pager-card right" href="run-21-idbstore-promise-wait-throws.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-21-idbstore-promise-wait-throws</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

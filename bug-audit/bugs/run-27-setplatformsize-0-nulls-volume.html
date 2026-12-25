@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-27-setplatformsize-0-nulls-volume - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">setPlatformSize(..., 0) nulls volume, crashing onViewControlMove() with TypeError</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-27-setplatformsize-0-nulls-volume</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh, Void</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-RUN-12">Plan: PR-RUN-12</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-moto-space-null-guards-and-camera-checks.html"><code>mass-fix-moto-space-null-guards-and-camera-checks</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-space-null-guards-and-camera-checks" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/cbf854cdd02050e91f274e5ff9e2d8df986b5c49" target="_blank" rel="noopener noreferrer"><code>cbf854cd</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-moto-space-null-guards-and-camera-checks.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-space-null-guards-and-camera-checks" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-moto-space-null-guards-and-camera-checks">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/run-27-setplatformsize-0-nulls-volume.kmz" download>Download run-27-setplatformsize-0-nulls-volume.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Calling <code>space.platform.setSize(width, depth, height, 0)</code> (or passing <code>maxz: 0</code> through <code>space.platform.set()</code>) removes the build-volume wireframe mesh and sets <code>volume</code> to <code>null</code> without creating a replacement. On the next camera move or <code>space.refresh()</code>, <code>onViewControlMove()</code> writes to <code>volume.visible</code> without checking whether <code>volume</code> exists, throwing a <code>TypeError</code>. Passing <code>maxz = 0</code> should simply omit or hide the build-volume wireframe while keeping camera controls working.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-27-setplatformsize-0-nulls-volume.png" alt="Screenshot showing setPlatformSize with maxz set to 0 crashing onViewControlMove with a TypeError on null volume" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Passing <code>maxz = 0</code> leaves <code>volume</code> set to <code>null</code>, so the next camera update throws a <code>TypeError</code> when writing <code>volume.visible</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/run-27-setplatformsize-0-nulls-volume.kmz">run-27-setplatformsize-0-nulls-volume.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open Kiri:Moto in any mode (FDM, CAM, SLA, Laser, Mesh, or Void).</li>
+<li>In the browser dev console (or host app code), run <code>space.platform.setSize(300, 300, 2.5, 0)</code> (or <code>space.platform.set({ size: { maxz: 0 } })</code>).</li>
+<li>Orbit the viewport or call <code>space.refresh()</code>.</li>
+<li><code>onViewControlMove()</code> throws a <code>TypeError</code> when attempting to assign <code>volume.visible</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>space.platform.setSize</code> maps to <code>setPlatformSizeUpdateGrid</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1531" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1531</code></a>, which calls <code>setPlatformSize(width, depth, height, maxz)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L584-L638" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:584-638</code></a>, line <code>634</code>). Inside <code>setPlatformSize</code>:</p>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L588" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:588</code></a> only falls back to <code>maxz = psize.maxz || 100</code> when <code>maxz === undefined</code>, so an explicit <code>0</code> passes straight through.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L601-L605" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:601-605</code></a> removes the existing <code>volume</code> mesh and sets <code>volume = null</code>.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L606" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:606</code></a> guards recreation with <code>if (maxz)</code>, so <code>0</code> skips recreating <code>volume</code>.</li>
+<li><code>space.platform.set({ size: { maxz: 0 } })</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1398-L1401" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1398-1401</code></a>) also forwards <code>0</code> unchanged.</li>
+</ul>
+<p>Later, <code>onViewControlMove</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1338-L1343" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1338-1343</code></a>) writes <code>volume.visible</code> directly inside <code>if (platform)</code> without checking <code>if (volume)</code> -- unlike <code>showVolume</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L659-L663" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:659-663</code></a>, which checks <code>if (volume)</code> before touching visibility:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">onViewControlMove</span><span class="p">(</span><span class="nx">position</span><span class="p">,</span><span class="w"> </span><span class="nx">moved</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">platform</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">platform</span><span class="p">.</span><span class="nx">visible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">hidePlatformBelow</span><span class="w"> </span><span class="o">?</span>
+<span class="w">            </span><span class="nx">initialized</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">position</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">showPlatform</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">showPlatform</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">volume</span><span class="p">.</span><span class="nx">visible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">volumeOn</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">platform</span><span class="p">.</span><span class="nx">visible</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Note that <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/main/void.js#L195" target="_blank" rel="noopener noreferrer"><code>src/main/void.js:195</code></a> passes <code>height: 0</code> (not <code>maxz: 0</code>), so Void mode still gets <code>maxz = 300</code> and does not hit this path by default.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>caught</code>: <code>&quot;Uncaught TypeError: Cannot set properties of null (setting 'visible')&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js</code></a>. Guard the <code>volume.visible</code> assignment in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1342" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1342</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">volume</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">volume</span><span class="p">.</span><span class="nx">visible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">volumeOn</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">platform</span><span class="p">.</span><span class="nx">visible</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Call <code>space.platform.setSize(300, 300, 2.5, 0)</code> and orbit the camera or call <code>space.refresh()</code> -- confirm no <code>TypeError</code> is thrown.</li>
+<li>Call <code>space.platform.setSize(300, 300, 2.5, 200)</code> afterwards and confirm the build-volume wireframe reappears and toggles properly with <code>platform.visible</code> and <code>volumeOn</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-26-space-js-onmousedown-throws.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-26-space-js-onmousedown-throws</span></a>
+  <a class="pager-card right" href="run-10-ap-flat-unconditionally-overwrites.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-10-ap-flat-unconditionally-overwrites</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

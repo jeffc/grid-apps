@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-10-dxf-spline-ignores-rational - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">DXF SPLINE ignores rational weights, collapses short knot vectors to (0,0), and skips stitching</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-10-dxf-spline-ignores-rational</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Medium</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-07">Plan: PR-LOAD-07</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-dxf-spline-weights-and-knots.html"><code>mass-fix-load-dxf-spline-weights-and-knots</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-dxf-spline-weights-and-knots" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer"><code>66d19b59</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-dxf-spline-weights-and-knots.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-dxf-spline-weights-and-knots" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-dxf-spline-weights-and-knots">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-10-dxf-spline-ignores-rational.kmz" download>Download load-10-dxf-spline-ignores-rational.kmz</a><a class="dl-btn" href="../workspaces/load-10-rational-spline.dxf" download>Download load-10-rational-spline.dxf</a></div>
+  <h2 id="summary">Summary</h2>
+<p>DXF <code>SPLINE</code> support has four accuracy and parsing defects. It ignores rational weights (group code <code>41</code>), so a rational quarter-circle arc bulges outward by <code>+6.07%</code> in radius (<code>10.6066</code> instead of <code>10.0</code>). When a knot vector is shorter than <code>degree + 1</code>, <code>evaluateSpline()</code> skips its fallback guard and collapses every sampled point to <code>(0, 0)</code>. Fit-point splines using codes <code>11/21/31</code> are dropped entirely. And <code>stitchPaths()</code> refuses to stitch open <code>SPLINE</code> entities with neighboring <code>LINE</code> or <code>ARC</code> segments, leaving mixed contours open. Kiri:Moto should parse rational weights and fit points, guard knot vector length properly, evaluate true rational NURBS sums, and allow open splines in path stitching.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-10-dxf-spline-ignores-rational.png" alt="DXF spline errors showing rational quarter-circle midpoint at radius 10.6066 and short-knot spline collapsed to (0,0)" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>A weighted radius-<code>10</code> quarter-circle spline evaluates its midpoint at <code>[7.5, 7.5]</code> (<code>r = 10.6066</code>), while a short-knot degree-3 spline collapses all <code>17</code> samples to <code>[0, 0]</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-10-dxf-spline-ignores-rational.kmz">load-10-dxf-spline-ignores-rational.kmz</a>, <a href="../workspaces/load-10-rational-spline.dxf">load-10-rational-spline.dxf</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Pass <a href="../workspaces/load-10-rational-spline.dxf">load-10-rational-spline.dxf</a> (degree-2 <code>SPLINE</code>, knots <code>[0,0,0,1,1,1]</code>, weights <code>[1, 0.70710678, 1]</code>, control points <code>(10,0)</code>, <code>(10,10)</code>, <code>(0,10)</code>) to <code>DXF.parse(..., { flat: true })</code>. The midpoint lands at <code>[7.5, 7.5]</code> (radius <code>10.6066</code> instead of <code>10.0</code>).</li>
+<li>Test a degree-3 <code>SPLINE</code> with <code>4</code> control points and only <code>2</code> knots (<code>[0, 1]</code>): all <code>17</code> sampled points come back as <code>[0, 0]</code>.</li>
+<li>Test a fit-point-only <code>SPLINE</code> (codes <code>11/21/31</code>, no control points): it is dropped (<code>fitCount: 0</code>).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L503-L540" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:503-540</code></a>, <code>evaluateSpline()</code> only checks <code>knots.length === 0</code> (line 506) and compares <code>knotStart &gt;= knotEnd</code> without validating <code>knots.length &gt;= controlPoints.length + degree + 1</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="c1">// Find parameter range (first and last non-repeated knot values)</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">knotStart</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">knots</span><span class="p">[</span><span class="nx">degree</span><span class="p">];</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">knotEnd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">knots</span><span class="p">[</span><span class="nx">knots</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">degree</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">];</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">knotStart</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="nx">knotEnd</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// Invalid knot vector, return control points</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">controlPoints</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">z</span><span class="p">));</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="c1">// Sample the curve</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="nx">numSamples</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">knotStart</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="nx">i</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">numSamples</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="nx">knotEnd</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">knotStart</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">evaluateNURBS</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">degree</span><span class="p">,</span><span class="w"> </span><span class="nx">controlPoints</span><span class="p">,</span><span class="w"> </span><span class="nx">knots</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">points</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="p">));</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong>Short knot vector collapse:</strong> For degree <code>3</code>, <code>4</code> control points, and knots <code>[0, 1]</code>, <code>knotStart = knots[3]</code> is <code>undefined</code>, <code>knotEnd = knots[-2]</code> is <code>undefined</code>, and <code>undefined &gt;= undefined</code> evaluates to <code>false</code>. The loop calls <code>evaluateNURBS</code> with <code>t = NaN</code>, leaving all basis weights at <code>0</code> and outputting <code>{x: 0, y: 0, z: 0}</code> for every sample.</li>
+<li><strong>Missing weights &amp; fit points:</strong> <code>parseSpline()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L455-L500" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:455-500</code></a>) never reads group code <code>'41'</code> (rational weights) or <code>'11'</code>/<code>'21'</code>/<code>'31'</code> (fit points; those codes only appear in <code>parseLine</code>). It also parses <code>numKnots</code> (<code>72</code>) and <code>numControlPoints</code> (<code>73</code>) without returning or checking them. <code>parse()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L156-L165" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:156-165</code></a>) skips any spline with <code>controlPoints.length &lt; 2</code>, discarding fit-point-only splines.</li>
+<li><strong>Unweighted NURBS sum:</strong> <code>evaluateNURBS()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L543-L606" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:543-606</code></a>) computes only unweighted B-spline sums, ignoring the rational denominator <code>sum(N_i,p(t) * w_i)</code>. At <code>t = 0.5</code> on the quarter-circle spline, that gives <code>{x: 7.5, y: 7.5, z: 0}</code> (radius <code>10.606601717798213</code>, <code>+6.07%</code> error).</li>
+<li><strong>Excluded from stitching:</strong> <code>stitchPaths()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L758-L760" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:758-760</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L849-L851" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:849-851</code></a>) excludes <code>SPLINE</code> from <code>stitchable</code>, and <code>getEndpoints()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L717-L741" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:717-741</code></a>) returns <code>null</code> for <code>SPLINE</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>mid</code>: <code>[7.5, 7.5]</code></li>
+<li><code>midRadius</code>: <code>10.6066</code></li>
+<li><code>badLen</code>: <code>17</code></li>
+<li><code>badAllZero</code>: <code>true</code></li>
+<li><code>fitCount</code>: <code>0</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug (PR #521 touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js</code></a> only to add layer listing, layer filtering, and preview support; it does not change spline evaluation or stitching).</p>
+<ol>
+<li>Parse group code <code>'41'</code> into <code>weights</code> and codes <code>'11'</code>/<code>'21'</code>/<code>'31'</code> into <code>fitPoints</code> in <code>parseSpline()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L455-L500" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:455-500</code></a>), falling back to <code>fitPoints</code> (or interpolating through them) when <code>controlPoints</code> is absent.</li>
+<li>In <code>evaluateSpline()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L503-L540" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:503-540</code></a>), return the control-point fallback whenever <code>knots.length &lt; controlPoints.length + degree + 1</code> or <code>!Number.isFinite(knotStart) || !Number.isFinite(knotEnd) || knotStart &gt;= knotEnd</code>.</li>
+<li>In <code>evaluateNURBS()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L543-L606" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:543-606</code></a>), multiply each basis contribution by <code>w = weights[i] ?? 1</code> and divide the accumulated <code>x, y, z</code> by the summed denominator <code>denom</code> (when <code>denom &gt; 0</code>).</li>
+<li>Add <code>SPLINE</code> endpoints in <code>getEndpoints()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L717-L741" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:717-741</code></a>) and include open splines in <code>stitchable</code> inside <code>stitchPaths()</code>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Re-parse <a href="../workspaces/load-10-rational-spline.dxf">load-10-rational-spline.dxf</a> and confirm the midpoint radius is <code>10.0</code> (around <code>[7.071, 7.071]</code>).</li>
+<li>Re-parse the degree-3 short-knot (<code>[0, 1]</code>) spline and confirm it falls back to its control points instead of <code>17</code> zeros.</li>
+<li>Confirm a contour combining open <code>LINE</code> and <code>SPLINE</code> entities stitches into one closed loop.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-09-dxf-loader-ignores-lwpolyline.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-09-dxf-loader-ignores-lwpolyline</span></a>
+  <a class="pager-card right" href="load-12-svg-loader-breaks-viewbox.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-12-svg-loader-breaks-viewbox</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

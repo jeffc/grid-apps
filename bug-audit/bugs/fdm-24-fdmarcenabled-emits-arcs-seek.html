@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-24-fdmarcenabled-emits-arcs-seek - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">fdmArcEnabled emits arcs at seek speed and extrudes during travel onto an arc-start polygon</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-24-fdmarcenabled-emits-arcs-seek</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-08">Plan: PR-FDM-08</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-arc-export-seek-and-mirror.html"><code>mass-fix-fdm-arc-export-seek-and-mirror</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-arc-export-seek-and-mirror" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/7d679a38a9cf1621c28263062dc9f037af62de5e" target="_blank" rel="noopener noreferrer"><code>7d679a38</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-arc-export-seek-and-mirror.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-arc-export-seek-and-mirror" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-arc-export-seek-and-mirror">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-24-fdmarcenabled-emits-arcs-seek.kmz" download>Download fdm-24-fdmarcenabled-emits-arcs-seek.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When <code>fdmArcEnabled</code> is enabled in FDM mode, <code>Print.polyPrintPath()</code> passes <code>moveSpeed</code> (rapid travel speed) instead of <code>printSpeed</code> for both arc start points and <code>G2</code>/<code>G3</code> arc end points. On top of that, if a polygon begins on an arc vertex, the initial travel-in move is emitted with <code>emit = shellMult</code> instead of <code>0</code>, extruding plastic across the bed while traveling to the polygon. Kiri:Moto should emit the initial move with <code>emit = 0</code> when <code>first</code> is true and pass <code>printSpeed</code> for printing arc moves.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-24-fdmarcenabled-emits-arcs-seek.png" alt="Screenshot of FDM G-code with fdmArcEnabled emitting G2 arcs at rapid seek feedrate F7200" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>All <code>14</code> exported arcs on the test cylinder emit at modal rapid travel speed <code>F7200</code> (<code>120 mm/s</code> seek) instead of <code>F2400</code> (<code>40 mm/s</code> print).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-24-fdmarcenabled-emits-arcs-seek.kmz">fdm-24-fdmarcenabled-emits-arcs-seek.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In FDM mode, place a <code>30 mm</code> cylinder.</li>
+<li>Enable <code>fdmArcEnabled: true</code> with <code>fdmArcTolerance: 0.05</code>, <code>fdmArcResolution: 10</code>, <code>outputFeedrate: 40</code>, and <code>outputSeekrate: 120</code>.</li>
+<li>Slice, prepare, and export G-code.</li>
+<li>Check <code>G2</code>/<code>G3</code> lines: they run at <code>F7200</code> (<code>120 mm/s</code>) instead of <code>F2400</code> (<code>40 mm/s</code>), and polygons starting on an arc vertex extrude (<code>E &gt; 0</code>) on the initial move into the arc start.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1282-L1285" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1282-1285</code></a> routes print paths through <code>Print.polyPrintPath()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js#L210-L236" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js:210-236</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">arc</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">arcInfo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">arc</span><span class="p">;</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">first</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">onfirst</span><span class="p">)</span><span class="w"> </span><span class="nx">onfirst</span><span class="p">(</span><span class="nx">point</span><span class="p">,</span><span class="w"> </span><span class="nx">output</span><span class="p">);</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">scope</span><span class="p">.</span><span class="nx">addOutput</span><span class="p">(</span><span class="nx">output</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">,</span><span class="w"> </span><span class="nx">shellMult</span><span class="p">,</span><span class="w"> </span><span class="nx">moveSpeed</span><span class="p">,</span><span class="w"> </span><span class="nx">tool</span><span class="p">);</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">first</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">onfirstout</span><span class="p">)</span><span class="w"> </span><span class="nx">onfirstout</span><span class="p">(</span><span class="nx">out</span><span class="p">);</span>
+<span class="w">                </span><span class="c1">// arc center is relative to first point</span>
+<span class="w">                </span><span class="nx">arcInfo</span><span class="p">.</span><span class="nx">center</span><span class="p">.</span><span class="nx">move</span><span class="p">({</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">});</span>
+<span class="w">                </span><span class="nx">last</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">;</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">first</span><span class="p">)</span><span class="w"> </span><span class="nx">first</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">                </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">arcInfo</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// accumulate and pass to last point to calc FDM E value</span>
+<span class="w">                </span><span class="nx">arcDist</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">last</span><span class="p">.</span><span class="nx">distTo2D</span><span class="p">(</span><span class="nx">point</span><span class="p">);</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">--</span><span class="nx">arcInfo</span><span class="p">.</span><span class="nx">skip</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">arcInfo</span><span class="p">.</span><span class="nx">distance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">arcDist</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">scope</span><span class="p">.</span><span class="nx">addOutput</span><span class="p">(</span><span class="nx">output</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">,</span><span class="w"> </span><span class="nx">shellMult</span><span class="p">,</span><span class="w"> </span><span class="nx">moveSpeed</span><span class="p">,</span><span class="w"> </span><span class="nx">tool</span><span class="p">,</span><span class="w"> </span><span class="nx">arcInfo</span><span class="p">);</span>
+<span class="w">                    </span><span class="nx">arcInfo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">arcDist</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<ul>
+<li>Line 215 emits the arc start with <code>shellMult</code> unconditionally (missing the <code>first ? 0 : shellMult</code> travel check) and passes <code>moveSpeed</code>.</li>
+<li>Line 227 emits the arc completion output with <code>moveSpeed</code> instead of <code>printSpeed</code> (and display-only intermediate points on line 232 also pass <code>moveSpeed</code>).</li>
+<li>Downstream in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L605" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:605</code></a>, <code>speedMMM = (speed || process.outputFeedrate) * 60</code>, so those outputs become <code>F7200</code> (<code>seekMMM</code>). Arc handling at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L672-L681" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:672-681</code></a> and extrusion at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L706-L713" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:706-713</code></a> then emit <code>G2</code>/<code>G3</code> moves at rapid seek speed and extrude during the arc-start travel move.</li>
+</ul>
+<p>This bug is distinct from <code>fdm-07-arc-export-seek-and-travel</code>, which covers <code>export.js</code> skipping post-move bookkeeping (<code>lastp</code>/<code>laste</code>/retraction/time/distance/progress) and X/Y mirroring.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>totalArcs</code>: <code>14</code></li>
+<li><code>seekArcs</code>: <code>14</code></li>
+<li>Exported G-code <code>sample</code>:</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-gcode">G2 X92.8007 Y87.5307 I17.5309 J22.8452 E3.6131 ; arc [modal F7200]
+G2 X92.6002 Y87.1836 I18.0189 J23.4813 E3.7137 ; arc [modal F7200]
+G2 X112.4693 Y92.8007 I-22.8452 J17.5309 E7.2263 ; arc [modal F7200]
+G2 X112.8164 Y92.6002 I-23.4813 J18.0189 E7.4274 ; arc [modal F7200]
+</code></pre></div>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug (PR #548 only adds helical/thread fields to <code>addOutput</code> and <code>Output</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js</code></a>, not <code>polyPrintPath</code>).</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js#L215" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js:215</code></a>, emit <code>first ? 0 : shellMult</code> and use <code>first ? moveSpeed : printSpeed</code>. On lines 227 and 232, pass <code>printSpeed</code> instead of <code>moveSpeed</code>.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export the <code>30 mm</code> cylinder workspace with <code>outputFeedrate: 40</code> and <code>outputSeekrate: 120</code> and confirm every <code>G2</code>/<code>G3</code> arc uses <code>F2400</code>, not <code>F7200</code>.</li>
+<li>Confirm a polygon starting on an arc vertex emits a non-extruding travel move (<code>emit = 0</code>) to the arc start point before beginning extrusion.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-14-slicepost-deletes-belt-support.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-14-slicepost-deletes-belt-support</span></a>
+  <a class="pager-card right" href="fdm-25-purge-tower-mispositions-blocks.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-25-purge-tower-mispositions-blocks</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

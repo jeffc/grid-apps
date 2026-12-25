@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-73-calccirclecenter-crashes-collinear - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">calcCircleCenter() crashes on collinear points or long closing edges (breaks CAM hole detection)</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-73-calccirclecenter-crashes-collinear</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-33">Plan: PR-CAM-33</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-calccirclecenter-collinear-crash.html"><code>mass-fix-geo-calccirclecenter-collinear-crash</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-calccirclecenter-collinear-crash" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/432ea68126c04c9bc128ce8ec507a5f2c200d76e" target="_blank" rel="noopener noreferrer"><code>432ea681</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-calccirclecenter-collinear-crash.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-calccirclecenter-collinear-crash" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-calccirclecenter-collinear-crash">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-73-calccirclecenter-crashes-collinear.kmz" download>Download cam-73-calccirclecenter-crashes-collinear.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>calcCircleCenter()</code> assumes <code>util.center2d(...ap)</code> always returns a valid center point and skips the closing segment when sampling three points around a polygon. On collinear samples or polygons with a long closing edge, <code>util.center2d()</code> returns <code>undefined</code> and dereferencing <code>center.x</code> throws a <code>TypeError</code>. CAM auto-hole detection calls <code>poly.calcCircleCenter()</code> before checking circularity, so any qualifying non-circular hole with 7 or more vertices can crash slicing. <code>calcCircleCenter()</code> should include the closing edge, guard against missing centers, and <code>holes()</code> should reject non-circular polygons first.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-73-calccirclecenter-crashes-collinear.png" alt="Repro output showing calcCircleCenter throwing TypeError on collinear points and a long closing edge" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Both collinear 7-point polygons and polygons with a closing edge longer than two thirds of the perimeter crash <code>calcCircleCenter()</code> with <code>TypeError: Cannot read properties of undefined (reading 'x')</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-73-calccirclecenter-crashes-collinear.kmz">cam-73-calccirclecenter-crashes-collinear.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Call <code>calcCircleCenter()</code> on a 7-point collinear polygon: <code>newPolygon().add(0,0,0).add(1,0,0).add(2,0,0).add(3,0,0).add(4,0,0).add(5,0,0).add(6,0,0)</code>.</li>
+<li>Call <code>calcCircleCenter()</code> on a 7-point polygon whose closing edge exceeds two thirds of the perimeter: <code>newPolygon().add(0,0,0).add(1,0,0).add(2,1,0).add(3,1,0).add(4,1,0).add(5,1,0).add(100,1,0)</code>.</li>
+<li>In CAM mode, run Drill auto-hole detection on a part with a non-circular hole or slot that has at least 7 vertices and triggers either condition.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/arcs.js#L20-L44" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/arcs.js:20-44</code></a>, the sampling loop stops at <code>l - 1</code> without traversing the closing segment <code>p[l-1] -&gt; p[0]</code>, and only applies the <code>|| i &gt;= l</code> fallback inside <code>else if (ap.length === 2 ...)</code>. Then line 43 reads <code>center.x</code> and <code>center.y</code> without checking whether <code>util.center2d(...ap)</code> returned <code>undefined</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">l</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">np</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p</span><span class="p">[</span><span class="nx">i</span><span class="o">++</span><span class="p">];</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lp</span><span class="p">.</span><span class="nx">distTo2D</span><span class="p">(</span><span class="nx">np</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">td</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">d</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ap</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">td</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="nx">pe1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">ap</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">np</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ap</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="nx">td</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="nx">pe2</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="nx">l</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">ap</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">np</span><span class="p">);</span>
+<span class="w">            </span><span class="k">break</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">lp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">np</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">center</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">util</span><span class="p">.</span><span class="nx">center2d</span><span class="p">(...</span><span class="nx">ap</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/base.js#L426-L476" target="_blank" rel="noopener noreferrer"><code>src/geo/base.js:426-476</code></a>, <code>circleCenter</code> returns <code>undefined</code> when <code>denominator === 0</code> (collinear inputs) or when fewer than 3 points are passed:</p>
+<ul>
+<li><strong>Collinear case:</strong> <code>(0,0)..(6,0)</code> has perimeter <code>pe = 12</code> and <code>pe1 = 4</code>, sampling <code>[[0,0],[4,0],[6,0]]</code>, which gives <code>denominator === 0</code>, <code>center === undefined</code>, and throws at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/arcs.js#L43" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/arcs.js:43</code></a>.</li>
+<li><strong>Long closing edge case:</strong> <code>(0,0),(1,0),(2,1),(3,1),(4,1),(5,1),(100,1)</code> has <code>pe = 200.419</code> and <code>pe1 = 66.806</code>, so <code>ap</code> finishes the loop with only two points <code>[[0,0],[100,1]]</code>, leaving <code>C</code> as <code>undefined</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/base.js#L430" target="_blank" rel="noopener noreferrer"><code>src/geo/base.js:430</code></a> and throwing <code>TypeError</code>.</li>
+</ul>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L750-L761" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:750-761</code></a>, <code>holes()</code> calls <code>poly.calcCircleCenter()</code> at line 754 <em>before</em> checking <code>poly.circularity() &lt; 0.98</code> at line 758 (unlike <code>cylinder_poly_find</code>, which checks circularity first).</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>e1</code> (collinear 7-point polygon): <code>TypeError: Cannot read properties of undefined (reading 'x')</code></li>
+<li><code>e2</code> (long closing edge 7-point polygon): <code>TypeError: Cannot read properties of undefined (reading 'x')</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. Overlapping PRs on <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js</code></a> (#517, #518, #538, #544, #548) change drill <code>fromTop</code>, stock sizing, or add <code>cylinder_find_matching</code>, leaving <code>calcCircleCenter()</code> and <code>holes()</code> untouched.</p>
+<p>Minimal fix:</p>
+<ol>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/arcs.js#L20-L44" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/arcs.js:20-44</code></a>, bail out early (<code>return undefined</code> / <code>null</code>) if <code>ap.length &lt; 3</code> or if <code>!center</code> after calling <code>util.center2d(...ap)</code>, and guard against degenerate closing segments (or sample with wrap-around across the closing edge).</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L750-L761" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:750-761</code></a>, move the <code>poly.circularity() &lt; 0.98</code> check ahead of <code>poly.calcCircleCenter()</code> and skip the polygon if <code>calcCircleCenter()</code> returns no center.</li>
+</ol>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Confirm both the collinear and long-closing-edge 7-point polygons return <code>null</code>/<code>undefined</code> instead of throwing.</li>
+<li>Confirm Drill auto-hole detection finishes cleanly on a part containing a non-circular 7+ vertex slot with a long closing edge.</li>
+<li>Confirm normal circular holes still produce the same center coordinates and radii.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-65-tab-deletion-deletes-unrelated.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-65-tab-deletion-deletes-unrelated</span></a>
+  <a class="pager-card right" href="cam-76-widget-shadow-cache-stays.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-76-widget-shadow-cache-stays</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

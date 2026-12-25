@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-38-opregister-z-range-ignores - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">OpRegister Z range ignores camZAnchor offset, shifting cuts upward by wmz</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-38-opregister-z-range-ignores</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-19">Plan: PR-CAM-19</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-opregister-infinite-loop-and-z.html"><code>mass-fix-cam-opregister-infinite-loop-and-z</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-opregister-infinite-loop-and-z" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/78d2870bbea166aaa81ef80e821d2c160e887bf9" target="_blank" rel="noopener noreferrer"><code>78d2870b</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-opregister-infinite-loop-and-z.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-opregister-infinite-loop-and-z" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-opregister-infinite-loop-and-z">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-38-opregister-z-range-ignores.kmz" download>Download cam-38-opregister-z-range-ignores.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>OpRegister</code> computes <code>startZ</code> and <code>endZ</code> in stock coordinates without subtracting the <code>wmz</code> Z-anchor offset that <code>prepare.js</code> adds later in <code>toWorkCoords</code>. Under default <code>camZAnchor: 'middle'</code> or <code>'top'</code>, every registration hole and slot shifts upward by <code>wmz</code> (<code>2.5</code> mm or <code>5</code> mm on a <code>10</code> mm part with <code>5</code> mm stock Z offset). With <code>camZAnchor: 'top'</code> and <code>thru: 5</code>, the cut stops at <code>Z = 0</code> instead of plunging below stock bottom. Kiri:Moto should compute <code>OpRegister</code> Z bounds in widget-local space matching <code>zMax + ztOff</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-38-opregister-z-range-ignores.png" alt="Chart comparing OpRegister Z ranges for bottom, middle, and top camZAnchor settings" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On a <code>10</code> mm tall part with <code>camStockZ = 5</code> and <code>thru = 5</code>, changing <code>camZAnchor</code> from <code>bottom</code> to <code>middle</code> or <code>top</code> shifts both the start and end Z upward by <code>wmz</code> (<code>[16, -5]</code> -&gt; <code>[17.5, -2.5]</code> -&gt; <code>[20, 0]</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-38-opregister-z-range-ignores.kmz">cam-38-opregister-z-range-ignores.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode with a <code>10</code> mm tall part, set <code>camStockOffset: true</code>, <code>camStockZ: 5</code> (<code>stock.z = 15</code>), and <code>camZAnchor: 'top'</code> (<code>wmz = 5</code>).</li>
+<li>Add a Register operation with <code>axis: 'X'</code> and <code>thru: 5</code>.</li>
+<li>Slice, prepare, and inspect the emitted Z range: <code>startZ</code> is <code>20</code> (<code>5</code> mm above stock top) and <code>endZ</code> is <code>0</code> (stops flush at stock bottom instead of cutting through).</li>
+<li>Switch <code>camZAnchor</code> to <code>'middle'</code> (default, <code>wmz = 2.5</code>) and <code>'bottom'</code> (<code>wmz = 0</code>) and compare the emitted Z ranges.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-register.js#L26-L41" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-register.js:26-41</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="nx">cutDepth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">thru</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">pathPoints</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">            </span><span class="nx">stockToSurfaceOffset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">stock</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">startZ</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">stockToSurfaceOffset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">toolZ</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">endZ</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">toolZ</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">cutDepth</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">cutOffset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">offset</span><span class="p">;</span>
+</code></pre></div>
+<ul>
+<li><code>startZ</code> simplifies to <code>stock.z + pos.z</code>, and <code>endZ</code> is <code>pos.z - cutDepth</code>.</li>
+<li>Later, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L105-L114" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:105-114</code></a> computes <code>wmz = !camStockIndexed ? stock.z - boundsZ : 0</code> (which simplifies to <code>widget.track.top - bounds.max.z</code>), and <code>toWorkCoords</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L373-L381" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:373-381</code></a>) adds <code>wmz</code> to every emitted <code>point.z</code>.</li>
+<li>Using <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L216-L230" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:216-230</code></a> for a <code>10</code> mm tall part (<code>bounds.max.z = 10</code>, <code>pos.z = 0</code>) with <code>camStockOffset = true</code>, <code>camStockZ = 5</code> (<code>stock.z = 15</code>), and <code>thru = 5</code>:
+<ul>
+<li><code>camZAnchor = 'top'</code> gives <code>track.top = 15</code>, <code>wmz = 5</code> -&gt; algebraically <code>Z</code> runs <code>20</code> to <code>0</code>.</li>
+<li>Default <code>camZAnchor = 'middle'</code> gives <code>track.top = 12.5</code>, <code>wmz = 2.5</code> -&gt; algebraically <code>Z</code> runs <code>17.5</code> to <code>-2.5</code>.</li>
+<li><code>camZAnchor = 'bottom'</code> gives <code>track.top = 10</code>, <code>wmz = 0</code> -&gt; algebraically <code>Z</code> runs <code>15</code> to <code>-5</code>.</li>
+</ul>
+</li>
+<li>Unlike <code>OpRegister</code>, <code>OpLevel</code> computes its top Z using <code>zMax + ztOff</code> so <code>toWorkCoords</code> lands at the exact stock top in every anchor mode.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<p>Measured Z ranges <code>[startZ, endZ]</code> across the three <code>camZAnchor</code> modes:</p>
+<ul>
+<li><code>bottom</code>: <code>[16, -5]</code></li>
+<li><code>middle</code>: <code>[17.5, -2.5]</code></li>
+<li><code>top</code>: <code>[20, 0]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. (Overlapping PRs #513, #516, #520, #538, #544, and #548 do not modify <code>op-register.js</code> or <code>wmz</code> calculation in <code>prepare.js</code>.)</p>
+<p>Compute <code>startZ</code> and <code>endZ</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-register.js#L26-L41" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-register.js:26-41</code></a> in widget-local coordinates using <code>state.zTop</code> / <code>zMax + ztOff</code> and subtracting <code>zbOff</code> (or <code>wmz</code>) so <code>prepare.js</code>'s <code>toWorkCoords</code> lands at <code>stock.z</code> and <code>-op.thru</code> across all three Z-anchor modes.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Slice the <code>10</code> mm box (<code>camStockZ = 5</code>, <code>thru = 5</code>) with <code>camZAnchor</code> set to <code>'bottom'</code>, <code>'middle'</code>, and <code>'top'</code>.</li>
+<li>Confirm all three anchor modes emit matching final Z depths (<code>endZ = -5</code> below stock top <code>15</code> mm).</li>
+<li>Verify registration slots and holes cut cleanly through stock when <code>thru &gt; 0</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-37-opregister-hangs-infinite-loop.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-37-opregister-hangs-infinite-loop</span></a>
+  <a class="pager-card right" href="cam-39-opdrill-mutates-drill-depth.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-39-opdrill-mutates-drill-depth</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-14-wasm-rasterizer-bounding-box - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">WASM rasterizer bounding-box truncation and strict &lt; loop drop thin features and boundary pixels</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-14-wasm-rasterizer-bounding-box</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-01">Plan: PR-SLA-01</a> <span class="badge badge-skipped">Skipped (WASM)</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Status:</strong> Skipped (WASM -- emcc not installed) (<a href="../pr-plan.html#PR-SLA-01">PR-SLA-01</a>)</span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-14-wasm-rasterizer-bounding-box.kmz" download>Download sla-14-wasm-rasterizer-bounding-box.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The SLA WASM rasterizer truncates floating-point polygon bounding boxes with <code>writeU16</code> and loops with strict <code>&lt;</code> upper bounds (<code>x &lt; poly-&gt;maxx</code>, <code>y &lt; poly-&gt;maxy</code>). As a result, thin features such as narrow support tips or strips crossing a single pixel row can disappear completely, and wider polygons lose pixels along their right and bottom edges.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-14-wasm-rasterizer-bounding-box.png" alt="Comparison grid showing WASM rasterizer output with truncated bounding boxes versus full floor/ceil+1 bounding boxes for a thin strip and an offset quad" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Truncating bounds turns the thin strip <code>[1.0, 5.0] x [1.9, 2.1]</code> into <code>0</code> lit pixels (instead of <code>4</code>) and shrinks the quad <code>[2.5, 4.5] x [1.5, 3.5]</code> from <code>4</code> lit pixels down to <code>1</code> (<code>[3, 2]</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-14-wasm-rasterizer-bounding-box.kmz">sla-14-wasm-rasterizer-bounding-box.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Instantiate <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-sla.wasm" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-sla.wasm</code></a> in Node with a small raster grid (for example <code>10x10</code>).</li>
+<li>Rasterize a thin horizontal quad spanning <code>[1.0, 5.0] x [1.9, 2.1]</code> (which crosses integer row <code>y = 2</code>): truncated bounds become <code>minx = 1, maxx = 5, miny = 1, maxy = 2</code>, lighting <code>0</code> pixels instead of <code>4</code>.</li>
+<li>Rasterize a quad spanning <code>[2.5, 4.5] x [1.5, 3.5]</code>: truncated bounds become <code>[2, 4) x [1, 3)</code>, lighting only <code>[3, 2]</code> instead of all <code>4</code> covered integer pixels.</li>
+</ol>
+<p><em>(Note: a box like <code>[3.2, 3.8] x [3.2, 3.8]</code> contains no integer <code>(x, y)</code> sample coordinate at all, so it lights <code>0</code> pixels even with expanded bounds; use the two quads above to isolate the truncation bug.)</em></p>
+<h2 id="technical-details">Technical Details</h2>
+<p>Both <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L416-L419" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:416-419</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_cxdlp.js#L365-L368" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_cxdlp.js:365-368</code></a> serialize polygon bounds with <code>writer.writeU16(...)</code>, which delegates to <code>DataView.setUint16</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/add/class.js#L72-L75" target="_blank" rel="noopener noreferrer"><code>src/add/class.js:72-75</code></a>) and truncates floats toward zero:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeU16</span><span class="p">(</span><span class="nx">points</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeU16</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">minx</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeU16</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">maxx</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeU16</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">miny</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeU16</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">maxy</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+</code></pre></div>
+<p>On the WASM side, <code>rasterize_poly</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-sla.c#L101-L102" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-sla.c:101-102</code></a>) loops with strict exclusive upper bounds (<code>x &lt; poly-&gt;maxx</code> and <code>y &lt; poly-&gt;maxy</code>), so truncating <code>maxx</code> or <code>maxy</code> drops the integer coordinate immediately below the true float maximum.</p>
+<p>This issue is distinct from <code>sla-07-wasm-writepoly-uint16-overflow</code>, which covers uint16 overflow on <code>poly.length</code> and out-of-bounds clamping; here, strictly in-bounds polygons lose pixels purely from float truncation plus <code>&lt;</code> loops.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<p>Measured directly against <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-sla.wasm" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-sla.wasm</code></a>:</p>
+<ul>
+<li>Thin strip <code>[1.0, 5.0] x [1.9, 2.1]</code>:
+<ul>
+<li><code>stripTrunc</code>: <code>bounds: [1, 5, 1, 2]</code>, <code>lit: []</code> (<code>0</code> pixels)</li>
+<li><code>stripFull</code>: <code>bounds: [1, 6, 1, 4]</code>, <code>lit: [[1, 2], [2, 2], [3, 2], [4, 2]]</code> (<code>4</code> pixels)</li>
+</ul>
+</li>
+<li>Quad <code>[2.5, 4.5] x [1.5, 3.5]</code>:
+<ul>
+<li><code>quadTrunc</code>: <code>bounds: [2, 4, 1, 3]</code>, <code>lit: [[3, 2]]</code> (<code>1</code> pixel)</li>
+<li><code>quadFull</code>: <code>bounds: [2, 6, 1, 5]</code>, <code>lit: [[3, 2], [4, 2], [3, 3], [4, 3]]</code> (<code>4</code> pixels)</li>
+</ul>
+</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>In both <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L416-L419" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:416-419</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_cxdlp.js#L365-L368" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_cxdlp.js:365-368</code></a>, compute integer bounds that cover every sample inside the polygon (clamped to raster dimensions):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="nx">writer</span><span class="p">.</span><span class="nx">writeU16</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">floor</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">minx</span><span class="p">)),</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="nx">writer</span><span class="p">.</span><span class="nx">writeU16</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">width</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">ceil</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">maxx</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">),</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="nx">writer</span><span class="p">.</span><span class="nx">writeU16</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">floor</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">miny</span><span class="p">)),</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="nx">writer</span><span class="p">.</span><span class="nx">writeU16</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">height</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">ceil</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">maxy</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">),</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+</code></pre></div>
+<p><em>(If <code>rasterize_poly</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-sla.c#L101-L102" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-sla.c:101-102</code></a> is changed to <code>&lt;=</code> instead, use <code>Math.ceil(bounds.maxx)</code> clamped to <code>width - 1</code>.)</em></p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Rasterize <code>[1.0, 5.0] x [1.9, 2.1]</code> and confirm all 4 pixels <code>[1,2]..[4,2]</code> are lit.</li>
+<li>Rasterize <code>[2.5, 4.5] x [1.5, 3.5]</code> and confirm all 4 pixels <code>[3,2], [4,2], [3,3], [4,3]</code> are lit.</li>
+<li>Confirm polygons touching <code>x = width</code> or <code>y = height</code> stay safely clamped within the output buffer.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-13-renderrasterlayers-ignores-process.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-13-renderrasterlayers-ignores-process</span></a>
+  <a class="pager-card right" href="sla-15-sla-export-dialog-print.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-15-sla-export-dialog-print</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-geo-gyroid-grid-and-filter - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-FDM-17</code></span>
+    <span class="badge prio-P2">P2 Medium</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">FDM</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/229057b635703426c1722681d022e5a655cd2921" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>229057b6</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-geo-gyroid-grid-and-filter</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(geo): fix gyroid grid seam duplication and polyline filter threshold</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-geo-gyroid-grid-and-filter &amp;&amp; git checkout -b mass-fix-geo-gyroid-grid-and-filter FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-gyroid-grid-and-filter" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-geo-gyroid-grid-and-filter" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-geo-gyroid-grid-and-filter &amp;&amp; git checkout -b mass-fix-geo-gyroid-grid-and-filter FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-FDM-17">PR-FDM-17 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/geo-gyroid.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (2)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/229057b635703426c1722681d022e5a655cd2921/src/geo/gyroid.js" target="_blank" rel="noopener noreferrer">src/geo/gyroid.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/229057b635703426c1722681d022e5a655cd2921/src/kiri/mode/fdm/work/fill.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/fdm/work/fill.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Both bugs sit exclusively inside src/geo/gyroid.js; fixing them together keeps gyroid infill math verified in one unit test.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Add a Node test covering gyroid.slice() dimensions and gyroid.filter() endpoint retention, then preview fdm-39 and fdm-40 .kmz.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (2)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="fdm-39-gyroid-slice-builds-rez"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/fdm-39-gyroid-slice-builds-rez.html">fdm-39-gyroid-slice-builds-rez</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: FDM</span><a class="badge badge-plan" href="../bugs/fdm-39-gyroid-slice-builds-rez.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">gyroid.slice builds (rez+1)x(rez+1) grid at standard infill densities, duplicating seam</h3><p class="ba-bug-summary">Floating-point loop accumulation (x += PI2 / rez) in gyroid.slice() runs rez + 1 iterations instead of rez at standard FDM gyroid densities (20%, 40%, 60%, 80%, plus the...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/fdm-39-gyroid-slice-builds-rez.kmz" download>Download fdm-39-gyroid-slice-builds-rez.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/fdm-39-gyroid-slice-builds-rez.png" alt="Before (b5858e7e) visual for fdm-39-gyroid-slice-builds-rez" loading="lazy"><div class="ba-caption">gyroid.slice() built (rez+1)x(rez+1) grids (101, 201, 301, 401), duplicating the periodic seam.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-geo-gyroid-grid-and-filter</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/fdm-39-gyroid-slice-builds-rez.png" alt="After (mass-fix-geo-gyroid-grid-and-filter) visual for fdm-39-gyroid-slice-builds-rez" loading="lazy"><div class="ba-caption">gyroid.slice() returned exact edge lengths: 100-&gt;100, 200-&gt;200, 300-&gt;300, 400-&gt;400.</div></div></div></article><article class="ba-bug-card" id="fdm-40-gyroid-filter-uses-radian"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/fdm-40-gyroid-filter-uses-radian.html">fdm-40-gyroid-filter-uses-radian</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: FDM</span><a class="badge badge-plan" href="../bugs/fdm-40-gyroid-filter-uses-radian.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">gyroid.filter() uses radian threshold on [0, 1] coordinates and drops the last polyline vertex</h3><p class="ba-bug-summary">In FDM gyroid infill generation, gyroid.filter() compares the radian step size inc against coordinates that have already been normalized to [0, 1], making the merge threshold...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/fdm-40-gyroid-filter-uses-radian.kmz" download>Download fdm-40-gyroid-filter-uses-radian.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/fdm-40-gyroid-filter-uses-radian.png" alt="Before (b5858e7e) visual for fdm-40-gyroid-filter-uses-radian" loading="lazy"><div class="ba-caption">gyroid.filter() duplicated (0.6,0.7) and dropped the final vertex (0.9,0.8) while using a radian threshold.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-geo-gyroid-grid-and-filter</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/fdm-40-gyroid-filter-uses-radian.png" alt="After (mass-fix-geo-gyroid-grid-and-filter) visual for fdm-40-gyroid-filter-uses-radian" loading="lazy"><div class="ba-caption">gyroid.filter() retained final vertex (0.9,0.8); 1/50 threshold preserved all 5 spaced points=true.</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 6 chunks &middot; 82 lines</span></summary><div class="rg-body"><p class="rg-intro">Round gyroid resolution and iterate sampling loops with integer indices so grids are always exact rez x rez without seam duplicates, pass normalized 1/rez instead of radian inc into filter(), and fix filter()&#x27;s off-by-one loop and endpoint drop. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-gyroid-grid-and-filter" target="_blank" rel="noopener noreferrer"><code>mass-fix-geo-gyroid-grid-and-filter</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/229057b635703426c1722681d022e5a655cd2921" target="_blank" rel="noopener noreferrer"><code>229057b6</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/geo-gyroid.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8103 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/geo/gyroid.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Fix gyroid grid dimensions, normalized simplification threshold, and polyline endpoint retention.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/229057b635703426c1722681d022e5a655cd2921/src/geo/gyroid.js#L24-L26" target="_blank" rel="noopener noreferrer">src/geo/gyroid.js#L24-L26</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/229057b635703426c1722681d022e5a655cd2921" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 229057b6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">24
+25
+26</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="c1">// Round so floating-point products like (1 - 0.8) * 500 = 99.99999999999997 map to 100.</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">rez</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">round</span><span class="p">(</span><span class="nx">res</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">200</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">inc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">PI2</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">rez</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">parseInt truncated IEEE-754 products like (1 - 0.8) * 500 = 99.99999999999997 down to 99; Math.round maps it to the intended 100.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/229057b635703426c1722681d022e5a655cd2921/src/geo/gyroid.js#L38-L49" target="_blank" rel="noopener noreferrer">src/geo/gyroid.js#L38-L49</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/229057b635703426c1722681d022e5a655cd2921" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 229057b6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">38
+39
+40
+41
+42
+43
+44
+45
+46
+47
+48
+49</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">points_td</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">// Loop over integer indices so floating-point drift never appends a duplicate seam row/column.</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">xi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">xi</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">rez</span><span class="p">;</span><span class="w"> </span><span class="nx">xi</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">xi</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">inc</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">vrow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span><span class="w"> </span><span class="c1">// raw values row</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">erow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span><span class="w"> </span><span class="c1">// edge values row</span>
+<span class="w">        </span><span class="nx">edge</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">erow</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">vals</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">vrow</span><span class="p">);</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">yi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">yi</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">rez</span><span class="p">;</span><span class="w"> </span><span class="nx">yi</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">yi</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">inc</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">erow</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="mf">0</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">vrow</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span></code></pre></div></td><td class="rg-why-cell">Accumulating x += PI2 / rez drifted slightly low and ran rez + 1 iterations, duplicating the periodic seam at x/y = 1 and desyncing the top-down pass. Integer indices produce exactly rez x rez samples in [0, 2*PI).</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/229057b635703426c1722681d022e5a655cd2921/src/geo/gyroid.js#L159-L163" target="_blank" rel="noopener noreferrer">src/geo/gyroid.js#L159-L163</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/229057b635703426c1722681d022e5a655cd2921" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 229057b6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">159
+160
+161
+162
+163</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="nx">cleared</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">sparse</span><span class="p">.</span><span class="nx">length</span><span class="p">);</span>
+
+<span class="w">    </span><span class="c1">// Normalized coordinates live in [0, 1), so one grid cell is 1 / rez (not radian inc).</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">psimple</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">polys</span>
+<span class="w">        </span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">poly</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">filter</span><span class="p">(</span><span class="nx">poly</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">))</span></code></pre></div></td><td class="rg-why-cell">Coordinates are already normalized to [0, 1), so passing radian inc (2*PI / rez) merged points across ~6.28 grid cells instead of 1 / rez.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/229057b635703426c1722681d022e5a655cd2921/src/geo/gyroid.js#L174-L206" target="_blank" rel="noopener noreferrer">src/geo/gyroid.js#L174-L206</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/229057b635703426c1722681d022e5a655cd2921" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 229057b6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">174
+175
+176
+177
+178
+179
+180
+181
+182
+183
+184
+185
+186
+187
+188
+189
+190
+191
+192
+193
+194
+195
+196
+197
+198
+199
+200
+201
+202
+203
+204
+205
+206</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">poly</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">nupoly</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="nx">poly</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="p">];</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">e1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">[</span><span class="mf">1</span><span class="p">];</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">e2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">last</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">// Start at index 2 so poly[1] is never compared to itself, and emit the final vertex once.</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">2</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">el</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">[</span><span class="nx">i</span><span class="p">];</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">drop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">inc</span><span class="w"> </span><span class="o">?</span>
+<span class="w">            </span><span class="p">(</span><span class="nx">distTo</span><span class="p">(</span><span class="nx">e1</span><span class="p">,</span><span class="w"> </span><span class="nx">el</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="nx">inc</span><span class="p">)</span><span class="w"> </span><span class="o">:</span>
+<span class="w">            </span><span class="p">(</span><span class="nx">e1</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">el</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">e1</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">el</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">drop</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">e2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">el</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">last</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">e2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">nupoly</span><span class="p">.</span><span class="nx">push</span><span class="p">({</span><span class="nx">x</span><span class="o">:</span><span class="p">(</span><span class="nx">e1</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">e2</span><span class="p">.</span><span class="nx">x</span><span class="p">)</span><span class="o">/</span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="p">(</span><span class="nx">e1</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">e2</span><span class="p">.</span><span class="nx">y</span><span class="p">)</span><span class="o">/</span><span class="mf">2</span><span class="p">});</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">i</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">last</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">drop</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">nupoly</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">el</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">e2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">nupoly</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">e1</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">i</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">last</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">nupoly</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">el</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">e1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">el</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">nupoly</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">Starting i at 1 with e1 = poly[1] compared poly[1] to itself, emitted poly[length - 2] twice, and dropped the final vertex. Iterating from i = 2 up to last = poly.length - 1 emits every kept vertex and the final point once.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/geo-gyroid.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Regression test for exact rez x rez grids, float density rounding, 1/rez threshold, and final-vertex retention.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/229057b635703426c1722681d022e5a655cd2921/test/geo-gyroid.mjs#L16-L32" target="_blank" rel="noopener noreferrer">test/geo-gyroid.mjs#L16-L32</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/229057b635703426c1722681d022e5a655cd2921" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 229057b6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32</pre><pre class="rg-pre highlight"><code><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">const</span><span class="w"> </span><span class="nx">rez</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="p">[</span><span class="mf">99</span><span class="p">,</span><span class="w"> </span><span class="mf">100</span><span class="p">,</span><span class="w"> </span><span class="mf">200</span><span class="p">,</span><span class="w"> </span><span class="mf">300</span><span class="p">,</span><span class="w"> </span><span class="mf">350</span><span class="p">,</span><span class="w"> </span><span class="mf">400</span><span class="p">])</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">res</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span><span class="w"> </span><span class="nx">rez</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">res</span><span class="p">.</span><span class="nx">edge</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="nx">rez</span><span class="p">,</span><span class="w"> </span><span class="sb">`expected </span><span class="si">${</span><span class="nx">rez</span><span class="si">}</span><span class="sb"> rows, got </span><span class="si">${</span><span class="nx">res</span><span class="p">.</span><span class="nx">edge</span><span class="p">.</span><span class="nx">length</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">const</span><span class="w"> </span><span class="nx">row</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">res</span><span class="p">.</span><span class="nx">edge</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">row</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="nx">rez</span><span class="p">,</span><span class="w"> </span><span class="sb">`expected </span><span class="si">${</span><span class="nx">rez</span><span class="si">}</span><span class="sb"> cols, got </span><span class="si">${</span><span class="nx">row</span><span class="p">.</span><span class="nx">length</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">const</span><span class="w"> </span><span class="nx">poly</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">res</span><span class="p">.</span><span class="nx">polys</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">const</span><span class="w"> </span><span class="nx">pt</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">poly</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">pt</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">pt</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="sb">`point x out of [0,1): </span><span class="si">${</span><span class="nx">pt</span><span class="p">.</span><span class="nx">x</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">pt</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">pt</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="sb">`point y out of [0,1): </span><span class="si">${</span><span class="nx">pt</span><span class="p">.</span><span class="nx">y</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="c1">// Verify Math.round handles (1 - 0.8) * 500 = 99.99999999999997 -&gt; 100.</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">floatRes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">(</span><span class="mf">0.25</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="mf">1</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">0.8</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">500</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">floatRes</span><span class="p">.</span><span class="nx">edge</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">100</span><span class="p">,</span><span class="w"> </span><span class="s1">'expected rounded resolution 100 for (1 - 0.8) * 500'</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Checks slice(0.5, rez) across standard resolutions and (1 - 0.8) * 500, confirms points stay in [0, 1), and asserts filter() keeps all vertices including the final point.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/229057b635703426c1722681d022e5a655cd2921/test/geo-gyroid.mjs#L66-L77" target="_blank" rel="noopener noreferrer">test/geo-gyroid.mjs#L66-L77</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/229057b635703426c1722681d022e5a655cd2921" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 229057b6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">66
+67
+68
+69
+70
+71
+72
+73
+74
+75
+76
+77</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">maxDropCheckPassed</span><span class="p">,</span><span class="w"> </span><span class="s1">'expected non-empty gyroid polylines at res=50'</span><span class="p">);</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">spaced</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">0.0</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">0.0</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">0.05</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">0.05</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">0.1</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">0.02</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">0.15</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">0.08</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">0.2</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">0.03</span><span class="w"> </span><span class="p">},</span>
+<span class="p">];</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span>
+<span class="w">    </span><span class="nx">filter</span><span class="p">(</span><span class="nx">spaced</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">50</span><span class="p">),</span></code></pre></div></td><td class="rg-why-cell">Additional assertions covering the remaining edge cases in this PR.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-fdm-thin-wall-detection-and-trace.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-fdm-thin-wall-detection-and-trace</span></a>
+  <a class="pager-card right" href="mass-fix-fdm-tree-support-stub-resolution.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-fdm-tree-support-stub-resolution</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

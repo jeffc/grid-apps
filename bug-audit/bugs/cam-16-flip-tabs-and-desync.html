@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-16-flip-tabs-and-desync - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">CAM flip crashes on tabs/null bounds and desyncs unselected widgets and axes</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-16-flip-tabs-and-desync</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Critical">Critical</span>
+    <span class="badge badge-neutral">Effort: Medium</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-06">Plan: PR-CAM-06</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-flip-tabs-and-widget-sync.html"><code>mass-fix-cam-flip-tabs-and-widget-sync</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-flip-tabs-and-widget-sync" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/c9418b721d04301e3c565f8b66ffe43286ee5a81" target="_blank" rel="noopener noreferrer"><code>c9418b72</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-flip-tabs-and-widget-sync.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-flip-tabs-and-widget-sync" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-flip-tabs-and-widget-sync">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-16-flip-tabs-and-desync.kmz" download>Download cam-16-flip-tabs-and-desync.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>opFlip()</code> in CAM mode fails in several ways when flipping a part to its B-side. It crashes when tabs are present (or when <code>widget.bounds</code> is <code>null</code> or <code>widget.tabs[tab.id]</code> is missing), skips rotating unselected widgets while still swapping <code>ops</code>/<code>op2</code>, <code>camZAnchor</code>, and <code>camZBottom</code>, mis-rotates Y-flipped tabs, syncs the flip settings onto the wrong side's op list, and accepts invalid <code>-</code>/<code>=</code> axis values from <code>&quot;regaxis&quot;</code>. <code>opFlip()</code> should safely read bounds and tab quaternions, rotate every widget it flips, use the right Y-flip Euler angle, sync the active <code>process.ops</code> flip op, and restrict the axis dropdown to <code>X</code> and <code>Y</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-16-flip-tabs-and-desync.gif" alt="Animated four-step CAM flip sequence with two asymmetric bossed widgets: left selected widget flips down while unselected right widget stays upright, then adding a front-wall holding tab and flipping moves the tab to the back wall before throwing TypeError: object is not iterable" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>With only the left widget selected (<code>cam16-selected.stl</code>), <code>opFlip()</code> rotates the left part and swaps <code>ops</code>/<code>op2</code> + <code>camZAnchor</code>, leaving the unselected right widget (<code>cam16-unselected.stl</code>) upright and the <code>Z Anchor</code> dropdown stale. After restoring and attaching a front-wall tab with a JSON-deserialized <code>tab.rot</code> object, <code>opFlip()</code> moves the tab to the back wall and throws <code>TypeError: object is not iterable</code> before rotating either widget.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-16-flip-tabs-and-desync.kmz">cam-16-flip-tabs-and-desync.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, load a box, add a manual tab on any vertical wall, add a <code>flip</code> operation, and click <code>flip</code>:
+<ul>
+<li>If <code>widget.tabs[tab.id]</code> is missing, line 28 throws <code>TypeError: Cannot read properties of undefined (reading 'box')</code>.</li>
+<li>When <code>widget.tabs[tab.id]</code> exists, line 43 throws <code>TypeError: tab.rot is not iterable</code> (or line 26 throws <code>Cannot read properties of null (reading 'max')</code> if rotated/scaled without slicing first).</li>
+</ul>
+</li>
+<li>Without tabs, load two widgets, select only one of them, add a <code>flip</code> op, and click <code>flip</code>: <code>ops</code>/<code>op2</code> and internal <code>camZAnchor</code> swap while the unselected sibling widget stays un-rotated (and the <code>Z Anchor</code> dropdown in the left panel stays visually stale unless <code>invert</code> is checked with non-zero <code>camZBottom</code>). Note: when zero widgets are selected, <code>selection.rotate()</code> falls back to <code>api.widgets.all()</code>, so a single unselected widget does rotate.</li>
+<li>Choose axis <code>=</code> or <code>-</code> in the flip op and click <code>flip</code>: the same desync happens even when the widget is selected.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>opFlip()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-flip.js#L24-L77" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-flip.js:24-77</code></a>) contains six separate issues:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="c1">// flip tabs</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">widget</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">widgets</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">anno</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">widgets</span><span class="p">.</span><span class="nx">annotate</span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">id</span><span class="p">).</span><span class="nx">tab</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">wbm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">tab</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">anno</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">box</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">tabs</span><span class="p">[</span><span class="nx">tab</span><span class="p">.</span><span class="nx">id</span><span class="p">].</span><span class="nx">box</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">bpo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">box</span><span class="p">.</span><span class="nx">position</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">xr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">yr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">flz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">wbm</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">bpo</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">axis</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'X'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">tab</span><span class="p">.</span><span class="nx">pos</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">tab</span><span class="p">.</span><span class="nx">pos</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">bpo</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">bpo</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">xr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">PI</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">axis</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'Y'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">tab</span><span class="p">.</span><span class="nx">pos</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">tab</span><span class="p">.</span><span class="nx">pos</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">bpo</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">bpo</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">yr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">PI</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">tab</span><span class="p">.</span><span class="nx">pos</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">bpo</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">flz</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="p">[</span><span class="nx">rx</span><span class="p">,</span><span class="w"> </span><span class="nx">ry</span><span class="p">,</span><span class="w"> </span><span class="nx">rz</span><span class="p">,</span><span class="w"> </span><span class="nx">rw</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tab</span><span class="p">.</span><span class="nx">rot</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">qat</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Quaternion</span><span class="p">(</span><span class="nx">rx</span><span class="p">,</span><span class="w"> </span><span class="nx">ry</span><span class="p">,</span><span class="w"> </span><span class="nx">rz</span><span class="p">,</span><span class="w"> </span><span class="nx">rw</span><span class="p">);</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">eul</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Euler</span><span class="p">().</span><span class="nx">setFromQuaternion</span><span class="p">(</span><span class="nx">qat</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">eul</span><span class="p">.</span><span class="nx">_z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">eul</span><span class="p">.</span><span class="nx">_z</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">tab</span><span class="p">.</span><span class="nx">rot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Quaternion</span><span class="p">().</span><span class="nx">setFromEuler</span><span class="p">(</span><span class="nx">eul</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">clearTabs</span><span class="p">(</span><span class="nx">widget</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">restoreTabs</span><span class="p">([</span><span class="nx">widget</span><span class="p">]);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="c1">// flip widget</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">axis</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'X'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">selection</span><span class="p">.</span><span class="nx">rotate</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">PI</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">axis</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'Y'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">selection</span><span class="p">.</span><span class="nx">rotate</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">PI</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<ol>
+<li><strong>Missing tab box / non-iterable <code>tab.rot</code>:</strong> Line 28 reads <code>widget.tabs[tab.id].box</code> without checking that <code>widget.tabs?.[tab.id]</code> exists. Line 43 destructures <code>let [rx, ry, rz, rw] = tab.rot</code>, but <code>createTabBox</code> and <code>tabHoverUp</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-tab.js#L69" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-tab.js:69</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-tab.js#L198-L201" target="_blank" rel="noopener noreferrer"><code>198-201</code></a>) store <code>tab.rot</code> as a <code>THREE.Quaternion</code> (which becomes a plain non-iterable <code>{ isQuaternion, _x, _y, _z, _w }</code> object after JSON reload, causing <code>TypeError: object is not iterable</code> at line 43 after the tab mesh has already been repositioned).</li>
+<li><strong>Stale/null <code>widget.bounds</code>:</strong> Line 26 reads <code>widget.bounds.max.z</code> directly, even though <code>widget.bounds</code> starts as <code>null</code> and is reset to <code>null</code> by <code>_scale</code> and <code>_rotate</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L43" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:43</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L491" target="_blank" rel="noopener noreferrer"><code>491</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L517" target="_blank" rel="noopener noreferrer"><code>517</code></a>).</li>
+<li><strong>Unselected widgets not rotated:</strong> Lines 24-51 flip tabs for all <code>api.widgets.all()</code> and lines 63-70 swap <code>ops</code>/<code>op2</code>, <code>camZAnchor</code>, and <code>camZBottom</code>, while lines 53-58 call <code>api.selection.rotate(...)</code>. When at least one widget is selected, <code>selected.js:401</code> (<code>widgets(true)</code>) returns only the selected widgets and leaves unselected siblings un-rotated; when zero widgets are selected, it falls back to <code>api.widgets.all()</code>. Also note <code>opFlip()</code> only calls <code>api.util.rec2ui(process)</code> inside <code>if (env.poppedRec.invert &amp;&amp; process.camZBottom !== 0)</code>, leaving the <code>Z Anchor</code> dropdown visually stale.</li>
+<li><strong>Wrong Y-flip tab angle:</strong> Line 46 sets <code>eul._z = -eul._z</code> for both X and Y flips instead of <code>Math.PI - eul._z</code> for Y flips.</li>
+<li><strong>Wrong flip-op sync target:</strong> Lines 72-77 loop over <code>op2</code> (the side just flipped away from, after lines 63-64 swapped <code>process.ops = op2; process.op2 = ops;</code>) instead of updating the active flip op as well (note <code>op2</code> holds the pre-swap <code>ops</code> vs post-swap <code>process.ops</code>).</li>
+<li><strong>Invalid axis options:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L684-L693" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:684-693</code></a> binds flip <code>axis</code> to <code>&quot;regaxis&quot;</code>, which includes <code>&quot;-&quot;</code> and <code>&quot;=&quot;</code>, causing <code>opFlip()</code> to skip widget rotation while still flipping tabs, ops, and Z anchors:</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">createPopOp</span><span class="p">(</span><span class="s1">'flip'</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">axis</span><span class="o">:</span><span class="w"> </span><span class="s1">'camFlipAxis'</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">invert</span><span class="o">:</span><span class="w"> </span><span class="s1">'camFlipInvert'</span>
+<span class="w">    </span><span class="p">}).</span><span class="nx">inputs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">axis</span><span class="o">:</span><span class="w"> </span><span class="nx">UC</span><span class="p">.</span><span class="nx">newSelect</span><span class="p">(</span><span class="nx">LANG</span><span class="p">.</span><span class="nx">cd_axis</span><span class="p">,</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="s2">"regaxis"</span><span class="p">),</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li>Unselected sibling test (<code>cam16-selected.stl</code> selected, <code>cam16-unselected.stl</code> unselected):
+<ul>
+<li>Before flip: <code>anchor = &quot;top&quot;</code>, <code>ops = [&quot;rough&quot;, &quot;flip&quot;]</code>, <code>op2 = []</code>, <code>selCount = 1</code></li>
+<li>After <code>opFlip()</code>: <code>anchor = &quot;bottom&quot;</code>, <code>ops = [&quot;flip&quot;]</code>, <code>op2 = [&quot;rough&quot;, &quot;flip&quot;]</code> -- left widget rotated face-down while unselected right widget stayed face-up and the <code>Z Anchor</code> dropdown stayed <code>top</code></li>
+</ul>
+</li>
+<li>Tab crash test (front-wall tab with JSON-deserialized <code>tab.rot</code> object):
+<ul>
+<li><code>opFlip()</code> moved the tab box to the back wall and threw <code>TypeError: object is not iterable (cannot read property Symbol(Symbol.iterator))</code> at <code>cl-flip.js:43</code> (and when <code>widget.tabs[tab.id]</code> is missing after reload, line 28 throws <code>TypeError: Cannot read properties of undefined (reading 'box')</code>)</li>
+</ul>
+</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/280" target="_blank" rel="noopener noreferrer">#280</a> (Closed, 2024-07-10) -- CNC mode: using flip button in &quot;animate&quot; view desynchronizes the operations/sides in &quot;arrange&quot;:</strong> Reports the flip button in Animate view swapping side A/B operations without rotating the part in Arrange view, a different op-side desync in the same flip workflow.</li>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/334" target="_blank" rel="noopener noreferrer">#334</a> (Closed, 2025-03-01) -- Tabs feature broken:</strong> Reports tab rotation being lost after reloading the app in 4.1.1, affecting the same tab.rot field that breaks during flip operations.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>Update <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-flip.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-flip.js</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js</code></a>:</p>
+<ol>
+<li>Guard <code>axis !== 'X' &amp;&amp; axis !== 'Y'</code> at the top of <code>opFlip()</code> and replace <code>&quot;regaxis&quot;</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L688" target="_blank" rel="noopener noreferrer"><code>cl-ops.js:688</code></a> with a dropdown containing only <code>X</code> and <code>Y</code>.</li>
+<li>Call <code>widget.getBoundingBox().max.z</code> instead of <code>widget.bounds.max.z</code>, and guard <code>widget.tabs?.[tab.id]?.box</code> (recomputing <code>flz</code> from <code>tab.pos.z</code> when the tab mesh is absent or after calling <code>restoreTabs</code>).</li>
+<li>Build <code>qat</code> from <code>tab.rot</code> regardless of representation (array <code>[x, y, z, w]</code>, <code>THREE.Quaternion</code> <code>{ x, y, z, w }</code>, or serialized <code>{ _x, _y, _z, _w }</code>).</li>
+<li>Set <code>eul.z = axis === 'Y' ? Math.PI - eul.z : -eul.z</code>.</li>
+<li>Rotate each <code>widget</code> in <code>widgets</code> directly (matching the tab loop) instead of only <code>api.selection</code>.</li>
+<li>Sync <code>axis</code> and <code>invert</code> onto flip ops in <code>process.ops</code> (the side now active) and <code>process.op2</code> (when <code>op2</code> already contains a flip op).</li>
+</ol>
+<p>Tests to verify:</p>
+<ol>
+<li>Flip a part that has tabs across both <code>X</code> and <code>Y</code> axes, including diagonal tab orientations and after reloading from a saved workspace.</li>
+<li>Deselect the part before clicking <code>flip</code> and verify the mesh rotates alongside its tabs and ops.</li>
+<li>Flip after rotating or scaling without slicing first and confirm no <code>null</code> <code>bounds</code> crash.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-15-helical-deselect-wipes-all.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-15-helical-deselect-wipes-all</span></a>
+  <a class="pager-card right" href="cam-17-shadow-stack-empty-pool-hang.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-17-shadow-stack-empty-pool-hang</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

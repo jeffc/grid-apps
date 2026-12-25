@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-03-frame-html-no-connect - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">kiri.frame fails with undefined targetOrigin, unsafe source.window check, and discarded export(cb)</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-03-frame-html-no-connect</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-RUN-02">Plan: PR-RUN-02</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-frame-api-origin-and-export-cb.html"><code>mass-fix-frame-api-origin-and-export-cb</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-frame-api-origin-and-export-cb" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/49539c52f836c4b8e5b280e979a91a82261db8f9" target="_blank" rel="noopener noreferrer"><code>49539c52</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-frame-api-origin-and-export-cb.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-frame-api-origin-and-export-cb" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-frame-api-origin-and-export-cb">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/run-03-frame-html-no-connect.kmz" download>Download run-03-frame-html-no-connect.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The host-side helper <code>kiri.frame</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/frame.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/frame.js</code></a> has four gaps that break iframe embedding. Calling <code>setFrame(iframe)</code> without a second <code>target</code> argument leaves <code>targetOrigin</code> as <code>undefined</code> (causing <code>postMessage</code> to throw on invalid target origin). Incoming <code>message</code> events read <code>source.window</code> without guarding against <code>null</code> or cross-origin sources. <code>export(cb)</code> converts the callback to a boolean and drops it. Finally, there is no <code>connect()</code> helper for the origin handshake expected by <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/frame.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/frame.js</code></a>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-03-frame-html-no-connect.png" alt="Kiri:Moto CAM mode arrange view with RUN-03 banner showing Uncaught TypeError reading window on null message source" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The banner captures what happens when a <code>message</code> event with <code>source: null</code> arrives: <code>onMessage</code> immediately throws <code>Uncaught TypeError: Cannot read properties of null (reading 'window')</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/run-03-frame-html-no-connect.kmz">run-03-frame-html-no-connect.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Embed Kiri:Moto in an iframe and call <code>kiri.frame.setFrame('kiri-iframe'); kiri.frame.setMode('CAM');</code> -- <code>cwin.postMessage(msg, undefined)</code> runs with an <code>undefined</code> <code>targetOrigin</code>.</li>
+<li>Dispatch <code>window.dispatchEvent(new MessageEvent('message', { source: null, data: {} }))</code> (or receive a message from a cross-origin frame) -- <code>source.window === cwin</code> throws a <code>TypeError</code> (or <code>SecurityError</code>).</li>
+<li>Call <code>kiri.frame.export(gcode =&gt; console.log(gcode))</code> -- <code>cb</code> is never stored or called; only listeners registered via <code>onevent('export.done', fn)</code> get the result.</li>
+<li>Send any command before manually calling <code>kiri.frame.send({ connect: origin })</code> -- on the iframe side, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/frame.js#L38-L56" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/frame.js:38-56</code></a> still has <code>kiriMotoTargetOrigin = null</code> when <code>send()</code> calls <code>postMessage(message, kiriMotoTargetOrigin)</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>All four issues sit in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/frame.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/frame.js</code></a>, alongside the handshake expectation in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/frame.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/frame.js</code></a>:</p>
+<ul>
+<li><strong>No default <code>targetOrigin</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/frame.js#L14-L16" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/frame.js:14-16</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/frame.js#L38-L40" target="_blank" rel="noopener noreferrer"><code>38-40</code></a>):</strong> <code>setFrame: (io, target)</code> assigns <code>targetOrigin = target;</code> with no fallback, so omitting <code>target</code> passes <code>undefined</code> directly into <code>cwin.postMessage(msg, targetOrigin)</code>.</li>
+<li><strong>Unsafe <code>source.window</code> check (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/frame.js#L29-L35" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/frame.js:29-35</code></a>):</strong> <code>onMessage</code> evaluates <code>if (source.window === cwin)</code> instead of comparing <code>source === cwin</code>. When <code>source</code> is <code>null</code> (common for synthetic or extension messages), reading <code>.window</code> throws <code>TypeError</code>; on cross-origin windows, accessing <code>.window</code> can throw <code>SecurityError</code>. (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/frame.js#L47" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/frame.js:47</code></a> has the same <code>source.window === target.window</code> pattern.)</li>
+<li><strong>Callback discarded in <code>export(cb)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/frame.js#L76" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/frame.js:76</code></a>):</strong> <code>export</code> sends <code>{ function: &quot;export&quot;, callback: cb ? true : false }</code> and never saves <code>cb</code> in <code>onevent['export.done']</code> or any pending callback slot, so <code>cb</code> is never called.</li>
+<li><strong>Missing <code>connect()</code> helper (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/frame.js#L38" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/frame.js:38</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/frame.js#L49-L56" target="_blank" rel="noopener noreferrer"><code>49-56</code></a>):</strong> The iframe listener initializes <code>kiriMotoTargetOrigin = null</code> and waits for <code>{ connect: origin }</code> before <code>postMessage</code> has a valid target origin, but <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/frame.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/frame.js</code></a> exposes no <code>connect()</code> method to send that handshake.</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/run/frame.js:14-16</span>
+<span class="w">    </span><span class="kd">function</span><span class="w"> </span><span class="nx">send</span><span class="p">(</span><span class="nx">msg</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">cwin</span><span class="p">.</span><span class="nx">postMessage</span><span class="p">(</span><span class="nx">msg</span><span class="p">,</span><span class="w"> </span><span class="nx">targetOrigin</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="c1">// src/kiri/run/frame.js:29-35</span>
+<span class="w">    </span><span class="kd">function</span><span class="w"> </span><span class="nx">onMessage</span><span class="p">(</span><span class="nx">msg</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">origin</span><span class="p">,</span><span class="w"> </span><span class="nx">source</span><span class="p">,</span><span class="w"> </span><span class="nx">target</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">msg</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">({</span><span class="w"> </span><span class="nx">msg</span><span class="w"> </span><span class="p">});</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">source</span><span class="p">.</span><span class="nb">window</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">cwin</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">recv</span><span class="p">(</span><span class="nx">msg</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="c1">// src/kiri/run/frame.js:38-40</span>
+<span class="w">        </span><span class="nx">setFrame</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">io</span><span class="p">,</span><span class="w"> </span><span class="nx">target</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">typeof</span><span class="p">(</span><span class="nx">io</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">targetOrigin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">target</span><span class="p">;</span>
+
+<span class="c1">// src/kiri/run/frame.js:76</span>
+<span class="w">        </span><span class="k">export</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">cb</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">send</span><span class="p">({</span><span class="w"> </span><span class="kd">function</span><span class="o">:</span><span class="w"> </span><span class="s2">"export"</span><span class="p">,</span><span class="w"> </span><span class="nx">callback</span><span class="o">:</span><span class="w"> </span><span class="nx">cb</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">},</span>
+</code></pre></div>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/app/frame.js:38, 49-56</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">kiriMotoTargetOrigin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span>
+<span class="p">...</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">send</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">message</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nx">source</span><span class="p">.</span><span class="nb">window</span><span class="p">.</span><span class="nx">postMessage</span><span class="p">(</span><span class="nx">message</span><span class="p">,</span><span class="w"> </span><span class="nx">kiriMotoTargetOrigin</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">data</span><span class="p">.</span><span class="nx">connect</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nx">kiriMotoTargetOrigin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">data</span><span class="p">.</span><span class="nx">connect</span>
+<span class="w">      </span><span class="nx">send</span><span class="p">({</span><span class="nx">event</span><span class="o">:</span><span class="w"> </span><span class="s1">'connected'</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="o">:</span><span class="w"> </span><span class="s1">'OK'</span><span class="p">});</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><strong><code>sourceNullErr</code>:</strong> <code>Uncaught TypeError: Cannot read properties of null (reading 'window')</code></li>
+<li><strong><code>combinedErr</code>:</strong> <code>Uncaught TypeError: Cannot read properties of null (reading 'window')</code></li>
+<li><strong><code>sentWithUndefinedOrigin</code>:</strong> <code>true</code></li>
+<li><strong><code>errMsg</code>:</strong> <code>null</code></li>
+<li><strong><code>postMsgConsoleErr</code>:</strong> <code>null</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>Forum thread <a href="https://forum.grid.space/t/kiri-moto-frame-message-api/2224" target="_blank" rel="noopener noreferrer">Kiri:Moto Frame Message API</a> (2024-11-05, forum.grid.space):</strong> User tried to receive export events via postMessage and then called kiri.frame.setFrame('kiri-frame') without a targetOrigin or handshake, and reported it did not work.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this. In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/frame.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/frame.js</code></a>:</p>
+<ol>
+<li>Default <code>targetOrigin</code> in <code>setFrame</code> when <code>target</code> is omitted (for example, <code>target || '*'</code>, or derive it from the iframe <code>src</code> origin when available).</li>
+<li>Change <code>if (source.window === cwin)</code> in <code>onMessage</code> to <code>if (cwin &amp;&amp; source === cwin)</code> (and guard <code>msg.data</code> before reading <code>data.event</code>).</li>
+<li>Make <code>export(cb)</code> register <code>cb</code> (for example as a one-shot listener for <code>'export.done'</code>) before calling <code>send({ function: &quot;export&quot;, callback: Boolean(cb) })</code>.</li>
+<li>Add a <code>connect: (origin = window.location.origin) =&gt; { send({ connect: origin }) }</code> method to match <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/frame.js#L53-L56" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/frame.js:53-56</code></a>.</li>
+</ol>
+<p>Quick checks to verify the fix:</p>
+<ul>
+<li>Call <code>setFrame(iframe)</code> without a second argument and confirm <code>postMessage</code> receives a valid origin string instead of <code>undefined</code>.</li>
+<li>Dispatch a <code>MessageEvent</code> with <code>source: null</code> and another with a different <code>source</code> window, confirming neither throws or triggers <code>recv</code>.</li>
+<li>Call <code>kiri.frame.export(fn)</code> and verify <code>fn</code> fires once when <code>export.done</code> comes back, without leaving a stale listener behind.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-02-frame-api-export-ignored.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-02-frame-api-export-ignored</span></a>
+  <a class="pager-card right" href="run-05-moonraker-hdr-referror.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-05-moonraker-hdr-referror</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-04-obj-negative-indices - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">OBJ parser breaks on negative vertex indices and tab-delimited lines</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-04-obj-negative-indices</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-10">Plan: PR-LOAD-10</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-obj-negative-indices-and-triangulation.html"><code>mass-fix-load-obj-negative-indices-and-triangulation</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-obj-negative-indices-and-triangulation" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/3e33234fa714132e33f3fa0ff0e643e87ee6b014" target="_blank" rel="noopener noreferrer"><code>3e33234f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-obj-negative-indices-and-triangulation.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-obj-negative-indices-and-triangulation" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-obj-negative-indices-and-triangulation">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-04-negative-index.obj" download>Download load-04-negative-index.obj</a><a class="dl-btn" href="../workspaces/load-04-obj-negative-indices.kmz" download>Download load-04-obj-negative-indices.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The Wavefront OBJ parser fails in two common real-world cases: it never converts negative relative vertex indices (which are valid in the OBJ spec), and it only collapses ASCII spaces instead of whitespace so tab-delimited lines fail to parse. Quads or n-gons with negative indices crash with <code>RangeError: Invalid array length</code>, triangles drop vertices or fail, and tab-delimited files load as empty meshes.</p>
+<p><code>parse()</code> should resolve negative indices relative to <code>verts.length</code> and normalize runs of whitespace (<code>/\s+/g</code>) before splitting tokens.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-04-obj-negative-indices.png" alt="Reference quad mesh in FDM mode with OBJ negative index and tab-delimiter error banner" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Reference quad shown in FDM mode; the bottom banner contrasts the <code>RangeError</code> and <code>0</code> tab-delimited floats on <code>rel-next</code> with the expected <code>18</code> floats (two triangles).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-04-negative-index.obj">load-04-negative-index.obj</a>, <a href="../workspaces/load-04-obj-negative-indices.kmz">load-04-obj-negative-indices.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node with <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/add/array.js" target="_blank" rel="noopener noreferrer"><code>src/add/array.js</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/add/three.js" target="_blank" rel="noopener noreferrer"><code>src/add/three.js</code></a> loaded, pass a quad with negative relative indices to <code>parse()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/obj.js" target="_blank" rel="noopener noreferrer"><code>src/load/obj.js</code></a>:<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="nx">OBJ</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="s2">"v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf -4 -3 -2 -1"</span><span class="p">);</span>
+</code></pre></div>
+Observe it throws <code>RangeError: Invalid array length</code>.</li>
+<li>Pass a tab-delimited triangle:<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="nx">OBJ</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="s2">"v\t0\t0\t0\nv\t1\t0\t0\nv\t0\t1\t0\nf\t1\t2\t3"</span><span class="p">);</span>
+</code></pre></div>
+Observe <code>result[0].length</code> is <code>0</code>.</li>
+<li>A triangle with negative indices (<code>f -3 -2 -1</code>) hits the same <code>verts[tok[i] - 1]</code> lookup on line 76-78.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>First, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/obj.js#L40" target="_blank" rel="noopener noreferrer"><code>src/load/obj.js:40</code></a> collapses only literal space characters (<code>' '</code>), leaving tabs intact. When <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/obj.js#L56" target="_blank" rel="noopener noreferrer"><code>src/load/obj.js:56</code></a> calls <code>line.split(' ')</code>, a line like <code>v\t0\t0\t0</code> stays a single token so <code>toks.shift()</code> returns <code>'v\t0\t0\t0'</code>, which matches neither <code>'v'</code> nor <code>'f'</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">lines</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">text</span><span class="p">.</span><span class="nx">replaceAll</span><span class="p">(</span><span class="sr">/ +/g</span><span class="p">,</span><span class="s1">' '</span><span class="p">).</span><span class="nx">split</span><span class="p">(</span><span class="s1">'\n'</span><span class="p">).</span><span class="nx">map</span><span class="p">(</span><span class="nx">l</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">trim</span><span class="p">());</span>
+</code></pre></div>
+<p>Second, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/obj.js#L65-L80" target="_blank" rel="noopener noreferrer"><code>src/load/obj.js:65-80</code></a> parses face indices with <code>parseInt()</code> and indexes <code>verts[t - 1]</code> directly without adjusting negative values (line 75 even has a TODO comment about it):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">case</span><span class="w"> </span><span class="s1">'f'</span><span class="o">:</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">tok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">toks</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">f</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">parseInt</span><span class="p">(</span><span class="nx">f</span><span class="p">.</span><span class="nx">split</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)[</span><span class="mf">0</span><span class="p">]));</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">tok</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tok</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">verts</span><span class="p">[</span><span class="nx">t</span><span class="o">-</span><span class="mf">1</span><span class="p">]).</span><span class="nx">flat</span><span class="p">();</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">util</span><span class="p">.</span><span class="nx">triangulate</span><span class="p">(</span><span class="nx">p</span><span class="p">,</span><span class="w"> </span><span class="p">[],</span><span class="w"> </span><span class="mf">3</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">t</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">i</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">tok</span><span class="p">[</span><span class="nx">i</span><span class="p">]);</span>
+<span class="w">                    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">v</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">r</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">faces</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">verts</span><span class="p">[</span><span class="nx">v</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">]);</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="c1">// add support for negative indices (offset from last vertex array point)</span>
+<span class="w">                    </span><span class="nx">faces</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">verts</span><span class="p">[</span><span class="nx">tok</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="o">-</span><span class="mf">1</span><span class="p">]);</span>
+<span class="w">                    </span><span class="nx">faces</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">verts</span><span class="p">[</span><span class="nx">tok</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="o">-</span><span class="mf">1</span><span class="p">]);</span>
+<span class="w">                    </span><span class="nx">faces</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">verts</span><span class="p">[</span><span class="nx">tok</span><span class="p">[</span><span class="mf">2</span><span class="p">]</span><span class="o">-</span><span class="mf">1</span><span class="p">]);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="k">break</span><span class="p">;</span>
+</code></pre></div>
+<p>In the OBJ format, <code>-1</code> refers to the most recently defined vertex (<code>verts[verts.length - 1]</code>), <code>-2</code> to the one before it (<code>verts[verts.length - 2]</code>), and in general <code>t &lt; 0</code> maps to <code>verts.length + t</code>. Passing <code>t - 1</code> produces negative array indices (<code>verts[-5]</code>, <code>verts[-4]</code>, ...), which evaluate to <code>undefined</code>. For quads and n-gons, <code>p</code> fills with <code>undefined</code> and <code>util.triangulate(p, [], 3, true)</code> throws <code>RangeError: Invalid array length</code>. For triangles, <code>appendAll(undefined)</code> either drops the face (when <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/add/array.js" target="_blank" rel="noopener noreferrer"><code>src/add/array.js</code></a>'s <code>appendAll</code> is loaded) or throws <code>TypeError</code> with the fallback polyfill in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/obj.js#L46-L53" target="_blank" rel="noopener noreferrer"><code>src/load/obj.js:46-53</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="c1">// Polyfill for appendAll if not present</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nb">Array</span><span class="p">.</span><span class="nx">prototype</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nb">Object</span><span class="p">.</span><span class="nx">defineProperty</span><span class="p">(</span><span class="nb">Array</span><span class="p">.</span><span class="nx">prototype</span><span class="p">,</span><span class="w"> </span><span class="s1">'appendAll'</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">value</span><span class="o">:</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">arr</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">v</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">arr</span><span class="p">)</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">v</span><span class="p">);</span>
+<span class="w">            </span><span class="p">},</span>
+<span class="w">            </span><span class="nx">enumerable</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li>Negative-index quad (<code>negResult</code>): <code>{ error: &quot;RangeError: Invalid array length&quot; }</code></li>
+<li>Tab-delimited input (<code>tabResult</code>): <code>{ floatCount: 0, sample: [] }</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<ol>
+<li>Normalize whitespace per line instead of collapsing only spaces (and avoid collapsing newlines by trimming/splitting first):<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">lines</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">text</span><span class="p">.</span><span class="nx">split</span><span class="p">(</span><span class="sr">/\r?\n/</span><span class="p">).</span><span class="nx">map</span><span class="p">(</span><span class="nx">l</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">trim</span><span class="p">().</span><span class="nx">replace</span><span class="p">(</span><span class="sr">/\s+/g</span><span class="p">,</span><span class="w"> </span><span class="s1">' '</span><span class="p">));</span>
+</code></pre></div>
+(Note: <code>replaceAll(/\s+/g, ' ')</code> on the whole file would flatten newlines too, so split on lines first.)</li>
+<li>Resolve negative face indices right after <code>parseInt()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/obj.js#L66" target="_blank" rel="noopener noreferrer"><code>src/load/obj.js:66</code></a>:<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">tok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">toks</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">f</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">idx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">parseInt</span><span class="p">(</span><span class="nx">f</span><span class="p">.</span><span class="nx">split</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)[</span><span class="mf">0</span><span class="p">]);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">idx</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">verts</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">idx</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">idx</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="p">});</span>
+</code></pre></div>
+Then index <code>verts[t]</code> directly in both the <code>tok.length &gt; 3</code> and triangle branches (and guard against out-of-range indices if needed).</li>
+</ol>
+<p>Tests to verify:</p>
+<ol>
+<li><code>f -4 -3 -2 -1</code> on a 4-vertex quad returns <code>18</code> floats (2 triangles).</li>
+<li><code>f -3 -2 -1</code> on a 3-vertex triangle returns <code>9</code> floats (1 triangle).</li>
+<li>Tab-delimited <code>v\t...\tf\t...</code> lines (and CRLF line endings) parse identically to space-delimited lines.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-03-dxf-svg-dedup-bug.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-03-dxf-svg-dedup-bug</span></a>
+  <a class="pager-card right" href="load-06-png-loader-object-crash.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-06-png-loader-object-crash</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

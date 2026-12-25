@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-06-local-getboolean-broken - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">local.getBoolean() returns wrong values for unset/false defaults, and removeItem() leaves stale keys behind</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-06-local-getboolean-broken</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, LASER, DRAG, WJET, WEDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-04">Plan: PR-UI-04</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-data-local-storage-boolean-and-remove.html"><code>mass-fix-data-local-storage-boolean-and-remove</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-data-local-storage-boolean-and-remove" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/40ff351a37ae0dc7dfe904ab0420c9f1aa256cd4" target="_blank" rel="noopener noreferrer"><code>40ff351a</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-data-local-storage-boolean-and-remove.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-data-local-storage-boolean-and-remove" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-data-local-storage-boolean-and-remove">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-06-local-getboolean-broken.kmz" download>Download ui-06-local-getboolean-broken.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>api.local.getBoolean(key, def)</code> compares the stored value to <code>def</code> instead of checking whether the key is missing. That makes unset keys with default <code>true</code> return <code>false</code>, and stored boolean <code>false</code> values with default <code>false</code> return <code>true</code> when <code>sloc</code> holds raw booleans. In the same file, <code>localGet()</code> uses <code>||</code> (dropping falsy values in favor of <code>api.sdb</code>) and <code>localRemove()</code> deletes only from <code>api.conf.get().local</code>, leaving stale values behind in <code>api.sdb</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-06-local-getboolean-broken.png" alt="FDM Arrange view with ui06-local.stl and overlay reporting getBoolean and removeItem results" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The overlay shows <code>getBoolean(unsetKey, true)</code> returning <code>false</code> instead of <code>true</code>, and <code>get</code> after <code>removeItem()</code> still returning <code>&quot;hello&quot;</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-06-local-getboolean-broken.kmz">ui-06-local-getboolean-broken.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Delete <code>'cam.anim.trans'</code> from both <code>api.conf.get().local</code> and <code>localStorage</code>, then call <code>api.local.getBoolean('cam.anim.trans', true)</code> (used at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/anim-2d.js#L85" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/anim-2d.js:85</code></a>): it returns <code>false</code> instead of <code>true</code>.</li>
+<li>Call <code>api.local.set('test.key', 'hello')</code>, then <code>api.local.removeItem('test.key')</code>, then <code>api.local.get('test.key')</code>: it still returns <code>'hello'</code> from <code>api.sdb</code>.</li>
+<li>With <code>localStorage</code> unavailable (where <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/local.js" target="_blank" rel="noopener noreferrer"><code>src/data/local.js</code></a> stores raw booleans in memory), call <code>api.local.set('cam.anim.model', false)</code> then <code>api.local.getBoolean('cam.anim.model', false)</code> (used at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/anim-2d.js#L86-L87" target="_blank" rel="noopener noreferrer"><code>anim-2d.js:86-87</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/widget.js#L194" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/widget.js:194</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/widget.js#L198" target="_blank" rel="noopener noreferrer"><code>198</code></a>): it returns <code>true</code> because <code>false === false</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>All three bugs live in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/local.js#L13-L35" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/local.js:13-35</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">localGet</span><span class="p">(</span><span class="nx">key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">getAPI</span><span class="p">();</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">sloc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">get</span><span class="p">().</span><span class="nx">local</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">sloc</span><span class="p">[</span><span class="nx">key</span><span class="p">]</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">sdb</span><span class="p">[</span><span class="nx">key</span><span class="p">];</span>
+<span class="p">}</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">localSet</span><span class="p">(</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">val</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">getAPI</span><span class="p">();</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">sloc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">get</span><span class="p">().</span><span class="nx">local</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">sloc</span><span class="p">[</span><span class="nx">key</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">sdb</span><span class="p">[</span><span class="nx">key</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">val</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">val</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">localRemove</span><span class="p">(</span><span class="nx">key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">getAPI</span><span class="p">();</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">sloc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">get</span><span class="p">().</span><span class="nx">local</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="ow">delete</span><span class="w"> </span><span class="nx">sloc</span><span class="p">[</span><span class="nx">key</span><span class="p">];</span>
+<span class="p">}</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">localGetBoolean</span><span class="p">(</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">def</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">val</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">localGet</span><span class="p">(</span><span class="nx">key</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">val</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">val</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'true'</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">val</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">def</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong><code>localGetBoolean</code> (lines 32-35):</strong> Checking <code>val === def</code> means an unset key (<code>val === undefined</code>) returns <code>false</code> even when <code>def</code> is <code>true</code> (<code>undefined === true</code> is <code>false</code>). It also means a stored raw boolean <code>false</code> returns <code>true</code> when <code>def</code> is <code>false</code> (<code>false === false</code> is <code>true</code>). In browsers where <code>localStorage</code> returns the string <code>'false'</code>, <code>'false' === true</code> is <code>false</code>, <code>'false' === 'true'</code> is <code>false</code>, and <code>'false' === def</code> is also <code>false</code>--so <code>getBoolean(falseKey, true)</code> only happened to return <code>false</code> by accident in the browser run below.</li>
+<li><strong><code>localGet</code> (lines 13-17):</strong> <code>sloc[key] || api.sdb[key]</code> falls through to <code>api.sdb[key]</code> whenever <code>sloc[key]</code> is falsy (<code>false</code>, <code>0</code>, or <code>''</code>).</li>
+<li><strong><code>localRemove</code> (lines 26-30):</strong> It deletes <code>sloc[key]</code> but never removes <code>key</code> from <code>api.sdb</code>, so the very next <code>localGet(key)</code> reads the old value back out of <code>api.sdb</code>. Note also that the in-memory fallback <code>Local</code> class in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/local.js#L7-L18" target="_blank" rel="noopener noreferrer"><code>src/data/local.js:7-18</code></a> has its own mismatch: <code>setItem()</code> writes both <code>this.__data__[key]</code> and <code>this[key]</code>, <code>getItem()</code> reads <code>this[key]</code>, and <code>removeItem()</code> only deletes <code>this.__data__[key]</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>gotFalse</code>: <code>false</code> (browser run with <code>getBoolean(falseKey, true)</code>)</li>
+<li><code>gotUnsetTrue</code>: <code>false</code> (expected <code>true</code>)</li>
+<li><code>gotUnsetFalse</code>: <code>false</code></li>
+<li><code>afterRm</code>: <code>&quot;hello&quot;</code> (still returned from <code>api.sdb</code> after <code>removeItem()</code>)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>Update <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/local.js#L13-L35" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/local.js:13-35</code></a> to use nullish coalescing, clear <code>api.sdb</code> on remove, and return <code>def</code> only when <code>val</code> is <code>undefined</code> or <code>null</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">localGet</span><span class="p">(</span><span class="nx">key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">getAPI</span><span class="p">();</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">sloc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">get</span><span class="p">().</span><span class="nx">local</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">sloc</span><span class="p">[</span><span class="nx">key</span><span class="p">]</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">sdb</span><span class="p">[</span><span class="nx">key</span><span class="p">];</span>
+<span class="p">}</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">localRemove</span><span class="p">(</span><span class="nx">key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">getAPI</span><span class="p">();</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">sloc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">get</span><span class="p">().</span><span class="nx">local</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">sdb</span><span class="p">.</span><span class="nx">removeItem</span><span class="p">(</span><span class="nx">key</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="ow">delete</span><span class="w"> </span><span class="nx">sloc</span><span class="p">[</span><span class="nx">key</span><span class="p">];</span>
+<span class="p">}</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">localGetBoolean</span><span class="p">(</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">def</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">val</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">localGet</span><span class="p">(</span><span class="nx">key</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">val</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">val</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">def</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">val</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">val</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'true'</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Also update <code>Local.removeItem()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/local.js#L16-L18" target="_blank" rel="noopener noreferrer"><code>src/data/local.js:16-18</code></a> to <code>delete this[key];</code> alongside <code>delete this.__data__[key];</code> so the in-memory fallback actually clears removed keys.</p>
+<p>Quick checks to verify:</p>
+<ol>
+<li>Unset key with <code>def = true</code> returns <code>true</code>; unset key with <code>def = false</code> returns <code>false</code>.</li>
+<li>Stored <code>false</code> and <code>'false'</code> both return <code>false</code> regardless of whether <code>def</code> is <code>true</code> or <code>false</code>, including when <code>api.sdb</code> holds an older value.</li>
+<li>Calling <code>removeItem(key)</code> causes <code>get(key)</code> to return <code>undefined</code> and <code>getBoolean(key, true)</code> to return <code>true</code> (both with <code>window.localStorage</code> and the fallback <code>Local</code> class).</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-05-tool-editor-shallow-copy.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-05-tool-editor-shallow-copy</span></a>
+  <a class="pager-card right" href="ui-11-parsegcode-breaks-g91-relative.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-11-parsegcode-breaks-g91-relative</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

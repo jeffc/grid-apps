@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-02-frame-api-export-ignored - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Frame API export callback ignored in SLA, LASER, DRAG, WJET, and WEDM modes</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-02-frame-api-export-ignored</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: SLA, LASER, DRAG, WJET, WEDM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-pr-Fixed">Fixed PR #534</span>
+    <span class="badge badge-prior">Prior: GitHub</span>
+    <a class="badge badge-plan" href="../pr-plan.html#OPEN-08">Plan: OPEN-08 (Open PR #534)</a>
+  </div>
+  
+  <div class="download-row"><a class="dl-btn" href="../workspaces/run-02-frame-api-export-ignored.kmz" download>Download run-02-frame-api-export-ignored.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When a parent page embeds Kiri:Moto in an iframe and requests an export with <code>callback: true</code>, Kiri:Moto should run the callback and post <code>{ event: &quot;export.done&quot;, data: ... }</code> back to the parent window. That works in <code>FDM</code> and <code>CAM</code>, but in <code>SLA</code>, <code>LASER</code>, <code>DRAG</code>, <code>WJET</code>, and <code>WEDM</code> modes the callback is silently ignored and the interactive export dialog pops up instead.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-02-frame-api-export-ignored.gif" alt="Animated two-step LASER mode sequence calling exportFile(cb) and showing the Export Laser dialog popping open instead of invoking the callback" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>In LASER mode, calling <code>exportFile(cb)</code> after slicing never invokes the callback (<code>callback invoked = false</code>) and opens the Export Laser modal (<code>modal opened = true</code>) over the preview canvas instead.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/run-02-frame-api-export-ignored.kmz">run-02-frame-api-export-ignored.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load Kiri:Moto in an iframe with <code>api.feature.frame = true</code> and send <code>{ connect: origin }</code> from the parent window.</li>
+<li>Switch to <code>&quot;LASER&quot;</code> (or <code>&quot;SLA&quot;</code>, <code>&quot;DRAG&quot;</code>, <code>&quot;WJET&quot;</code>, or <code>&quot;WEDM&quot;</code>), load a mesh, slice, and preview.</li>
+<li>Post <code>{ function: &quot;export&quot;, callback: true }</code> to the iframe.</li>
+<li>No <code>export.done</code> event arrives in the parent window, and Kiri:Moto opens its interactive export modal (<code>exportLaserDialog</code> or <code>sla_client.printDownload</code>).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/frame.js#L66-L71" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/frame.js:66-71</code></a>, the <code>postMessage</code> listener creates a callback <code>cb</code> when <code>data.callback</code> is truthy and passes it straight to <code>api.function[data.function.toLowerCase()](cb)</code>. That reaches <code>exportFile(options)</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/export.js#L33-L50" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/export.js:33-50</code></a>, which routes each mode to one of three handlers:</p>
+<ul>
+<li><code>FDM</code> and <code>CAM</code> go to <code>callExport</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/export.js#L59-L83" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/export.js:59-83</code></a>), which checks <code>else if (callback)</code> and invokes <code>callback(gcode.join('\r\n'), output)</code> instead of opening the dialog.</li>
+<li><code>WEDM</code>, <code>WJET</code>, <code>DRAG</code>, and <code>LASER</code> go to <code>callExportLaser</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/export.js#L91-L103" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/export.js:91-103</code></a>), which never reads its <code>options</code> parameter and always calls <code>exportLaserDialog(output, names)</code>.</li>
+<li><code>SLA</code> goes to <code>callExportSLA</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/export.js#L111-L122" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/export.js:111-122</code></a>), which also ignores <code>options</code> and always calls <code>sla_client.printDownload(output, api, names)</code>.</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/app/frame.js:66-71</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">data</span><span class="p">.</span><span class="kd">function</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">cb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">data</span><span class="p">.</span><span class="nx">callback</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">(</span><span class="nx">output</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">send</span><span class="p">({</span><span class="nx">event</span><span class="o">:</span><span class="sb">`</span><span class="si">${</span><span class="nx">data</span><span class="p">.</span><span class="kd">function</span><span class="si">}</span><span class="sb">.done`</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="o">:</span><span class="w"> </span><span class="nx">output</span><span class="p">});</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="kd">function</span><span class="p">[</span><span class="nx">data</span><span class="p">.</span><span class="kd">function</span><span class="p">.</span><span class="nx">toLowerCase</span><span class="p">()](</span><span class="nx">cb</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="c1">// src/kiri/app/export.js:41-49</span>
+<span class="w">    </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="nx">mode</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="s1">'WEDM'</span><span class="o">:</span>
+<span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="s1">'WJET'</span><span class="o">:</span>
+<span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="s1">'DRAG'</span><span class="o">:</span>
+<span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="s1">'LASER'</span><span class="o">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nx">callExportLaser</span><span class="p">(</span><span class="nx">options</span><span class="p">,</span><span class="w"> </span><span class="nx">names</span><span class="p">);</span>
+<span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="s1">'FDM'</span><span class="o">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nx">callExport</span><span class="p">(</span><span class="nx">options</span><span class="p">,</span><span class="w"> </span><span class="nx">mode</span><span class="p">,</span><span class="w"> </span><span class="nx">names</span><span class="p">);</span>
+<span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="s1">'CAM'</span><span class="o">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nx">callExport</span><span class="p">(</span><span class="nx">options</span><span class="p">,</span><span class="w"> </span><span class="nx">mode</span><span class="p">,</span><span class="w"> </span><span class="nx">names</span><span class="p">);</span>
+<span class="w">        </span><span class="k">case</span><span class="w"> </span><span class="s1">'SLA'</span><span class="o">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nx">callExportSLA</span><span class="p">(</span><span class="nx">options</span><span class="p">,</span><span class="w"> </span><span class="nx">names</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="c1">// src/kiri/app/export.js:91-103</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">callExportLaser</span><span class="p">(</span><span class="nx">options</span><span class="p">,</span><span class="w"> </span><span class="nx">names</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">client</span><span class="p">.</span><span class="k">export</span><span class="p">(</span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">get</span><span class="p">(),</span><span class="w"> </span><span class="p">(</span><span class="nx">line</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// engine export uses lines</span>
+<span class="w">        </span><span class="c1">// console.log({unexpected_line: line});</span>
+<span class="w">    </span><span class="p">},</span><span class="w"> </span><span class="p">(</span><span class="nx">output</span><span class="p">,</span><span class="w"> </span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// UI export uses output</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="nx">error</span><span class="p">,</span><span class="w"> </span><span class="mf">5</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">exportLaserDialog</span><span class="p">(</span><span class="nx">output</span><span class="p">,</span><span class="w"> </span><span class="nx">names</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="p">}</span>
+
+<span class="c1">// src/kiri/app/export.js:111-122</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">callExportSLA</span><span class="p">(</span><span class="nx">options</span><span class="p">,</span><span class="w"> </span><span class="nx">names</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">client</span><span class="p">.</span><span class="k">export</span><span class="p">(</span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">get</span><span class="p">(),</span><span class="w"> </span><span class="p">(</span><span class="nx">line</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">progress</span><span class="p">(</span><span class="nx">line</span><span class="p">.</span><span class="nx">progress</span><span class="p">,</span><span class="w"> </span><span class="s2">"exporting"</span><span class="p">);</span>
+<span class="w">    </span><span class="p">},</span><span class="w"> </span><span class="p">(</span><span class="nx">output</span><span class="p">,</span><span class="w"> </span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">progress</span><span class="p">(</span><span class="mf">0</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="nx">error</span><span class="p">,</span><span class="w"> </span><span class="mf">5</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">sla_client</span><span class="p">.</span><span class="nx">printDownload</span><span class="p">(</span><span class="nx">output</span><span class="p">,</span><span class="w"> </span><span class="nx">api</span><span class="p">,</span><span class="w"> </span><span class="nx">names</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="p">}</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><strong>Callback invoked (<code>called</code>):</strong> <code>false</code></li>
+<li><strong>Export modal opened (<code>modalShown</code>):</strong> <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>Yes -- this issue was previously reported:</p>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/533" target="_blank" rel="noopener noreferrer">#533</a> (Open, 2026-10-26) -- Export formats other than GCODE from frame API function.export with callback:</strong> Tracks making SLA, Laser, Water, Wire, and Drag export methods pass exported data to the Frame API callback instead of opening an export dialog.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/pull/534" target="_blank" rel="noopener noreferrer">PR #534</a> (<em>&quot;Add frame API export for all modes&quot;</em>, targeting <code>rel-next</code>) renames <code>options</code> to <code>callback</code> in <code>exportFile</code>, <code>callExportLaser</code>, and <code>callExportSLA</code>, and adds <code>else if (callback)</code> branches to both <code>callExportLaser</code> and <code>callExportSLA</code> so all modes invoke the callback instead of opening the modal:</p>
+<ul>
+<li><code>callExportLaser</code> passes <code>{ file: laser_driver.exportGCode(api.conf.get(), output), format: 'gcode' }</code>.</li>
+<li><code>callExportSLA</code> passes <code>{ ...output, format: api.conf.get().device.slaFileExt }</code>.</li>
+<li><code>callExport</code> (FDM/CAM) also changes from <code>callback(gcode.join('\r\n'), output)</code> to <code>callback({ ...output, file: gcode.join('\r\n'), format: 'gcode' })</code>.</li>
+</ul>
+<p>Things to watch in PR #534:</p>
+<ul>
+<li><strong>Callback payload shape changes for FDM/CAM:</strong> Existing callers that pass a callback expecting <code>(gcodeString, output)</code> will now receive a single object <code>{ ...output, file, format }</code> instead (which matches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/frame.js#L67" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/frame.js:67</code></a>, where <code>cb</code> only accepts one <code>output</code> argument).</li>
+<li><strong>Laser modes only return G-code:</strong> <code>callExportLaser</code> always calls <code>laser_driver.exportGCode(...)</code> with <code>format: 'gcode'</code>, so SVG, DXF, and OBJ exports are not selectable through the callback.</li>
+<li><strong>SLA payload has no <code>file</code> field added:</strong> <code>callExportSLA</code> spreads <code>output</code> with <code>format</code> directly, so callers should handle mode-specific fields rather than assuming <code>data.file</code> is always set.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-01-cli-runner-broken.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-01-cli-runner-broken</span></a>
+  <a class="pager-card right" href="run-03-frame-html-no-connect.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-03-frame-html-no-connect</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-41-oplathe-prepare-emits-unscaled - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">OpLathe.prepare emits unscaled raw G0 Z, breaks gcodeResetA fallback, and cuts across filtered slices</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-41-oplathe-prepare-emits-unscaled</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Forum</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-34">Plan: PR-CAM-34</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-oplathe-prepare-gcode.html"><code>mass-fix-cam-oplathe-prepare-gcode</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-oplathe-prepare-gcode" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/dff468326659ddacfba804264822b38972e4addd" target="_blank" rel="noopener noreferrer"><code>dff46832</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-oplathe-prepare-gcode.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-oplathe-prepare-gcode" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-oplathe-prepare-gcode">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-41-oplathe-prepare-emits-unscaled.kmz" download>Download cam-41-oplathe-prepare-emits-unscaled.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>OpLathe.prepare</code> writes a raw hardcoded millimeter <code>G0 Z</code> line via <code>ops.addGCode</code>, bypassing imperial (<code>G20</code>) scaling, origin offsets, axis inversion, <code>camOriginTop</code>, and RML formatting. On the same line, <code>gcodeResetA.join('\n') ?? &quot;G92.4 A0 R0&quot;</code> never triggers the fallback when <code>gcodeResetA</code> is <code>[]</code>, throws if <code>gcodeResetA</code> is <code>undefined</code>, and embeds <code>\n</code> so <code>;</code> comment stripping truncates later lines. In addition, <code>setNextIsMove()</code> is called only once before the slice loop, so <code>G1</code> cuts bridge directly across gaps created by filtered slices.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-41-oplathe-prepare-emits-unscaled.png" alt="Screenshot summarizing OpLathe.prepare raw unscaled G0 Z output, broken gcodeResetA fallback, and missing setNextIsMove between slices" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em><code>OpLathe.prepare</code> emits raw mm <code>G0 Z</code> bypassing export transforms, skips the <code>G92.4 A0 R0</code> fallback on empty <code>gcodeResetA</code>, and omits <code>setNextIsMove()</code> per slice.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-41-oplathe-prepare-emits-unscaled.kmz">cam-41-oplathe-prepare-emits-unscaled.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Use a device whose <code>gcodeResetA</code> is <code>[]</code> (produced by <code>device_from_code</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L126" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:126</code></a> when <code>reseta</code> is absent): <code>[].join('\n')</code> returns <code>&quot;&quot;</code>, so <code>?? &quot;G92.4 A0 R0&quot;</code> never triggers and the A-axis reset disappears.</li>
+<li>Export a lathe op with <code>G20</code> (inches) or <code>camOriginTop: true</code>: the raw <code>G0 Z${zSafe.round(2)}</code> line is left unscaled and un-offset.</li>
+<li>Set <code>gcodeResetA: [&quot;G92 A0 ; reset&quot;, &quot;G0 A0&quot;]</code> with <code>stripComments: true</code>: comment stripping cuts from the first <code>;</code> across the embedded <code>\n</code>, dropping <code>G0 A0</code>.</li>
+<li>Filter slices with <code>op.filter</code> to keep slices <code>0</code> and <code>10</code> only: <code>camOut(point)</code> emits a <code>G1</code> cut straight from slice <code>0</code> to slice <code>10</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-lathe.js#L55-L83" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-lathe.js:55-83</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">setNextIsMove</span><span class="p">();</span>
+
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">slice</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">slices</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// ignore debug slices</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">slice</span><span class="p">.</span><span class="nx">camLines</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">path</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">camLines</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">point</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">path</span><span class="p">.</span><span class="nx">points</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">camOut</span><span class="p">(</span><span class="nx">point</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+
+<span class="w">            </span><span class="nx">newLayer</span><span class="p">();</span>
+<span class="w">        </span><span class="p">}</span>
+
+<span class="w">        </span><span class="c1">// move to safe height and reset A axis</span>
+<span class="w">        </span><span class="nx">newLayer</span><span class="p">();</span>
+<span class="w">        </span><span class="nx">ops</span><span class="p">.</span><span class="nx">addGCode</span><span class="p">([</span><span class="sb">`G0 Z</span><span class="si">${</span><span class="nx">zSafe</span><span class="p">.</span><span class="nx">round</span><span class="p">(</span><span class="mf">2</span><span class="p">)</span><span class="si">}</span><span class="sb">`</span><span class="p">,</span><span class="w"> </span><span class="nx">gcodeResetA</span><span class="p">.</span><span class="nx">join</span><span class="p">(</span><span class="s1">'\n'</span><span class="p">)</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="s2">"G92.4 A0 R0"</span><span class="p">]);</span>
+</code></pre></div>
+<p>Each of the four defects follows directly from those lines:</p>
+<ul>
+<li><strong>Unscaled raw <code>G0 Z</code>:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L454-L485" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:454-485</code></a> returns early on <code>out.gcode</code> entries (line 455), skipping offset, <code>G20</code> scale (<code>1/25.4</code>), <code>outputInvertX/Y</code>, <code>camOriginTop</code>, and RML conversion.</li>
+<li><strong>Broken <code>gcodeResetA</code> fallback:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L126" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:126</code></a> sets <code>gcodeResetA</code> to <code>[]</code> when <code>reseta</code> is omitted. <code>[].join('\n')</code> yields <code>&quot;&quot;</code> (not nullish), so <code>?? &quot;G92.4 A0 R0&quot;</code> never fires and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L116-L119" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:116-119</code></a> drops the empty string. If <code>gcodeResetA</code> is <code>undefined</code>, <code>.join</code> throws a <code>TypeError</code> before <code>??</code> runs.</li>
+<li><strong>Embedded <code>\n</code> breaks comment stripping:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L177-L190" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:177-190</code></a> does not split <code>\n</code> inside array elements, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L148-L172" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:148-172</code></a> only splits strings (lines 152-154). When <code>stripComments</code> is enabled, line 157 truncates from the first <code>;</code> across <code>\n</code>, deleting subsequent lines.</li>
+<li><strong>Missing <code>setNextIsMove()</code> between slices:</strong> <code>setNextIsMove()</code> runs once before the loop (line 63), and <code>newLayer()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L177-L190" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:177-190</code></a> -- see lines 168-175) does not reset <code>nextIsMove</code>. Line 73 calls <code>camOut(point)</code> with default <code>emit = 1</code>, emitting <code>G1</code> cuts across gaps when <code>op.filter</code> skips slices.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>hardcodesG0Z</code>: <code>true</code></li>
+<li><code>gcodeResetCrash</code>: <code>false</code></li>
+<li><code>hasG92</code>: <code>true</code></li>
+<li><code>hasSliceIdxGapCheck</code>: <code>false</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<ul>
+<li><strong>Forum topic <a href="https://forum.grid.space/t/possible-imperial-units-bug/2984" target="_blank" rel="noopener noreferrer">#2984</a> (2026-05-05, <code>topic</code>, <code>direct</code>) -- Possible imperial units bug:</strong> Reports a 36&quot; Z move after each lathe operation in imperial mode, matching raw unscaled mm <code>G0 Z</code> output from <code>OpLathe.prepare</code> (external workspace link was not inspected).</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. (No open PR modifies <code>op-lathe.js</code>.)</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-lathe.js#L55-L83" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-lathe.js:55-83</code></a>:</p>
+<ol>
+<li>Emit the safe Z retract via <code>camOut</code> (with <code>emit = 0</code> / rapid move) instead of raw <code>ops.addGCode([&quot;G0 Z...&quot;])</code>, so unit scaling, origin offset, and RML transforms apply.</li>
+<li>Pass <code>...(gcodeResetA?.length ? gcodeResetA : [&quot;G92.4 A0 R0&quot;])</code> as separate array entries instead of <code>.join('\n') ?? ...</code>.</li>
+<li>Call <code>setNextIsMove()</code> before each slice (or when slice indices are non-adjacent) and before each disconnected path.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export a lathe op in imperial (<code>G20</code>) mode and verify the retract Z move is scaled to inches instead of raw mm.</li>
+<li>Export with <code>gcodeResetA: []</code> and confirm <code>G92.4 A0 R0</code> is emitted; export with <code>gcodeResetA: [&quot;G92 A0 ; reset&quot;, &quot;G0 A0&quot;]</code> and <code>stripComments: true</code> and confirm <code>G0 A0</code> survives.</li>
+<li>Filter out middle slices (<code>0</code> and <code>10</code> kept) and confirm the transition uses a rapid move instead of a <code>G1</code> cut.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-34-ophelical-uses-startang-degrees.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-34-ophelical-uses-startang-degrees</span></a>
+  <a class="pager-card right" href="cam-42-oplevel-stepover-and-rapids.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-42-oplevel-stepover-and-rapids</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

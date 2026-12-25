@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-data-local-storage-boolean-and-remove - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-UI-04</code></span>
+    <span class="badge prio-P1">P1 High</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/40ff351a37ae0dc7dfe904ab0420c9f1aa256cd4" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>40ff351a</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-data-local-storage-boolean-and-remove</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(data): fix local.getBoolean() defaults and memory Local removeItem()/clear()</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-data-local-storage-boolean-and-remove &amp;&amp; git checkout -b mass-fix-data-local-storage-boolean-and-remove FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-data-local-storage-boolean-and-remove" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-data-local-storage-boolean-and-remove" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-data-local-storage-boolean-and-remove &amp;&amp; git checkout -b mass-fix-data-local-storage-boolean-and-remove FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-UI-04">PR-UI-04 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/data-local-storage.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (3)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/40ff351a37ae0dc7dfe904ab0420c9f1aa256cd4/src/kiri/app/local.js" target="_blank" rel="noopener noreferrer">src/kiri/app/local.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/40ff351a37ae0dc7dfe904ab0420c9f1aa256cd4/src/data/local.js" target="_blank" rel="noopener noreferrer">src/data/local.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/40ff351a37ae0dc7dfe904ab0420c9f1aa256cd4/src/kiri/app/conf/manager.js" target="_blank" rel="noopener noreferrer">src/kiri/app/conf/manager.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Both bugs sit in src/data/local.js and src/kiri/app/local.js storage wrappers.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Add a Node test covering unset/false defaults in getBoolean() and removeItem()/clear() on both backing stores and the in-memory fallback.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (2)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="ui-06-local-getboolean-broken"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/ui-06-local-getboolean-broken.html">ui-06-local-getboolean-broken</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, LASER, DRAG, WJET, WEDM</span><a class="badge badge-plan" href="../bugs/ui-06-local-getboolean-broken.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">local.getBoolean() returns wrong values for unset/false defaults, and removeItem() leaves stale keys behind</h3><p class="ba-bug-summary">api.local.getBoolean(key, def) compares the stored value to def instead of checking whether the key is missing.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/ui-06-local-getboolean-broken.kmz" download>Download ui-06-local-getboolean-broken.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/ui-06-local-getboolean-broken.png" alt="Before (b5858e7e) visual for ui-06-local-getboolean-broken" loading="lazy"><div class="ba-caption">On rel-next, getBoolean(unset, true) returned false and get() after removeItem() returned stale &quot;hello&quot;.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-data-local-storage-boolean-and-remove</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/ui-06-local-getboolean-broken.png" alt="After (mass-fix-data-local-storage-boolean-and-remove) visual for ui-06-local-getboolean-broken" loading="lazy"><div class="ba-caption">getBoolean(false, true)=false, getBoolean(unset, true)=true, getBoolean(unset, false)=false, after removeItem()=undefined.</div></div></div></article><article class="ba-bug-card" id="ui-35-memory-local-fallback-removeitem"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/ui-35-memory-local-fallback-removeitem.html">ui-35-memory-local-fallback-removeitem</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh, Void</span><a class="badge badge-plan" href="../bugs/ui-35-memory-local-fallback-removeitem.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">In-memory Local fallback removeItem() and clear() leave stale values in getItem()</h3><p class="ba-bug-summary">The in-memory Local storage fallback used in workers and when localStorage is unavailable never removes keys returned by getItem().</p><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/ui-35-memory-local-fallback-removeitem.png" alt="Before (b5858e7e) visual for ui-35-memory-local-fallback-removeitem" loading="lazy"><div class="ba-caption">On rel-next, in-memory local.js left &quot;v1&quot; after removeItem(&quot;k1&quot;) and &quot;v2&quot; after clear().</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-data-local-storage-boolean-and-remove</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/ui-35-memory-local-fallback-removeitem.png" alt="After (mass-fix-data-local-storage-boolean-and-remove) visual for ui-35-memory-local-fallback-removeitem" loading="lazy"><div class="ba-caption">In-memory local.js returned undefined after removeItem(&quot;k1&quot;) and undefined after clear().</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">3 files &middot; 4 chunks &middot; 99 lines</span></summary><div class="rg-body"><p class="rg-intro">Fix local.getBoolean() default handling, nullish lookup, and sdb deletion, and make the in-memory Local fallback delete mirrored properties in removeItem() and clear(). <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-data-local-storage-boolean-and-remove" target="_blank" rel="noopener noreferrer"><code>mass-fix-data-local-storage-boolean-and-remove</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/40ff351a37ae0dc7dfe904ab0420c9f1aa256cd4" target="_blank" rel="noopener noreferrer"><code>40ff351a</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/data-local-storage.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8105 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/app/local.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Preserve falsy values on lookup, clear api.sdb on remove, and only apply boolean defaults to missing keys.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/40ff351a37ae0dc7dfe904ab0420c9f1aa256cd4/src/kiri/app/local.js#L13-L41" target="_blank" rel="noopener noreferrer">src/kiri/app/local.js#L13-L41</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/40ff351a37ae0dc7dfe904ab0420c9f1aa256cd4" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 40ff351a</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+35
+36
+37
+38
+39
+40
+41</pre><pre class="rg-pre highlight"><code><span class="kd">function</span><span class="w"> </span><span class="nx">localGet</span><span class="p">(</span><span class="nx">key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">getAPI</span><span class="p">();</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">sloc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">get</span><span class="p">().</span><span class="nx">local</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">// Use nullish coalescing so stored falsy values (false, 0, '') do not fall through to sdb</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">sloc</span><span class="p">[</span><span class="nx">key</span><span class="p">]</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">sdb</span><span class="p">[</span><span class="nx">key</span><span class="p">];</span>
+<span class="p">}</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">localSet</span><span class="p">(</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">val</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">getAPI</span><span class="p">();</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">sloc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">get</span><span class="p">().</span><span class="nx">local</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">sloc</span><span class="p">[</span><span class="nx">key</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">sdb</span><span class="p">[</span><span class="nx">key</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">val</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">val</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">localRemove</span><span class="p">(</span><span class="nx">key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">api</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">getAPI</span><span class="p">();</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">sloc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">get</span><span class="p">().</span><span class="nx">local</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">sdb</span><span class="p">.</span><span class="nx">removeItem</span><span class="p">(</span><span class="nx">key</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="ow">delete</span><span class="w"> </span><span class="nx">sloc</span><span class="p">[</span><span class="nx">key</span><span class="p">];</span>
+<span class="p">}</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">localGetBoolean</span><span class="p">(</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">def</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">val</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">localGet</span><span class="p">(</span><span class="nx">key</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">val</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">val</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">def</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">val</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">val</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'true'</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div></td><td class="rg-why-cell">|| dropped falsy values like false/0/&#x27;&#x27; and fell back to api.sdb, localRemove() left stale values behind in api.sdb, and val === def made unset keys with def=true return false and stored raw false with def=false return true. Nullish coalescing, api.sdb.removeItem(key), and an explicit null/undefined check fix all three.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/data/local.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Keep direct properties on Local in sync with __data__ on removal and clear.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/40ff351a37ae0dc7dfe904ab0420c9f1aa256cd4/src/data/local.js#L16-L27" target="_blank" rel="noopener noreferrer">src/data/local.js#L16-L27</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/40ff351a37ae0dc7dfe904ab0420c9f1aa256cd4" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 40ff351a</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="nx">removeItem</span><span class="p">(</span><span class="nx">key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="ow">delete</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">__data__</span><span class="p">[</span><span class="nx">key</span><span class="p">];</span>
+<span class="w">        </span><span class="ow">delete</span><span class="w"> </span><span class="k">this</span><span class="p">[</span><span class="nx">key</span><span class="p">];</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="nx">clear</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// Remove mirrored own properties while preserving class fields and prototype methods</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">const</span><span class="w"> </span><span class="nx">key</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nb">Object</span><span class="p">.</span><span class="nx">keys</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">__data__</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="ow">delete</span><span class="w"> </span><span class="k">this</span><span class="p">[</span><span class="nx">key</span><span class="p">];</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">__data__</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">    </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">setItem() mirrors keys onto both this.__data__ and this, while getItem() reads this[key]. Deleting only from __data__ left removed/cleared keys readable forever. Iterating Object.keys(this.__data__) in clear() preserves class fields and methods.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/data-local-storage.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node VM test covering both Local fallback and string-backed Storage.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/40ff351a37ae0dc7dfe904ab0420c9f1aa256cd4/test/data-local-storage.mjs#L24-L38" target="_blank" rel="noopener noreferrer">test/data-local-storage.mjs#L24-L38</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/40ff351a37ae0dc7dfe904ab0420c9f1aa256cd4" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 40ff351a</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+35
+36
+37
+38</pre><pre class="rg-pre highlight"><code><span class="nx">sdb</span><span class="p">.</span><span class="nx">setItem</span><span class="p">(</span><span class="s1">'k1'</span><span class="p">,</span><span class="w"> </span><span class="s1">'v1'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">sdb</span><span class="p">.</span><span class="nx">getItem</span><span class="p">(</span><span class="s1">'k1'</span><span class="p">),</span><span class="w"> </span><span class="s1">'v1'</span><span class="p">);</span>
+<span class="nx">sdb</span><span class="p">.</span><span class="nx">removeItem</span><span class="p">(</span><span class="s1">'k1'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">sdb</span><span class="p">.</span><span class="nx">getItem</span><span class="p">(</span><span class="s1">'k1'</span><span class="p">),</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">sdb</span><span class="p">.</span><span class="nx">k1</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+
+<span class="nx">sdb</span><span class="p">.</span><span class="nx">setItem</span><span class="p">(</span><span class="s1">'k2'</span><span class="p">,</span><span class="w"> </span><span class="s1">'v2'</span><span class="p">);</span>
+<span class="nx">sdb</span><span class="p">.</span><span class="nx">setItem</span><span class="p">(</span><span class="s1">'k3'</span><span class="p">,</span><span class="w"> </span><span class="s1">'v3'</span><span class="p">);</span>
+<span class="nx">sdb</span><span class="p">.</span><span class="nx">clear</span><span class="p">();</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">sdb</span><span class="p">.</span><span class="nx">getItem</span><span class="p">(</span><span class="s1">'k2'</span><span class="p">),</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">sdb</span><span class="p">.</span><span class="nx">getItem</span><span class="p">(</span><span class="s1">'k3'</span><span class="p">),</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">sdb</span><span class="p">.</span><span class="nx">k2</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="ow">typeof</span><span class="w"> </span><span class="nx">sdb</span><span class="p">.</span><span class="nx">getItem</span><span class="p">,</span><span class="w"> </span><span class="s1">'function'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="ow">typeof</span><span class="w"> </span><span class="nx">sdb</span><span class="p">.</span><span class="nx">setItem</span><span class="p">,</span><span class="w"> </span><span class="s1">'function'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="ow">typeof</span><span class="w"> </span><span class="nx">sdb</span><span class="p">.</span><span class="nx">removeItem</span><span class="p">,</span><span class="w"> </span><span class="s1">'function'</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Asserts removeItem() and clear() remove both getItem() results and direct properties while leaving Local methods intact.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/40ff351a37ae0dc7dfe904ab0420c9f1aa256cd4/test/data-local-storage.mjs#L56-L98" target="_blank" rel="noopener noreferrer">test/data-local-storage.mjs#L56-L98</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/40ff351a37ae0dc7dfe904ab0420c9f1aa256cd4" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 40ff351a</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">56
+57
+58
+59
+60
+61
+62
+63
+64
+65
+66
+67
+68
+69
+70
+71
+72
+73
+74
+75
+76
+77
+78
+79
+80
+81
+82
+83
+84
+85
+86
+87
+88
+89
+90
+91
+92
+93
+94
+95
+96
+97
+98</pre><pre class="rg-pre highlight"><code><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">local</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">appMod</span><span class="p">.</span><span class="nx">namespace</span><span class="p">;</span>
+
+<span class="c1">// Unset defaults</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">local</span><span class="p">.</span><span class="nx">getBoolean</span><span class="p">(</span><span class="s1">'unset.key'</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">),</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">local</span><span class="p">.</span><span class="nx">getBoolean</span><span class="p">(</span><span class="s1">'unset.key'</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+
+<span class="c1">// Raw boolean false and string 'false' override both defaults and stale sdb values</span>
+<span class="nx">sdb</span><span class="p">.</span><span class="nx">setItem</span><span class="p">(</span><span class="s1">'flag.raw'</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="nx">confLocal</span><span class="p">[</span><span class="s1">'flag.raw'</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">local</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="s1">'flag.raw'</span><span class="p">),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">local</span><span class="p">.</span><span class="nx">getBoolean</span><span class="p">(</span><span class="s1">'flag.raw'</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">local</span><span class="p">.</span><span class="nx">getBoolean</span><span class="p">(</span><span class="s1">'flag.raw'</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+
+<span class="nx">confLocal</span><span class="p">[</span><span class="s1">'flag.str'</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'false'</span><span class="p">;</span>
+<span class="nx">sdb</span><span class="p">.</span><span class="nx">setItem</span><span class="p">(</span><span class="s1">'flag.str'</span><span class="p">,</span><span class="w"> </span><span class="s1">'true'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">local</span><span class="p">.</span><span class="nx">getBoolean</span><span class="p">(</span><span class="s1">'flag.str'</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">local</span><span class="p">.</span><span class="nx">getBoolean</span><span class="p">(</span><span class="s1">'flag.str'</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+
+<span class="nx">confLocal</span><span class="p">[</span><span class="s1">'flag.true'</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'true'</span><span class="p">;</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">local</span><span class="p">.</span><span class="nx">getBoolean</span><span class="p">(</span><span class="s1">'flag.true'</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">),</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="nx">confLocal</span><span class="p">[</span><span class="s1">'num.zero'</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="nx">sdb</span><span class="p">.</span><span class="nx">setItem</span><span class="p">(</span><span class="s1">'num.zero'</span><span class="p">,</span><span class="w"> </span><span class="mf">42</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">local</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="s1">'num.zero'</span><span class="p">),</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+
+<span class="c1">// removeItem clears both conf.local and api.sdb</span>
+<span class="nx">local</span><span class="p">.</span><span class="nx">set</span><span class="p">(</span><span class="s1">'test.key'</span><span class="p">,</span><span class="w"> </span><span class="s1">'hello'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">local</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="s1">'test.key'</span><span class="p">),</span><span class="w"> </span><span class="s1">'hello'</span><span class="p">);</span>
+<span class="nx">local</span><span class="p">.</span><span class="nx">removeItem</span><span class="p">(</span><span class="s1">'test.key'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">local</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="s1">'test.key'</span><span class="p">),</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">sdb</span><span class="p">.</span><span class="nx">getItem</span><span class="p">(</span><span class="s1">'test.key'</span><span class="p">),</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">local</span><span class="p">.</span><span class="nx">getBoolean</span><span class="p">(</span><span class="s1">'test.key'</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">),</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+
+<span class="c1">// Test string-backed Storage implementation too</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">backing</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Map</span><span class="p">();</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">storage</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">getItem</span><span class="o">:</span><span class="w"> </span><span class="nx">k</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">backing</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="nx">k</span><span class="p">)</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">setItem</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">k</span><span class="p">,</span><span class="w"> </span><span class="nx">v</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">backing</span><span class="p">.</span><span class="nx">set</span><span class="p">(</span><span class="nx">k</span><span class="p">,</span><span class="w"> </span><span class="nb">String</span><span class="p">(</span><span class="nx">v</span><span class="p">));</span><span class="w"> </span><span class="nx">storage</span><span class="p">[</span><span class="nx">k</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">String</span><span class="p">(</span><span class="nx">v</span><span class="p">);</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="nx">removeItem</span><span class="o">:</span><span class="w"> </span><span class="nx">k</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">backing</span><span class="p">.</span><span class="ow">delete</span><span class="p">(</span><span class="nx">k</span><span class="p">);</span><span class="w"> </span><span class="ow">delete</span><span class="w"> </span><span class="nx">storage</span><span class="p">[</span><span class="nx">k</span><span class="p">];</span><span class="w"> </span><span class="p">},</span>
+<span class="p">};</span>
+<span class="nx">appCtx</span><span class="p">.</span><span class="nx">self</span><span class="p">.</span><span class="nx">kiri_api</span><span class="p">.</span><span class="nx">sdb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">storage</span><span class="p">;</span>
+<span class="nx">local</span><span class="p">.</span><span class="nx">set</span><span class="p">(</span><span class="s1">'browser.key'</span><span class="p">,</span><span class="w"> </span><span class="s1">'hello'</span><span class="p">);</span>
+<span class="nx">local</span><span class="p">.</span><span class="nx">removeItem</span><span class="p">(</span><span class="s1">'browser.key'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">local</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="s1">'browser.key'</span><span class="p">),</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Checks unset true/false defaults, raw false and &#x27;false&#x27; against stale sdb entries, falsy 0 lookup, and removeItem() clearing both backing stores.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-ui-tool-editor-deep-copy-on-cancel.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-ui-tool-editor-deep-copy-on-cancel</span></a>
+  <a class="pager-card right" href="mass-fix-ui-parsegcode-layer-comments-and-g91.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-ui-parsegcode-layer-comments-and-g91</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

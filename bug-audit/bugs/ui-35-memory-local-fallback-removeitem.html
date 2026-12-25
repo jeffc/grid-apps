@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-35-memory-local-fallback-removeitem - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">In-memory Local fallback removeItem() and clear() leave stale values in getItem()</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-35-memory-local-fallback-removeitem</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh, Void</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-04">Plan: PR-UI-04</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-data-local-storage-boolean-and-remove.html"><code>mass-fix-data-local-storage-boolean-and-remove</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-data-local-storage-boolean-and-remove" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/40ff351a37ae0dc7dfe904ab0420c9f1aa256cd4" target="_blank" rel="noopener noreferrer"><code>40ff351a</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-data-local-storage-boolean-and-remove.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-data-local-storage-boolean-and-remove" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-data-local-storage-boolean-and-remove">Copy branch</button></span></div>
+  
+  <h2 id="summary">Summary</h2>
+<p>The in-memory <code>Local</code> storage fallback used in workers and when <code>localStorage</code> is unavailable never removes keys returned by <code>getItem()</code>. Calling <code>removeItem(key)</code> or <code>clear()</code> updates the internal <code>__data__</code> map, yet leaves the own property <code>this[key]</code> intact, so <code>getItem(key)</code> keeps returning the old value forever. Both methods should delete the matching properties on <code>this</code> (or <code>getItem()</code> should read from <code>this.__data__</code> consistently).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-35-memory-local-fallback-removeitem.png" alt="Table showing Local.removeItem(&quot;k1&quot;) still returning &quot;v1&quot; and Local.clear() followed by getItem(&quot;k2&quot;) still returning &quot;v2&quot;" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>After calling <code>removeItem(&quot;k1&quot;)</code> and <code>clear()</code>, <code>getItem()</code> continues to return <code>&quot;v1&quot;</code> and <code>&quot;v2&quot;</code> instead of <code>null</code> / <code>undefined</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> None (API/Node-only reproduction).</li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Run in Node (where <code>window</code> is <code>undefined</code>, so <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/local.js" target="_blank" rel="noopener noreferrer"><code>src/data/local.js</code></a> selects <code>new Local()</code>) or in a browser environment where <code>localStorage</code> throws.</li>
+<li>Import <code>{ local }</code> from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/local.js" target="_blank" rel="noopener noreferrer"><code>src/data/local.js</code></a>, then run:<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="nx">local</span><span class="p">.</span><span class="nx">setItem</span><span class="p">(</span><span class="s1">'k1'</span><span class="p">,</span><span class="w"> </span><span class="s1">'v1'</span><span class="p">);</span>
+<span class="nx">local</span><span class="p">.</span><span class="nx">removeItem</span><span class="p">(</span><span class="s1">'k1'</span><span class="p">);</span>
+<span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="nx">local</span><span class="p">.</span><span class="nx">getItem</span><span class="p">(</span><span class="s1">'k1'</span><span class="p">));</span><span class="w"> </span><span class="c1">// prints 'v1'</span>
+
+<span class="nx">local</span><span class="p">.</span><span class="nx">setItem</span><span class="p">(</span><span class="s1">'k2'</span><span class="p">,</span><span class="w"> </span><span class="s1">'v2'</span><span class="p">);</span>
+<span class="nx">local</span><span class="p">.</span><span class="nx">clear</span><span class="p">();</span>
+<span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="nx">local</span><span class="p">.</span><span class="nx">getItem</span><span class="p">(</span><span class="s1">'k2'</span><span class="p">));</span><span class="w"> </span><span class="c1">// prints 'v2'</span>
+</code></pre></div>
+</li>
+<li>Notice that callers such as <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L505-L514" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:505-514</code></a> (lines 506, 512, and 514) hit this whenever the fallback is active.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/local.js#L3-L23" target="_blank" rel="noopener noreferrer"><code>src/data/local.js:3-23</code></a>, <code>setItem()</code> mirrors every key to both <code>this.__data__[key]</code> and <code>this[key]</code>, while <code>getItem()</code> reads only <code>this[key]</code>. Neither <code>removeItem()</code> nor <code>clear()</code> removes those direct properties on <code>this</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">getItem</span><span class="p">(</span><span class="nx">key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">[</span><span class="nx">key</span><span class="p">];</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="nx">setItem</span><span class="p">(</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">val</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">__data__</span><span class="p">[</span><span class="nx">key</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">val</span><span class="p">;</span>
+<span class="w">        </span><span class="k">this</span><span class="p">[</span><span class="nx">key</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">val</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="nx">removeItem</span><span class="p">(</span><span class="nx">key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="ow">delete</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">__data__</span><span class="p">[</span><span class="nx">key</span><span class="p">];</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="nx">clear</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">__data__</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>When <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L505-L514" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:505-514</code></a> runs under the fallback, removed or cleared entries remain visible to subsequent <code>getItem()</code> reads.</p>
+<p><strong>Overlap note:</strong> Published report <code>ui-06-local-getboolean-broken</code> focuses on the separate wrapper in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/local.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/local.js</code></a> (<code>localGetBoolean()</code>, <code>localGet()</code>, and <code>localRemove()</code> leaving <code>api.sdb[key]</code> behind), and mentions <code>Local.removeItem()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/local.js" target="_blank" rel="noopener noreferrer"><code>src/data/local.js</code></a> in passing. This entry tracks <code>class Local</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/local.js#L3-L23" target="_blank" rel="noopener noreferrer"><code>src/data/local.js:3-23</code></a> directly, including both <code>removeItem()</code> and <code>clear()</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>afterRemove</code>: <code>&quot;v1&quot;</code> (returned by <code>local.getItem('k1')</code> after <code>local.removeItem('k1')</code>)</li>
+<li><code>afterClear</code>: <code>&quot;v2&quot;</code> (returned by <code>local.getItem('k2')</code> after <code>local.clear()</code>)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/local.js" target="_blank" rel="noopener noreferrer"><code>src/data/local.js</code></a>.</p>
+<p>Keep <code>this</code> and <code>this.__data__</code> in sync in <code>removeItem()</code> and <code>clear()</code> inside <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/local.js#L3-L23" target="_blank" rel="noopener noreferrer"><code>src/data/local.js:3-23</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">removeItem</span><span class="p">(</span><span class="nx">key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="ow">delete</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">__data__</span><span class="p">[</span><span class="nx">key</span><span class="p">];</span>
+<span class="w">        </span><span class="ow">delete</span><span class="w"> </span><span class="k">this</span><span class="p">[</span><span class="nx">key</span><span class="p">];</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="nx">clear</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">const</span><span class="w"> </span><span class="nx">key</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nb">Object</span><span class="p">.</span><span class="nx">keys</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">__data__</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="ow">delete</span><span class="w"> </span><span class="k">this</span><span class="p">[</span><span class="nx">key</span><span class="p">];</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">__data__</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Quick checks to verify:</p>
+<ol>
+<li>After <code>local.setItem('k1', 'v1')</code> and <code>local.removeItem('k1')</code>, confirm <code>local.getItem('k1')</code> is <code>undefined</code>.</li>
+<li>After <code>local.setItem('k2', 'v2')</code> and <code>local.clear()</code>, confirm <code>local.getItem('k2')</code> is <code>undefined</code> and class methods (<code>getItem</code>, <code>setItem</code>, <code>removeItem</code>, <code>clear</code>) remain intact.</li>
+<li>Verify <code>local[key]</code> direct property access (if relied on by any caller) matches <code>local.getItem(key)</code> before and after removal.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-33-updatespeeds-checks-settings-mode.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-33-updatespeeds-checks-settings-mode</span></a>
+  <a class="pager-card right" href="ui-36-orbit-getposition-true-drops.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-36-orbit-getposition-true-drops</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

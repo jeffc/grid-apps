@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-08-3mf-extractitems-crashes-multi - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">3MF extractItems crashes on multi-level nested components and swallows rejections</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-08-3mf-extractitems-crashes-multi</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-04">Plan: PR-LOAD-04</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-3mf-units-transforms-and-components.html"><code>mass-fix-load-3mf-units-transforms-and-components</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-3mf-units-transforms-and-components" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/643f8e9dbd203df2275b5f62d6b8094bb56b3be1" target="_blank" rel="noopener noreferrer"><code>643f8e9d</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-3mf-units-transforms-and-components.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-3mf-units-transforms-and-components" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-3mf-units-transforms-and-components">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-08-3mf-extractitems-crashes-multi.kmz" download>Download load-08-3mf-extractitems-crashes-multi.kmz</a><a class="dl-btn" href="../workspaces/load-08-nested-components.3mf" download>Download load-08-nested-components.3mf</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The 3MF loader resolves <code>&lt;components&gt;</code> assemblies in a single non-recursive pass over <code>Object.values(objects)</code>. When a parent object with a lower ID references a child composite object with a higher ID (for example <code>object 1 -&gt; object 2 -&gt; object 3</code>), <code>ref.mesh</code> is still <code>undefined</code>--crashing with a <code>TypeError</code> when a transform is present or silently dropping geometry when there is no transform. In addition, <code>parseAsync()</code> wraps an <code>async</code> executor inside <code>new Promise(...)</code> without a <code>try/catch</code>, so the error never rejects the returned Promise and leaves Kiri:Moto's <code>&quot;Decoding 3MF&quot;</code> alert stuck on screen. Kiri:Moto should resolve components recursively (with cycle protection), normalize component paths before looking them up in <code>records</code>, and forward errors to <code>reject</code> (or drop the redundant <code>new Promise</code> wrapper).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-08-3mf-extractitems-crashes-multi.png" alt="3MF nested component failure showing hanging parseAsync promise and TypeError reading toFloat32 on undefined" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em><code>extractItems</code> evaluates object <code>1</code> before object <code>2</code> resolves object <code>3</code>, hitting <code>Cannot read properties of undefined (reading 'toFloat32')</code> while <code>parseAsync()</code> hangs forever.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-08-3mf-extractitems-crashes-multi.kmz">load-08-3mf-extractitems-crashes-multi.kmz</a>, <a href="../workspaces/load-08-nested-components.3mf">load-08-nested-components.3mf</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load <a href="../workspaces/load-08-nested-components.3mf">load-08-nested-components.3mf</a> (where object <code>1</code> references component <code>2</code> with a translation transform, object <code>2</code> references component <code>3</code>, and object <code>3</code> holds the mesh, with <code>&lt;item objectid=&quot;1&quot;/&gt;</code> in <code>&lt;build&gt;</code>).</li>
+<li>Call <code>parseAsync()</code> or drop the file into Kiri:Moto.</li>
+<li>Observe an unhandled rejection <code>TypeError: Cannot read properties of undefined (reading 'toFloat32')</code> while the <code>parseAsync()</code> Promise stays pending and never settles. (A relative component <code>path</code> without a leading <code>/</code> also throws when indexing <code>records[path.substring(1)].objects</code>.)</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>extractItems()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js#L164-L194" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js:164-194</code></a>, the code loops over <code>Object.values(objects)</code> once in JavaScript integer-key ascending order and sets <code>object.mesh = []</code> before children have resolved:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="nx">mesh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">object</span><span class="p">.</span><span class="nx">mesh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">component</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">components</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">oid</span><span class="p">,</span><span class="w"> </span><span class="nx">path</span><span class="p">,</span><span class="w"> </span><span class="nx">xform</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">component</span><span class="p">;</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">omap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">objects</span><span class="p">;</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">path</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">omap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">records</span><span class="p">[</span><span class="nx">path</span><span class="p">.</span><span class="nx">substring</span><span class="p">(</span><span class="mf">1</span><span class="p">)].</span><span class="nx">objects</span><span class="p">;</span>
+<span class="w">                    </span><span class="c1">// console.log({ component_from_ob_path: path, using: omap });</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">ref</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">omap</span><span class="p">[</span><span class="nx">oid</span><span class="p">];</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">ref</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">({</span><span class="w"> </span><span class="nx">missing_ref</span><span class="o">:</span><span class="w"> </span><span class="nx">oid</span><span class="p">,</span><span class="w"> </span><span class="nx">objects</span><span class="p">,</span><span class="w"> </span><span class="nx">components</span><span class="w"> </span><span class="p">});</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">xform</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">mesh</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">transform</span><span class="p">(</span><span class="nx">xform</span><span class="p">,</span><span class="w"> </span><span class="nx">ref</span><span class="p">.</span><span class="nx">mesh</span><span class="p">));</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">mesh</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">ref</span><span class="p">.</span><span class="nx">mesh</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong>Non-recursive order bug:</strong> Object <code>1</code> reads <code>ref.mesh === undefined</code> from unresolved object <code>2</code>. With <code>xform</code>, <code>transform(xform, undefined)</code> calls <code>undefined.toFloat32()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js#L41-L42" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js:41-42</code></a> and throws. Without <code>xform</code>, <code>mesh.appendAll(undefined)</code> silently does nothing because <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/add/array.js#L64-L66" target="_blank" rel="noopener noreferrer"><code>src/add/array.js:64-66</code></a> checks <code>if (arr &amp;&amp; arr.length &gt; 0)</code>, dropping the nested mesh.</li>
+<li><strong>Assumed leading slash:</strong> <code>records[path.substring(1)].objects</code> assumes every <code>path</code> starts with <code>'/'</code> and exists in <code>records</code>, throwing <code>TypeError</code> on relative paths without a leading slash.</li>
+<li><strong>Swallowed rejections:</strong> <code>parseAsync()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js#L346-L359" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js:346-359</code></a>) passes an <code>async</code> function to <code>new Promise(...)</code> without <code>try/catch</code> calling <code>reject</code>, so exceptions leave the Promise pending indefinitely and surface only as unhandled rejections. Upstream <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L1056-L1069" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:1056-1069</code></a> shows <code>api.show.alert('Decoding 3MF')</code> with no <code>.catch()</code>, leaving the alert stuck open. (See also <a href="load-26-file-js-swallows-3mf.html"><code>load-26-file-js-swallows-3mf</code></a> for missing <code>.catch()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/file.js#L28-L32" target="_blank" rel="noopener noreferrer"><code>src/load/file.js:28-32</code></a>.)</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>outcome</code>: <code>pending_timeout</code></li>
+<li><code>unhandled</code>: <code>Cannot read properties of undefined (reading 'toFloat32')</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js</code></a>.</p>
+<ol>
+<li>Replace the single pass in <code>extractItems()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js#L164-L194" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js:164-194</code></a>) with a memoized recursive <code>resolveObject(omap, oid, visiting)</code> helper that resolves child <code>components</code> before building the parent's <code>mesh</code>, throws on cycles, and strips only an optional leading slash (<code>path.replace(/^\/+/, '')</code>) while checking <code>records[normPath]</code> exists.</li>
+<li>Convert <code>parseAsync()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js#L346-L359" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js:346-359</code></a>) to a plain <code>async function</code> (or wrap the executor body in <code>try { ... } catch (err) { reject(err); }</code>) so errors reject the returned Promise cleanly.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Load <a href="../workspaces/load-08-nested-components.3mf">load-08-nested-components.3mf</a> and confirm it resolves cleanly with the transformed mesh geometry intact.</li>
+<li>Load a 3MF with a missing component reference or relative path lacking <code>/</code> and confirm <code>parseAsync()</code> settles (either resolving relative path correctly or rejecting cleanly instead of hanging).</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-07-3mf-transform-leaves-translations.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-07-3mf-transform-leaves-translations</span></a>
+  <a class="pager-card right" href="load-09-dxf-loader-ignores-lwpolyline.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-09-dxf-loader-ignores-lwpolyline</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

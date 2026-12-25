@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dev-06-clonedevice-overwrites-duplicate-c - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">cloneDevice() overwrites duplicate copy names and setDeviceCode() calls unimported js2o</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>dev-06-clonedevice-overwrites-duplicate-c</code></span>
+    <span class="badge badge-neutral">Device Profiles</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, LASER, DRAG, WJET, WEDM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-DEV-02">Plan: PR-DEV-02</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-devices-setmode-cache-and-clone.html"><code>mass-fix-devices-setmode-cache-and-clone</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-devices-setmode-cache-and-clone" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/2edbecae65176f77bcbb3679178a0d30b997baad" target="_blank" rel="noopener noreferrer"><code>2edbecae</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-devices-setmode-cache-and-clone.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-devices-setmode-cache-and-clone" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-devices-setmode-cache-and-clone">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/dev-06-clonedevice-overwrites-duplicate-c.kmz" download>Download dev-06-clonedevice-overwrites-duplicate-c.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Cloning a customized local device (<code>&quot;My &lt;name&gt;&quot;</code>) more than once silently overwrites <code>&quot;My &lt;name&gt; copy&quot;</code> because <code>cloneDevice()</code> never checks whether the target name already exists. In the same file, <code>setDeviceCode()</code> calls <code>js2o(code)</code> when given a stringified device profile, even though <code>js2o</code> is never imported or defined globally, throwing <code>ReferenceError: js2o is not defined</code>. Kiri:Moto should generate unique copy names on collision and import <code>js2o</code> (or use <code>api.js2o</code>).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/dev-06-clonedevice-overwrites-duplicate-c.gif" alt="Animated reproduction showing a second clone overwriting My Test Printer copy and a string device code throwing ReferenceError" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Cloning <code>My Test Printer</code> a second time overwrites <code>My Test Printer copy</code>'s edited bed width (<code>123</code> -&gt; <code>200</code>), and loading a string device definition <code>&quot;StrDev&quot;</code> throws <code>ReferenceError: js2o is not defined</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/dev-06-clonedevice-overwrites-duplicate-c.kmz">dev-06-clonedevice-overwrites-duplicate-c.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open Setup -&gt; Machines, select a stock device, and click <code>customize</code> to create <code>&quot;My Test Printer&quot;</code> (bed width <code>200</code>).</li>
+<li>Click <code>copy</code> to create <code>&quot;My Test Printer copy&quot;</code>, change its bed width to <code>123</code>, and save.</li>
+<li>Select <code>&quot;My Test Printer&quot;</code> again and click <code>copy</code>: the existing <code>&quot;My Test Printer copy&quot;</code> is silently overwritten back to bed width <code>200</code>.</li>
+<li>Import or store a stringified JSON device definition under <code>settings.devices[&quot;StrDev&quot;]</code> (for example via <code>api.conf.import</code> with a string <code>code</code> field) and select it: <code>setDeviceCode()</code> throws <code>ReferenceError: js2o is not defined</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Both issues are in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js</code></a>:</p>
+<ul>
+<li><strong>Duplicate name overwrite (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js#L101-L113" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js:101-113</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js#L66-L69" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js:66-69</code></a>):</strong> Whenever <code>name.toLowerCase().indexOf('my ') &gt;= 0</code>, <code>cloneDevice()</code> appends <code>' copy'</code> without checking <code>setconf.get().devices</code>. <code>putLocalDevice()</code> then unconditionally assigns <code>setconf.get().devices[devicename] = obj</code>, wiping out any previous copy with the same name.</li>
+<li><strong>Unimported <code>js2o</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js#L1-L9" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js:1-9</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js#L133-L137" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js:133-137</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js#L288-L294" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js:288-294</code></a>):</strong> Line 136 executes <code>if (typeof(code) === 'string') code = js2o(code) || {};</code>, but <code>devices.js</code> never imports <code>js2o</code> (and there is no global <code>js2o</code> in the built bundles). The thrown <code>ReferenceError</code> is caught at line 288, displays alerts, and re-throws at line 292, skipping <code>showDevices()</code> at line 293. Note that <code>setDeviceCode</code> is unexported and <code>api.device.set</code> maps to <code>selectDevice(devicename)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js#L15" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js:15</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js#L85-L94" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js:85-94</code></a>), so passing a raw JSON string to <code>api.device.set</code> silently fails lookup; line 136 is reached when <code>settings.devices[name]</code> holds a string (for instance via <code>api.conf.import</code>, since <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L573-L577" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:573-577</code></a> assigns <code>settings.devices[data.device] = data.code</code> without parsing or validation).</li>
+</ul>
+<p>Excerpt from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js#L101-L113" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js:101-113</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">cloneDevice</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`</span><span class="si">${</span><span class="nx">getSelectedDevice</span><span class="p">().</span><span class="nx">replace</span><span class="p">(</span><span class="sr">/\./g</span><span class="p">,</span><span class="s1">' '</span><span class="p">)</span><span class="si">}</span><span class="sb">`</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="nx">setconf</span><span class="p">.</span><span class="nx">get</span><span class="p">().</span><span class="nx">device</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">code</span><span class="p">.</span><span class="nx">mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">mode</span><span class="p">.</span><span class="nx">get</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">name</span><span class="p">.</span><span class="nx">toLowerCase</span><span class="p">().</span><span class="nx">indexOf</span><span class="p">(</span><span class="s1">'my '</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`</span><span class="si">${</span><span class="nx">name</span><span class="si">}</span><span class="sb"> copy`</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`My </span><span class="si">${</span><span class="nx">name</span><span class="si">}</span><span class="sb">`</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="nx">putLocalDevice</span><span class="p">(</span><span class="nx">name</span><span class="p">,</span><span class="w"> </span><span class="nx">code</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">setDeviceCode</span><span class="p">(</span><span class="nx">code</span><span class="p">,</span><span class="w"> </span><span class="nx">name</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">settings</span><span class="p">.</span><span class="nx">sync</span><span class="p">.</span><span class="nx">put</span><span class="p">();</span>
+<span class="p">}</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>step1</code>: <code>copyBedWidthAfterEdit: 123</code>, <code>sourceBedWidth: 200</code></li>
+<li><code>step2</code>: <code>copyBedWidthAfterSecondClone: 200</code>, <code>keys: [&quot;My Test Printer&quot;, &quot;My Test Printer copy&quot;]</code></li>
+<li><code>step3</code>: <code>thrown: &quot;ReferenceError: js2o is not defined&quot;</code>, <code>alerts: [&quot;invalid or deprecated device: \&quot;StrDev\&quot;&quot;, &quot;please select a new device&quot;]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js</code></a>.</p>
+<p>Minimal fix in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js</code></a>:</p>
+<ol>
+<li>In <code>cloneDevice()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js#L101-L113" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js:101-113</code></a>), loop with a numeric suffix (e.g., <code>copy</code>, <code>copy 2</code>, <code>copy 3</code>, ...) until <code>!setconf.get().devices[name]</code>.</li>
+<li>Import <code>js2o</code> from <code>../core/utils.js</code> (or replace <code>js2o(code)</code> with <code>api.js2o(code)</code>) at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js#L136" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js:136</code></a>.</li>
+</ol>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Clone <code>&quot;My Test Printer&quot;</code> twice and confirm both <code>&quot;My Test Printer copy&quot;</code> (width <code>123</code>) and a newly named copy (width <code>200</code>) remain in <code>settings.devices</code>.</li>
+<li>Select a device whose stored profile is a valid JSON string and confirm <code>setDeviceCode()</code> parses it without throwing <code>ReferenceError</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="dev-05-setmode-skips-setdevicecode-cached.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">dev-05-setmode-skips-setdevicecode-cached</span></a>
+  <div></div>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

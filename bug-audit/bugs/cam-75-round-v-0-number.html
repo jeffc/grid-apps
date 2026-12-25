@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-75-round-v-0-number - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">round(v, 0) and Number.prototype.round(0) truncate via | 0 and overflow 32-bit ints</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-75-round-v-0-number</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM, FDM, SLA, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-37">Plan: PR-CAM-37</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-round-zero-32bit-truncation.html"><code>mass-fix-geo-round-zero-32bit-truncation</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-round-zero-32bit-truncation" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/08dd3b2c567e6d311626470481112fcc72b0aa21" target="_blank" rel="noopener noreferrer"><code>08dd3b2c</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-round-zero-32bit-truncation.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-round-zero-32bit-truncation" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-round-zero-32bit-truncation">Copy branch</button></span></div>
+  
+  <h2 id="summary">Summary</h2>
+<p>Both <code>util.round(v, 0)</code> and <code>Number.prototype.round(0)</code> execute a bitwise <code>| 0</code> instead of <code>Math.round()</code>. That truncates values toward zero instead of rounding to the nearest integer and wraps numbers outside the signed 32-bit integer range. In CAM G-code export with <code>;; SCALE {&quot;DEC&quot;: 0}</code>, coordinates like <code>12.9</code> or <code>-12.9</code> are silently truncated to <code>12</code> and <code>-12</code> instead of <code>13</code> and <code>-13</code>. Both helpers should return <code>Math.round(v)</code> when precision is <code>0</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-75-round-v-0-number.png" alt="Node reproduction output showing util.round and Number.prototype.round truncating and overflowing at precision 0" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>At precision <code>0</code>, <code>util.round(1.9, 0)</code> returns <code>1</code>, <code>util.round(-1.9, 0)</code> returns <code>-1</code>, and <code>util.round(3e9, 0)</code> overflows to <code>-1294967296</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> None (API/Node-only reproduction).</li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node, call <code>util.round(1.9, 0)</code>, <code>util.round(-1.9, 0)</code>, and <code>util.round(3e9, 0)</code> (or <code>(1.9).round(0)</code> and <code>(-1.9).round(0)</code>).</li>
+<li>Observe truncation toward zero (<code>1</code>, <code>-1</code>) and signed 32-bit wraparound (<code>-1294967296</code>).</li>
+<li>In CAM mode, add <code>;; SCALE {&quot;X&quot;: 1000, &quot;Y&quot;: 1000, &quot;Z&quot;: 1000, &quot;DEC&quot;: 0}</code> (or <code>{&quot;DEC&quot;: 0}</code>) to the post-processor header and export G-code: coordinates round down in magnitude instead of to the nearest integer.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/base.js#L268-L281" target="_blank" rel="noopener noreferrer"><code>src/geo/base.js:268-281</code></a> uses bitwise OR when <code>prec === 0</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">prec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zeros</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">zeros</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">round_decimal_precision</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">prec</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nx">v</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">pow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">pow</span><span class="p">(</span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="nx">prec</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">round</span><span class="p">(</span><span class="nx">v</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">pow</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">pow</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/add/array.js#L259-L263" target="_blank" rel="noopener noreferrer"><code>src/add/array.js:259-263</code></a> has the same defect in <code>Number.prototype.round</code> (<code>if (digits === 0) return this.valueOf() | 0;</code>).</p>
+<p>In CAM G-code export (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L407-L415" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:407-415</code></a>), the <code>;; SCALE {&quot;DEC&quot;: 0}</code> directive sets <code>decimals = 0</code>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L211-L213" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:211-213</code></a> calls <code>util.round(newpos.{x,y,z}, decimals)</code>. (Note that <code>;; DECIMALS = 0</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L414-L415" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:414-415</code></a> falls back to <code>3</code> because of <code>|| 3</code>, so <code>;; SCALE {&quot;DEC&quot;: 0}</code> is the directive that triggers <code>decimals = 0</code>.)</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>rPos</code> (<code>util.round(1.9, 0)</code>): <code>1</code> (expected <code>2</code>)</li>
+<li><code>rNeg</code> (<code>util.round(-1.9, 0)</code>): <code>-1</code> (expected <code>-2</code>)</li>
+<li><code>rBig</code> (<code>util.round(3e9, 0)</code>): <code>-1294967296</code> (expected <code>3000000000</code>)</li>
+<li><code>nPos</code> (<code>(1.9).round(0)</code>): <code>1</code> (expected <code>2</code>)</li>
+<li><code>nNeg</code> (<code>(-1.9).round(0)</code>): <code>-1</code> (expected <code>-2</code>)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug (PR #548 touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js</code></a> only for helical arc output and I/J axis inversion).</p>
+<p>Minimal fix:</p>
+<ol>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/base.js#L278" target="_blank" rel="noopener noreferrer"><code>src/geo/base.js:278</code></a>, replace <code>if (prec === 0) return v | 0;</code> with <code>if (prec === 0) return Math.round(v);</code>.</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/add/array.js#L260" target="_blank" rel="noopener noreferrer"><code>src/add/array.js:260</code></a>, replace <code>if (digits === 0) return this.valueOf() | 0;</code> with <code>if (digits === 0) return Math.round(this.valueOf());</code>.</li>
+</ol>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Verify <code>util.round(1.9, 0) === 2</code>, <code>util.round(-1.9, 0) === -2</code>, and <code>util.round(3e9, 0) === 3000000000</code>.</li>
+<li>Verify <code>(1.9).round(0) === 2</code> and <code>(-1.9).round(0) === -2</code>.</li>
+<li>Export CAM G-code with <code>;; SCALE {&quot;DEC&quot;: 0}</code> and confirm fractional coordinates round to nearest integer.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-74-adddogbones-ignores-op-revbones.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-74-adddogbones-ignores-op-revbones</span></a>
+  <a class="pager-card right" href="cam-77-render-path-null-point.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-77-render-path-null-point</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

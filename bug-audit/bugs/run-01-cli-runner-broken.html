@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-01-cli-runner-broken - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">CLI runner is completely broken (missing files, eval of ESM, swapped atob/btoa, wiped settings)</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-01-cli-runner-broken</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-pr-Moot">Moot PR #480</span>
+    <span class="badge badge-prior">Prior: GitHub</span>
+    <a class="badge badge-plan" href="../pr-plan.html#OPEN-07">Plan: OPEN-07 (Open PR #480)</a>
+  </div>
+  
+  <div class="download-row"><a class="dl-btn" href="../workspaces/run-01-cli-runner-broken.kmz" download>Download run-01-cli-runner-broken.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The Node CLI runner at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/cli.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/cli.js</code></a> cannot start at all on <code>rel-next</code>. It tries to read and <code>eval()</code> a list of 59 source files from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/cli/kiri-source.json" target="_blank" rel="noopener noreferrer"><code>src/cli/kiri-source.json</code></a>, and 28 of those files no longer exist. Even if those files were present, <code>eval()</code> cannot load ES modules, positional model filenames are thrown away, <code>atob</code> and <code>btoa</code> are backwards, and <code>engine.setMode()</code> wipes out the device and process settings right after they are loaded.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-01-cli-runner-broken.png" alt="Kiri:Moto FDM cube view with RUN-01 banner showing Node CLI failing immediately with ENOENT on startup" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The banner at the bottom shows the exact startup failure (<code>exit 1</code> in <code>node:fs:560</code>) when running <code>node src/kiri/run/cli.js web/obj/cube.stl</code>, while the companion workspace holds the test cube.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/run-01-cli-runner-broken.kmz">run-01-cli-runner-broken.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open a shell in <code>&lt;repo-root&gt;</code>.</li>
+<li>Run <code>node src/kiri/run/cli.js web/obj/cube.stl</code>.</li>
+<li>Node exits immediately with status <code>1</code> and an <code>ENOENT</code> error for <code>src/main/gapp.js</code> (the first entry in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/cli/kiri-source.json" target="_blank" rel="noopener noreferrer"><code>src/cli/kiri-source.json</code></a>).</li>
+<li>Inspect <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/cli.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/cli.js</code></a> at lines 27-33, 123-129, 137-156, and 208-211 to see the remaining bugs that would hit right after loading.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/cli.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/cli.js</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/cli/kiri-source.json" target="_blank" rel="noopener noreferrer"><code>src/cli/kiri-source.json</code></a> were never updated when Kiri:Moto moved to ES modules and reorganized <code>src/</code>:</p>
+<ul>
+<li><strong>Missing files and <code>eval()</code> loader (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/cli/kiri-source.json#L1-L61" target="_blank" rel="noopener noreferrer"><code>src/cli/kiri-source.json:1-61</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/cli.js#L137-L156" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/cli.js:137-156</code></a>):</strong> Out of 59 entries in <code>kiri-source.json</code>, 28 paths no longer exist under <code>src/&lt;entry&gt;.js</code>, starting with <code>main/gapp</code> at line 2. The loop runs <code>eval(fs.readFileSync(</code>${file}<code>).toString())</code>, which also cannot run ES module <code>import</code>/<code>export</code> syntax.</li>
+<li><strong>Dropped positional filename (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/cli.js#L27-L33" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/cli.js:27-33</code></a>):</strong> When an argument has no flag, the <code>else</code> branch assigns local variables <code>key = &quot;model&quot;; val = arg;</code> without storing them in <code>opts</code> (and <code>arg</code> is still the array returned by <code>args[i].split('=')</code>).</li>
+<li><strong>Inverted <code>atob</code>/<code>btoa</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/cli.js#L122-L129" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/cli.js:122-129</code></a>):</strong> <code>atob</code> base64-encodes its input instead of decoding it, and <code>btoa</code> base64-decodes its input instead of encoding it.</li>
+<li><strong>Settings wiped by <code>setMode</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/cli.js#L208-L211" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/cli.js:208-211</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/engine.js#L92-L103" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/engine.js:92-103</code></a>):</strong> <code>engine.setMode(device.mode)</code> runs <em>after</em> <code>setDevice(device)</code>, <code>setProcess(process)</code>, and <code>setTools(tools)</code>. Inside <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/engine.js#L94-L101" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/engine.js:94-101</code></a>, <code>setMode</code> replaces <code>this.settings.device</code>, <code>this.settings.process</code>, and <code>this.settings.controller</code> with defaults.</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/run/cli.js:27-33</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">key</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">val</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">key</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="sr">/-/g</span><span class="p">,</span><span class="s1">''</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">opts</span><span class="p">[</span><span class="nx">key</span><span class="p">.</span><span class="nx">trim</span><span class="p">()]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">val</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"model"</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">val</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">arg</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="c1">// src/kiri/run/cli.js:122-129</span>
+<span class="c1">// node is missing these functions so put them in scope during eval</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">atob</span><span class="p">(</span><span class="nx">a</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">Buffer</span><span class="p">.</span><span class="kr">from</span><span class="p">(</span><span class="nx">a</span><span class="p">).</span><span class="nx">toString</span><span class="p">(</span><span class="s1">'base64'</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">btoa</span><span class="p">(</span><span class="nx">b</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">Buffer</span><span class="p">.</span><span class="kr">from</span><span class="p">(</span><span class="nx">b</span><span class="p">,</span><span class="w"> </span><span class="s1">'base64'</span><span class="p">).</span><span class="nx">toString</span><span class="p">();</span>
+<span class="p">}</span>
+
+<span class="c1">// src/kiri/run/cli.js:137-156 (excerpt)</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">file</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">files</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="sb">`</span><span class="si">${</span><span class="nx">dir</span><span class="si">}</span><span class="sb">/src/</span><span class="si">${</span><span class="nx">p</span><span class="si">}</span><span class="sb">.js`</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="p">...</span>
+<span class="w">        </span><span class="k">try</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">verbose</span><span class="p">)</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="sb">`loading ... </span><span class="si">${</span><span class="nx">file</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">            </span><span class="nb">eval</span><span class="p">(</span><span class="nx">fs</span><span class="p">.</span><span class="nx">readFileSync</span><span class="p">(</span><span class="sb">`</span><span class="si">${</span><span class="nx">file</span><span class="si">}</span><span class="sb">`</span><span class="p">).</span><span class="nx">toString</span><span class="p">());</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="nx">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">throw</span><span class="w"> </span><span class="nx">e</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+
+<span class="c1">// src/kiri/run/cli.js:208-211</span>
+<span class="w">        </span><span class="p">.</span><span class="nx">then</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">engine</span><span class="p">.</span><span class="nx">setDevice</span><span class="p">(</span><span class="nx">device</span><span class="p">))</span>
+<span class="w">        </span><span class="p">.</span><span class="nx">then</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">engine</span><span class="p">.</span><span class="nx">setProcess</span><span class="p">(</span><span class="nx">process</span><span class="p">))</span>
+<span class="w">        </span><span class="p">.</span><span class="nx">then</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">device</span><span class="p">.</span><span class="nx">mode</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'CAM'</span><span class="p">)</span><span class="w"> </span><span class="nx">engine</span><span class="p">.</span><span class="nx">setTools</span><span class="p">(</span><span class="nx">tools</span><span class="p">)</span><span class="w"> </span><span class="p">})</span>
+<span class="w">        </span><span class="p">.</span><span class="nx">then</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">engine</span><span class="p">.</span><span class="nx">setMode</span><span class="p">(</span><span class="nx">device</span><span class="p">.</span><span class="nx">mode</span><span class="p">))</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><strong>Exit code:</strong> <code>1</code></li>
+<li><strong>Stderr output:</strong></li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-text">node:fs:560
+  return binding.open(
+                 ^
+
+Error: ENOENT: no such file or directory, open '&lt;repo-root&gt;/src/main/gapp.js'
+    at Object.openSync (node:fs:560:18)
+</code></pre></div>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>Yes -- this issue was previously reported:</p>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/314" target="_blank" rel="noopener noreferrer">#314</a> (Open, 2024-10-16) -- Error trying to use CLI:</strong> Reporter ran cli.js with the sample JSON configs and hit ENOENT trying to load missing src/ext/three-bgu.js listed in src/cli/kiri-source.json.</li>
+</ul>
+<h3 id="related-discussions">Related discussions</h3>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/192" target="_blank" rel="noopener noreferrer">#192</a> (Closed, 2022-01-07) -- CLI not working:</strong> Reporter says running the CLI produces errors, though the error output is in a screenshot so it cannot be confirmed against the current missing-file and ESM failures.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/pull/480" target="_blank" rel="noopener noreferrer">PR #480</a> (<em>&quot;fix: rewrite CLI to use esbuild bundle output&quot;</em>, targeting <code>rel-next</code>) replaces the old CommonJS <code>eval()</code> loader with an ES module script that imports the built <code>src/pack/kiri-work.js</code> and <code>src/pack/kiri-eng.js</code> bundles directly. It drops <code>--source</code> / <code>kiri-source.json</code>, adds browser global shims, fixes <code>globalThis.atob</code> and <code>globalThis.btoa</code> (using <code>'binary'</code> encoding), and moves <code>engine.setMode(device.mode)</code> ahead of <code>setDevice</code>, <code>setProcess</code>, and <code>setTools</code>.</p>
+<p>A few gaps remain in the PR #480 diff:</p>
+<ul>
+<li><strong>Positional filename parsing is still broken:</strong> The <code>else</code> branch from lines 30-33 is untouched in the diff, so passing a bare filename like <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/obj/cube.stl" target="_blank" rel="noopener noreferrer"><code>web/obj/cube.stl</code></a> still leaves <code>opts.model</code> at its default instead of assigning <code>opts.model = args[i]</code>.</li>
+<li><strong>CAM mode is incomplete:</strong> The new file header explicitly notes CAM mode is limited because the worker pool for parallel ops is not wired up yet.</li>
+<li><strong><code>--controller</code> config is read but ignored:</strong> The rewrite loads <code>let controller = readJSON(opts.controller)</code> but calls <code>engine.setController({ threaded: false })</code> with a hardcoded object instead of merging <code>controller</code>.</li>
+<li><strong><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/cli/kiri-source.json" target="_blank" rel="noopener noreferrer"><code>src/cli/kiri-source.json</code></a> is left behind:</strong> The diff only modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/cli.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/cli.js</code></a> and leaves the stale 59-entry source list in place.</li>
+<li><strong>Swallowed rejections:</strong> <code>process.on('unhandledRejection', () =&gt; {})</code> silently hides async failures during CLI runs.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-04-idb-fallback-inf-loop.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-04-idb-fallback-inf-loop</span></a>
+  <a class="pager-card right" href="run-02-frame-api-export-ignored.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-02-frame-api-export-ignored</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

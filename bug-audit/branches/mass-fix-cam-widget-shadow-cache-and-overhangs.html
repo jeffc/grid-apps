@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-cam-widget-shadow-cache-and-overhangs - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-CAM-08</code></span>
+    <span class="badge prio-P1">P1 High</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">CAM</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/ae57adc4daadae961375be77f2494e4b05f3c819" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>ae57adc4</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-cam-widget-shadow-cache-and-overhangs</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(cam): invalidate stale widget shadow cache and catch thin overhang triangles</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-cam-widget-shadow-cache-and-overhangs &amp;&amp; git checkout -b mass-fix-cam-widget-shadow-cache-and-overhangs FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-widget-shadow-cache-and-overhangs" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-cam-widget-shadow-cache-and-overhangs" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-cam-widget-shadow-cache-and-overhangs &amp;&amp; git checkout -b mass-fix-cam-widget-shadow-cache-and-overhangs FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-CAM-08">PR-CAM-08 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/cam-widget-shadow.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (4)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/ae57adc4daadae961375be77f2494e4b05f3c819/src/kiri/core/widget.js" target="_blank" rel="noopener noreferrer">src/kiri/core/widget.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/ae57adc4daadae961375be77f2494e4b05f3c819/src/kiri/mode/cam/work/init-work.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/init-work.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/ae57adc4daadae961375be77f2494e4b05f3c819/src/geo/slicer.js" target="_blank" rel="noopener noreferrer">src/geo/slicer.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/ae57adc4daadae961375be77f2494e4b05f3c819/src/kiri/mode/cam/work/slice.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/slice.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Self-contained shadow cache and triangle projection fix spanning widget.js and slicer shadow collection without touching unrelated ops.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Re-slice cam-76-widget-shadow-cache-stays.kmz after rotating/editing geometry and confirm overhangs &gt; 1 mm above Z are captured and clearShadows() forces recomputation.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (1)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="cam-76-widget-shadow-cache-stays"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/cam-76-widget-shadow-cache-stays.html">cam-76-widget-shadow-cache-stays</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: CAM</span><a class="badge badge-plan" href="../bugs/cam-76-widget-shadow-cache-stays.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Widget shadow cache stays stale on clearShadows(), drops 1-on-Z triangles, and misses overhangs &gt;1mm above Z</h3><p class="ba-bug-summary">Widget shadow generation has three bugs that produce wrong CAM shadows.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/cam-76-widget-shadow-cache-stays.kmz" download>Download cam-76-widget-shadow-cache-stays.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/cam-76-widget-shadow-cache-stays.png" alt="Before (b5858e7e) visual for cam-76-widget-shadow-cache-stays" loading="lazy"><div class="ba-caption">On rel-next, clearShadows() skipped shadow_stack so stale data survived setAxisIndex(90), and straddling/overhang triangles were missed.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-cam-widget-shadow-cache-and-overhangs</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/cam-76-widget-shadow-cache-stays.png" alt="After (mass-fix-cam-widget-shadow-cache-and-overhangs) visual for cam-76-widget-shadow-cache-stays" loading="lazy"><div class="ba-caption">On mass-fix-cam-widget-shadow-cache-and-overhangs, setAxisIndex(90) clears shadow_stack (true), straddling shadowAt(5.005) yields 1 poly, and roof overhang shadowAt(2) yields 1 poly.</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 6 chunks &middot; 69 lines</span></summary><div class="rg-body"><p class="rg-intro">Delete shadow_stack in Widget.clearShadows(), fix the 9-float triangle loop stride in #ensureShadowCache, scan all upper Z buckets with triangle dedup when ztop is non-finite so overhangs &gt; 1 mm above Z are caught, and handle triangles with one vertex on Z. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-widget-shadow-cache-and-overhangs" target="_blank" rel="noopener noreferrer"><code>mass-fix-cam-widget-shadow-cache-and-overhangs</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/ae57adc4daadae961375be77f2494e4b05f3c819" target="_blank" rel="noopener noreferrer"><code>ae57adc4</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/cam-widget-shadow.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8101 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/core/widget.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Invalidate cached shadow_stack, fix triangle indexing, detect high overhangs, and clip 1-on-Z triangles.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/ae57adc4daadae961375be77f2494e4b05f3c819/src/kiri/core/widget.js#L715-L718" target="_blank" rel="noopener noreferrer">src/kiri/core/widget.js#L715-L718</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/ae57adc4daadae961375be77f2494e4b05f3c819" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ ae57adc4</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">715
+716
+717
+718</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="ow">delete</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">cache</span><span class="p">.</span><span class="nx">shadow</span><span class="p">;</span>
+<span class="w">        </span><span class="ow">delete</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">cache</span><span class="p">.</span><span class="nx">shadows</span><span class="p">;</span>
+<span class="w">        </span><span class="ow">delete</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">cache</span><span class="p">.</span><span class="nx">shadow_stack</span><span class="p">;</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">clearShadows removed shadow and shadows but left shadow_stack intact, so subsequent CAM ops reused stale stacked shadow polygons after geometry or rotation changes.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/ae57adc4daadae961375be77f2494e4b05f3c819/src/kiri/core/widget.js#L773-L779" target="_blank" rel="noopener noreferrer">src/kiri/core/widget.js#L773-L779</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/ae57adc4daadae961375be77f2494e4b05f3c819" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ ae57adc4</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">773
+774
+775
+776
+777
+778
+779</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="nx">stack</span><span class="p">[</span><span class="nx">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="c1">// Advance by one triangle (9 floats) per iteration instead of i += 3.</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">ip</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">ip</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Vector3</span><span class="p">(</span><span class="nx">geo</span><span class="p">[</span><span class="nx">ip</span><span class="o">++</span><span class="p">],</span><span class="w"> </span><span class="nx">geo</span><span class="p">[</span><span class="nx">ip</span><span class="o">++</span><span class="p">],</span><span class="w"> </span><span class="nx">geo</span><span class="p">[</span><span class="nx">ip</span><span class="o">++</span><span class="p">]);</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Vector3</span><span class="p">(</span><span class="nx">geo</span><span class="p">[</span><span class="nx">ip</span><span class="o">++</span><span class="p">],</span><span class="w"> </span><span class="nx">geo</span><span class="p">[</span><span class="nx">ip</span><span class="o">++</span><span class="p">],</span><span class="w"> </span><span class="nx">geo</span><span class="p">[</span><span class="nx">ip</span><span class="o">++</span><span class="p">]);</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Vector3</span><span class="p">(</span><span class="nx">geo</span><span class="p">[</span><span class="nx">ip</span><span class="o">++</span><span class="p">],</span><span class="w"> </span><span class="nx">geo</span><span class="p">[</span><span class="nx">ip</span><span class="o">++</span><span class="p">],</span><span class="w"> </span><span class="nx">geo</span><span class="p">[</span><span class="nx">ip</span><span class="o">++</span><span class="p">]);</span></code></pre></div></td><td class="rg-why-cell">Each triangle consumes 9 floats (3 vertices x 3 coords) via ip++, so advancing a separate counter by i += 3 looped 3x too many times and read past the end of geo into NaN vertices.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/ae57adc4daadae961375be77f2494e4b05f3c819/src/kiri/core/widget.js#L839-L861" target="_blank" rel="noopener noreferrer">src/kiri/core/widget.js#L839-L861</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/ae57adc4daadae961375be77f2494e4b05f3c819" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ ae57adc4</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">839
+840
+841
+842
+843
+844
+845
+846
+847
+848
+849
+850
+851
+852
+853
+854
+855
+856
+857
+858
+859
+860
+861</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">stack</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">cached</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="n">#ensureShadowCache</span><span class="p">(</span><span class="nx">pocket</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">minZ</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">floor</span><span class="p">(</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">        </span><span class="c1">// When no finite upper bound is given, scan every bucket above z so overhangs</span>
+<span class="w">        </span><span class="c1">// more than 1 mm above the query plane are included.</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">maxZ</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ztop</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">Number</span><span class="p">.</span><span class="nb">isFinite</span><span class="p">(</span><span class="nx">ztop</span><span class="p">)</span>
+<span class="w">            </span><span class="o">?</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">ceil</span><span class="p">(</span><span class="nx">ztop</span><span class="p">)</span>
+<span class="w">            </span><span class="o">:</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">ceil</span><span class="p">(</span><span class="nx">z</span><span class="p">),</span><span class="w"> </span><span class="p">...</span><span class="nb">Object</span><span class="p">.</span><span class="nx">keys</span><span class="p">(</span><span class="nx">stack</span><span class="p">).</span><span class="nx">map</span><span class="p">(</span><span class="nb">Number</span><span class="p">));</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">slices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">sz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">minZ</span><span class="p">;</span><span class="w"> </span><span class="nx">sz</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="nx">maxZ</span><span class="p">;</span><span class="w"> </span><span class="nx">sz</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">slices</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">stack</span><span class="p">[</span><span class="nx">sz</span><span class="p">]</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="p">[]);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">seen</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Set</span><span class="p">();</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">faces</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">slices</span><span class="p">)</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">faces</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">faces</span><span class="p">[</span><span class="nx">i</span><span class="o">++</span><span class="p">];</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">faces</span><span class="p">[</span><span class="nx">i</span><span class="o">++</span><span class="p">];</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">faces</span><span class="p">[</span><span class="nx">i</span><span class="o">++</span><span class="p">];</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">seen</span><span class="p">.</span><span class="nx">has</span><span class="p">(</span><span class="nx">a</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">seen</span><span class="p">.</span><span class="nx">add</span><span class="p">(</span><span class="nx">a</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ztop</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">a</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">ztop</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">b</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">ztop</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">c</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">ztop</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// skip faces over top threshold</span></code></pre></div></td><td class="rg-why-cell">With no finite ztop, Math.ceil(z) stopped one millimeter above the query plane and missed taller overhangs or roofs. Scanning up to the highest bucket catches all overhangs, and the seen Set avoids processing triangles duplicated across multiple Z buckets.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/ae57adc4daadae961375be77f2494e4b05f3c819/src/kiri/core/widget.js#L888-L898" target="_blank" rel="noopener noreferrer">src/kiri/core/widget.js#L888-L898</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/ae57adc4daadae961375be77f2494e4b05f3c819" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ ae57adc4</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">888
+889
+890
+891
+892
+893
+894
+895
+896
+897
+898</pre><pre class="rg-pre highlight"><code><span class="w">                        </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">({</span><span class="w"> </span><span class="nx">msg</span><span class="o">:</span><span class="w"> </span><span class="s2">"invalid ips"</span><span class="p">,</span><span class="w"> </span><span class="nx">line</span><span class="o">:</span><span class="w"> </span><span class="nx">line</span><span class="p">,</span><span class="w"> </span><span class="nx">where</span><span class="o">:</span><span class="w"> </span><span class="nx">where</span><span class="w"> </span><span class="p">});</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">where</span><span class="p">.</span><span class="nx">on</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">where</span><span class="p">.</span><span class="nx">over</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">where</span><span class="p">.</span><span class="nx">under</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="c1">// Triangle with one vertex on z and opposite edge crossing z.</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">intersectPoints</span><span class="p">(</span><span class="nx">where</span><span class="p">.</span><span class="nx">over</span><span class="p">,</span><span class="w"> </span><span class="nx">where</span><span class="p">.</span><span class="nx">under</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">);</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">line</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">found</span><span class="p">.</span><span class="nx">push</span><span class="p">([</span><span class="nx">where</span><span class="p">.</span><span class="nx">on</span><span class="p">[</span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="nx">where</span><span class="p">.</span><span class="nx">over</span><span class="p">[</span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="nx">line</span><span class="p">[</span><span class="mf">0</span><span class="p">]]);</span>
+<span class="w">                    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">({</span><span class="w"> </span><span class="nx">msg</span><span class="o">:</span><span class="w"> </span><span class="s2">"invalid ips"</span><span class="p">,</span><span class="w"> </span><span class="nx">line</span><span class="o">:</span><span class="w"> </span><span class="nx">line</span><span class="p">,</span><span class="w"> </span><span class="nx">where</span><span class="o">:</span><span class="w"> </span><span class="nx">where</span><span class="w"> </span><span class="p">});</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">A triangle with 1 vertex on Z, 1 above, and 1 below contributes an upper half bounded by the edge intersection at Z. Previously that case fell through and punched missing wedges into shadow polygons.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/cam-widget-shadow.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node regression test for shadow_stack invalidation, 1-on-Z triangles, and high overhangs.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/ae57adc4daadae961375be77f2494e4b05f3c819/test/cam-widget-shadow.mjs#L86-L90" target="_blank" rel="noopener noreferrer">test/cam-widget-shadow.mjs#L86-L90</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/ae57adc4daadae961375be77f2494e4b05f3c819" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ ae57adc4</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">86
+87
+88
+89
+90</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="nx">w</span><span class="p">.</span><span class="nx">clearShadows</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">w</span><span class="p">.</span><span class="nx">cache</span><span class="p">.</span><span class="nx">shadow</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">w</span><span class="p">.</span><span class="nx">cache</span><span class="p">.</span><span class="nx">shadows</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">w</span><span class="p">.</span><span class="nx">cache</span><span class="p">.</span><span class="nx">shadow_stack</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+<span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Checks clearShadows deletes shadow, shadows, and shadow_stack.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/ae57adc4daadae961375be77f2494e4b05f3c819/test/cam-widget-shadow.mjs#L101-L119" target="_blank" rel="noopener noreferrer">test/cam-widget-shadow.mjs#L101-L119</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/ae57adc4daadae961375be77f2494e4b05f3c819" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ ae57adc4</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">101
+102
+103
+104
+105
+106
+107
+108
+109
+110
+111
+112
+113
+114
+115
+116
+117
+118
+119</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">polys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">w</span><span class="p">.</span><span class="nx">shadowAt</span><span class="p">(</span><span class="mf">5.005</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">polys</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="s1">'1-on-Z straddling triangle should produce upper shadow polygon'</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">polys</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">points</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">);</span>
+<span class="w">    </span><span class="c1">// Intersection of (0,0,0)-(0,10,10) at z=5 is (0,5,5)</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">polys</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">points</span><span class="p">.</span><span class="nx">some</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">x</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">5</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">));</span>
+<span class="p">}</span>
+
+<span class="c1">// 3. Overhang triangle at z=10 is captured by shadowAt(2) without running OpShadow first</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Widget</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">w</span><span class="p">.</span><span class="nx">getGeoVertices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Float32Array</span><span class="p">([</span>
+<span class="w">        </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">,</span>
+<span class="w">        </span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">,</span>
+<span class="w">        </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">,</span>
+<span class="w">    </span><span class="p">]);</span>
+<span class="w">    </span><span class="nx">w</span><span class="p">.</span><span class="nx">getBoundingBox</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">({</span><span class="w"> </span><span class="nx">min</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">max</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">10</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">polys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">w</span><span class="p">.</span><span class="nx">shadowAt</span><span class="p">(</span><span class="mf">2</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">polys</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="s1">'shadowAt(2) must detect roof overhang at z=10'</span><span class="p">);</span>
+<span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Verifies a (0,5,10) straddling triangle emits its upper half at Z=5 and shadowAt(2) catches a roof overhang at Z=10.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-cam-shadow-stack-empty-pool-hang.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-cam-shadow-stack-empty-pool-hang</span></a>
+  <a class="pager-card right" href="mass-fix-cam-export-arcs-and-units.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-cam-export-arcs-and-units</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

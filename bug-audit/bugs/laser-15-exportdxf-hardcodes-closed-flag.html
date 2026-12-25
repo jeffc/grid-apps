@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>laser-15-exportdxf-hardcodes-closed-flag - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">exportDXF hardcodes closed flag, ignores ctOutInches, and drops Z in 3D stack mode</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>laser-15-exportdxf-hardcodes-closed-flag</code></span>
+    <span class="badge badge-neutral">Laser/2D</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: LASER, DRAG, WJET, WEDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LASER-03">Plan: PR-LASER-03</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-laser-svg-and-dxf-export.html"><code>mass-fix-laser-svg-and-dxf-export</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-laser-svg-and-dxf-export" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/7e7e34f015bac37713a8b21cc8e056a4e8be58dd" target="_blank" rel="noopener noreferrer"><code>7e7e34f0</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-laser-svg-and-dxf-export.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-laser-svg-and-dxf-export" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-laser-svg-and-dxf-export">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/laser-15-exportdxf-hardcodes-closed-flag.kmz" download>Download laser-15-exportdxf-hardcodes-closed-flag.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>exportDXF</code> has three output bugs that affect exported CAD geometry. It hardcodes polyline group code <code>70</code> to <code>&quot;1&quot;</code> (closed), turning open paths into closed loops when opened in CAM or CAD tools. It completely ignores <code>ctOutInches</code>, emitting raw millimeter coordinates with no <code>$INSUNITS</code> header. And it omits Z coordinates (<code>30</code> group code) even when <code>ctOutStack</code> is turned on, collapsing every stacked slice flat onto <code>z = 0</code>. Kiri:Moto should pass <code>poly.open</code> into the exporter, convert units and set <code>$INSUNITS</code> when <code>ctOutInches</code> is enabled, and emit Z values for stacked layers.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/laser-15-exportdxf-hardcodes-closed-flag.png" alt="DXF export inspection highlighting missing $INSUNITS, hardcoded group code 70 = 1, and absent group code 30 Z coordinates" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The exported DXF omits <code>$INSUNITS</code> (writing raw millimeters), sets <code>70</code> to <code>1</code> on every <code>POLYLINE</code>, and drops <code>30</code> (Z) on every <code>VERTEX</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/laser-15-exportdxf-hardcodes-closed-flag.kmz">laser-15-exportdxf-hardcodes-closed-flag.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch to LASER mode (or DRAG/WJET/WEDM) and load a multi-tier STL (or a file containing an open path).</li>
+<li>Enable <code>ctOutInches: true</code> and <code>ctOutStack: true</code>, then slice and preview.</li>
+<li>Export DXF and open the file in a text editor: there is no <code>$INSUNITS</code> entry in <code>HEADER</code>, coordinates remain in millimeters, every <code>POLYLINE</code> has group code <code>70</code> set to <code>1</code>, and no <code>VERTEX</code> contains group code <code>30</code> (Z).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>exportDXF</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L780-L862" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:780-862</code></a>) writes an empty <code>HEADER</code> section, never reads <code>settings.process.ctOutInches</code> (unlike <code>exportSVG</code> at lines 717-720 and 760-763), hardcodes group code <code>70</code> to <code>&quot;1&quot;</code> at lines 820-821, and omits <code>z</code> in both the <code>onpoint</code> callback (lines 856-858, returning <code>{x:point.x, y:point.y}</code>) and the <code>VERTEX</code> writer:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                </span><span class="s2">"  70"</span><span class="p">,</span>
+<span class="w">                </span><span class="s2">"1"</span><span class="p">,</span>
+<span class="w">            </span><span class="p">]);</span>
+
+<span class="w">            </span><span class="nx">poly</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">point</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">lines</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">([</span>
+<span class="w">                    </span><span class="s1">'  0'</span><span class="p">,</span>
+<span class="w">                    </span><span class="s1">'VERTEX'</span><span class="p">,</span>
+<span class="w">                    </span><span class="s1">'  8'</span><span class="p">,</span>
+<span class="w">                    </span><span class="s1">'0'</span><span class="p">,</span>
+<span class="w">                    </span><span class="s1">' 10'</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span>
+<span class="w">                    </span><span class="s1">' 20'</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span>
+<span class="w">                </span><span class="p">]);</span>
+<span class="w">            </span><span class="p">});</span>
+</code></pre></div>
+<p>Upstream, <code>exportElements</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L535-L544" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:535-544</code></a>) does not pass <code>poly.open</code> to <code>onpoly</code>, so <code>exportDXF</code> has no way to emit <code>&quot;0&quot;</code> for open paths even if it checked.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>hasInsUnits</code>: <code>false</code></li>
+<li><code>hasGroup70Closed</code>: <code>true</code></li>
+<li><code>hasGroup30Z</code>: <code>false</code></li>
+<li><code>hasRawMm</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<ul>
+<li><strong>GitHub <a href="https://github.com/GridSpace/grid-apps/issues/304" target="_blank" rel="noopener noreferrer">#304</a></strong> -- <em>FR laser 3d stacking / zip output for svg/dxf</em> (<code>2024-09-23</code>, <code>open</code>, <code>related</code>): Feature request asking to keep Z annotation for laser 3D stack SVG/DXF output instead of flattening to 2D; covers the missing-Z aspect of <code>exportDXF</code>, not the hardcoded closed flag or <code>ctOutInches</code>.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug (PRs #493 and #494 edit <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js</code></a> for concentric fill and arrange-view translation, not <code>exportDXF</code>).</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L535-L544" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:535-544</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L780-L862" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:780-862</code></a>:</p>
+<ol>
+<li>Pass <code>poly.open</code> (or <code>poly</code>) to <code>onpoly</code>, and write group code <code>70</code> as <code>open ? &quot;0&quot; : &quot;1&quot;</code>.</li>
+<li>Read <code>settings.process.ctOutInches</code>: divide coordinates by <code>25.4</code> when enabled and emit <code>$INSUNITS</code> (<code>1</code> for inches, <code>4</code> for millimeters) in <code>HEADER</code>.</li>
+<li>Include <code>z: point.z</code> in <code>onpoint</code> and emit group code <code>30</code> with <code>point.z</code> (when <code>ctOutStack</code> is active, matching the layer height).</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export an open path and confirm its <code>POLYLINE</code> has group code <code>70</code> set to <code>0</code> while closed paths keep <code>1</code>.</li>
+<li>Export a <code>25.4</code> mm square with <code>ctOutInches: true</code> and verify coordinates scale to <code>1</code> and <code>$INSUNITS</code> is <code>1</code>.</li>
+<li>Export a multi-layer <code>ctOutStack: true</code> part and verify distinct <code>30</code> (Z) values appear on vertices for each tier.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="laser-14-exportsvg-ctoutzcolor-renders-fina.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">laser-14-exportsvg-ctoutzcolor-renders-fina</span></a>
+  <a class="pager-card right" href="laser-16-thick-always-undefined-emitting.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">laser-16-thick-always-undefined-emitting</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-43-belt-mode-layout-skips - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Belt-mode layout skips groups with deleted roots and multi-moves grouped widgets</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-43-belt-mode-layout-skips</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-13">Plan: PR-FDM-13</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-platform-layout-round-bed-and-belt-groups.html"><code>mass-fix-platform-layout-round-bed-and-belt-groups</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-platform-layout-round-bed-and-belt-groups" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/ae3ffd3f603cf1edfceca3e20f11a3622104490a" target="_blank" rel="noopener noreferrer"><code>ae3ffd3f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-platform-layout-round-bed-and-belt-groups.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-platform-layout-round-bed-and-belt-groups" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-platform-layout-round-bed-and-belt-groups">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-43-belt-mode-layout-skips.kmz" download>Download fdm-43-belt-mode-layout-skips.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In FDM belt-mode layout, deleting a group's root widget leaves the surviving member pointing at the deleted widget's <code>id</code>, so belt layout skips it and lets other parts overlap it. In the same layout function, the <code>spaceLayout === 0</code> and <code>spaceRandoX</code> passes call <code>w.move()</code> on every widget rather than once per group, shifting an intact N-widget group N times. Kiri:Moto should reassign <code>group.id</code> when the root widget is removed and restrict all three belt-mode layout passes to one move per group.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-43-belt-mode-layout-skips.gif" alt="Animation showing belt-mode layout skipping a surviving group member after its root widget is deleted" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>After deleting the original root widget of a group, the remaining widget's <code>id</code> (<code>my1twqun1</code>) no longer matches its <code>group.id</code> (<code>my1twqeg0</code>), so belt layout leaves it in place where it can overlap newly arranged parts.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-43-belt-mode-layout-skips.kmz">fdm-43-belt-mode-layout-skips.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch to FDM mode with a belt printer (<code>device.bedBelt = true</code>).</li>
+<li>Load or group two widgets <code>[w1, w2]</code> so <code>group.id === w1.id</code>.</li>
+<li>Click <code>w1</code> in the 3D viewport (which selects with <code>recurse = false</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/mouse.js#L167" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/mouse.js:167</code></a>) and press Delete.</li>
+<li>Add another widget <code>w3</code> and press <code>a</code> to arrange the bed: <code>w2</code> is skipped and overlaps <code>w3</code>.</li>
+<li>Separately, keep an intact group <code>[w1, w2]</code> and enable <code>spaceLayout = 0</code> or <code>spaceRandoX = true</code>: running layout calls <code>w.move()</code> twice on the same group.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Two separate bugs interact in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js</code></a>:</p>
+<ul>
+<li><strong>Stale <code>group.id</code> on delete:</strong> <code>Group.remove</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L949-L960" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:949-960</code></a>) splices out the deleted widget and deletes the group only when it becomes empty; it never reassigns <code>group.id = group[0].id</code>. Because <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/mouse.js#L167" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/mouse.js:167</code></a> selects with <code>recurse = false</code>, deleting <code>w1</code> leaves <code>w2</code> with <code>w2.id !== w2.group.id</code>. Belt layout's first loop (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L900-L922" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:900-922</code></a>) checks <code>widget.id === widget.group.id</code>, so <code>w2</code> is skipped permanently.</li>
+<li><strong>Duplicate group moves:</strong> <code>Widget.move()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L422-L430" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:422-430</code></a>) loops over <code>this.group.forEach(w =&gt; w._move(...))</code>, moving the whole group. Yet the <code>controller.spaceLayout === 0</code> loop and the <code>controller.spaceRandoX</code> loop in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L900-L922" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:900-922</code></a> iterate over every widget in <code>WIDGETS</code> without checking <code>w.id === w.group.id</code>, moving an N-widget group N times (accumulating <code>sum</code> offsets in <code>spaceLayout === 0</code> and summing N random X shifts in <code>spaceRandoX</code>).</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">id</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">group</span><span class="p">.</span><span class="nx">id</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">widget</span><span class="p">.</span><span class="nx">move</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">movey</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">ylen</span><span class="o">/</span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">movey</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">ylen</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">gap</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">controller</span><span class="p">.</span><span class="nx">spaceLayout</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">sorted</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">WIDGETS</span><span class="p">.</span><span class="nx">sort</span><span class="p">((</span><span class="nx">a</span><span class="p">,</span><span class="w"> </span><span class="nx">b</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">a</span><span class="p">.</span><span class="nx">track</span><span class="p">.</span><span class="nx">pos</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">b</span><span class="p">.</span><span class="nx">track</span><span class="p">.</span><span class="nx">pos</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">sorted</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">w</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">w</span><span class="p">.</span><span class="nx">move</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">sum</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">sum</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">w</span><span class="p">.</span><span class="nx">track</span><span class="p">.</span><span class="nx">box</span><span class="p">.</span><span class="nx">d</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">gap</span><span class="p">;</span>
+<span class="w">            </span><span class="p">});</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">controller</span><span class="p">.</span><span class="nx">spaceRandoX</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">w</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">WIDGETS</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">w</span><span class="p">.</span><span class="nx">move</span><span class="p">(</span>
+<span class="w">                    </span><span class="p">(</span><span class="mf">0.5</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">random</span><span class="p">())</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="nx">device</span><span class="p">.</span><span class="nx">bedWidth</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">w</span><span class="p">.</span><span class="nx">track</span><span class="p">.</span><span class="nx">box</span><span class="p">.</span><span class="nx">w</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">firstLayerBrim</span><span class="p">),</span>
+<span class="w">                    </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>remainingId</code>: <code>&quot;my1twqun1&quot;</code></li>
+<li><code>remainingGroupId</code>: <code>&quot;my1twqeg0&quot;</code></li>
+<li><code>mismatch</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Open PRs #521 and #538 touch unrelated functions in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js</code></a>.</p>
+<p>In <code>Group.remove</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L949-L960" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:949-960</code></a>), reassign <code>group.id = group[0].id</code> whenever the removed widget was the root and at least one widget remains. In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L900-L922" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:900-922</code></a>, guard both the <code>spaceLayout === 0</code> and <code>spaceRandoX</code> loops with <code>w.id === w.group.id</code> (or iterate over <code>Widget.Groups.list()</code> / deduplicated groups) so each group moves exactly once.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Delete the first widget of a 2-widget group on a belt bed and confirm the remaining widget's <code>id</code> equals <code>group.id</code> and gets arranged without overlapping a new part.</li>
+<li>Keep a 2-widget group intact and run belt layout with <code>spaceLayout = 0</code> and <code>spaceRandoX = true</code>; confirm the group is moved only once per pass.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-40-gyroid-filter-uses-radian.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-40-gyroid-filter-uses-radian</span></a>
+  <a class="pager-card right" href="fdm-44-paint-js-creates-0.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-44-paint-js-creates-0</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

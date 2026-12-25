@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-12-svg-loader-breaks-viewbox - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">SVG loader breaks viewBox/unit/DPI scaling and cleans polygons before scaling to mm</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-12-svg-loader-breaks-viewbox</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Medium</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-09">Plan: PR-LOAD-09</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-svg-viewbox-units-and-open-paths.html"><code>mass-fix-load-svg-viewbox-units-and-open-paths</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-svg-viewbox-units-and-open-paths" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/a3fef28df1ea61a570546bd41dc952910a0e712b" target="_blank" rel="noopener noreferrer"><code>a3fef28d</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-svg-viewbox-units-and-open-paths.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-svg-viewbox-units-and-open-paths" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-svg-viewbox-units-and-open-paths">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-12-svg-loader-breaks-viewbox.kmz" download>Download load-12-svg-loader-breaks-viewbox.kmz</a><a class="dl-btn" href="../workspaces/load-12-viewbox-scaling.svg" download>Download load-12-viewbox-scaling.svg</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The SVG loader computes its millimeter scale factor from a single ternary checking only whether <code>width</code> ends in <code>&quot;in&quot;</code>. It ignores <code>viewBox</code>, ignores <code>mm</code>/<code>cm</code>/<code>pt</code>/<code>pc</code> units, ignores the user's DPI setting whenever <code>width</code> ends in <code>&quot;in&quot;</code>, and double-scales unit-bearing child elements on top of <code>THREE.SVGLoader</code>'s internal <code>90</code> DPI conversion. It also runs Clipper <code>.clean()</code> before scaling to millimeters, which collapses tiny features on inch SVGs (<code>&lt; 0.0635</code> mm). Kiri:Moto should compute physical dimensions from <code>width</code>/<code>height</code> units and <code>viewBox</code>, normalize against <code>SVGLoader</code>'s DPI conversion, respect <code>opt.dpi</code>, and run <code>.clean()</code> only after scaling to millimeters.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-12-svg-loader-breaks-viewbox.png" alt="Four SVG scaling test cases showing wildly wrong imported dimensions for inch viewBox, inch child unit, mm viewBox, and cm viewBox" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>A <code>1 in</code> SVG with <code>viewBox=&quot;0 0 96 96&quot;</code> imports at <code>2438.4 x 2438.4</code> mm (expected <code>25.4</code>), and a <code>10 cm</code> SVG imports at <code>10 x 10</code> mm (expected <code>100</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-12-svg-loader-breaks-viewbox.kmz">load-12-svg-loader-breaks-viewbox.kmz</a>, <a href="../workspaces/load-12-viewbox-scaling.svg">load-12-viewbox-scaling.svg</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Pass <a href="../workspaces/load-12-viewbox-scaling.svg">load-12-viewbox-scaling.svg</a> (or <code>&lt;svg width=&quot;1in&quot; height=&quot;1in&quot; viewBox=&quot;0 0 96 96&quot;&gt;&lt;rect x=&quot;0&quot; y=&quot;0&quot; width=&quot;96&quot; height=&quot;96&quot;/&gt;&lt;/svg&gt;</code>) to <code>SVG.parse</code> with <code>{ dpi: 96 }</code> (or import via Kiri:Moto's SVG dialog). It comes back <code>2438.4 x 2438.4</code> mm instead of <code>25.4 x 25.4</code> mm.</li>
+<li>Pass <code>&lt;svg width=&quot;1in&quot; height=&quot;1in&quot;&gt;&lt;rect width=&quot;1in&quot; height=&quot;1in&quot;/&gt;&lt;/svg&gt;</code>: <code>SVGLoader</code> converts <code>1in</code> to <code>90</code> px internally and <code>svg.js</code> multiplies by <code>25.4</code>, yielding <code>2286 x 2286</code> mm (<code>90x</code> too big).</li>
+<li>Pass <code>&lt;svg width=&quot;100mm&quot; height=&quot;50mm&quot; viewBox=&quot;0 0 1000 500&quot;&gt;&lt;rect width=&quot;1000&quot; height=&quot;500&quot;/&gt;&lt;/svg&gt;</code>: it imports at <code>1000 x 500</code> mm instead of <code>100 x 50</code> mm.</li>
+<li>Pass <code>&lt;svg width=&quot;10cm&quot; height=&quot;10cm&quot; viewBox=&quot;0 0 10 10&quot;&gt;&lt;rect width=&quot;10&quot; height=&quot;10&quot;/&gt;&lt;/svg&gt;</code>: it imports at <code>10 x 10</code> mm instead of <code>100 x 100</code> mm.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/svg.js#L20-L26" target="_blank" rel="noopener noreferrer"><code>src/load/svg.js:20-26</code></a>, <code>parse()</code> derives <code>scale</code> solely from <code>xmlat.width?.value.endsWith('in')</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">SVGLoader</span><span class="p">().</span><span class="nx">parse</span><span class="p">(</span><span class="nx">text</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">paths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">data</span><span class="p">.</span><span class="nx">paths</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">xmlat</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">data</span><span class="p">.</span><span class="nx">xml</span><span class="p">.</span><span class="nx">attributes</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">objs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">polys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">isinch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">xmlat</span><span class="p">.</span><span class="nx">width</span><span class="o">?</span><span class="p">.</span><span class="nx">value</span><span class="p">.</span><span class="nx">endsWith</span><span class="p">(</span><span class="s1">'in'</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">scale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">isinch</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">25.4</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">dpi</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="nx">dpi</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">25.4</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+</code></pre></div>
+<ul>
+<li><strong>Ignored <code>viewBox</code> and units:</strong> <code>viewBox</code>, <code>height</code>, and CSS units (<code>mm</code>, <code>cm</code>, <code>pt</code>, <code>pc</code>) are never read, and <code>opt.dpi</code> is unconditionally ignored whenever <code>width</code> ends in <code>'in'</code>.</li>
+<li><strong>Double scaling with <code>THREE.SVGLoader</code>:</strong> Bundled <code>SVGLoader</code> (<code>src/ext/three.js:78742-78750</code> and <code>src/ext/three.js:80042-80136</code>) uses <code>defaultDPI = 90</code> and <code>defaultUnit = 'px'</code>, so <code>parseFloatWithUnits()</code> turns child lengths like <code>width=&quot;1in&quot;</code> into <code>90</code> user units before <code>svg.js</code> multiplies by <code>25.4</code> (<code>90 x 25.4 = 2286</code> mm).</li>
+<li><strong>Pre-scale cleaning:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/svg.js#L47-L54" target="_blank" rel="noopener noreferrer"><code>src/load/svg.js:47-54</code></a> calls <code>.clean()</code> before <code>poly.scale({ x: scale, y: scale, z: 1 })</code>. With <code>config.clipperClean = 250</code> and <code>config.clipper = 100000</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/base.js#L733-L736" target="_blank" rel="noopener noreferrer"><code>src/geo/base.js:733-736</code></a>), cleaning runs at <code>0.0025</code> raw units, which equals <code>0.0635</code> mm on inch SVGs. (See also <a href="load-03-dxf-svg-dedup-bug.html"><code>load-03-dxf-svg-dedup-bug</code></a> for the dedup filter at lines 59-67.)</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>inViewBox96</code> (<code>width=&quot;1in&quot;</code>, <code>viewBox=&quot;0 0 96 96&quot;</code>): <code>w: 2438.4</code>, <code>h: 2438.4</code></li>
+<li><code>inChildUnit</code> (<code>width=&quot;1in&quot;</code>, child <code>&lt;rect width=&quot;1in&quot; height=&quot;1in&quot;/&gt;</code>): <code>w: 2286</code>, <code>h: 2286</code></li>
+<li><code>mmViewBox</code> (<code>width=&quot;100mm&quot; height=&quot;50mm&quot;</code>, <code>viewBox=&quot;0 0 1000 500&quot;</code>): <code>w: 1000</code>, <code>h: 500</code></li>
+<li><code>cmViewBox</code> (<code>width=&quot;10cm&quot; height=&quot;10cm&quot;</code>, <code>viewBox=&quot;0 0 10 10&quot;</code>): <code>w: 10</code>, <code>h: 10</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/svg.js" target="_blank" rel="noopener noreferrer"><code>src/load/svg.js</code></a>.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/svg.js#L20-L26" target="_blank" rel="noopener noreferrer"><code>src/load/svg.js:20-26</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/svg.js#L47-L54" target="_blank" rel="noopener noreferrer"><code>src/load/svg.js:47-54</code></a>:</p>
+<ol>
+<li>Parse <code>width</code> and <code>height</code> with full CSS unit conversion to millimeters (<code>mm</code>, <code>cm</code>, <code>in</code>, <code>pt</code>, <code>pc</code>, or <code>px</code> using <code>opt.dpi</code> / <code>96</code> fallback).</li>
+<li>When <code>viewBox</code> is present, compute <code>scaleX = widthMm / viewBoxWidth</code> and <code>scaleY = heightMm / viewBoxHeight</code> (honoring <code>preserveAspectRatio</code> as needed).</li>
+<li>Pass matching <code>defaultDPI</code> to <code>THREE.SVGLoader</code> (or normalize child unit conversions before applying the root <code>scale</code>) so unit-bearing child lengths are never scaled twice.</li>
+<li>Move <code>.clean()</code> to run <em>after</em> <code>poly.scale(...)</code> so Clipper tolerances apply consistently in millimeters.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Verify all four test SVGs import at <code>25.4x25.4</code> mm (<code>inViewBox96</code> and <code>inChildUnit</code>), <code>100x50</code> mm (<code>mmViewBox</code>), and <code>100x100</code> mm (<code>cmViewBox</code>).</li>
+<li>Verify an inch SVG with a <code>0.05</code> mm detail survives <code>.clean()</code> after scaling instead of collapsing in raw inch units.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-10-dxf-spline-ignores-rational.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-10-dxf-spline-ignores-rational</span></a>
+  <a class="pager-card right" href="load-14-gerber-parser-turns-modal.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-14-gerber-parser-turns-modal</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

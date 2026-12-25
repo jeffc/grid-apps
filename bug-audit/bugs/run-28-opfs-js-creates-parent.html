@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-28-opfs-js-creates-parent - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">opfs.js creates parent directories on read/delete and mutates caller path arrays</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-28-opfs-js-creates-parent</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-RUN-15">Plan: PR-RUN-15</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-moto-opfs-read-mkdir-and-mutation.html"><code>mass-fix-moto-opfs-read-mkdir-and-mutation</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-opfs-read-mkdir-and-mutation" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/5b4fb16b0bcd70c5d4c3b34d16e48e4a5a6c87fa" target="_blank" rel="noopener noreferrer"><code>5b4fb16b</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-moto-opfs-read-mkdir-and-mutation.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-opfs-read-mkdir-and-mutation" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-moto-opfs-read-mkdir-and-mutation">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/run-28-opfs-js-creates-parent.kmz" download>Download run-28-opfs-js-creates-parent.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The OPFS helper module (<code>kiri.api.opfs</code>) creates empty nested directories whenever you try to read or remove a missing file path, and it mutates array path arguments in place. Reading or deleting a nonexistent path should fail cleanly without leaving empty directories behind or modifying the caller's array.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-28-opfs-js-creates-parent.png" alt="Screenshot demonstrating opfs.js mutating a caller path array and creating missing parent directories on a read or remove call" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Reading or removing a missing nested path mutates the passed array (dropping its final filename segment) and leaves empty parent directories created in OPFS.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/run-28-opfs-js-creates-parent.kmz">run-28-opfs-js-creates-parent.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open Kiri:Moto in a secure browser context so Origin Private File System (OPFS) APIs are available.</li>
+<li>In the browser console, run:<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">const</span><span class="w"> </span><span class="nx">parts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s1">'missing'</span><span class="p">,</span><span class="w"> </span><span class="s1">'dir'</span><span class="p">,</span><span class="w"> </span><span class="s1">'file.txt'</span><span class="p">];</span>
+<span class="k">await</span><span class="w"> </span><span class="nx">kiri</span><span class="p">.</span><span class="nx">api</span><span class="p">.</span><span class="nx">opfs</span><span class="p">.</span><span class="nx">getText</span><span class="p">(</span><span class="nx">parts</span><span class="p">).</span><span class="k">catch</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{});</span>
+</code></pre></div>
+</li>
+<li>Inspect <code>parts</code>: it has been mutated to <code>['missing', 'dir']</code>.</li>
+<li>Check OPFS contents: empty directories <code>missing/dir</code> now exist even though <code>getText()</code> uses <code>{ create: false }</code>.</li>
+<li>Repeat with <code>kiri.api.opfs.remove(['missing2', 'dir2', 'file.txt'])</code> to observe the same behavior.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/opfs.js" target="_blank" rel="noopener noreferrer"><code>src/moto/opfs.js</code></a> is exposed on the public API as <code>api.opfs</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/api.js#L43" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/api.js:43</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/api.js#L233" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/api.js:233</code></a>), though no in-repo callers invoke its methods. Three issues interact in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/opfs.js" target="_blank" rel="noopener noreferrer"><code>src/moto/opfs.js</code></a>:</p>
+<ul>
+<li><code>resolvePath</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/opfs.js#L12-L13" target="_blank" rel="noopener noreferrer"><code>src/moto/opfs.js:12-13</code></a>) returns array arguments directly instead of cloning them with <code>.slice()</code>, so <code>path.pop()</code> in <code>fileHandle</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/opfs.js#L43" target="_blank" rel="noopener noreferrer"><code>src/moto/opfs.js:43</code></a>) and <code>remove</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/opfs.js#L59" target="_blank" rel="noopener noreferrer"><code>src/moto/opfs.js:59</code></a>) mutates the caller's array.</li>
+<li><code>dirHandle</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/opfs.js#L19-L36" target="_blank" rel="noopener noreferrer"><code>src/moto/opfs.js:19-36</code></a>) defaults to <code>options = { create: true }</code>. Both <code>fileHandle</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/opfs.js#L38-L46" target="_blank" rel="noopener noreferrer"><code>src/moto/opfs.js:38-46</code></a>, line <code>44</code>) and <code>remove</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/opfs.js#L54-L63" target="_blank" rel="noopener noreferrer"><code>src/moto/opfs.js:54-63</code></a>, line <code>60</code>) call <code>dirHandle(path)</code> without passing <code>{ create: !!options.create }</code> or <code>{ create: false }</code>, so <code>getText</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/opfs.js#L97-L101" target="_blank" rel="noopener noreferrer"><code>src/moto/opfs.js:97-101</code></a>, line <code>98</code>) and <code>remove</code> create empty parent directory trees before failing.</li>
+<li>Once <code>{ create: false }</code> is passed, <code>fileHandle</code> and <code>remove</code> also need <code>if (!dir)</code> checks before calling methods on <code>dir</code>. In addition, <code>entries</code>, <code>values</code>, <code>keys</code>, and <code>tree</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/opfs.js#L65-L81" target="_blank" rel="noopener noreferrer"><code>src/moto/opfs.js:65-81</code></a>) call <code>dirHandle(path)</code> with the same <code>{ create: true }</code> default.</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">export</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">fileHandle</span><span class="p">(</span><span class="nx">path</span><span class="p">,</span><span class="w"> </span><span class="nx">options</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">create</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">resolvePath</span><span class="p">(</span><span class="nx">path</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">path</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">path</span><span class="p">.</span><span class="nx">pop</span><span class="p">();</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">dirHandle</span><span class="p">(</span><span class="nx">path</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">dir</span><span class="p">.</span><span class="nx">getFileHandle</span><span class="p">(</span><span class="nx">target</span><span class="p">,</span><span class="w"> </span><span class="nx">options</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>mutated</code>: <code>[&quot;missing-audit-a&quot;, &quot;dir-b&quot;]</code> (the final element was popped from the caller's array in place)</li>
+<li><code>dirCreated</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/opfs.js" target="_blank" rel="noopener noreferrer"><code>src/moto/opfs.js</code></a>. Fix both issues and add missing-directory guards:</p>
+<ol>
+<li>In <code>resolvePath</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/opfs.js#L12-L13" target="_blank" rel="noopener noreferrer"><code>src/moto/opfs.js:12-13</code></a>), return <code>path.slice()</code> when given an array.</li>
+<li>In <code>fileHandle</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/opfs.js#L44" target="_blank" rel="noopener noreferrer"><code>src/moto/opfs.js:44</code></a>), pass <code>{ create: !!options.create }</code> to <code>dirHandle(path, ...)</code>, and return <code>undefined</code> if <code>!dir</code>.</li>
+<li>In <code>remove</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/opfs.js#L60" target="_blank" rel="noopener noreferrer"><code>src/moto/opfs.js:60</code></a>), pass <code>{ create: false }</code> to <code>dirHandle(path, ...)</code>, and return cleanly if <code>!dir</code>.</li>
+<li>Review <code>entries</code>, <code>values</code>, <code>keys</code>, and <code>tree</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/opfs.js#L65-L81" target="_blank" rel="noopener noreferrer"><code>src/moto/opfs.js:65-81</code></a>) so read-only listings also pass <code>{ create: false }</code>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Call <code>kiri.api.opfs.getText(parts)</code> on a nonexistent nested path and confirm <code>parts.length</code> is unchanged and no empty directories are created.</li>
+<li>Call <code>kiri.api.opfs.remove(parts)</code> on another nonexistent nested path and confirm the same.</li>
+<li>Call <code>writeText</code>/<code>put</code> with <code>{ create: true }</code> on a nested path and confirm parent directories are still created when requested.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-25-space-isortho-space-isperspective.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-25-space-isortho-space-isperspective</span></a>
+  <a class="pager-card right" href="run-29-src-moto-service-js.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-29-src-moto-service-js</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

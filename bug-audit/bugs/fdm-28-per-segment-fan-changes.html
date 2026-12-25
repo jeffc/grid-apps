@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-28-per-segment-fan-changes - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Per-segment fan changes emit stale subst.fan_speed on bridges and ignore 0 on belt base segments</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-28-per-segment-fan-changes</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-14">Plan: PR-FDM-14</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-export-macros-fan-and-speed.html"><code>mass-fix-fdm-export-macros-fan-and-speed</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-export-macros-fan-and-speed" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/303b4d51324ff99b73f8c1b99ee957f00975dce2" target="_blank" rel="noopener noreferrer"><code>303b4d51</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-export-macros-fan-and-speed.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-export-macros-fan-and-speed" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-export-macros-fan-and-speed">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-28-per-segment-fan-changes.kmz" download>Download fdm-28-per-segment-fan-changes.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Per-segment fan overrides break in two different ways during G-code export. On non-belt bridge layers, <code>fdm_export</code> updates the local <code>fanSpeed</code> variable without updating <code>subst.fan_speed</code> (or legacy <code>subst.speed</code>), so <code>gcodeFan</code> emits the stale full fan speed twice instead of the reduced bridge speed. On belt printers, <code>setTempFanSpeed(0)</code> checks <code>tempSpeed &gt; 0</code>, which ignores an explicit <code>0</code> fan speed on belt-contact segments and leaves the fan turned on. Kiri:Moto should keep <code>subst.fan_speed</code> synced on per-segment overrides and treat <code>0</code> as a valid temporary fan speed.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-28-per-segment-fan-changes.png" alt="Per-segment fan override probe view for bridge layers and belt-contact fan speed zero" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Bridge layers leave <code>subst.fan_speed</code> stale (<code>hasStaleSubst: true</code>), and <code>setTempFanSpeed(0)</code> ignores <code>0</code> on belt base segments because <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L144" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:144</code></a> checks <code>tempSpeed &gt; 0</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-28-per-segment-fan-changes.kmz">fdm-28-per-segment-fan-changes.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li><strong>Non-belt bridge:</strong> Print a part with a bridge layer, <code>outputFanSpeed: 255</code>, <code>outputFanLayer: 1</code>, and <code>gcodeFan: [&quot;M106 S{fan_speed}&quot;]</code>. <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1821-L1824" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1821-1824</code></a> sets <code>preout[0].fan = 85</code>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L607" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:607</code></a> updates <code>fanSpeed = 85</code>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L700-L704" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:700-704</code></a> runs <code>gcodeFan</code>, but <code>subst.fan_speed</code> is still <code>255</code>, so <code>M106 S255</code> is emitted instead of <code>M106 S85</code>.</li>
+<li><strong>Belt base segment:</strong> Set <code>outputFanLayer: 0</code>, <code>outputFanSpeed: 255</code>, and <code>firstLayerFanSpeed: 0</code>. <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L871" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:871</code></a> sets <code>rec.fan = 0</code> on belt-contact segments, but <code>setTempFanSpeed(0)</code> fails <code>if (tempSpeed &gt; 0)</code> and leaves <code>subst.fan_speed</code> at <code>255</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Both defects are in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js</code></a> and are triggered by per-segment fan values set in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js</code></a>:</p>
+<ul>
+<li>On non-belt bridges, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1821-L1824" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1821-1824</code></a> sets <code>preout[0].fan = Math.round(fanSpeed / 3)</code> and <code>preout.peek().fan = fanSpeed</code> (note: <code>fanSpeed</code> there is <code>process.outputFanSpeed</code>, unguarded against <code>outputFanLayer</code>). Then <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L606-L608" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:606-608</code></a> updates only the local <code>fanSpeed = out.fan ?? fanSpeed</code> without writing <code>subst.fan_speed</code> or legacy <code>subst.speed</code>. When <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L700-L704" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:700-704</code></a> sees <code>fanSpeed !== lastFanSpeed</code>, <code>appendAllSub(gcodeFan)</code> expands the stale <code>subst.fan_speed</code> (for example <code>255</code> twice instead of <code>85</code> then <code>255</code>).</li>
+<li>In belt mode, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L871" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:871</code></a> sets <code>rec.fan = params.firstLayerFanSpeed</code> (<code>0</code> on belt-contact segments), and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L696-L698" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:696-698</code></a> calls <code>setTempFanSpeed(out.fan)</code>. At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L143-L155" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:143-155</code></a>, <code>if (tempSpeed &gt; 0)</code> lumps <code>0</code> together with <code>undefined</code>, jumping into the <code>else</code> branch and leaving the fan running. <code>setTempFanSpeed</code> also never updates legacy <code>subst.speed</code>.</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">function</span><span class="w"> </span><span class="nx">setTempFanSpeed</span><span class="p">(</span><span class="nx">tempSpeed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">tempSpeed</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">fanSpeedSave</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fanSpeedSave</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">fanSpeedSave</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">fanSpeed</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">fanSpeed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tempSpeed</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">subst</span><span class="p">.</span><span class="nx">fan_speed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fanSpeed</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">subst</span><span class="p">.</span><span class="nx">fan_speed_base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tempSpeed</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">fanSpeed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fanSpeedSave</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">fanSpeedSave</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">fanSpeed</span>
+<span class="w">            </span><span class="nx">fanSpeedSave</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">subst</span><span class="p">.</span><span class="nx">fan_speed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fanSpeed</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">subst</span><span class="p">.</span><span class="nx">fan_speed_base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fanSpeedBase</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>checksTruthyFan</code>: <code>false</code></li>
+<li><code>hasStaleSubst</code>: <code>true</code></li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L144" target="_blank" rel="noopener noreferrer"><code>export.js:144</code></a> checks <code>if (tempSpeed &gt; 0)</code> inside <code>setTempFanSpeed</code> (ignoring <code>0</code> on belt base segments), while <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L607" target="_blank" rel="noopener noreferrer"><code>export.js:607</code></a> updates <code>fanSpeed = out.fan ?? fanSpeed</code> without updating <code>subst.fan_speed</code> on bridges.</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/438" target="_blank" rel="noopener noreferrer">#438</a> (closed, 2025-10-21) -- Belt printer slicing does not place on belt cooling in proper order in GCODE (<code>related</code>):</strong> Earlier closed report on belt-mode on-belt cooling placement order in G-code (regressed in 4.3.3-4.3.4); same belt per-segment fan path, though not specifically the <code>tempSpeed &gt; 0</code> check or stale bridge <code>subst.fan_speed</code>.</li>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/217" target="_blank" rel="noopener noreferrer">#217</a> (closed, 2022-09-24) -- base fan in belt mode not applied at the right times (<code>related</code>):</strong> Earlier closed report on timing of base/on-belt fan changes in belt mode; context for <code>setTempFanSpeed</code> behavior, not the explicit <code>0</code>-speed ignore or bridge fan bug.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Update <code>subst.fan_speed</code> (and legacy <code>subst.speed</code>) whenever <code>out.fan</code> overrides <code>fanSpeed</code>, and check <code>tempSpeed &gt;= 0</code> (so <code>0</code> is handled as an active override instead of restoring the previous speed) inside <code>setTempFanSpeed()</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">function</span><span class="w"> </span><span class="nx">setTempFanSpeed</span><span class="p">(</span><span class="nx">tempSpeed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">tempSpeed</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">fanSpeedSave</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fanSpeedSave</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">fanSpeedSave</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">fanSpeed</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">fanSpeed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tempSpeed</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">subst</span><span class="p">.</span><span class="nx">fan_speed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fanSpeed</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">subst</span><span class="p">.</span><span class="nx">speed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fanSpeed</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">subst</span><span class="p">.</span><span class="nx">fan_speed_base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tempSpeed</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">fanSpeed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fanSpeedSave</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">fanSpeedSave</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">fanSpeed</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">fanSpeedSave</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">subst</span><span class="p">.</span><span class="nx">fan_speed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fanSpeed</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">subst</span><span class="p">.</span><span class="nx">speed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fanSpeed</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">subst</span><span class="p">.</span><span class="nx">fan_speed_base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fanSpeedBase</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L606-L608" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:606-608</code></a>, also update <code>subst.fan_speed = fanSpeed</code> and <code>subst.speed = fanSpeed</code> when <code>out.fan !== undefined</code>.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export a bridged part with <code>outputFanSpeed: 255</code> and <code>outputFanLayer: 1</code>, and confirm G-code emits <code>M106 S85</code> at bridge start and <code>M106 S255</code> at bridge end.</li>
+<li>Export a belt print with <code>outputFanLayer: 0</code>, <code>outputFanSpeed: 255</code>, and <code>firstLayerFanSpeed: 0</code>, and confirm belt-contact segments emit <code>M106 S0</code> and restore <code>255</code> afterward.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-27-travel-moves-cancel-z.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-27-travel-moves-cancel-z</span></a>
+  <a class="pager-card right" href="fdm-29-outputfills-compares-squared-dista.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-29-outputfills-compares-squared-dista</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

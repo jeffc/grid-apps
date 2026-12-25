@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-23-point-key-delimiter-less - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Point.key delimiter-less concatenation collides distinct points in slicer maps</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-23-point-key-delimiter-less</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, SLA, CAM, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-02">Plan: PR-GEO-02</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-vertex-and-point-hash-keys.html"><code>mass-fix-geo-vertex-and-point-hash-keys</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-vertex-and-point-hash-keys" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/df69ab7fddd7f44ec71ca35f150d8dd29562adf9" target="_blank" rel="noopener noreferrer"><code>df69ab7f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-vertex-and-point-hash-keys.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-vertex-and-point-hash-keys" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-vertex-and-point-hash-keys">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-23-point-key-delimiter-less.kmz" download>Download geo-23-point-key-delimiter-less.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>Point.key</code> joins the scaled integer <code>x</code>, <code>y</code>, and <code>z</code> values with an empty string (<code>''</code>), so completely different 3D points -- even points sitting on the exact same Z layer -- can produce the exact same hash key. Slicer point caches and line keys then treat those unrelated points as identical, aliasing them in memory. Kiri:Moto should insert a separator character (such as <code>,</code>) between the <code>x</code>, <code>y</code>, and <code>z</code> components in <code>Point.key</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-23-point-key-delimiter-less.png" alt="Side-by-side comparison showing distinct points returning identical delimiter-less Point.key strings and sharing the same cached reference" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em><code>(1, 0, 10)</code> and <code>(10, 1, 0)</code> both hash to <code>&quot;10000001000000&quot;</code>, and same-Z points <code>(1.000125, 1.23456, 5)</code> and <code>(10.00121, 0.23456, 5)</code> both hash to <code>&quot;100012123456500000&quot;</code> and return the same cached reference.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-23-point-key-delimiter-less.kmz">geo-23-point-key-delimiter-less.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node, compare <code>newPoint(1, 0, 10).key</code> and <code>newPoint(10, 1, 0).key</code>: both return <code>&quot;10000001000000&quot;</code>.</li>
+<li>Compare same-Z points <code>newPoint(1.000125, 1.23456, 5).key</code> and <code>newPoint(10.00121, 0.23456, 5).key</code>: both return <code>&quot;100012123456500000&quot;</code>.</li>
+<li>Insert both into slicer <code>getCachedPoint</code> (or <code>sliceConnect</code>, <code>removeDuplicateLines</code>, or <code>verticesToPoints(..., { maxpass: 1 })</code>): the second lookup returns the first point's cached object reference.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>Point.key</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js#L36-L45" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js:36-45</code></a> concatenates truncated <code>100000x</code> coordinates with no separator:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">get</span><span class="w"> </span><span class="nx">key</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">_key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">_key</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">_key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+<span class="w">            </span><span class="p">((</span><span class="k">this</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">100000</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="mf">0</span><span class="p">),</span>
+<span class="w">            </span><span class="p">((</span><span class="k">this</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">100000</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="mf">0</span><span class="p">),</span>
+<span class="w">            </span><span class="p">((</span><span class="k">this</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">100000</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span>
+<span class="w">        </span><span class="p">].</span><span class="nx">join</span><span class="p">(</span><span class="s1">''</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Verified consumers that rely on <code>Point.key</code>:</p>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L282-L289" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:282-289</code></a> (<code>getCachedPoint</code>), <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L304-L310" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:304-310</code></a> (<code>makeZLine</code>), <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L475-L481" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:475-481</code></a> (<code>cachedPoint</code>), and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/slicer.js#L879-L885" target="_blank" rel="noopener noreferrer"><code>src/geo/slicer.js:879-885</code></a> (<code>cachePoint</code>).</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/points.js#L33-L44" target="_blank" rel="noopener noreferrer"><code>src/geo/points.js:33-44</code></a> (<code>verticesToPoints</code>, when <code>maxpass &gt; 0</code>; <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L650-L652" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:650-652</code></a> passes <code>maxpass: 0</code>).</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/line.js#L14-L19" target="_blank" rel="noopener noreferrer"><code>src/geo/line.js:14-19</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/line.js#L103-L105" target="_blank" rel="noopener noreferrer"><code>src/geo/line.js:103-105</code></a> (<code>Line</code> / <code>newOrderedLine</code>).</li>
+</ul>
+<p>This bug is distinct from <code>geo-02-csg-key-collision</code>, which affects <code>CSG.indexVertices</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/csg.js" target="_blank" rel="noopener noreferrer"><code>src/geo/csg.js</code></a>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>k1</code>: <code>&quot;10000001000000&quot;</code></li>
+<li><code>k2</code>: <code>&quot;10000001000000&quot;</code></li>
+<li><code>ka</code>: <code>&quot;100012123456500000&quot;</code></li>
+<li><code>kb</code>: <code>&quot;100012123456500000&quot;</code></li>
+<li><code>sameCachedRef</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <code>Point.key</code> or the slicer point caches.</p>
+<p>Change <code>.join('')</code> to <code>.join(',')</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js#L44" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js:44</code></a> so quantized <code>x</code>, <code>y</code>, and <code>z</code> values cannot bleed into each other.</p>
+<p>Verification checks:</p>
+<ol>
+<li><code>newPoint(1, 0, 10).key !== newPoint(10, 1, 0).key</code> (<code>&quot;100000,0,1000000&quot;</code> vs. <code>&quot;1000000,100000,0&quot;</code>).</li>
+<li>Same-Z points <code>(1.000125, 1.23456, 5)</code> and <code>(10.00121, 0.23456, 5)</code> produce distinct keys and distinct cached references (<code>sameCachedRef === false</code>).</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-22-csg-frompositionarray-truncates-10.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-22-csg-frompositionarray-truncates-10</span></a>
+  <a class="pager-card right" href="geo-24-removeduplicatelines-line-iscollin.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-24-removeduplicatelines-line-iscollin</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

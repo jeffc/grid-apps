@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-26-file-js-swallows-3mf - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">file.js swallows 3MF errors, crashes load_data on string names, and mangles UTF-8/BOM</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-26-file-js-swallows-3mf</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-15">Plan: PR-LOAD-15</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-file-and-url-error-utf8-headers.html"><code>mass-fix-load-file-and-url-error-utf8-headers</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-file-and-url-error-utf8-headers" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/6c793aa3dc286792c47f1b637de3c3a5926ebb68" target="_blank" rel="noopener noreferrer"><code>6c793aa3</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-file-and-url-error-utf8-headers.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-file-and-url-error-utf8-headers" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-file-and-url-error-utf8-headers">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-26-file-js-swallows-3mf.kmz" download>Download load-26-file-js-swallows-3mf.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/file.js" target="_blank" rel="noopener noreferrer"><code>src/load/file.js</code></a> has three loader bugs in one place: corrupt 3MF files hang forever because <code>TMF.parseAsync(data).then(...)</code> drops rejections instead of forwarding them to <code>reject</code>; calling <code>load_data(buf, 'cube.stl')</code> without <code>ext</code> crashes reading <code>file.name.toLowerCase()</code>; and <code>load_file</code> reads text formats (<code>obj</code>, <code>svg</code>, <code>dxf</code>, <code>gbr</code>) with deprecated <code>readAsBinaryString</code>, which turns UTF-8 BOM bytes and multi-byte characters into mojibake. Kiri:Moto should chain <code>.catch(reject)</code>, accept string filenames in <code>load_data</code>, and use <code>readAsText</code> for non-binary formats.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-26-file-js-swallows-3mf.png" alt="Summary table showing load.data string-name TypeError, pending_timeout unhandled rejection on corrupt 3MF zip, and readAsBinaryString UTF-8/BOM mojibake (&quot;o caf&lt;C3&gt;&lt;A9&gt;&quot;) on rel-next" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On <code>rel-next</code>, passing a string filename throws reading <code>toLowerCase</code>, a corrupt 3MF stays <code>pending_timeout</code> with an unhandled JSZip error, and <code>readAsBinaryString</code> turns UTF-8 BOM + <code>&quot;o cafe(U+00E9)&quot;</code> into raw bytes <code>[ef, bb, bf]</code> and mojibake <code>&quot;o caf&lt;C3&gt;&lt;A9&gt;&quot;</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-26-file-js-swallows-3mf.kmz">load-26-file-js-swallows-3mf.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li><strong>Corrupt 3MF:</strong> Pass a corrupt zip renamed <code>.3mf</code> to <code>load_file(file)</code> (or <code>load_data(buf, file, '3mf')</code>). Observe the Promise never rejects and triggers an unhandled JSZip rejection.</li>
+<li><strong>String filename:</strong> Call <code>load_data(arrayBuffer, 'cube.stl')</code> with no <code>ext</code> argument. Observe <code>TypeError: Cannot read properties of undefined (reading 'toLowerCase')</code>.</li>
+<li><strong>UTF-8 / BOM text:</strong> Load an OBJ, SVG, or DXF containing a UTF-8 BOM (<code>EF BB BF</code>) or non-ASCII text like <code>&quot;o caf&lt;U+00E9&gt;&quot;</code> via <code>load_file</code>. Observe <code>readAsBinaryString</code> yields mojibake (<code>&lt;EF&gt;&lt;BB&gt;&lt;BF&gt;</code> / <code>&quot;o caf&lt;C3&gt;&lt;A9&gt;&quot;</code>).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>All three bugs sit in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/file.js" target="_blank" rel="noopener noreferrer"><code>src/load/file.js</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="s2">"3mf"</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">file</span><span class="p">,</span><span class="w"> </span><span class="nx">resolve</span><span class="p">,</span><span class="w"> </span><span class="nx">reject</span><span class="p">,</span><span class="w"> </span><span class="nx">opt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">TMF</span><span class="p">.</span><span class="nx">parseAsync</span><span class="p">(</span><span class="nx">data</span><span class="p">).</span><span class="nx">then</span><span class="p">((</span><span class="nx">meshes</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">resolve</span><span class="p">(</span><span class="nx">meshes</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">m</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">mesh</span><span class="o">:</span><span class="w"> </span><span class="nx">m</span><span class="p">.</span><span class="nx">faces</span><span class="p">.</span><span class="nx">toFloat32</span><span class="p">(),</span><span class="w"> </span><span class="nx">file</span><span class="o">:</span><span class="w"> </span><span class="nx">nameOf</span><span class="p">(</span><span class="nx">file</span><span class="p">,</span><span class="w"> </span><span class="nx">m</span><span class="p">.</span><span class="nx">name</span><span class="p">,</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}));</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="c1">// src/load/file.js:72-73 &amp; 101-105:</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">load_data</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">file</span><span class="p">,</span><span class="w"> </span><span class="nx">ext</span><span class="p">,</span><span class="w"> </span><span class="nx">opt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">ext</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ext</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">file</span><span class="p">.</span><span class="nx">name</span><span class="p">.</span><span class="nx">toLowerCase</span><span class="p">().</span><span class="nx">split</span><span class="p">(</span><span class="s1">'.'</span><span class="p">).</span><span class="nx">pop</span><span class="p">();</span>
+<span class="c1">// ...</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">as_buffer</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="nx">ext</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">reader</span><span class="p">.</span><span class="nx">readAsArrayBuffer</span><span class="p">(</span><span class="nx">reader</span><span class="p">.</span><span class="nx">file</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">reader</span><span class="p">.</span><span class="nx">readAsBinaryString</span><span class="p">(</span><span class="nx">reader</span><span class="p">.</span><span class="nx">file</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong>Swallowed 3MF errors (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/file.js#L26-L33" target="_blank" rel="noopener noreferrer"><code>src/load/file.js:26-33</code></a>):</strong> <code>TMF.parseAsync(data).then(...)</code> omits <code>.catch(reject)</code>, so corrupt 3MF files produce an unhandled rejection and leave <code>load_data</code>/<code>load_file</code> Promises unsettled (the outer handler at line 99 only catches synchronous throws or rejections of <code>load_data</code>, not the unreturned <code>TMF.parseAsync</code> promise). (A similar missing <code>.catch(reject)</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/url.js#L48-L54" target="_blank" rel="noopener noreferrer"><code>src/load/url.js:48-54</code></a> is tracked separately under <code>load-27</code>.)</li>
+<li><strong>String filename crash (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/file.js#L72-L73" target="_blank" rel="noopener noreferrer"><code>src/load/file.js:72-73</code></a>):</strong> <code>ext = ext || file.name.toLowerCase().split('.').pop()</code> assumes <code>file</code> is always a <code>File</code> object with <code>.name</code>, throwing a <code>TypeError</code> when callers pass a string filename without <code>ext</code>.</li>
+<li><strong>UTF-8/BOM corruption (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/file.js#L62" target="_blank" rel="noopener noreferrer"><code>src/load/file.js:62</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/file.js#L101-L105" target="_blank" rel="noopener noreferrer"><code>src/load/file.js:101-105</code></a>):</strong> Non-binary formats (<code>obj</code>, <code>svg</code>, <code>dxf</code>, <code>gbr</code>) take the <code>else</code> branch and call deprecated <code>reader.readAsBinaryString(reader.file)</code>, treating each UTF-8 byte as its own Latin-1 code unit (<code>EF BB BF</code> becomes <code>\u00ef\u00bb\u00bf</code> and <code>caf&lt;U+00E9&gt;</code> becomes <code>caf&lt;C3&gt;&lt;A9&gt;</code>).</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>strErr</code>: <code>TypeError: Cannot read properties of undefined (reading 'toLowerCase')</code></li>
+<li><code>zipOutcome</code>: <code>pending_timeout</code></li>
+<li><code>unhandled</code>: <code>Can't find end of central directory : is this a zip file ? If it is, see https://stuk.github.io/jszip/documentation/howto/read_zip.html</code></li>
+<li><code>bomCodes</code>: <code>[&quot;ef&quot;, &quot;bb&quot;, &quot;bf&quot;]</code></li>
+<li><code>bomPreview</code>: <code>&quot;o caf&lt;C3&gt;&lt;A9&gt;&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/file.js" target="_blank" rel="noopener noreferrer"><code>src/load/file.js</code></a>.</p>
+<ol>
+<li>
+<p>Chain <code>.catch(reject)</code> on <code>TMF.parseAsync(data)</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/file.js#L26-L33" target="_blank" rel="noopener noreferrer"><code>src/load/file.js:26-33</code></a>.</p>
+</li>
+<li>
+<p>In <code>load_data</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/file.js#L72-L73" target="_blank" rel="noopener noreferrer"><code>src/load/file.js:72-73</code></a>), handle string <code>file</code> values:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">const</span><span class="w"> </span><span class="nx">fname</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">typeof</span><span class="w"> </span><span class="nx">file</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'string'</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">file</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">file</span><span class="p">.</span><span class="nx">name</span><span class="p">;</span>
+<span class="nx">ext</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ext</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">fname</span><span class="p">.</span><span class="nx">toLowerCase</span><span class="p">().</span><span class="nx">split</span><span class="p">(</span><span class="s1">'.'</span><span class="p">).</span><span class="nx">pop</span><span class="p">();</span>
+</code></pre></div>
+</li>
+<li>
+<p>Replace <code>reader.readAsBinaryString(reader.file)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/file.js#L104" target="_blank" rel="noopener noreferrer"><code>src/load/file.js:104</code></a>) with <code>reader.readAsText(reader.file)</code> (UTF-8 by default, strips UTF-8 BOM automatically in browsers).</p>
+</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Pass a corrupt <code>.3mf</code> file to <code>load_file</code> and confirm the Promise rejects cleanly with no unhandled rejection warning.</li>
+<li>Call <code>load_data(buf, 'cube.stl')</code> without <code>ext</code> and confirm it parses as STL without throwing.</li>
+<li>Load an OBJ containing a UTF-8 BOM and <code>&quot;o caf&lt;U+00E9&gt;&quot;</code> via <code>load_file</code> and confirm the decoded text starts cleanly without <code>&lt;EF&gt;&lt;BB&gt;&lt;BF&gt;</code> or <code>caf&lt;C3&gt;&lt;A9&gt;</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-21-step-exporters-emit-milli.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-21-step-exporters-emit-milli</span></a>
+  <a class="pager-card right" href="load-30-load-verts-silently-scales.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-30-load-verts-silently-scales</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

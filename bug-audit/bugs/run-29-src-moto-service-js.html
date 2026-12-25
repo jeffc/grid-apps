@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-29-src-moto-service-js - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Remove unreachable dead service worker (src/moto/service.js) (or fix fetch.fetch++ typo)</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-29-src-moto-service-js</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-Trivial">Trivial</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-RUN-16">Plan: PR-RUN-16</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-remove-dead-moto-service-js.html"><code>mass-fix-remove-dead-moto-service-js</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-remove-dead-moto-service-js" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/b78611b2c6b001f750cc52d717094bbbd75b6543" target="_blank" rel="noopener noreferrer"><code>b78611b2</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-remove-dead-moto-service-js.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-remove-dead-moto-service-js" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-remove-dead-moto-service-js">Copy branch</button></span></div>
+  
+  <h2 id="summary">Summary</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/service.js" target="_blank" rel="noopener noreferrer"><code>src/moto/service.js</code></a> is dead code on <code>rel-next</code>: <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/boot/index.html#L39" target="_blank" rel="noopener noreferrer"><code>web/boot/index.html:39</code></a> registers <code>/boot/service.js</code> (served from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/boot/service.js" target="_blank" rel="noopener noreferrer"><code>web/boot/service.js</code></a>), and nothing in <code>src/</code>, <code>web/</code>, or <code>app.js</code> references <code>src/moto/service.js</code>. If it is kept or re-enabled, <code>cacheFirst()</code> also contains a typo: it calls <code>update(fetch.fetch++)</code> instead of <code>update(stats.fetch++)</code>, which mutates the global <code>self.fetch</code> function (leaving <code>fetch.fetch</code> as <code>NaN</code>) while <code>stats.fetch</code> stays stuck at <code>0</code>, or falls into the <code>408</code> error handler if <code>fetch</code> is non-extensible.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-29-src-moto-service-js.png" alt="Screenshot showing src/moto/service.js cacheFirst mutating global fetch.fetch to NaN instead of incrementing stats.fetch" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On a cache miss in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/service.js" target="_blank" rel="noopener noreferrer"><code>src/moto/service.js</code></a>, <code>fetch.fetch++</code> attaches <code>NaN</code> to the global <code>fetch</code> function instead of updating <code>stats.fetch</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> None (API/Node-only reproduction).</li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/service.js" target="_blank" rel="noopener noreferrer"><code>src/moto/service.js</code></a> in a service-worker context (or Node <code>vm.runInNewContext</code> with mocked service-worker globals, including <code>fetch</code> and <code>stats</code>).</li>
+<li>Trigger a cache miss so <code>cacheFirst()</code> runs.</li>
+<li>Inspect <code>self.fetch.fetch</code> and <code>stats.fetch</code>: <code>self.fetch.fetch</code> becomes <code>NaN</code> while <code>stats.fetch</code> remains <code>0</code> (and if <code>self.fetch</code> is non-extensible, the <code>catch</code> block returns a <code>408</code> response).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/service.js#L6-L14" target="_blank" rel="noopener noreferrer"><code>src/moto/service.js:6-14</code></a> declares the <code>stats</code> counter object with <code>stats.fetch = 0</code>. Inside <code>cacheFirst()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/service.js#L74-L83" target="_blank" rel="noopener noreferrer"><code>src/moto/service.js:74-83</code></a>), line <code>77</code> references <code>fetch.fetch++</code> instead of <code>stats.fetch++</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="c1">// try to get the resource from the network</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// debug('fetch', request.url);</span>
+<span class="w">        </span><span class="nx">update</span><span class="p">(</span><span class="nx">fetch</span><span class="p">.</span><span class="nx">fetch</span><span class="o">++</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">responseFromNetwork</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">fetch</span><span class="p">(</span><span class="nx">request</span><span class="p">);</span>
+<span class="w">        </span><span class="c1">// response may be used only once</span>
+<span class="w">        </span><span class="c1">// we need to save clone to put one copy in cache and serve second one</span>
+<span class="w">        </span><span class="nx">putInCache</span><span class="p">(</span><span class="nx">request</span><span class="p">,</span><span class="w"> </span><span class="nx">responseFromNetwork</span><span class="p">.</span><span class="nx">clone</span><span class="p">());</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">responseFromNetwork</span><span class="p">;</span>
+</code></pre></div>
+<p>Because <code>fetch.fetch</code> is <code>undefined</code>, post-incrementing it sets <code>self.fetch.fetch = NaN</code> and leaves <code>stats.fetch</code> at <code>0</code>. If <code>self.fetch</code> is frozen or non-extensible in strict mode, the assignment throws and jumps straight to the <code>catch</code> block at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/service.js#L83" target="_blank" rel="noopener noreferrer"><code>src/moto/service.js:83</code></a>, returning a <code>408</code> fallback response.</p>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/boot/index.html#L39" target="_blank" rel="noopener noreferrer"><code>web/boot/index.html:39</code></a> registers <code>/boot/service.js</code> (which does not contain <code>fetch.fetch++</code>), and nothing else in <code>src/</code> or <code>web/</code> references <code>moto/service.js</code>. (See also <a href="run-16-unguarded-navigator-serviceworker.html"><code>run-16-unguarded-navigator-serviceworker</code></a>.)</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li>Verified in Node <code>vm.runInNewContext</code> with mocked service-worker globals after one cache miss:
+<ul>
+<li><code>fetchDotFetch</code>: <code>&quot;NaN&quot;</code> (<code>Number.isNaN(sandbox.fetch.fetch) === true</code>, while <code>stats.fetch</code> remained <code>0</code>)</li>
+</ul>
+</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/service.js" target="_blank" rel="noopener noreferrer"><code>src/moto/service.js</code></a>. Delete <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/service.js" target="_blank" rel="noopener noreferrer"><code>src/moto/service.js</code></a> since it has been superseded by <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/boot/service.js" target="_blank" rel="noopener noreferrer"><code>web/boot/service.js</code></a>. If the file is meant to be kept, replace <code>update(fetch.fetch++);</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/service.js#L77" target="_blank" rel="noopener noreferrer"><code>src/moto/service.js:77</code></a> with <code>update(stats.fetch++);</code>.</p>
+<p>Quick checks to run after cleanup (or fix):</p>
+<ol>
+<li>If removing: confirm Kiri:Moto still registers <code>/boot/service.js</code> cleanly and <code>git grep -n &quot;moto/service&quot;</code> returns no references.</li>
+<li>If keeping: run <code>cacheFirst()</code> against a mocked cache miss in Node and confirm <code>stats.fetch</code> increments to <code>1</code>, <code>fetch.fetch</code> remains <code>undefined</code>, and a frozen/non-extensible <code>fetch</code> no longer triggers the <code>408</code> catch path.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-28-opfs-js-creates-parent.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-28-opfs-js-creates-parent</span></a>
+  <a class="pager-card right" href="dev-02-wjet-drag-missing-macros.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">dev-02-wjet-drag-missing-macros</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

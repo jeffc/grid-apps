@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-04-idb-fallback-inf-loop - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">IndexedDB fallback() infinite-loops on queued iterate/keys/clear and collides across stores</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-04-idb-fallback-inf-loop</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-Critical">Critical</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh, Void</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-RUN-01">Plan: PR-RUN-01</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-data-idbstore-fallback-and-promises.html"><code>mass-fix-data-idbstore-fallback-and-promises</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-data-idbstore-fallback-and-promises" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer"><code>2e62f6a6</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-data-idbstore-fallback-and-promises.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-data-idbstore-fallback-and-promises" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-data-idbstore-fallback-and-promises">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/run-04-idb-fallback-inf-loop.kmz" download>Download run-04-idb-fallback-inf-loop.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>If IndexedDB fails to open (private browsing, blocked storage, or quota/security errors), <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/index.js" target="_blank" rel="noopener noreferrer"><code>src/data/index.js</code></a> switches to an in-memory <code>fallback()</code> mode. In that mode, any queued <code>keys()</code>, <code>iterate()</code>, or <code>clear()</code> call re-queues itself forever inside <code>runQueue()</code>, locking up the tab until it runs out of memory (or overflows the stack if <code>IDB.open</code> threw synchronously). On top of that, the fallback stores every key in one shared module-level object, so separate databases and object stores overwrite each other's data.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-04-idb-fallback-inf-loop.png" alt="Kiri:Moto FDM arrange view with RUN-04 banner showing fallback store collision between s1 and s2 and dbIsNull=true" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The banner shows the fallback store collision: reading <code>'k1'</code> from store <code>s1</code> returns <code>&quot;from_s2&quot;</code> after <code>s2</code> wrote to <code>'k1'</code>, while <code>this.db</code> stays <code>null</code> (<code>dbIsNull=true</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/run-04-idb-fallback-inf-loop.kmz">run-04-idb-fallback-inf-loop.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node or headless Chrome, mock <code>indexedDB.open</code> so <code>request.onerror</code> fires (or so <code>open()</code> throws synchronously).</li>
+<li>Import <code>Index</code> from <code>./src/data/index.js</code> and run:
+<ul>
+<li><code>const db = new Index('test', { stores: ['a', 'b'] });</code></li>
+<li><code>db.keys(console.log);</code> (or <code>db.iterate(...)</code> / <code>db.clear()</code>).</li>
+<li>Once <code>onerror</code> calls <code>fallback()</code>, <code>runQueue()</code> loops forever until memory runs out.</li>
+</ul>
+</li>
+<li>For the store collision, with two stores in fallback mode write <code>db.put('k1', 'from_s1', null, 's1')</code> and <code>db.put('k1', 'from_s2', null, 's2')</code>, then read <code>db.get('k1', console.log, 's1')</code> -- it returns <code>&quot;from_s2&quot;</code> instead of <code>&quot;from_s1&quot;</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Everything stems from how <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/index.js" target="_blank" rel="noopener noreferrer"><code>src/data/index.js</code></a> models fallback state:</p>
+<ul>
+<li><strong>One global fallback map (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/index.js#L12" target="_blank" rel="noopener noreferrer"><code>src/data/index.js:12</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/index.js#L161-L165" target="_blank" rel="noopener noreferrer"><code>161-165</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/index.js#L236-L296" target="_blank" rel="noopener noreferrer"><code>236-296</code></a>):</strong> <code>local</code> is a single module-level variable initialized to <code>{}</code> by <code>fallback()</code>. <code>put</code>, <code>get</code>, and <code>remove</code> read and write <code>local[key]</code> directly, ignoring both <code>this.name</code> and the <code>store</code> argument. So every <code>IDBStore</code> instance and every object store shares the same flat keyspace.</li>
+<li><strong><code>this.db</code> stays <code>null</code> and <code>keys</code>/<code>iterate</code>/<code>clear</code> ignore <code>local</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/index.js#L105-L109" target="_blank" rel="noopener noreferrer"><code>src/data/index.js:105-109</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/index.js#L120-L124" target="_blank" rel="noopener noreferrer"><code>120-124</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/index.js#L315-L319" target="_blank" rel="noopener noreferrer"><code>315-319</code></a>):</strong> Unlike <code>put</code>/<code>get</code>/<code>remove</code>, those three methods never check <code>if (local)</code>. They only check <code>if (!this.db)</code>, call <code>this.init()</code>, and push themselves back onto <code>this.queue</code>.</li>
+<li><strong>Self-growing queue loop (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/index.js#L214-L230" target="_blank" rel="noopener noreferrer"><code>src/data/index.js:214-230</code></a>):</strong> <code>runQueue()</code> holds a direct reference <code>let i = 0, q = this.queue;</code> and loops <code>while (i &lt; q.length)</code>. When a replayed <code>keys</code>, <code>iterate</code>, or <code>clear</code> item executes <code>this.queue.push(...)</code>, it appends to the very same array <code>q</code>, so <code>q.length</code> grows in lockstep with <code>i</code> forever.</li>
+<li><strong>Sync throw recursion (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/index.js#L205-L210" target="_blank" rel="noopener noreferrer"><code>src/data/index.js:205-210</code></a>):</strong> If <code>IDB.open(...)</code> throws synchronously, the <code>catch</code> block calls <code>fallback(); return;</code> <em>before</em> line 210 sets <code>this.initCalled = true</code>. So each replayed <code>this.init()</code> call enters <code>IDB.open</code> again, throws again, and recurses back into <code>fallback()</code>.</li>
+<li><em>(Side note on <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/index.js#L315-L318" target="_blank" rel="noopener noreferrer"><code>src/data/index.js:315-318</code></a>: <code>SP.clear(key, store = this.current)</code> queues <code>['clear', store]</code>, shifting <code>store</code> into the <code>key</code> parameter when replayed.)</em></li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/data/index.js:12</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">IDB</span><span class="p">,</span><span class="w"> </span><span class="nx">IRR</span><span class="p">,</span><span class="w"> </span><span class="nx">local</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+
+<span class="c1">// src/data/index.js:105-109</span>
+<span class="nx">SP</span><span class="p">.</span><span class="nx">keys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">callback</span><span class="p">,</span><span class="w"> </span><span class="nx">lower</span><span class="p">,</span><span class="w"> </span><span class="nx">upper</span><span class="p">,</span><span class="w"> </span><span class="nx">store</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">current</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">db</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">init</span><span class="p">();</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">queue</span><span class="p">.</span><span class="nx">push</span><span class="p">([</span><span class="s2">"keys"</span><span class="p">,</span><span class="w"> </span><span class="nx">callback</span><span class="p">,</span><span class="w"> </span><span class="nx">lower</span><span class="p">,</span><span class="w"> </span><span class="nx">upper</span><span class="p">,</span><span class="w"> </span><span class="nx">store</span><span class="p">]);</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="c1">// src/data/index.js:161-165</span>
+<span class="w">    </span><span class="kd">function</span><span class="w"> </span><span class="nx">fallback</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="sb">`IndexedDB disabled: unable to initialize '</span><span class="si">${</span><span class="nx">name</span><span class="si">}</span><span class="sb">'`</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">local</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">        </span><span class="nx">storage</span><span class="p">.</span><span class="nx">runQueue</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="c1">// src/data/index.js:205-210</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="nx">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">fallback</span><span class="p">();</span>
+<span class="w">        </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="k">this</span><span class="p">.</span><span class="nx">initCalled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+
+<span class="c1">// src/data/index.js:214-230</span>
+<span class="nx">SP</span><span class="p">.</span><span class="nx">runQueue</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">queue</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">q</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">queue</span><span class="p">,</span><span class="w"> </span><span class="nx">e</span><span class="p">;</span>
+<span class="w">        </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">q</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">q</span><span class="p">[</span><span class="nx">i</span><span class="o">++</span><span class="p">];</span>
+<span class="w">            </span><span class="c1">// console.log('runQ', i, ...e);</span>
+<span class="w">            </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="nx">e</span><span class="p">.</span><span class="nx">shift</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'iterate'</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">iterate</span><span class="p">(...</span><span class="nx">e</span><span class="p">);</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'keys'</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">keys</span><span class="p">(...</span><span class="nx">e</span><span class="p">);</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'put'</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">put</span><span class="p">(...</span><span class="nx">e</span><span class="p">);</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'get'</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">get</span><span class="p">(...</span><span class="nx">e</span><span class="p">);</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'remove'</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">remove</span><span class="p">(...</span><span class="nx">e</span><span class="p">);</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'clear'</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">clear</span><span class="p">(...</span><span class="nx">e</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">queue</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><strong><code>v1</code> (read back from store 1):</strong> <code>&quot;from_s2&quot;</code></li>
+<li><strong><code>v2</code> (read back from store 2):</strong> <code>&quot;from_s2&quot;</code></li>
+<li><strong><code>collided</code>:</strong> <code>true</code></li>
+<li><strong><code>dbIsNull</code>:</strong> <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this. Fix <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/data/index.js" target="_blank" rel="noopener noreferrer"><code>src/data/index.js</code></a> in four small steps:</p>
+<ol>
+<li>Store fallback data per instance and store name (for example <code>this.fallback = {}</code> with a bucket per <code>store</code> key, using a <code>Map</code> or <code>Object.create(null)</code>) instead of a single module-level <code>local</code>.</li>
+<li>Set <code>this.initCalled = true</code> <em>before</em> calling <code>fallback()</code> in the <code>catch (e)</code> block (or at the top of <code>init()</code>).</li>
+<li>Handle <code>if (this.fallback)</code> in <code>keys</code>, <code>iterate</code>, and <code>clear</code> (filtering by <code>lower</code>/<code>upper</code> bounds and calling <code>callback(null)</code> when <code>nullterm</code> is true) so they never re-queue in fallback mode.</li>
+<li>Drain a snapshot in <code>runQueue()</code> (<code>let q = this.queue; this.queue = [];</code>) so any operation that legitimately re-queues during replay cannot loop forever against the array being iterated. Also fix <code>clear</code> to push <code>['clear', key, store]</code> (or drop the unused <code>key</code> parameter).</li>
+</ol>
+<p>Quick checks to verify the fix:</p>
+<ul>
+<li>Mock <code>indexedDB.open</code> to fire <code>onerror</code> after queueing <code>put</code>, <code>keys</code>, <code>iterate</code>, and <code>clear</code>; confirm <code>runQueue()</code> returns cleanly and invokes callbacks.</li>
+<li>Mock <code>indexedDB.open</code> to throw synchronously with a queued <code>keys()</code> call; confirm no stack overflow occurs.</li>
+<li>Write the same key to two stores (and two <code>Index</code> instances) in fallback mode and confirm reads return each store's own value.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-34-remove-dead-do-js.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-34-remove-dead-do-js</span></a>
+  <a class="pager-card right" href="run-01-cli-runner-broken.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-01-cli-runner-broken</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

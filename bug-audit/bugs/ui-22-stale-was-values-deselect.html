@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-22-stale-was-values-deselect - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Stale .was values on deselect, scale.Y fallback typo for Z, and wrong size-vs-scale minimum check</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-22-stale-was-values-deselect</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-11">Plan: PR-UI-11</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-selection-transforms-and-obj-export.html"><code>mass-fix-ui-selection-transforms-and-obj-export</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-selection-transforms-and-obj-export" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/c6dac12b2ffcf83bbab79bf3bc81c5b1e5156d3a" target="_blank" rel="noopener noreferrer"><code>c6dac12b</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-selection-transforms-and-obj-export.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-selection-transforms-and-obj-export" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-selection-transforms-and-obj-export">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-22-stale-was-values-deselect.kmz" download>Download ui-22-stale-was-values-deselect.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Deselecting a widget resets <code>ui.size.*.value</code> and <code>ui.scale.*.value</code> without resetting their <code>.was</code> properties, so clicking scale reset with nothing selected rescales every widget on the bed by <code>1 / stale_was</code>. Nearby in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/selected.js</code></a>, <code>input_scale()</code> reads <code>ui.scale.Y.value</code> as the fallback for Z, and <code>input_resize()</code> falls back to <code>ui.scale.*.value</code> instead of <code>ui.size.*.value</code> while comparing absolute dimensions against <code>0.1</code> instead of scale ratios. Kiri:Moto should clear <code>.was</code> on deselect, fix the Z and size fallbacks, and compare scale factors against <code>0.1</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-22-stale-was-values-deselect.png" alt="Side-by-side comparison showing ui.scale.X.was staying at 2 after deselect and scale-reset shrinking an unscaled widget to 0.5x" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Actual vs. expected behavior: <code>ui.scale.X.value</code> resets to <code>&quot;1&quot;</code> on deselect while <code>ui.scale.X.was</code> stays <code>2</code>, causing scale reset to scale an unscaled widget to <code>0.5</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-22-stale-was-values-deselect.kmz">ui-22-stale-was-values-deselect.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load two cubes, select cube A, scale it to <code>2x</code> (<code>ui.scale.X.was = 2</code>), and press <code>Esc</code> to deselect. <code>ui.scale.X.value</code> resets to <code>&quot;1&quot;</code>, but <code>ui.scale.X.was</code> stays <code>2</code>.</li>
+<li>With nothing selected, click <code>#scale-reset</code> or <code>#lab-scale</code>. <code>init/input.js</code> calls <code>selection.scale(1/2, 1/2, 1/2)</code>, which hits <code>for_groups</code> -&gt; <code>widgets(true)</code> and shrinks all widgets (including unscaled cube B) to <code>0.5x</code>.</li>
+<li>For a thin part with <code>Z = 0.08</code> (mm or in) and all axis locks checked, resize X from <code>100</code> to <code>120</code>: <code>zv * zr = 0.096 &lt; 0.1</code> rejects the resize as an invalid scale value even though the scale ratio is <code>1.2</code>.</li>
+<li>In <code>input_scale()</code>, when <code>ui.scale.Z.was</code> is nullish, Z falls back to <code>ui.scale.Y.value</code> instead of <code>ui.scale.Z.value</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>All four issues sit in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/selected.js</code></a> (plus the reset caller in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/input.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/input.js</code></a>):</p>
+<ol>
+<li>On deselection, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js#L119-L129" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/selected.js:119-129</code></a> resets <code>.value</code> on <code>ui.size</code> and <code>ui.scale</code> without resetting <code>.was</code>:</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">Infinity</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">selectedMeshes</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">ui</span><span class="p">.</span><span class="nx">size</span><span class="p">.</span><span class="nx">X</span><span class="p">.</span><span class="nx">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">ui</span><span class="p">.</span><span class="nx">size</span><span class="p">.</span><span class="nx">Y</span><span class="p">.</span><span class="nx">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">ui</span><span class="p">.</span><span class="nx">size</span><span class="p">.</span><span class="nx">Z</span><span class="p">.</span><span class="nx">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">ui</span><span class="p">.</span><span class="nx">scale</span><span class="p">.</span><span class="nx">X</span><span class="p">.</span><span class="nx">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">ui</span><span class="p">.</span><span class="nx">scale</span><span class="p">.</span><span class="nx">Y</span><span class="p">.</span><span class="nx">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">ui</span><span class="p">.</span><span class="nx">scale</span><span class="p">.</span><span class="nx">Z</span><span class="p">.</span><span class="nx">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<ol start="2">
+<li>Clicking <code>#scale-reset</code> or <code>#lab-scale</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/input.js#L476-L480" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/input.js:476-480</code></a>) computes <code>selection.scale(1 / ui.scale.X.was, 1 / ui.scale.Y.was, 1 / ui.scale.Z.was)</code>. With no selection, <code>selection.scale</code> delegates through <code>for_groups</code> to <code>widgets(true)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js#L27" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/selected.js:27</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js#L401" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/selected.js:401</code></a>), scaling every widget on the bed by <code>1 / stale_was</code>.</li>
+<li>In <code>input_resize()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js#L472-L499" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/selected.js:472-499</code></a>), lines 476-478 fall back to <code>ui.scale.{X,Y,Z}.value</code> instead of <code>ui.size.{X,Y,Z}.value</code>, and line 491 checks <code>xv * xr &lt; 0.1 || yv * yr &lt; 0.1 || zv * zr &lt; 0.1</code> against absolute dimensions instead of scale ratios, rejecting thin parts such as <code>Z = 0.08</code> resized by <code>1.2x</code> (<code>0.096 &lt; 0.1</code>).</li>
+<li>In <code>input_scale()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js#L509-L536" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/selected.js:509-536</code></a>), line 515 contains the copy-paste typo <code>ui.scale.Z.was ?? ui.scale.Y.value</code> instead of <code>ui.scale.Z.value</code>.</li>
+</ol>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>wasAfterScale</code>: <code>2</code></li>
+<li><code>wasAfterDeselect</code>: <code>2</code></li>
+<li><code>valAfterDeselect</code>: <code>&quot;1&quot;</code></li>
+<li><code>wbScaleAfterReset</code>: <code>0.5</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. Open PRs #543 and #548 touch unrelated sections of <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/selected.js</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/input.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/input.js</code></a>.</p>
+<p>Minimal fix:</p>
+<ol>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js#L119-L129" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/selected.js:119-129</code></a>, also reset <code>ui.size.{X,Y,Z}.was = 0</code> and <code>ui.scale.{X,Y,Z}.was = 1</code> when <code>selectedMeshes.length === 0</code>.</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js#L472-L499" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/selected.js:472-499</code></a>, fall back to <code>ui.size.{X,Y,Z}.value</code> and validate the scale ratios (<code>xr</code>, <code>yr</code>, <code>zr</code>) against <code>0.1</code> rather than the multiplied dimensions.</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js#L509-L536" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/selected.js:509-536</code></a>, change line 515 from <code>ui.scale.Y.value</code> to <code>ui.scale.Z.value</code>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Scale cube A to <code>2x</code>, deselect, click scale reset with nothing selected, and verify cube B stays at <code>1.0</code>.</li>
+<li>Resize a <code>Z = 0.08</code> part uniformly by <code>1.2x</code> and verify it succeeds instead of rejecting the scale value.</li>
+<li>Clear <code>ui.scale.Z.was</code> with <code>Y = 2</code> and <code>Z = 1</code>, trigger <code>input_scale()</code>, and verify Z uses <code>1</code>, not <code>2</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-21-input-position-moves-selection.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-21-input-position-moves-selection</span></a>
+  <a class="pager-card right" href="ui-23-platform-select-hardcodes-shift.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-23-platform-select-hardcodes-shift</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

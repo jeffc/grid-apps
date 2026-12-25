@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-13-fdm-range-overrides-silently - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">FDM range overrides silently ignored for top/bottom layers, fill overlap, support offset/density, repeat, and angle</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-13-fdm-range-overrides-silently</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Medium</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-07">Plan: PR-FDM-07</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-range-override-fields.html"><code>mass-fix-fdm-range-override-fields</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-range-override-fields" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/3c2c170a709c05eba92ab4ea826ddfcf82c318e0" target="_blank" rel="noopener noreferrer"><code>3c2c170a</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-range-override-fields.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-range-override-fields" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-range-override-fields">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-13-fdm-range-overrides-silently.kmz" download>Download fdm-13-fdm-range-overrides-silently.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Several FDM layer-range override settings exposed in the UI are ignored during slicing because <code>sliceOne()</code> precomputes global values once and reuses them instead of reading per-slice <code>slice.params</code>. Overrides for <code>sliceTopLayers</code>, <code>sliceBottomLayers</code>, <code>sliceFillOverlap</code>, <code>sliceSupportOffset</code>, and <code>sliceSupportDensity</code> fail to take effect in key stages, and <code>processSparseInfill</code> also passes global <code>process</code> into <code>layerSparseFill</code> (affecting programmatic <code>sliceFillRepeat</code> and <code>sliceFillAngle</code> overrides). Kiri:Moto should read per-range values from <code>slice.params</code> across these stages.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-13-fdm-range-overrides-silently.png" alt="Diagnostic output showing layers 0 through 2 remaining solid despite rangeBottomLayers set to 0" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>With global <code>sliceBottomLayers: 3</code> and a range override <code>sliceBottomLayers: 0</code> on layers 0-2 (<code>rangeBottomLayers: 0</code>), <code>processSolidLayers</code> still marks all three layers solid (<code>layers0to2Solid: [true, true, true]</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-13-fdm-range-overrides-silently.kmz">fdm-13-fdm-range-overrides-silently.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Set global <code>sliceBottomLayers: 3</code> and add a layer range covering layers <code>0-2</code> with <code>sliceBottomLayers: 0</code>: layers <code>0-2</code> are still marked solid.</li>
+<li>Set global <code>sliceSupportDensity: 0</code>, <code>sliceSupportType: &quot;automatic&quot;</code>, and add a range over overhanging layers with <code>sliceSupportDensity: 0.25</code>: <code>processSupportFills</code> is skipped completely.</li>
+<li>Set global <code>sliceFillOverlap: 0.1</code> and add a range with <code>sliceFillOverlap: 0.8</code>: <code>fillOffset</code> stays at the global value.</li>
+<li>Add a range overriding <code>sliceSupportOffset</code>: <code>clipOffset</code> stays at the global value.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>The UI exposes <code>sliceTopLayers</code>, <code>sliceBottomLayers</code>, <code>sliceFillOverlap</code>, <code>sliceSupportOffset</code>, and <code>sliceSupportDensity</code> in <code>rangeVars</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/app/init-ui.js#L24-L70" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/app/init-ui.js:24-70</code></a>), yet <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js</code></a> reads globals in four places:</p>
+<ol>
+<li><strong>Top/bottom layers (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L721-L737" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:721-737</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L765-L770" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:765-770</code></a>):</strong> <code>processSolidLayers</code> checks outer <code>bottomLayers</code> / <code>topLayers</code> (captured at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L221-L236" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:221-236</code></a>) instead of <code>range.sliceBottomLayers</code> / <code>range.sliceTopLayers</code> (unlike <code>processLayerDiffs</code> at lines 767-768).</li>
+<li><strong>Fill overlap &amp; support offset (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L221-L236" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:221-236</code></a>):</strong> <code>sliceOne()</code> computes <code>fillOffset</code> and <code>clipOffset</code> once from global <code>process.sliceFillOverlap</code> and <code>process.sliceSupportOffset</code> and reuses them across <code>post.js</code> and <code>layerSparseFill</code>.</li>
+<li><strong>Support density/fill/outline (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1050-L1052" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1050-1052</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L870-L880" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:870-880</code></a>):</strong> <code>processSlices</code> gates <code>processSupportFills</code> on global <code>supportDensity</code> (line 236), skipping any range override when global density is <code>0</code>. Lines 873 and 877 also read global <code>process.sliceSupportFill</code> and <code>process.sliceSupportOutline</code>.</li>
+<li><strong>Repeat &amp; angle (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L816-L835" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:816-835</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1369" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1369</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1439" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1439</code></a>):</strong> <code>processSparseInfill</code> passes global <code>process</code> instead of <code>params</code> into <code>layerSparseFill</code>, ignoring per-range <code>sliceFillRepeat</code> and <code>sliceFillAngle</code>. Note that neither <code>sliceFillRepeat</code> nor <code>sliceFillAngle</code> is listed in <code>rangeVars</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/app/init-ui.js#L24-L70" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/app/init-ui.js:24-70</code></a>; they are global inputs in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/app/init-menu.js#L101-L108" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/app/init-menu.js:101-108</code></a>), so this fourth path is only reachable via programmatic <code>process.ranges</code> injection. Also <code>sliceFillRepeat</code> is only read by <code>fillCubic</code>/<code>fillLinear</code>, and <code>sliceFillAngle</code> at line 1439 only triggers if an infill algorithm emits <code>NaN</code> solid markers.</li>
+</ol>
+<p>Excerpt from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L721-L737" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:721-737</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">processSolidLayers</span><span class="p">(</span><span class="nx">plo</span><span class="p">,</span><span class="w"> </span><span class="nx">phi</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">forSlices</span><span class="p">(</span><span class="nx">plo</span><span class="p">,</span><span class="w"> </span><span class="nx">phi</span><span class="p">,</span><span class="w"> </span><span class="nx">slice</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">range</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">params</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">isBottom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">index</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">bottomLayers</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">isTop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">topLayers</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">index</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">slices</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">topLayers</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">isDense</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">range</span><span class="p">.</span><span class="nx">sliceFillSparse</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">CONSTANTS</span><span class="p">.</span><span class="nx">DENSE_INFILL_THRESHOLD</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">isSolid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">isBottom</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">((</span><span class="nx">isTop</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">isDense</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">vaseMode</span><span class="p">));</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">solidWidth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">isSolid</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">range</span><span class="p">.</span><span class="nx">sliceFillWidth</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>layers0to2Solid</code>: <code>[true, true, true]</code></li>
+<li><code>rangeBottomLayers</code>: <code>0</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug.</p>
+<p>Minimal fix in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js</code></a>:</p>
+<ol>
+<li>Read <code>range.sliceBottomLayers</code> and <code>range.sliceTopLayers</code> inside <code>processSolidLayers</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L721-L737" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:721-737</code></a>).</li>
+<li>Compute <code>fillOffset</code> and <code>clipOffset</code> per slice from <code>slice.params</code> instead of hoisting them globally in <code>sliceOne()</code>.</li>
+<li>Run <code>processSupportFills</code> whenever global <code>supportDensity &gt; 0</code> <em>or</em> any range sets <code>sliceSupportDensity &gt; 0</code>, and read <code>slice.params.sliceSupportFill</code> / <code>slice.params.sliceSupportOutline</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L870-L880" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:870-880</code></a>.</li>
+<li>Pass <code>params</code> (instead of global <code>process</code>) into <code>layerSparseFill</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L816-L835" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:816-835</code></a>.</li>
+</ol>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Repeat the <code>sliceBottomLayers: 3</code> + range <code>sliceBottomLayers: 0</code> repro and confirm <code>layers0to2Solid</code> becomes <code>[false, false, false]</code>.</li>
+<li>Verify global <code>sliceSupportDensity: 0</code> with a range override <code>sliceSupportDensity: 0.25</code> generates support fill inside that range.</li>
+<li>Verify per-range <code>sliceFillOverlap</code> and <code>sliceSupportOffset</code> visibly adjust infill overlap and support clearance.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-12-duplicate-sparse-infill-double.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-12-duplicate-sparse-infill-double</span></a>
+  <a class="pager-card right" href="fdm-14-slicepost-deletes-belt-support.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-14-slicepost-deletes-belt-support</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

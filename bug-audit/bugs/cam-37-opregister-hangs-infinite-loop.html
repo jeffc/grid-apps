@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-37-opregister-hangs-infinite-loop - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">OpRegister hangs in an infinite loop when op.down === 0 in slot registration modes</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-37-opregister-hangs-infinite-loop</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-19">Plan: PR-CAM-19</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-opregister-infinite-loop-and-z.html"><code>mass-fix-cam-opregister-infinite-loop-and-z</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-opregister-infinite-loop-and-z" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/78d2870bbea166aaa81ef80e821d2c160e887bf9" target="_blank" rel="noopener noreferrer"><code>78d2870b</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-opregister-infinite-loop-and-z.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-opregister-infinite-loop-and-z" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-opregister-infinite-loop-and-z">Copy branch</button></span></div>
+  
+  <h2 id="summary">Summary</h2>
+<p><code>OpRegister</code> passes <code>op.down</code> straight into <code>util.lerp</code> without checking <code>op.down &gt; 0</code>, and the UI input defines no lower bound. In slot registration modes (<code>axis: '-'</code> or <code>'='</code>), setting <code>op.down === 0</code> with <code>startZ !== endZ</code> computes <code>steps = Infinity</code> and hangs the CAM worker permanently inside <code>util.lerp</code>. Negative values (<code>op.down &lt; 0</code>) do not hang, because <code>steps &lt;= -1</code>, and instead silently return <code>[]</code> with zero toolpaths; <code>op.down === 0</code> with <code>startZ === endZ</code> also returns <code>[]</code>. Kiri:Moto should validate <code>op.down &gt; 0</code> in <code>OpRegister</code> (matching <code>OpRough</code>) and guard <code>maxInc &lt;= 0</code> in <code>lerp</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-37-opregister-hangs-infinite-loop.png" alt="Diagram showing OpRegister calling util.lerp with op.down=0 producing steps=Infinity and hanging the worker" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Passing <code>op.down === 0</code> into <code>util.lerp(startZ, endZ, 0)</code> with <code>startZ !== endZ</code> sets <code>steps = Infinity</code> and loops forever inside <code>while (steps-- &gt; 0)</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> None (API/Node-only reproduction).</li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, add a Register operation and set <code>axis</code> to <code>'-'</code> or <code>'='</code>.</li>
+<li>Set <code>down</code> (step-down) to <code>0</code> while <code>startZ !== endZ</code>.</li>
+<li>Run slice: the worker hangs indefinitely inside <code>util.lerp</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/base.js#L24-L40" target="_blank" rel="noopener noreferrer"><code>src/geo/base.js:24-40</code></a>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-register.js#L94" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-register.js:94</code></a> calls <code>util.lerp(startZ, endZ, op.down)</code> with no guard on <code>op.down</code> (unlike <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-rough.js#L22-L24" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-rough.js:22-24</code></a>, which throws if <code>op.down &lt;= 0</code>), and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L631" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:631</code></a> puts no lower bound on the <code>down</code> input.</p>
+<p>Inside <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/base.js#L24-L40" target="_blank" rel="noopener noreferrer"><code>src/geo/base.js:24-40</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">lerp</span><span class="p">(</span><span class="kr">from</span><span class="p">,</span><span class="w"> </span><span class="nx">to</span><span class="p">,</span><span class="w"> </span><span class="nx">maxInc</span><span class="p">,</span><span class="w"> </span><span class="nx">incFrom</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">sign</span><span class="p">(</span><span class="nx">to</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="kr">from</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">delta</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">to</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="kr">from</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">steps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">floor</span><span class="p">(</span><span class="nx">delta</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">maxInc</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">rem</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">delta</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="nx">maxInc</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">per</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">delta</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">steps</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">rem</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">steps</span><span class="o">++</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">per</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">delta</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">steps</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">out</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">incFrom</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">[</span><span class="kr">from</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="nx">steps</span><span class="o">--</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kr">from</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">per</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">dir</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">out</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="kr">from</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">out</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Each input case behaves differently:</p>
+<ul>
+<li><code>op.down === 0</code> with <code>startZ !== endZ</code>: <code>Math.floor(delta / 0)</code> is <code>Infinity</code>, <code>rem = delta % 0</code> is <code>NaN</code> (falsy), <code>per = delta / Infinity</code> is <code>0</code>, and <code>while (steps-- &gt; 0)</code> hangs forever.</li>
+<li><code>op.down &lt; 0</code>: <code>delta / maxInc</code> is negative, so <code>steps</code> is <code>&lt;= -1</code> (at most <code>0</code> even after <code>if (rem) steps++</code>). The loop exits immediately and returns <code>[]</code>, silently emitting zero toolpaths rather than hanging.</li>
+<li><code>op.down === 0</code> with <code>startZ === endZ</code>: <code>0 / 0</code> is <code>NaN</code>, so <code>lerp</code> returns <code>[]</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>zeroTimedOut</code>: <code>true</code></li>
+<li><code>negResult</code>: <code>[]</code></li>
+<li><code>equalResult</code>: <code>[]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. (No open PR modifies <code>op-register.js</code> or <code>lerp</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/base.js" target="_blank" rel="noopener noreferrer"><code>src/geo/base.js</code></a>.)</p>
+<p>Add an <code>if (op.down &lt;= 0) throw ...</code> guard in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-register.js#L94" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-register.js:94</code></a> (matching <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-rough.js#L22-L24" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-rough.js:22-24</code></a>) or fall back to <code>[ endZ ]</code> if single-pass cutting is intended, and set a positive minimum bound on <code>down</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L631" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:631</code></a>. Also guard <code>if (!(maxInc &gt; 0))</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/base.js#L24-L40" target="_blank" rel="noopener noreferrer"><code>src/geo/base.js:24-40</code></a> so other callers cannot hit an infinite loop.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Call <code>OpRegister</code> (<code>axis: '-'</code>) with <code>down: 0</code> and verify it finishes immediately (throws or returns a single pass) instead of hanging.</li>
+<li>Repeat with <code>down: -1</code> and verify it rejects the invalid step-down instead of silently emitting zero toolpaths.</li>
+<li>Verify valid <code>down &gt; 0</code> values produce unchanged Z steps.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-36-ophelical-fromtop-starts-above.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-36-ophelical-fromtop-starts-above</span></a>
+  <a class="pager-card right" href="cam-38-opregister-z-range-ignores.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-38-opregister-z-range-ignores</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

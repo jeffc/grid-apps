@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-26-point-withindist2-rejects-range - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Point.withinDist2 rejects in-range points and distToLineSq returns NaN on zero segments</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-26-point-withindist2-rejects-range</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, SLA, CAM, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-10">Plan: PR-GEO-10</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-path-emit-booleans-and-distance.html"><code>mass-fix-geo-path-emit-booleans-and-distance</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-path-emit-booleans-and-distance" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/836ca67e4e496cad3809eac1ac78deb9f1077f20" target="_blank" rel="noopener noreferrer"><code>836ca67e</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-path-emit-booleans-and-distance.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-path-emit-booleans-and-distance" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-path-emit-booleans-and-distance">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-26-point-withindist2-rejects-range.kmz" download>Download geo-26-point-withindist2-rejects-range.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>Point.withinDist2()</code> skips padding <code>ll2</code> with <code>dist2</code> whenever the segment is longer than <code>dist2</code>, creating a false-negative zone near the segment midpoint where points genuinely within range are rejected early. Separately, <code>Point.distToLineSq()</code> divides by zero when <code>p1</code> equals <code>p2</code>, returning <code>NaN</code> -- which makes <code>withinDist2()</code> return <code>false</code> on a zero-length segment right under the point and makes <code>distToPolySegments()</code> return <code>NaN</code>. Kiri:Moto should add <code>dist2</code> to <code>ll2</code> unconditionally in <code>withinDist2()</code> and guard against <code>d === 0</code> in <code>distToLineSq()</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-26-point-withindist2-rejects-range.png" alt="Plot of point (0.5, 0.89) above segment (0,0)-(1,0) showing true squared distance 0.7921 is less than threshold 0.81 even though withinDist2 returns false" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Point <code>(0.5, 0.89)</code> has true squared distance <code>0.7921</code> to segment <code>(0,0)-(1,0)</code> (inside <code>dist2 = 0.81</code>), yet <code>withinDist2()</code> exits early and returns <code>false</code>. Zero-length segments also produce <code>NaN</code> in <code>distToLineSq()</code> and <code>distToPolySegments()</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-26-point-withindist2-rejects-range.kmz">geo-26-point-withindist2-rejects-range.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Call <code>newPoint(0.5, 0.89, 0).withinDist2(newPoint(0, 0, 0), newPoint(1, 0, 0), 0.81)</code>. It returns <code>false</code> even though the true squared distance is <code>0.89^2 = 0.7921 &lt; 0.81</code>.</li>
+<li>Call <code>newPoint(0, 0, 0).withinDist2(newPoint(0, 0, 0), newPoint(0, 0, 0), 1)</code>. It returns <code>false</code> even though the true distance is <code>0</code>.</li>
+<li>Call <code>distToLineSq</code> or <code>distToPolySegments</code> against a polygon containing a zero-length segment <code>(0,0)-(0,0)</code>: both return <code>NaN</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js#L366-L384" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js:366-384</code></a>, <code>ll2 += dist2</code> only runs inside <code>if (ll2 &lt; dist2)</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">withinDist2</span><span class="p">(</span><span class="nx">p1</span><span class="p">,</span><span class="w"> </span><span class="nx">p2</span><span class="p">,</span><span class="w"> </span><span class="nx">dist2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">ll2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p1</span><span class="p">.</span><span class="nx">distToSq2D</span><span class="p">(</span><span class="nx">p2</span><span class="p">),</span>
+<span class="w">            </span><span class="nx">dp1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">distToSq2D</span><span class="p">(</span><span class="nx">p1</span><span class="p">),</span>
+<span class="w">            </span><span class="nx">dp2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">distToSq2D</span><span class="p">(</span><span class="nx">p2</span><span class="p">);</span>
+<span class="w">        </span><span class="c1">// if the line segment described is less than dist2</span>
+<span class="w">        </span><span class="c1">// then add dist2 to ll2. if this point is not closer</span>
+<span class="w">        </span><span class="c1">// than newll2 to either point, then it can't be closer</span>
+<span class="w">        </span><span class="c1">// to the described segment than dist2</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ll2</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">dist2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">ll2</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">dist2</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">dp1</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">ll2</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">dp2</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">ll2</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="c1">// if point is farther from each point that the distance</span>
+<span class="w">        </span><span class="c1">// between the points and that distance is greater than dist2</span>
+<span class="w">        </span><span class="c1">// then it's not possible for the point to be closer than</span>
+<span class="w">        </span><span class="c1">// dist2 to the described line segment.</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">dp1</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">ll2</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">dp2</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">ll2</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">distToLineSq</span><span class="p">(</span><span class="nx">p1</span><span class="p">,</span><span class="w"> </span><span class="nx">p2</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">dist2</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><strong>False negative near midpoint:</strong> For <code>(0.5, 0.89)</code> and segment <code>(0,0)-(1,0)</code> with <code>dist2 = 0.81</code>, <code>ll2 = 1 &gt;= 0.81</code>, so <code>ll2 += dist2</code> is skipped. Both endpoint distances squared are <code>dp1 = dp2 = 1.0421 &gt; 1</code>, triggering the early <code>return false</code> even though the perpendicular squared distance is <code>0.7921 &lt; 0.81</code>.</li>
+<li><strong>Zero-length segment <code>NaN</code>:</strong> <code>distToLineSq()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js#L346-L356" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js:346-356</code></a>) divides by <code>d = util.distSq(p1, p2)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/base.js#L224-L226" target="_blank" rel="noopener noreferrer"><code>src/geo/base.js:224-226</code></a>, confirmed 2D) with no <code>d === 0</code> check, yielding <code>t = 0 / 0 = NaN</code> and returning <code>NaN</code>.</li>
+<li><strong>Downstream callers:</strong> Reached through <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js#L283-L285" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js:283-285</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js#L543-L547" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js:543-547</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js#L586-L599" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js:586-599</code></a> (<code>isInPolygon</code> -&gt; <code>nearPolygon</code> -&gt; <code>withinDist2</code>), and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js#L695-L705" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js:695-705</code></a> (<code>distToPolySegments</code>, where <code>Math.min(mindist, Math.sqrt(NaN))</code> becomes <code>NaN</code>), which feeds <code>nearTravelBoundary()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L423-L432" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:423-432</code></a>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>within</code>: <code>false</code></li>
+<li><code>trueDist2</code>: <code>0.7921</code></li>
+<li><code>zeroDist2IsNaN</code>: <code>true</code></li>
+<li><code>zeroWithin</code>: <code>false</code></li>
+<li><code>polyDistIsNaN</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this. PRs #513, #516, #520, #538, #544, and #548 touch <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js</code></a> for travel, retract, <code>forceZMax</code>, stock, or threading changes and do not change <code>nearTravelBoundary</code> or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js</code></a>.</p>
+<ol>
+<li>In <code>withinDist2()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js#L366-L384" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js:366-384</code></a>), compute <code>const limit = ll2 + dist2;</code> unconditionally and only exit early when <code>dp1 &gt; limit &amp;&amp; dp2 &gt; limit</code> (or remove the second unpadded check).</li>
+<li>In <code>distToLineSq()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js#L346-L356" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js:346-356</code></a>), return <code>this.distToSq2D(p1)</code> when <code>d === 0</code>.</li>
+</ol>
+<p>Verification checks:</p>
+<ol>
+<li><code>newPoint(0.5, 0.89, 0).withinDist2(newPoint(0, 0, 0), newPoint(1, 0, 0), 0.81)</code> returns <code>true</code>.</li>
+<li><code>distToLineSq</code> and <code>distToPolySegments</code> return <code>0</code> (not <code>NaN</code>) for point <code>(0, 0)</code> on segment <code>(0,0)-(0,0)</code>, and <code>withinDist2(..., 1)</code> returns <code>true</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-25-center2pr-inverts-clockwise-sign.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-25-center2pr-inverts-clockwise-sign</span></a>
+  <a class="pager-card right" href="geo-17-poly2polyemit-reverses-unchosen-op.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-17-poly2polyemit-reverses-unchosen-op</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

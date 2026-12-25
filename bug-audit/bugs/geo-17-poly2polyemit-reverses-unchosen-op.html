@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-17-poly2polyemit-reverses-unchosen-op - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">poly2polyEmit() reverses unchosen open polygons and drops result when opt.term is true</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-17-poly2polyemit-reverses-unchosen-op</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM, FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-10">Plan: PR-GEO-10</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-path-emit-booleans-and-distance.html"><code>mass-fix-geo-path-emit-booleans-and-distance</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-path-emit-booleans-and-distance" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/836ca67e4e496cad3809eac1ac78deb9f1077f20" target="_blank" rel="noopener noreferrer"><code>836ca67e</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-path-emit-booleans-and-distance.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-path-emit-booleans-and-distance" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-path-emit-booleans-and-distance">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-17-poly2polyemit-reverses-unchosen-op.kmz" download>Download geo-17-poly2polyemit-reverses-unchosen-op.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Inside its nearest-neighbor search loop, <code>poly2polyEmit()</code> reverses candidate open polygons as soon as they beat the current best distance, mutating polygons that later lose to an even closer candidate. It also checks <code>opt.term</code> before marking and emitting the matched polygon, so <code>opt.term: true</code> drops the winner completely. Kiri:Moto should record a <code>reverse</code> flag and reverse only the final winning polygon, and only break for <code>opt.term</code> after marking and calling <code>emitter()</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-17-poly2polyemit-reverses-unchosen-op.png" alt="Comparison panel showing poly2polyEmit emitting 0 callbacks when opt.term is true and reversing the unchosen openFar polygon" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>With <code>openFar = (0,0)-&gt;(1,0)</code>, <code>openNear = (10,0)-&gt;(10,1)</code>, and <code>{ term: true }</code>, <code>rel-next</code> emits <code>0</code> callbacks and leaves <code>openFar</code> reversed to <code>[[1,0], [0,0]]</code> even though <code>openNear</code> was closer.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-17-poly2polyemit-reverses-unchosen-op.kmz">geo-17-poly2polyemit-reverses-unchosen-op.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node, create <code>openFar = newPolygon().setOpen().add(0,0,0).add(1,0,0)</code> and <code>openNear = newPolygon().setOpen().add(10,0,0).add(10,1,0)</code>.</li>
+<li>Call <code>poly2polyEmit([openFar, openNear], newPoint(10,0,0), () =&gt; { emitted++; }, { term: true })</code>.</li>
+<li><code>emitted</code> stays <code>0</code> (the closest match is never passed to the callback), and <code>openFar.points</code> has been reversed to <code>[[1, 0], [0, 0]]</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js#L97-L147" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js:97-147</code></a>, <code>poly.reverse()</code> runs eagerly inside the candidate scan loop before later polygons are checked:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">d2l</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">mindist</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">d2l</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">d2f</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">opt</span><span class="p">.</span><span class="nx">swapdir</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">false</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">poly</span><span class="p">.</span><span class="nx">reverse</span><span class="p">();</span>
+<span class="w">                    </span><span class="nx">found</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">poly</span><span class="o">:</span><span class="w"> </span><span class="nx">poly</span><span class="p">,</span><span class="w"> </span><span class="nx">index</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="o">:</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">first</span><span class="p">()</span><span class="w"> </span><span class="p">};</span>
+<span class="w">                    </span><span class="nx">mindist</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">d2l</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">d2f</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">mindist</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">found</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">poly</span><span class="o">:</span><span class="w"> </span><span class="nx">poly</span><span class="p">,</span><span class="w"> </span><span class="nx">index</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="o">:</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">first</span><span class="p">()</span><span class="w"> </span><span class="p">};</span>
+<span class="w">                    </span><span class="nx">mindist</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">d2f</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="k">continue</span><span class="p">;</span>
+</code></pre></div>
+<p>Later in the same function (lines 134-138), <code>if (!found || opt.term) { break; }</code> exits before <code>found.poly[marker] = true;</code> (line 137) and <code>emitter(...)</code> (line 138), dropping the winning polygon when <code>opt.term</code> is set.</p>
+<p>Note on live impact: all three CAM callers (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L775" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:775</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L843-L849" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:843-849</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L1032-L1048" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:1032-1048</code></a>) explicitly pass <code>{ swapdir: false }</code>, so they do not hit the eager reversal. The two FDM callers (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L185-L195" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:185-195</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L779-L787" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:779-787</code></a>) leave <code>swapdir</code> at its default (reversal enabled), though they pass brim/shield polygons that are normally closed (<code>isOpen()</code> false). No in-repo caller currently passes <code>opt.term: true</code>. Because of that narrow live reach, severity is rated Low.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>emittedTerm</code>: <code>0</code></li>
+<li><code>farAfterTerm</code>: <code>[[1, 0], [0, 0]]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js</code></a> or fixes <code>poly2polyEmit()</code>.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js#L97-L147" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js:97-147</code></a>:</p>
+<ol>
+<li>Instead of calling <code>poly.reverse()</code> inside the loop, store <code>reverse: true</code> on <code>found</code> and <code>point: poly.last()</code>, then call <code>found.poly.reverse()</code> once after the scan loop selects the winner.</li>
+<li>Change <code>if (!found || opt.term) { break; }</code> to <code>if (!found) { break; }</code>, and add <code>if (opt.term) { break; }</code> after marking <code>found.poly[marker] = true</code> and invoking <code>emitter(...)</code>.</li>
+</ol>
+<p>Verification checks:</p>
+<ol>
+<li>Running the repro emits <code>1</code> callback (for <code>openNear</code>) and leaves <code>openFar.points</code> unreversed as <code>[[0, 0], [1, 0]]</code>.</li>
+<li>When an open polygon wins because its last point is closer and <code>swapdir !== false</code>, only that winning polygon is reversed.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-26-point-withindist2-rejects-range.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-26-point-withindist2-rejects-range</span></a>
+  <a class="pager-card right" href="geo-18-polygon-boolean-ops-return.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-18-polygon-boolean-ops-return</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

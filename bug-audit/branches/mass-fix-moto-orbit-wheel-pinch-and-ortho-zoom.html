@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-UI-09</code></span>
+    <span class="badge prio-P1">P1 High</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/996cfec208bccfe31bf88887b1fc342e8bdcbfe6" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>996cfec2</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(moto): fix Orbit wheel deltaY, touch pinch sign, and orthographic zoom persistence</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom &amp;&amp; git checkout -b mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom &amp;&amp; git checkout -b mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-UI-09">PR-UI-09 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/moto-orbit-trackball.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (4)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/996cfec208bccfe31bf88887b1fc342e8bdcbfe6/src/moto/orbit.js" target="_blank" rel="noopener noreferrer">src/moto/orbit.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/996cfec208bccfe31bf88887b1fc342e8bdcbfe6/src/moto/space.js" target="_blank" rel="noopener noreferrer">src/moto/space.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/996cfec208bccfe31bf88887b1fc342e8bdcbfe6/src/moto/trackball.js" target="_blank" rel="noopener noreferrer">src/moto/trackball.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/996cfec208bccfe31bf88887b1fc342e8bdcbfe6/src/kiri/app/init/input.js" target="_blank" rel="noopener noreferrer">src/kiri/app/init/input.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> All four bugs sit in camera controls (orbit.js and trackball.js); shipping them together keeps wheel, pinch, and saved ortho camera state aligned.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Test ui-36 through ui-39 in Chromium: scroll wheel zoom, ortho save/reload/switch, and simulated two-finger pinch events.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (4)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="ui-36-orbit-getposition-true-drops"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/ui-36-orbit-getposition-true-drops.html">ui-36-orbit-getposition-true-drops</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span><a class="badge badge-plan" href="../bugs/ui-36-orbit-getposition-true-drops.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Orbit.getPosition(true) drops orthographic zoom scale on save/reload and projection switch</h3><p class="ba-bug-summary">Orbit.getPosition() expects an options object ({ scaled }), but space.js calls it with the boolean true.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/ui-36-orbit-getposition-true-drops.kmz" download>Download ui-36-orbit-getposition-true-drops.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/ui-36-orbit-getposition-true-drops.png" alt="Before (b5858e7e) visual for ui-36-orbit-getposition-true-drops" loading="lazy"><div class="ba-caption">On rel-next, Orbit.getPosition(true) returned scale=undefined and dropped orthographic zoom.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/ui-36-orbit-getposition-true-drops.png" alt="After (mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom) visual for ui-36-orbit-getposition-true-drops" loading="lazy"><div class="ba-caption">After loading scale=0.4 (zoom=2.5), space.view.save() preserved scale=0.4 (absoluteScale=true).</div></div></div></article><article class="ba-bug-card" id="ui-37-trackball-setposition-compounds-or"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/ui-37-trackball-setposition-compounds-or.html">ui-37-trackball-setposition-compounds-or</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: Void</span><a class="badge badge-plan" href="../bugs/ui-37-trackball-setposition-compounds-or.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Trackball.setPosition() compounds orthographic zoom when loading saved view state</h3><p class="ba-bug-summary">In orthographic Trackball mode (used by default in Void), Trackball.getPosition(true) saves an absolute scale (1 / camera.zoom), but Trackball.setPosition() treats set.scale as...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/ui-37-trackball-setposition-compounds-or.kmz" download>Download ui-37-trackball-setposition-compounds-or.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/ui-37-trackball-setposition-compounds-or.png" alt="Before (b5858e7e) visual for ui-37-trackball-setposition-compounds-or" loading="lazy"><div class="ba-caption">On rel-next, Trackball.setPosition() compounded orthographic zoom 3 -&gt; 9 -&gt; 27 on repeated loads.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/ui-37-trackball-setposition-compounds-or.png" alt="After (mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom) visual for ui-37-trackball-setposition-compounds-or" loading="lazy"><div class="ba-caption">Trackball.setPosition() kept orthographic zoom steady at 3 -&gt; 3 -&gt; 3 (savedScale=0.3333).</div></div></div></article><article class="ba-bug-card" id="ui-38-orbit-onmousewheel-ignores-standar"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/ui-38-orbit-onmousewheel-ignores-standar.html">ui-38-orbit-onmousewheel-ignores-standar</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span><a class="badge badge-plan" href="../bugs/ui-38-orbit-onmousewheel-ignores-standar.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Orbit.onMouseWheel() ignores standard WheelEvent deltaY because UIEvent.detail is 0</h3><p class="ba-bug-summary">Orbit.onMouseWheel() checks legacy event.wheelDelta and event.detail before reading the standard event.deltaY property.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/ui-38-orbit-onmousewheel-ignores-standar.kmz" download>Download ui-38-orbit-onmousewheel-ignores-standar.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/ui-38-orbit-onmousewheel-ignores-standar.png" alt="Before (b5858e7e) visual for ui-38-orbit-onmousewheel-ignores-standar" loading="lazy"><div class="ba-caption">On rel-next, WheelEvent(deltaY=-120, wheelDelta=undefined) moved camera 0 mm.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/ui-38-orbit-onmousewheel-ignores-standar.png" alt="After (mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom) visual for ui-38-orbit-onmousewheel-ignores-standar" loading="lazy"><div class="ba-caption">Orbit.onMouseWheel() read standard deltaY=-120 and moved camera 4.4836 mm.</div></div></div></article><article class="ba-bug-card" id="ui-39-orbit-touch-pinch-checks"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/ui-39-orbit-touch-pinch-checks.html">ui-39-orbit-touch-pinch-checks</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span><a class="badge badge-plan" href="../bugs/ui-39-orbit-touch-pinch-checks.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Orbit touch pinch checks signed dx &lt; 200 and mismatches reverseZoom sign vs touchstart</h3><p class="ba-bug-summary">Two-finger pinch handling in Orbit has two small sign bugs.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/ui-39-orbit-touch-pinch-checks.kmz" download>Download ui-39-orbit-touch-pinch-checks.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/ui-39-orbit-touch-pinch-checks.png" alt="Before (b5858e7e) visual for ui-39-orbit-touch-pinch-checks" loading="lazy"><div class="ba-caption">On rel-next, orbit.js checked signed dx &lt; 200 and omitted reverseZoom sign in touchstart.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/ui-39-orbit-touch-pinch-checks.png" alt="After (mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom) visual for ui-39-orbit-touch-pinch-checks" loading="lazy"><div class="ba-caption">orbit.js checks Math.abs(dx) &lt; 200 (true) and matches reverseZoom in touchstart (true).</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">4 files &middot; 12 chunks &middot; 226 lines</span></summary><div class="rg-body"><p class="rg-intro">Preserve orthographic zoom across save/reload and controller switches, prevent zoom compounding in Trackball/Orbit, read WheelEvent.deltaY before legacy fields, and fix Orbit touch pinch checks. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom" target="_blank" rel="noopener noreferrer"><code>mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/996cfec208bccfe31bf88887b1fc342e8bdcbfe6" target="_blank" rel="noopener noreferrer"><code>996cfec2</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/moto-orbit-trackball.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8105 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/moto/orbit.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Accept boolean or options in getPosition(), support absoluteScale and camX/Y/Z fallback, read deltaY first, guard slider, and fix pinch sign/width checks.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/996cfec208bccfe31bf88887b1fc342e8bdcbfe6/src/moto/orbit.js#L235-L281" target="_blank" rel="noopener noreferrer">src/moto/orbit.js#L235-L281</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/996cfec208bccfe31bf88887b1fc342e8bdcbfe6" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 996cfec2</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">235
+236
+237
+238
+239
+240
+241
+242
+243
+244
+245
+246
+247
+248
+249
+250
+251
+252
+253
+254
+255
+256
+257
+258
+259
+260
+261
+262
+263
+264
+265
+266
+267
+268
+269
+270
+271
+272
+273
+274
+275
+276
+277
+278
+279
+280
+281</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">setPosition</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">set</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">thetaSet</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">firstValue</span><span class="p">([</span><span class="nx">set</span><span class="p">.</span><span class="nx">left</span><span class="p">,</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">theta</span><span class="p">,</span><span class="w"> </span><span class="nx">thetaSet</span><span class="p">]);</span>
+<span class="w">            </span><span class="nx">phiSet</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">firstValue</span><span class="p">([</span><span class="nx">set</span><span class="p">.</span><span class="nx">up</span><span class="p">,</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">phi</span><span class="p">,</span><span class="w"> </span><span class="nx">phiSet</span><span class="p">]);</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">target</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">position</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">position</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">posX</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">posX</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">camX</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">posY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">posY</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">camY</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">posZ</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">posZ</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">camZ</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">posX</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="nx">position</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">posX</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">posY</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="nx">position</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">posY</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">posZ</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="nx">position</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">posZ</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">set</span><span class="p">.</span><span class="nx">panX</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="nx">target</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">panX</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">set</span><span class="p">.</span><span class="nx">panY</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="nx">target</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">panY</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">set</span><span class="p">.</span><span class="nx">panZ</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="nx">target</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">panZ</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">set</span><span class="p">.</span><span class="nx">scale</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">set</span><span class="p">.</span><span class="nx">absoluteScale</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">mode</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">MODE</span><span class="p">.</span><span class="nx">ORTHOGRAPHIC</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="c1">// Apply absolute ortho snapshots directly so repeated loads do not compound zoom</span>
+<span class="w">                    </span><span class="nx">scaleSave</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">scale</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">scale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">scale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">scale</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">scale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">this</span><span class="p">.</span><span class="nx">update</span><span class="p">();</span>
+<span class="w">        </span><span class="p">};</span>
+
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">getPosition</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">opts</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// Accept both boolean true (legacy/Trackball signature) and { scaled }</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">scaled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">typeof</span><span class="w"> </span><span class="nx">opts</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'boolean'</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">opts</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nb">Boolean</span><span class="p">(</span><span class="nx">opts</span><span class="o">?</span><span class="p">.</span><span class="nx">scaled</span><span class="p">);</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">target</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">position</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">left</span><span class="o">:</span><span class="w"> </span><span class="nx">theta</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">up</span><span class="o">:</span><span class="w"> </span><span class="nx">phi</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">panX</span><span class="o">:</span><span class="w"> </span><span class="nx">t</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">panY</span><span class="o">:</span><span class="w"> </span><span class="nx">t</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">panZ</span><span class="o">:</span><span class="w"> </span><span class="nx">t</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">posX</span><span class="o">:</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">posY</span><span class="o">:</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">posZ</span><span class="o">:</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">scale</span><span class="o">:</span><span class="w"> </span><span class="nx">scaled</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">scaleSave</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">undefined</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">absoluteScale</span><span class="o">:</span><span class="w"> </span><span class="nx">scaled</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">undefined</span>
+<span class="w">                </span><span class="p">};</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nx">pos</span><span class="p">;</span>
+<span class="w">        </span><span class="p">};</span></code></pre></div></td><td class="rg-why-cell">space.js passed true to getPosition({ scaled }), yielding scaled=undefined and resetting ortho zoom to 1. Accepting both forms, falling back to camX/Y/Z, and honoring absoluteScale in ortho mode preserves zoom without compounding on repeated loads.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/996cfec208bccfe31bf88887b1fc342e8bdcbfe6/src/moto/orbit.js#L514-L543" target="_blank" rel="noopener noreferrer">src/moto/orbit.js#L514-L543</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/996cfec208bccfe31bf88887b1fc342e8bdcbfe6" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 996cfec2</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">514
+515
+516
+517
+518
+519
+520
+521
+522
+523
+524
+525
+526
+527
+528
+529
+530
+531
+532
+533
+534
+535
+536
+537
+538
+539
+540
+541
+542
+543</pre><pre class="rg-pre highlight"><code>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">slider</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">slider</span><span class="p">(</span><span class="kc">null</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+
+<span class="w">            </span><span class="c1">// Read standard WheelEvent.deltaY first so UIEvent.detail === 0 never shadows it</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">delta</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">event</span><span class="p">.</span><span class="nx">deltaY</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// Modern browsers deltaY: scroll up = negative, scroll down = positive</span>
+<span class="w">                </span><span class="nx">delta</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">event</span><span class="p">.</span><span class="nx">deltaY</span><span class="p">;</span>
+<span class="w">                </span><span class="c1">// Firefox's deltaMode indicates the unit of deltaY</span>
+<span class="w">                </span><span class="c1">// DOM_DELTA_PIXEL (0x00) - pixels</span>
+<span class="w">                </span><span class="c1">// DOM_DELTA_LINE (0x01) - lines (default for Firefox, ~3 units per notch)</span>
+<span class="w">                </span><span class="c1">// DOM_DELTA_PAGE (0x02) - pages</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">event</span><span class="p">.</span><span class="nx">deltaMode</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="c1">// LINE mode: Firefox typically sends values around 3 per scroll notch</span>
+<span class="w">                    </span><span class="c1">// Multiply by a smaller factor to make it less sensitive</span>
+<span class="w">                    </span><span class="nx">delta</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">delta</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">10</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">event</span><span class="p">.</span><span class="nx">deltaMode</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="c1">// PAGE mode: very large deltas</span>
+<span class="w">                    </span><span class="nx">delta</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">delta</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">120</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">event</span><span class="p">.</span><span class="nx">wheelDelta</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// Legacy Chrome/Safari wheelDelta: scroll up = +120, scroll down = -120</span>
+<span class="w">                </span><span class="nx">delta</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">event</span><span class="p">.</span><span class="nx">wheelDelta</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">event</span><span class="p">.</span><span class="nx">detail</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// Old Firefox DOMMouseScroll detail: scroll up = -3, scroll down = +3</span>
+<span class="w">                </span><span class="nx">delta</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">event</span><span class="p">.</span><span class="nx">detail</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">40</span><span class="p">;</span><span class="w"> </span><span class="c1">// Normalize to pixel values</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div></td><td class="rg-why-cell">Standard WheelEvents inherit detail===0 from UIEvent, shadowing deltaY and stopping zoom on Firefox or synthetic events; reading deltaY first fixes that, and guarding slider(null) avoids throwing when no slider callback is provided.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/996cfec208bccfe31bf88887b1fc342e8bdcbfe6/src/moto/orbit.js#L627-L631" target="_blank" rel="noopener noreferrer">src/moto/orbit.js#L627-L631</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/996cfec208bccfe31bf88887b1fc342e8bdcbfe6" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 996cfec2</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">627
+628
+629
+630
+631</pre><pre class="rg-pre highlight"><code>
+<span class="w">                    </span><span class="c1">// Match touchmove's reverseZoom sign so the first pinch move does not invert</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">scope</span><span class="p">.</span><span class="nx">reverseZoom</span><span class="p">)</span><span class="w"> </span><span class="nx">distance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">distance</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">dollyStart</span><span class="p">.</span><span class="nx">set</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">distance</span><span class="p">);</span>
+<span class="w">                    </span><span class="k">break</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">touchmove negated distance for reverseZoom while touchstart stored positive distance, forcing the first pinch move to dollyIn regardless of finger motion.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/996cfec208bccfe31bf88887b1fc342e8bdcbfe6/src/moto/orbit.js#L691-L694" target="_blank" rel="noopener noreferrer">src/moto/orbit.js#L691-L694</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/996cfec208bccfe31bf88887b1fc342e8bdcbfe6" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 996cfec2</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">691
+692
+693
+694</pre><pre class="rg-pre highlight"><code>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">touchSlide</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">dy</span><span class="o">/</span><span class="nx">dx</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">slider</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">dx</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">200</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">touchSlide</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">                        </span><span class="nx">slider</span><span class="p">(</span><span class="nx">lastDY</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">(</span><span class="nx">lastDY</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">ddy</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">ddy</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Signed dx &lt; 200 treated any wide pinch where finger 0 sat left of finger 1 as a layer-slider drag; Math.abs(dx) &lt; 200 checks actual pinch width.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/moto/trackball.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Distinguish absolute saved scale snapshots from relative zoom ratios and align getPosition/setPosition with Orbit.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/996cfec208bccfe31bf88887b1fc342e8bdcbfe6/src/moto/trackball.js#L235-L255" target="_blank" rel="noopener noreferrer">src/moto/trackball.js#L235-L255</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/996cfec208bccfe31bf88887b1fc342e8bdcbfe6" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 996cfec2</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">235
+236
+237
+238
+239
+240
+241
+242
+243
+244
+245
+246
+247
+248
+249
+250
+251
+252
+253
+254
+255</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">camX</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">set</span><span class="o">?</span><span class="p">.</span><span class="nx">camX</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="nx">set</span><span class="o">?</span><span class="p">.</span><span class="nx">posX</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">camY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">set</span><span class="o">?</span><span class="p">.</span><span class="nx">camY</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="nx">set</span><span class="o">?</span><span class="p">.</span><span class="nx">posY</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">camZ</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">set</span><span class="o">?</span><span class="p">.</span><span class="nx">camZ</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="nx">set</span><span class="o">?</span><span class="p">.</span><span class="nx">posZ</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">hasCamPos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Number</span><span class="p">.</span><span class="nb">isFinite</span><span class="p">(</span><span class="nx">camX</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">Number</span><span class="p">.</span><span class="nb">isFinite</span><span class="p">(</span><span class="nx">camY</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">Number</span><span class="p">.</span><span class="nb">isFinite</span><span class="p">(</span><span class="nx">camZ</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">hasCamPos</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">position</span><span class="p">.</span><span class="nx">set</span><span class="p">(</span><span class="nx">camX</span><span class="p">,</span><span class="w"> </span><span class="nx">camY</span><span class="p">,</span><span class="w"> </span><span class="nx">camZ</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">Number</span><span class="p">.</span><span class="nb">isFinite</span><span class="p">(</span><span class="nx">set</span><span class="o">?</span><span class="p">.</span><span class="nx">upX</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">Number</span><span class="p">.</span><span class="nb">isFinite</span><span class="p">(</span><span class="nx">set</span><span class="o">?</span><span class="p">.</span><span class="nx">upY</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">Number</span><span class="p">.</span><span class="nb">isFinite</span><span class="p">(</span><span class="nx">set</span><span class="o">?</span><span class="p">.</span><span class="nx">upZ</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">up</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Vector3</span><span class="p">(</span><span class="nx">set</span><span class="p">.</span><span class="nx">upX</span><span class="p">,</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">upY</span><span class="p">,</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">upZ</span><span class="p">);</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">up</span><span class="p">.</span><span class="nx">lengthSq</span><span class="p">()</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">1e-12</span><span class="p">)</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">up</span><span class="p">.</span><span class="nx">copy</span><span class="p">(</span><span class="nx">up</span><span class="p">.</span><span class="nx">normalize</span><span class="p">());</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">lookAt</span><span class="p">(</span><span class="nx">t</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">set</span><span class="p">.</span><span class="nx">scale</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">isFinite</span><span class="p">(</span><span class="nx">set</span><span class="p">.</span><span class="nx">scale</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">scale</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">isPerspectiveCamera</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">eye</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">position</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">sub</span><span class="p">(</span><span class="nx">t</span><span class="p">).</span><span class="nx">multiplyScalar</span><span class="p">(</span><span class="nx">set</span><span class="p">.</span><span class="nx">scale</span><span class="p">);</span>
+<span class="w">                    </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">position</span><span class="p">.</span><span class="nx">copy</span><span class="p">(</span><span class="nx">t</span><span class="p">).</span><span class="nx">add</span><span class="p">(</span><span class="nx">eye</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">isOrthographicCamera</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">zoom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">absoluteScale</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">(</span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">scale</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">zoom</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">scale</span><span class="p">);</span>
+<span class="w">                    </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">updateProjectionMatrix</span><span class="p">();</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">return</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">Falls back to posX/Y/Z from Orbit snapshots and uses 1 / set.scale when absoluteScale is true so repeated loads keep zoom=3 instead of jumping to 9 then 27, while relative callers like tweenCam and fit still divide.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/996cfec208bccfe31bf88887b1fc342e8bdcbfe6/src/moto/trackball.js#L291-L321" target="_blank" rel="noopener noreferrer">src/moto/trackball.js#L291-L321</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/996cfec208bccfe31bf88887b1fc342e8bdcbfe6" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 996cfec2</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">291
+292
+293
+294
+295
+296
+297
+298
+299
+300
+301
+302
+303
+304
+305
+306
+307
+308
+309
+310
+311
+312
+313
+314
+315
+316
+317
+318
+319
+320
+321</pre><pre class="rg-pre highlight"><code><span class="w">                </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">position</span><span class="p">.</span><span class="nx">copy</span><span class="p">(</span><span class="nx">t</span><span class="p">).</span><span class="nx">add</span><span class="p">(</span><span class="nx">eye</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">isOrthographicCamera</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">zoom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">absoluteScale</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">(</span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">scale</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">zoom</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">set</span><span class="p">.</span><span class="nx">scale</span><span class="p">);</span>
+<span class="w">                </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">updateProjectionMatrix</span><span class="p">();</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="nx">getPosition</span><span class="p">(</span><span class="nx">opts</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// Accept both boolean true and { scaled } to match Orbit.getPosition</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">scaled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">typeof</span><span class="w"> </span><span class="nx">opts</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'boolean'</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">opts</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nb">Boolean</span><span class="p">(</span><span class="nx">opts</span><span class="o">?</span><span class="p">.</span><span class="nx">scaled</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">control</span><span class="p">.</span><span class="nx">target</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">off</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">position</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">sub</span><span class="p">(</span><span class="nx">t</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">left</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">atan2</span><span class="p">(</span><span class="nx">off</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">off</span><span class="p">.</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">up</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">atan2</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">sqrt</span><span class="p">(</span><span class="nx">off</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">off</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">off</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">off</span><span class="p">.</span><span class="nx">z</span><span class="p">),</span><span class="w"> </span><span class="nx">off</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">left</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">up</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">panX</span><span class="o">:</span><span class="w"> </span><span class="nx">t</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">panY</span><span class="o">:</span><span class="w"> </span><span class="nx">t</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">panZ</span><span class="o">:</span><span class="w"> </span><span class="nx">t</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">camX</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">position</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">camY</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">position</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">camZ</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">position</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">upX</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">up</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">upY</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">up</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">upZ</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">up</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">scale</span><span class="o">:</span><span class="w"> </span><span class="nx">scaled</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">isOrthographicCamera</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">zoom</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">absoluteScale</span><span class="o">:</span><span class="w"> </span><span class="nx">scaled</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">undefined</span>
+<span class="w">        </span><span class="p">};</span>
+<span class="w">    </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Applies the same absoluteScale logic in the spherical branch, accepts both boolean and { scaled } in getPosition(), and emits absoluteScale: true on scaled snapshots.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/moto/space.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Pass { scaled: true } to getPosition() and tag loaded snapshots with absoluteScale.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/996cfec208bccfe31bf88887b1fc342e8bdcbfe6/src/moto/space.js#L1584-L1591" target="_blank" rel="noopener noreferrer">src/moto/space.js#L1584-L1591</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/996cfec208bccfe31bf88887b1fc342e8bdcbfe6" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 996cfec2</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">1584
+1585
+1586
+1587
+1588
+1589
+1590
+1591</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="nx">load</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">cam</span><span class="p">)</span><span class="w">  </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// Treat loaded camera snapshots as absolute scale so legacy saves do not compound ortho zoom</span>
+<span class="w">            </span><span class="nx">viewControl</span><span class="p">.</span><span class="nx">setPosition</span><span class="p">(</span><span class="nx">cam</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">cam</span><span class="p">.</span><span class="nx">scale</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="nx">cam</span><span class="p">,</span><span class="w"> </span><span class="nx">absoluteScale</span><span class="o">:</span><span class="w"> </span><span class="nx">cam</span><span class="p">.</span><span class="nx">absoluteScale</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">cam</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">requestRefresh</span><span class="p">();</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nx">save</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nx">viewControl</span><span class="p">.</span><span class="nx">getPosition</span><span class="p">({</span><span class="w"> </span><span class="nx">scaled</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span>
+<span class="w">        </span><span class="p">},</span></code></pre></div></td><td class="rg-why-cell">Marks loaded snapshots with absoluteScale when missing so older saved views do not compound ortho zoom, and passes { scaled: true } on save().</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/996cfec208bccfe31bf88887b1fc342e8bdcbfe6/src/moto/space.js#L1785-L1789" target="_blank" rel="noopener noreferrer">src/moto/space.js#L1785-L1789</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/996cfec208bccfe31bf88887b1fc342e8bdcbfe6" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 996cfec2</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">1785
+1786
+1787
+1788
+1789</pre><pre class="rg-pre highlight"><code>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">viewControl</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">wantsTrackball</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="nx">hasTrackball</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">position</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">viewControl</span><span class="p">.</span><span class="nx">getPosition</span><span class="p">({</span><span class="w"> </span><span class="nx">scaled</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">viewControl</span><span class="p">.</span><span class="nx">getTarget</span><span class="p">().</span><span class="nx">clone</span><span class="p">();</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">minDistance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">viewControl</span><span class="p">.</span><span class="nx">minDistance</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">Uses { scaled: true } when saving camera state across Orbit/Trackball controller switches.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/996cfec208bccfe31bf88887b1fc342e8bdcbfe6/src/moto/space.js#L2004-L2008" target="_blank" rel="noopener noreferrer">src/moto/space.js#L2004-L2008</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/996cfec208bccfe31bf88887b1fc342e8bdcbfe6" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 996cfec2</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">2004
+2005
+2006
+2007
+2008</pre><pre class="rg-pre highlight"><code>
+<span class="w">        </span><span class="c1">// Save current view state</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">position</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">viewControl</span><span class="p">.</span><span class="nx">getPosition</span><span class="p">({</span><span class="w"> </span><span class="nx">scaled</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">target</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">viewControl</span><span class="p">.</span><span class="nx">getTarget</span><span class="p">().</span><span class="nx">clone</span><span class="p">();</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">distance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">camera</span><span class="p">.</span><span class="nx">position</span><span class="p">.</span><span class="nx">distanceTo</span><span class="p">(</span><span class="nx">target</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Uses { scaled: true } when switching between perspective and orthographic projections.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/moto-orbit-trackball.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node VM test covering wheel deltaY, sliderless Orbit, ortho persistence, pinch width/sign, and Trackball/Orbit interop.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/996cfec208bccfe31bf88887b1fc342e8bdcbfe6/test/moto-orbit-trackball.mjs#L94-L118" target="_blank" rel="noopener noreferrer">test/moto-orbit-trackball.mjs#L94-L118</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/996cfec208bccfe31bf88887b1fc342e8bdcbfe6" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 996cfec2</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">94
+95
+96
+97
+98
+99
+100
+101
+102
+103
+104
+105
+106
+107
+108
+109
+110
+111
+112
+113
+114
+115
+116
+117
+118</pre><pre class="rg-pre highlight"><code><span class="c1">// ui-38: wheel without slider callback and with standard deltaY (detail === 0, wheelDelta === undefined)</span>
+<span class="c1">// Matches legacy wheelDelta=+120 direction: with reverseZoom=true (Kiri:Moto default), scroll up zooms in</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">orbitNoSlider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Orbit</span><span class="p">(</span><span class="nx">orthoCam</span><span class="p">,</span><span class="w"> </span><span class="nx">dom</span><span class="p">);</span>
+<span class="nx">orbitNoSlider</span><span class="p">.</span><span class="nx">setZoom</span><span class="p">(</span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">zoomBefore</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">orthoCam</span><span class="p">.</span><span class="nx">zoom</span><span class="p">;</span>
+<span class="nx">listeners</span><span class="p">.</span><span class="nx">wheel</span><span class="p">({</span><span class="w"> </span><span class="nx">deltaY</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="mf">120</span><span class="p">,</span><span class="w"> </span><span class="nx">detail</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">deltaMode</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">preventDefault</span><span class="p">()</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="nx">stopPropagation</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">orthoCam</span><span class="p">.</span><span class="nx">zoom</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">zoomBefore</span><span class="p">,</span><span class="w"> </span><span class="sb">`wheel deltaY=-120 with reverseZoom=true should zoom in (</span><span class="si">${</span><span class="nx">orthoCam</span><span class="p">.</span><span class="nx">zoom</span><span class="si">}</span><span class="sb"> &gt; </span><span class="si">${</span><span class="nx">zoomBefore</span><span class="si">}</span><span class="sb">)`</span><span class="p">);</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">zoomAfterDeltaY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">orthoCam</span><span class="p">.</span><span class="nx">zoom</span><span class="p">;</span>
+<span class="nx">orthoCam</span><span class="p">.</span><span class="nx">zoom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zoomBefore</span><span class="p">;</span>
+<span class="nx">orbitNoSlider</span><span class="p">.</span><span class="nx">setPosition</span><span class="p">({</span><span class="w"> </span><span class="nx">scale</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">absoluteScale</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">listeners</span><span class="p">.</span><span class="nx">wheel</span><span class="p">({</span><span class="w"> </span><span class="nx">wheelDelta</span><span class="o">:</span><span class="w"> </span><span class="mf">120</span><span class="p">,</span><span class="w"> </span><span class="nx">detail</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">preventDefault</span><span class="p">()</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="nx">stopPropagation</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">orthoCam</span><span class="p">.</span><span class="nx">zoom</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">zoomAfterDeltaY</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-9</span><span class="p">,</span><span class="w"> </span><span class="sb">`deltaY=-120 matches wheelDelta=+120`</span><span class="p">);</span>
+
+<span class="c1">// ui-36: getPosition(true) and getPosition({ scaled: true }) both return finite scale</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">savedBool</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">orbitNoSlider</span><span class="p">.</span><span class="nx">getPosition</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">savedObj</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">orbitNoSlider</span><span class="p">.</span><span class="nx">getPosition</span><span class="p">({</span><span class="w"> </span><span class="nx">scaled</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Number</span><span class="p">.</span><span class="nb">isFinite</span><span class="p">(</span><span class="nx">savedBool</span><span class="p">.</span><span class="nx">scale</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">savedBool</span><span class="p">.</span><span class="nx">scale</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">savedBool</span><span class="p">.</span><span class="nx">scale</span><span class="p">,</span><span class="w"> </span><span class="nx">savedObj</span><span class="p">.</span><span class="nx">scale</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">savedBool</span><span class="p">.</span><span class="nx">absoluteScale</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+
+<span class="c1">// ui-36/37: repeated setPosition(getPosition(true)) in ortho Orbit does not compound zoom</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">zOrbit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">orthoCam</span><span class="p">.</span><span class="nx">zoom</span><span class="p">;</span>
+<span class="nx">orbitNoSlider</span><span class="p">.</span><span class="nx">setPosition</span><span class="p">(</span><span class="nx">savedBool</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">orthoCam</span><span class="p">.</span><span class="nx">zoom</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">zOrbit</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">,</span><span class="w"> </span><span class="sb">`Orbit ortho load 1 stays </span><span class="si">${</span><span class="nx">zOrbit</span><span class="si">}</span><span class="sb">, got </span><span class="si">${</span><span class="nx">orthoCam</span><span class="p">.</span><span class="nx">zoom</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="nx">orbitNoSlider</span><span class="p">.</span><span class="nx">setPosition</span><span class="p">(</span><span class="nx">savedBool</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Verifies wheel deltaY=-120 matches wheelDelta=+120 without a slider callback, getPosition(true) returns finite scale, and repeated Orbit ortho loads stay put.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/996cfec208bccfe31bf88887b1fc342e8bdcbfe6/test/moto-orbit-trackball.mjs#L134-L156" target="_blank" rel="noopener noreferrer">test/moto-orbit-trackball.mjs#L134-L156</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/996cfec208bccfe31bf88887b1fc342e8bdcbfe6" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 996cfec2</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">134
+135
+136
+137
+138
+139
+140
+141
+142
+143
+144
+145
+146
+147
+148
+149
+150
+151
+152
+153
+154
+155
+156</pre><pre class="rg-pre highlight"><code><span class="nx">orbitPinch</span><span class="p">.</span><span class="nx">setZoom</span><span class="p">(</span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span><span class="w"> </span><span class="c1">// reverseZoom = true (Kiri:Moto default)</span>
+<span class="nx">listeners</span><span class="p">.</span><span class="nx">touchstart</span><span class="p">({</span>
+<span class="w">    </span><span class="nx">touches</span><span class="o">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nx">pageX</span><span class="o">:</span><span class="w"> </span><span class="mf">50</span><span class="p">,</span><span class="w"> </span><span class="nx">pageY</span><span class="o">:</span><span class="w"> </span><span class="mf">300</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">pageX</span><span class="o">:</span><span class="w"> </span><span class="mf">350</span><span class="p">,</span><span class="w"> </span><span class="nx">pageY</span><span class="o">:</span><span class="w"> </span><span class="mf">300</span><span class="w"> </span><span class="p">}],</span>
+<span class="w">    </span><span class="nx">preventDefault</span><span class="p">()</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="nx">stopPropagation</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span>
+<span class="p">});</span>
+<span class="nx">listeners</span><span class="p">.</span><span class="nx">touchmove</span><span class="p">({</span>
+<span class="w">    </span><span class="nx">touches</span><span class="o">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nx">pageX</span><span class="o">:</span><span class="w"> </span><span class="mf">20</span><span class="p">,</span><span class="w"> </span><span class="nx">pageY</span><span class="o">:</span><span class="w"> </span><span class="mf">300</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">pageX</span><span class="o">:</span><span class="w"> </span><span class="mf">380</span><span class="p">,</span><span class="w"> </span><span class="nx">pageY</span><span class="o">:</span><span class="w"> </span><span class="mf">300</span><span class="w"> </span><span class="p">}],</span><span class="w"> </span><span class="c1">// spread fingers wider (300 -&gt; 360)</span>
+<span class="w">    </span><span class="nx">preventDefault</span><span class="p">()</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="nx">stopPropagation</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span>
+<span class="p">});</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">sliderCalls</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="s1">'wide horizontal pinch (dx=-300) must not trigger slider'</span><span class="p">);</span>
+<span class="c1">// With reverseZoom=true: spreading fingers gives distance=-360, dollyStart=-300, delta=-60 &lt; 0 -&gt; dollyIn</span>
+<span class="c1">// (Wait: previously dollyStart was +300 so delta was -660 even when pinching inward!)</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">zAfterSpread</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">camPinch</span><span class="p">.</span><span class="nx">zoom</span><span class="p">;</span>
+<span class="c1">// Now test pinching INWARD on the VERY FIRST move with reverseZoom=true (200 -&gt; 100):</span>
+<span class="nx">listeners</span><span class="p">.</span><span class="nx">touchstart</span><span class="p">({</span>
+<span class="w">    </span><span class="nx">touches</span><span class="o">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nx">pageX</span><span class="o">:</span><span class="w"> </span><span class="mf">100</span><span class="p">,</span><span class="w"> </span><span class="nx">pageY</span><span class="o">:</span><span class="w"> </span><span class="mf">200</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">pageX</span><span class="o">:</span><span class="w"> </span><span class="mf">100</span><span class="p">,</span><span class="w"> </span><span class="nx">pageY</span><span class="o">:</span><span class="w"> </span><span class="mf">400</span><span class="w"> </span><span class="p">}],</span>
+<span class="w">    </span><span class="nx">preventDefault</span><span class="p">()</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="nx">stopPropagation</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span>
+<span class="p">});</span>
+<span class="nx">listeners</span><span class="p">.</span><span class="nx">touchmove</span><span class="p">({</span>
+<span class="w">    </span><span class="nx">touches</span><span class="o">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nx">pageX</span><span class="o">:</span><span class="w"> </span><span class="mf">100</span><span class="p">,</span><span class="w"> </span><span class="nx">pageY</span><span class="o">:</span><span class="w"> </span><span class="mf">250</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">pageX</span><span class="o">:</span><span class="w"> </span><span class="mf">100</span><span class="p">,</span><span class="w"> </span><span class="nx">pageY</span><span class="o">:</span><span class="w"> </span><span class="mf">350</span><span class="w"> </span><span class="p">}],</span><span class="w"> </span><span class="c1">// pinch closer (200 -&gt; 100)</span>
+<span class="w">    </span><span class="nx">preventDefault</span><span class="p">()</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="nx">stopPropagation</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span>
+<span class="p">});</span>
+<span class="c1">// With reverseZoom=true, distance goes -200 -&gt; -100, dollyDelta.y = +100 &gt; 0 -&gt; dollyOut (zoom decreases)</span></code></pre></div></td><td class="rg-why-cell">Verifies wide negative-dx horizontal pinch does not hit slider and reverseZoom vertical pinch-in dollies out on the very first move.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/996cfec208bccfe31bf88887b1fc342e8bdcbfe6/test/moto-orbit-trackball.mjs#L175-L196" target="_blank" rel="noopener noreferrer">test/moto-orbit-trackball.mjs#L175-L196</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/996cfec208bccfe31bf88887b1fc342e8bdcbfe6" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 996cfec2</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">175
+176
+177
+178
+179
+180
+181
+182
+183
+184
+185
+186
+187
+188
+189
+190
+191
+192
+193
+194
+195
+196</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="nx">updateProjectionMatrix</span><span class="p">()</span><span class="w"> </span><span class="p">{},</span>
+<span class="p">};</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">tb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Trackball</span><span class="p">(</span><span class="nx">tbCam</span><span class="p">,</span><span class="w"> </span><span class="nx">dom</span><span class="p">);</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">tbSaved</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tb</span><span class="p">.</span><span class="nx">getPosition</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">tbSaved</span><span class="p">.</span><span class="nx">scale</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="o">/</span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-9</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">tbSaved</span><span class="p">.</span><span class="nx">absoluteScale</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="nx">tb</span><span class="p">.</span><span class="nx">setPosition</span><span class="p">(</span><span class="nx">tbSaved</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">tbCam</span><span class="p">.</span><span class="nx">zoom</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-9</span><span class="p">,</span><span class="w"> </span><span class="sb">`Trackball ortho load 1 stays 3, got </span><span class="si">${</span><span class="nx">tbCam</span><span class="p">.</span><span class="nx">zoom</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="nx">tb</span><span class="p">.</span><span class="nx">setPosition</span><span class="p">(</span><span class="nx">tbSaved</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">tbCam</span><span class="p">.</span><span class="nx">zoom</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-9</span><span class="p">,</span><span class="w"> </span><span class="sb">`Trackball ortho load 2 stays 3, got </span><span class="si">${</span><span class="nx">tbCam</span><span class="p">.</span><span class="nx">zoom</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="c1">// Relative caller (no absoluteScale) still divides zoom</span>
+<span class="nx">tb</span><span class="p">.</span><span class="nx">setPosition</span><span class="p">({</span><span class="w"> </span><span class="nx">scale</span><span class="o">:</span><span class="w"> </span><span class="mf">0.5</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">tbCam</span><span class="p">.</span><span class="nx">zoom</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">6</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-9</span><span class="p">,</span><span class="w"> </span><span class="sb">`relative scale 0.5 doubles zoom 3 -&gt; 6, got </span><span class="si">${</span><span class="nx">tbCam</span><span class="p">.</span><span class="nx">zoom</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="c1">// Cross-controller posX/posY/posZ -&gt; Trackball camX/camY/camZ fallback</span>
+<span class="nx">tb</span><span class="p">.</span><span class="nx">setPosition</span><span class="p">({</span><span class="w"> </span><span class="nx">posX</span><span class="o">:</span><span class="w"> </span><span class="mf">50</span><span class="p">,</span><span class="w"> </span><span class="nx">posY</span><span class="o">:</span><span class="w"> </span><span class="mf">60</span><span class="p">,</span><span class="w"> </span><span class="nx">posZ</span><span class="o">:</span><span class="w"> </span><span class="mf">70</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">tbCam</span><span class="p">.</span><span class="nx">position</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="mf">50</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">tbCam</span><span class="p">.</span><span class="nx">position</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="mf">60</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">tbCam</span><span class="p">.</span><span class="nx">position</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="mf">70</span><span class="p">);</span>
+<span class="c1">// Cross-controller camX/camY/camZ -&gt; Orbit posX/posY/posZ fallback</span>
+<span class="nx">orbitNoSlider</span><span class="p">.</span><span class="nx">setPosition</span><span class="p">({</span><span class="w"> </span><span class="nx">camX</span><span class="o">:</span><span class="w"> </span><span class="mf">12</span><span class="p">,</span><span class="w"> </span><span class="nx">camY</span><span class="o">:</span><span class="w"> </span><span class="mf">34</span><span class="p">,</span><span class="w"> </span><span class="nx">camZ</span><span class="o">:</span><span class="w"> </span><span class="mf">56</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">orthoCam</span><span class="p">.</span><span class="nx">position</span><span class="p">.</span><span class="nx">length</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">hypot</span><span class="p">(</span><span class="mf">12</span><span class="p">,</span><span class="w"> </span><span class="mf">34</span><span class="p">,</span><span class="w"> </span><span class="mf">56</span><span class="p">))</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Verifies Trackball absolute loads stay at zoom=3, relative scale=0.5 doubles zoom to 6, and posX/camX cross-loading works both ways.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-ui-stack-buffergeometry-and-addline.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-ui-stack-buffergeometry-and-addline</span></a>
+  <a class="pager-card right" href="mass-fix-moto-space-camera-grid-and-drag.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-moto-space-camera-grid-and-drag</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

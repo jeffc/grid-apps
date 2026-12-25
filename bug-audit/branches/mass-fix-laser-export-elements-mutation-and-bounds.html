@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-laser-export-elements-mutation-and-bounds - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-LASER-02</code></span>
+    <span class="badge prio-P1">P1 High</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">Laser/2D</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/7b27d8d0868ec497d209085a6286e611d1ec9cec" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>7b27d8d0</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-laser-export-elements-mutation-and-bounds</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(laser): stop exportElements mutating points, fix +/-Infinity bounds, and set thick</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-laser-export-elements-mutation-and-bounds &amp;&amp; git checkout -b mass-fix-laser-export-elements-mutation-and-bounds FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-laser-export-elements-mutation-and-bounds" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-laser-export-elements-mutation-and-bounds" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-laser-export-elements-mutation-and-bounds &amp;&amp; git checkout -b mass-fix-laser-export-elements-mutation-and-bounds FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-LASER-02">PR-LASER-02 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/laser-export-elements.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (2)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/7b27d8d0868ec497d209085a6286e611d1ec9cec/src/kiri/app/export.js" target="_blank" rel="noopener noreferrer">src/kiri/app/export.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/7b27d8d0868ec497d209085a6286e611d1ec9cec/src/kiri/mode/laser/init-work.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/laser/init-work.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> All three defects sit in exportElements() inside src/kiri/mode/laser/init-work.js; fixing them together keeps repeated exports and macro output clean.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Export laser-05, laser-08, and laser-16 .kmz files twice and confirm identical output, accurate bounds for negative coords, and numeric {thick} values.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (3)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="laser-05-export-mutates-points"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/laser-05-export-mutates-points.html">laser-05-export-mutates-points</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: LASER, DRAG, WJET, WEDM</span><a class="badge badge-plan" href="../bugs/laser-05-export-mutates-points.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">exportElements mutates output points in place, corrupting repeated exports</h3><p class="ba-bug-summary">exportElements writes origin shifts and X/Y inversions directly back onto out.point.x and out.point.y instead of copying each point first.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/laser-05-export-mutates-points.kmz" download>Download laser-05-export-mutates-points.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/laser-05-export-mutates-points.png" alt="Before (b5858e7e) visual for laser-05-export-mutates-points" loading="lazy"><div class="ba-caption">Repeated LASER.exportGCode calls drifted from X=[139.9,160.1] to [-10.1,10.1] due to in-place point mutation.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-laser-export-elements-mutation-and-bounds</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/laser-05-export-mutates-points.png" alt="After (mass-fix-laser-export-elements-mutation-and-bounds) visual for laser-05-export-mutates-points" loading="lazy"><div class="ba-caption">Both exports are byte-identical (true): X=[139.9, 160.1], Y=[139.9, 160.1].</div></div></div></article><article class="ba-bug-card" id="laser-08-exportelements-initializes-min-max"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/laser-08-exportelements-initializes-min-max.html">laser-08-exportelements-initializes-min-max</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: LASER, DRAG, WJET, WEDM</span><a class="badge badge-plan" href="../bugs/laser-08-exportelements-initializes-min-max.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">exportElements initializes min/max bounds to {0,0} instead of +/-Infinity</h3><p class="ba-bug-summary">exportElements() initializes min and max to {x:0, y:0} instead of Infinity and -Infinity.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/laser-08-exportelements-initializes-min-max.kmz" download>Download laser-08-exportelements-initializes-min-max.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/laser-08-exportelements-initializes-min-max.png" alt="Before (b5858e7e) visual for laser-08-exportelements-initializes-min-max" loading="lazy"><div class="ba-caption">exportElements seeded min/max bounds at {0,0}, expanding [10..50, 20..60] to viewBox=&quot;0 0 50 60&quot;.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-laser-export-elements-mutation-and-bounds</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/laser-08-exportelements-initializes-min-max.png" alt="After (mass-fix-laser-export-elements-mutation-and-bounds) visual for laser-08-exportelements-initializes-min-max" loading="lazy"><div class="ba-caption">Positive and negative squares produce tight viewBox=&quot;0 0 40 40&quot; and &quot;0 0 40 40&quot;, with bounds G-code X=0..40 and center X=-20..20.</div></div></div></article><article class="ba-bug-card" id="laser-16-thick-always-undefined-emitting"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/laser-16-thick-always-undefined-emitting.html">laser-16-thick-always-undefined-emitting</a><span class="badge sev-Low">Low</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: LASER, DRAG, WJET, WEDM</span><a class="badge badge-plan" href="../bugs/laser-16-thick-always-undefined-emitting.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">thick is always undefined, emitting literal undefined for {thick} macro</h3><p class="ba-bug-summary">Layer thickness (thick) is always undefined during Laser/2D export.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/laser-16-thick-always-undefined-emitting.kmz" download>Download laser-16-thick-always-undefined-emitting.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/laser-16-thick-always-undefined-emitting.png" alt="Before (b5858e7e) visual for laser-16-thick-always-undefined-emitting" loading="lazy"><div class="ba-caption">Missing slice.thick caused {thick} to expand to literal &quot;M106 S255.000 ; h=undefined&quot; and omitted SVG h=.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-laser-export-elements-mutation-and-bounds</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/laser-16-thick-always-undefined-emitting.png" alt="After (mass-fix-laser-export-elements-mutation-and-bounds) visual for laser-16-thick-always-undefined-emitting" loading="lazy"><div class="ba-caption">G-code emits &quot;M106 S255.000 ; h=1&quot; (no undefined) and SVG polyline includes h= (true).</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 7 chunks &middot; 108 lines</span></summary><div class="rg-body"><p class="rg-intro">Clone points in exportElements() so repeated exports are byte-identical, initialize min/max bounds at +/-Infinity with an empty-output fallback, and populate/read layer.thick so {thick} macros and SVG h attributes stay numeric. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-laser-export-elements-mutation-and-bounds" target="_blank" rel="noopener noreferrer"><code>mass-fix-laser-export-elements-mutation-and-bounds</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/7b27d8d0868ec497d209085a6286e611d1ec9cec" target="_blank" rel="noopener noreferrer"><code>7b27d8d0</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/laser-export-elements.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8102 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/mode/laser/init-work.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Compute slice.thick, clone output points, fix initial min/max bounds, and propagate thick.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/7b27d8d0868ec497d209085a6286e611d1ec9cec/src/kiri/mode/laser/init-work.js#L187-L200" target="_blank" rel="noopener noreferrer">src/kiri/mode/laser/init-work.js#L187-L200</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/7b27d8d0868ec497d209085a6286e611d1ec9cec" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 7b27d8d0</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">187
+188
+189
+190
+191
+192
+193
+194
+195
+196
+197
+198
+199
+200</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">slice</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newSlice</span><span class="p">(</span><span class="nx">z</span><span class="p">).</span><span class="nx">addTops</span><span class="p">(</span><span class="nx">tops</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">slice</span><span class="p">.</span><span class="nx">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">indices</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">            </span><span class="c1">// Populate layer thickness so {thick} macros and SVG h attributes receive finite numbers</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ctSliceHeight</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">slice</span><span class="p">.</span><span class="nx">thick</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ctSliceHeight</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">index</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">slice</span><span class="p">.</span><span class="nx">thick</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">indices</span><span class="p">[</span><span class="nx">slice</span><span class="p">.</span><span class="nx">index</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">];</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">indices</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">slice</span><span class="p">.</span><span class="nx">thick</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">indices</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">z</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">slice</span><span class="p">.</span><span class="nx">thick</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="c1">// create top offsets (even if 0)</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">offsets</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">offset</span><span class="w"> </span><span class="o">?</span></code></pre></div></td><td class="rg-why-cell">slice.thick was never set during laser_slice(), leaving layer thickness undefined when exporting G-code macros or SVG layer tags.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/7b27d8d0868ec497d209085a6286e611d1ec9cec/src/kiri/mode/laser/init-work.js#L447-L459" target="_blank" rel="noopener noreferrer">src/kiri/mode/laser/init-work.js#L447-L459</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/7b27d8d0868ec497d209085a6286e611d1ec9cec" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 7b27d8d0</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">447
+448
+449
+450
+451
+452
+453
+454
+455
+456
+457
+458
+459</pre><pre class="rg-pre highlight"><code><span class="w"> </span><span class="o">*</span><span class="err">/</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">exportElements</span><span class="p">(</span><span class="nx">settings</span><span class="p">,</span><span class="w"> </span><span class="nx">output</span><span class="p">,</span><span class="w"> </span><span class="nx">onpre</span><span class="p">,</span><span class="w"> </span><span class="nx">onpoly</span><span class="p">,</span><span class="w"> </span><span class="nx">onpost</span><span class="p">,</span><span class="w"> </span><span class="nx">onpoint</span><span class="p">,</span><span class="w"> </span><span class="nx">onlayer</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// Clone points so repeated exports never double-shift or toggle inversions</span>
+<span class="w">    </span><span class="nx">output</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">output</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">layer</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">copy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">layer</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">out</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">({</span>
+<span class="w">            </span><span class="p">...</span><span class="nx">out</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">point</span><span class="o">:</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">point</span><span class="p">.</span><span class="nx">clone</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">point</span><span class="p">.</span><span class="nx">clone</span><span class="p">()</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="nx">out</span><span class="p">.</span><span class="nx">point</span><span class="w"> </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}));</span>
+<span class="w">        </span><span class="nx">copy</span><span class="p">.</span><span class="nx">thick</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">layer</span><span class="p">.</span><span class="nx">thick</span><span class="p">;</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">copy</span><span class="p">;</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">process</span><span class="p">,</span><span class="w"> </span><span class="nx">device</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">settings</span><span class="p">,</span>
+<span class="w">        </span><span class="p">{</span><span class="w"> </span><span class="nx">bedWidth</span><span class="p">,</span><span class="w"> </span><span class="nx">bedDepth</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">device</span><span class="p">,</span></code></pre></div></td><td class="rg-why-cell">exportElements() shifted and flipped points in place, so exporting twice double-shifted geometry or toggled inversions. Cloning each point and preserving layer.thick keeps exports idempotent.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/7b27d8d0868ec497d209085a6286e611d1ec9cec/src/kiri/mode/laser/init-work.js#L466-L489" target="_blank" rel="noopener noreferrer">src/kiri/mode/laser/init-work.js#L466-L489</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/7b27d8d0868ec497d209085a6286e611d1ec9cec" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 7b27d8d0</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">466
+467
+468
+469
+470
+471
+472
+473
+474
+475
+476
+477
+478
+479
+480
+481
+482
+483
+484
+485
+486
+487
+488
+489</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="nx">poly</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">        </span><span class="nx">off</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ctOriginBounds</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">{</span><span class="nx">x</span><span class="o">:</span><span class="nx">ctOriginOffX</span><span class="o">||</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="nx">ctOriginOffY</span><span class="o">||</span><span class="mf">0</span><span class="p">}</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="nx">x</span><span class="o">:</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="mf">0</span><span class="p">},</span>
+<span class="w">        </span><span class="c1">// Seed bounds at +/-Infinity so all-positive and all-negative geometry are not pulled to (0,0)</span>
+<span class="w">        </span><span class="nx">min</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="kc">Infinity</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="kc">Infinity</span><span class="p">},</span>
+<span class="w">        </span><span class="nx">max</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="kc">Infinity</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="kc">Infinity</span><span class="p">},</span>
+<span class="w">        </span><span class="nx">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="nx">w</span><span class="o">:</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">h</span><span class="o">:</span><span class="mf">0</span><span class="p">};</span>
+
+<span class="w">    </span><span class="c1">// compute bounds for entire output</span>
+<span class="w">    </span><span class="nx">output</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">layer</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">layer</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">out</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">point</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">outputInvertX</span><span class="p">)</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">outputInvertY</span><span class="p">)</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nb">isFinite</span><span class="p">(</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="nx">size</span><span class="p">.</span><span class="nx">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">size</span><span class="p">.</span><span class="nx">h</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">Starting min and max at (0,0) dragged all-positive or all-negative drawings back to the origin. Seeding +/-Infinity and resetting only if empty frames the real extents.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/7b27d8d0868ec497d209085a6286e611d1ec9cec/src/kiri/mode/laser/init-work.js#L542-L553" target="_blank" rel="noopener noreferrer">src/kiri/mode/laser/init-work.js#L542-L553</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/7b27d8d0868ec497d209085a6286e611d1ec9cec" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 7b27d8d0</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">542
+543
+544
+545
+546
+547
+548
+549
+550
+551
+552
+553</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="c1">// output each layer with moves between them</span>
+<span class="w">    </span><span class="nx">output</span><span class="p">.</span><span class="nx">forEach</span><span class="p">((</span><span class="nx">layer</span><span class="p">,</span><span class="w"> </span><span class="nx">index</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// Seed from layer.thick because sliceEmitObjects stores thickness on the layer array</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">thick</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">layer</span><span class="p">.</span><span class="nx">thick</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">layer</span><span class="p">.</span><span class="nx">forEach</span><span class="p">((</span><span class="nx">out</span><span class="p">,</span><span class="w"> </span><span class="nx">li</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">thick</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">thick</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="nx">thick</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">point</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">onlayer</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">onlayer</span><span class="p">(</span><span class="nx">index</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">thick</span><span class="p">,</span><span class="w"> </span><span class="nx">output</span><span class="p">.</span><span class="nx">length</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">out</span><span class="p">.</span><span class="nx">emit</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">sliceEmitObjects stores thickness on the layer array rather than per-point, so seeding from layer.thick stops out.thick from resetting thick to undefined.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/7b27d8d0868ec497d209085a6286e611d1ec9cec/src/kiri/mode/laser/init-work.js#L669-L673" target="_blank" rel="noopener noreferrer">src/kiri/mode/laser/init-work.js#L669-L673</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/7b27d8d0868ec497d209085a6286e611d1ec9cec" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 7b27d8d0</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">669
+670
+671
+672
+673</pre><pre class="rg-pre highlight"><code><span class="w">                            </span><span class="nx">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">line</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="s1">'{power}'</span><span class="p">,</span><span class="w"> </span><span class="nx">power</span><span class="p">);</span>
+<span class="w">                            </span><span class="nx">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">line</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="s1">'{color}'</span><span class="p">,</span><span class="w"> </span><span class="nx">color</span><span class="p">);</span>
+<span class="w">                            </span><span class="nx">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">line</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="s1">'{thick}'</span><span class="p">,</span><span class="w"> </span><span class="nx">thick</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">                            </span><span class="nx">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">line</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="s1">'{z}'</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">);</span>
+<span class="w">                            </span><span class="nx">lines</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">line</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Defaults {thick} to 0 so G-code macros never print literal &#x27;undefined&#x27;.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/laser-export-elements.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node VM test checking repeated exports, positive/negative bounds, and {thick} output.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/7b27d8d0868ec497d209085a6286e611d1ec9cec/test/laser-export-elements.mjs#L60-L89" target="_blank" rel="noopener noreferrer">test/laser-export-elements.mjs#L60-L89</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/7b27d8d0868ec497d209085a6286e611d1ec9cec" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 7b27d8d0</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">60
+61
+62
+63
+64
+65
+66
+67
+68
+69
+70
+71
+72
+73
+74
+75
+76
+77
+78
+79
+80
+81
+82
+83
+84
+85
+86
+87
+88
+89</pre><pre class="rg-pre highlight"><code><span class="kd">const</span><span class="w"> </span><span class="nx">gcode2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">LASER</span><span class="p">.</span><span class="nx">exportGCode</span><span class="p">(</span><span class="nx">settingsRepeat</span><span class="p">,</span><span class="w"> </span><span class="nx">dataRepeat</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">gcode1</span><span class="p">,</span><span class="w"> </span><span class="nx">gcode2</span><span class="p">,</span><span class="w"> </span><span class="s1">'repeated exportGCode calls must be byte-identical'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">dataRepeat</span><span class="p">[</span><span class="mf">0</span><span class="p">][</span><span class="mf">0</span><span class="p">].</span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="s1">'caller input points must remain unmutated'</span><span class="p">);</span>
+
+<span class="c1">// --- laser-08: strictly positive and strictly negative coordinates exclude (0,0) from bounds ---</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">posData</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">makeSquare</span><span class="p">(</span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="mf">20</span><span class="p">,</span><span class="w"> </span><span class="mf">50</span><span class="p">,</span><span class="w"> </span><span class="mf">60</span><span class="p">);</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">posSvg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">LASER</span><span class="p">.</span><span class="nx">exportSVG</span><span class="p">({</span>
+<span class="w">    </span><span class="p">...</span><span class="nx">settingsRepeat</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">process</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="nx">settingsRepeat</span><span class="p">.</span><span class="nx">process</span><span class="p">,</span><span class="w"> </span><span class="nx">outputInvertX</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nx">outputInvertY</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOriginBounds</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOriginCenter</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOriginOffX</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOriginOffY</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">},</span>
+<span class="p">},</span><span class="w"> </span><span class="nx">posData</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">posSvg</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'viewBox="0 0 40 40"'</span><span class="p">),</span><span class="w"> </span><span class="sb">`expected 40x40 viewBox for [10..50,20..60], got </span><span class="si">${</span><span class="nx">posSvg</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">posGcode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">LASER</span><span class="p">.</span><span class="nx">exportGCode</span><span class="p">({</span>
+<span class="w">    </span><span class="p">...</span><span class="nx">settingsRepeat</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">process</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="nx">settingsRepeat</span><span class="p">.</span><span class="nx">process</span><span class="p">,</span><span class="w"> </span><span class="nx">outputInvertX</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nx">outputInvertY</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOriginBounds</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOriginCenter</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOriginOffX</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOriginOffY</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">},</span>
+<span class="p">},</span><span class="w"> </span><span class="nx">posData</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">posGcode</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'G0 X0.000 Y0.000'</span><span class="p">),</span><span class="w"> </span><span class="s1">'ctOriginBounds shifts [10..50,20..60] min to (0,0)'</span><span class="p">);</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">ctrGcode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">LASER</span><span class="p">.</span><span class="nx">exportGCode</span><span class="p">({</span>
+<span class="w">    </span><span class="p">...</span><span class="nx">settingsRepeat</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">process</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="nx">settingsRepeat</span><span class="p">.</span><span class="nx">process</span><span class="p">,</span><span class="w"> </span><span class="nx">outputInvertX</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nx">outputInvertY</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOriginBounds</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOriginCenter</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOriginOffX</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOriginOffY</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">},</span>
+<span class="p">},</span><span class="w"> </span><span class="nx">posData</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">ctrGcode</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'G0 X-20.000 Y-20.000'</span><span class="p">),</span><span class="w"> </span><span class="s1">'ctOriginCenter centers [10..50,20..60] to [-20..20]'</span><span class="p">);</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">negSvg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">LASER</span><span class="p">.</span><span class="nx">exportSVG</span><span class="p">({</span>
+<span class="w">    </span><span class="p">...</span><span class="nx">settingsRepeat</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">process</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="nx">settingsRepeat</span><span class="p">.</span><span class="nx">process</span><span class="p">,</span><span class="w"> </span><span class="nx">outputInvertX</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nx">outputInvertY</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOriginBounds</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOriginCenter</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOriginOffX</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOriginOffY</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">},</span>
+<span class="p">},</span><span class="w"> </span><span class="nx">makeSquare</span><span class="p">(</span><span class="o">-</span><span class="mf">50</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mf">60</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mf">20</span><span class="p">));</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">negSvg</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'viewBox="0 0 40 40"'</span><span class="p">),</span><span class="w"> </span><span class="sb">`expected 40x40 viewBox for [-50..-10,-60..-20], got </span><span class="si">${</span><span class="nx">negSvg</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Checks byte-identical repeat G-code export, untouched caller points, and exact 40x40 bounds for strictly positive and strictly negative rectangles.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/7b27d8d0868ec497d209085a6286e611d1ec9cec/test/laser-export-elements.mjs#L95-L104" target="_blank" rel="noopener noreferrer">test/laser-export-elements.mjs#L95-L104</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/7b27d8d0868ec497d209085a6286e611d1ec9cec" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 7b27d8d0</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">95
+96
+97
+98
+99
+100
+101
+102
+103
+104</pre><pre class="rg-pre highlight"><code><span class="p">},</span><span class="w"> </span><span class="nx">thickData</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">thickGcode</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'h=3'</span><span class="p">),</span><span class="w"> </span><span class="sb">`expected h=3 in G-code, got </span><span class="si">${</span><span class="nx">thickGcode</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="o">!</span><span class="nx">thickGcode</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'undefined'</span><span class="p">),</span><span class="w"> </span><span class="s1">'G-code must not contain undefined {thick}'</span><span class="p">);</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">thickSvg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">LASER</span><span class="p">.</span><span class="nx">exportSVG</span><span class="p">({</span>
+<span class="w">    </span><span class="p">...</span><span class="nx">settingsRepeat</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">process</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="nx">settingsRepeat</span><span class="p">.</span><span class="nx">process</span><span class="p">,</span><span class="w"> </span><span class="nx">outputInvertX</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nx">outputInvertY</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOriginBounds</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOriginCenter</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">},</span>
+<span class="p">},</span><span class="w"> </span><span class="nx">thickData</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">thickSvg</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'h="3"'</span><span class="p">),</span><span class="w"> </span><span class="sb">`expected h="3" in SVG, got </span><span class="si">${</span><span class="nx">thickSvg</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Confirms h=3 appears in G-code and SVG without &#x27;undefined&#x27;.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-dragknife-isknife-and-path-generation.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-dragknife-isknife-and-path-generation</span></a>
+  <a class="pager-card right" href="mass-fix-laser-svg-and-dxf-export.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-laser-svg-and-dxf-export</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

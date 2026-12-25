@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-32-oparea-aborts-remaining-flats - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">OpArea aborts remaining flats on empty layer, ignores finish_cut in linear mode, and leaks GPU raster</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-32-oparea-aborts-remaining-flats</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-pr-Partial">Partial PR #526</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-17">Plan: PR-CAM-17</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-oparea-pocket-direction-and-flats.html"><code>mass-fix-cam-oparea-pocket-direction-and-flats</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-oparea-pocket-direction-and-flats" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/47947bf1ed767aa34568eaaee3ce0145192ddbd9" target="_blank" rel="noopener noreferrer"><code>47947bf1</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-oparea-pocket-direction-and-flats.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-oparea-pocket-direction-and-flats" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-oparea-pocket-direction-and-flats">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-32-oparea-aborts-remaining-flats.kmz" download>Download cam-32-oparea-aborts-remaining-flats.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>OpArea</code> has three separate control-flow and cleanup defects in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js</code></a>. First, an empty flat layer triggers <code>break outer</code>, dropping all lower flat-clearing passes in the same <code>OpArea</code>. Second, <code>clearing === 'linear'</code> skips <code>op.finish_cut</code> even though the default offset branch implements it. Third, surface mode skips <code>raster.terminate()</code> on early <code>continue</code> when <code>paths.length === 0</code>, leaking the GPU raster context.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-32-oparea-aborts-remaining-flats.png" alt="Screenshot of OpArea aborting remaining flats when a higher flat produces zero offsets" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>When a higher flat layer emits zero offsets, <code>break outer</code> stops the loop instead of continuing to the remaining lower flat Z heights.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-32-oparea-aborts-remaining-flats.kmz">cam-32-oparea-aborts-remaining-flats.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Run <code>OpRough</code> with <code>flats: true</code> on a stepped part whose highest flat ledge is narrower than the tool diameter (or shadowed) above a wider lower flat. <code>outs.length === 0</code> at the top flat triggers <code>break outer</code> and skips the lower flat.</li>
+<li>Run Area clear with <code>clearing: 'linear'</code> and <code>finish_cut: 0.5</code>: no finish offset pass is emitted.</li>
+<li>Run Area surface on a polygon narrower than <code>toolDiam</code> with <code>sr_type: 'offset'</code>: <code>paths.length === 0</code> hits <code>continue</code> before <code>raster.terminate()</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L231-L277" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:231-277</code></a>, the loop exits the whole Z descent on the first empty layer:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                    </span><span class="c1">// if we see no offsets, re-check the mesh bottom Z then exit</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">outs</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">bounds</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">lzo</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">z</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="c1">// try a bottom layer matching bottom of selection</span>
+<span class="w">                            </span><span class="nx">zs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="p">];</span>
+<span class="w">                            </span><span class="nx">bounds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">                            </span><span class="k">continue</span><span class="w"> </span><span class="nx">outer</span><span class="p">;</span>
+<span class="w">                        </span><span class="p">}</span>
+<span class="w">                        </span><span class="c1">// terminate z descent when no further output possible</span>
+<span class="w">                        </span><span class="k">break</span><span class="w"> </span><span class="nx">outer</span><span class="p">;</span>
+<span class="w">                    </span><span class="p">}</span>
+</code></pre></div>
+<p>All three defects sit in the same method:</p>
+<ul>
+<li><strong>Dropped flats:</strong> <code>OpRough.slice</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-rough.js#L57-L88" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-rough.js:57-88</code></a>) passes all sorted flats into one <code>OpArea</code>. Because <code>outs.length === 0</code> executes <code>break outer</code> (or replaces <code>zs</code> with <code>[ bounds.min.z ]</code> when <code>bounds &amp;&amp; lzo &gt; bounds.min.z</code>), a single empty higher flat skips every lower flat height.</li>
+<li><strong>Ignored <code>finish_cut</code>:</strong> The <code>op.clearing === 'linear'</code> branch in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L231-L277" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:231-277</code></a> never reads <code>op.finish_cut</code>; only the <code>else</code> branch (lines 256-259) applies finish-cut offsets.</li>
+<li><strong>GPU raster leak:</strong> In surface mode, the raster is created at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L408-L408" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:408-408</code></a> and loaded at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L477-L487" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:477-487</code></a>, where <code>if (paths.length === 0)</code> runs <code>continue</code> and bypasses <code>raster.terminate()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L500-L500" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:500-500</code></a>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>sliceZs</code>: <code>[5.01]</code></li>
+<li><code>hasLowerFlat5</code>: <code>true</code></li>
+<li><code>hasBreakOuter</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/pull/526" target="_blank" rel="noopener noreferrer">PR #526</a> (<em>Enhancements to area clearing (pocket, roughing, trace clear)</em>) partially addresses this. Remaining gap: &quot;PR #526 splits OpRough flats into a separate OpArea per flat Z height (flats: [z]), so an empty higher flat no longer aborts lower flats in OpRough. Remaining gaps: op-area.js:276 still runs break outer if multiple flats are passed to one OpArea, linear clear mode (op-area.js:231-251) still ignores finish_cut, and op-area.js:484-487 still skips raster.terminate() when paths.length === 0. PR #538 only bypasses break outer for cylindrical stock.&quot;</p>
+<p>Fix the remaining three spots directly in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js</code></a>:</p>
+<ol>
+<li>Skip <code>break outer</code> when <code>op.flats</code> is set so multi-flat <code>OpArea</code> calls <code>continue</code> to lower flats.</li>
+<li>Add the same <code>op.finish_cut</code> offset pass handling to the <code>clearing === 'linear'</code> branch.</li>
+<li>Wrap the surface raster calls in <code>try { ... } finally { raster.terminate(); }</code> so zero-path areas release the GPU raster context.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Pass multiple flat Z heights into one <code>OpArea</code> where the top flat yields zero offsets and confirm lower flats still slice.</li>
+<li>Slice a linear clear op with <code>finish_cut: 0.5</code> and confirm a finish offset pass appears.</li>
+<li>Run surface offset mode on a region narrower than <code>toolDiam</code> and confirm <code>raster.terminate()</code> runs.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-29-dispatch-cam-surfaces-turns.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-29-dispatch-cam-surfaces-turns</span></a>
+  <a class="pager-card right" href="cam-34-ophelical-uses-startang-degrees.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-34-ophelical-uses-startang-degrees</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

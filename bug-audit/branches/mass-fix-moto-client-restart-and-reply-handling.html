@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-moto-client-restart-and-reply-handling - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-RUN-08</code></span>
+    <span class="badge prio-P1">P1 High</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/33b78e3ca44c3e8253551226072d444c8ae3f272" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>33b78e3c</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-moto-client-restart-and-reply-handling</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(moto-client): reject in-flight promises on restart and fix falsy/error/postMessage replies</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-moto-client-restart-and-reply-handling &amp;&amp; git checkout -b mass-fix-moto-client-restart-and-reply-handling FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-client-restart-and-reply-handling" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-moto-client-restart-and-reply-handling" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-moto-client-restart-and-reply-handling &amp;&amp; git checkout -b mass-fix-moto-client-restart-and-reply-handling FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-RUN-08">PR-RUN-08 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/moto-client.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (4)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/33b78e3ca44c3e8253551226072d444c8ae3f272/src/moto/client.js" target="_blank" rel="noopener noreferrer">src/moto/client.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/33b78e3ca44c3e8253551226072d444c8ae3f272/src/main/mesh.js" target="_blank" rel="noopener noreferrer">src/main/mesh.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/33b78e3ca44c3e8253551226072d444c8ae3f272/src/kiri/app/workers.js" target="_blank" rel="noopener noreferrer">src/kiri/app/workers.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/33b78e3ca44c3e8253551226072d444c8ae3f272/src/moto/worker.js" target="_blank" rel="noopener noreferrer">src/moto/worker.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Both bugs live in src/moto/client.js; shipping them together keeps client RPC lifecycle handling rock-solid across Kiri:Moto, Mesh:Tool, and Void:Form.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Add a Node test covering restart() with pending jobs, falsy replies (0/false/&#x27;&#x27;), error+done pairs, and throwing postMessage().</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (2)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="run-23-client-restart-never-cancels"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/run-23-client-restart-never-cancels.html">run-23-client-restart-never-cancels</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: Mesh</span><a class="badge badge-plan" href="../bugs/run-23-client-restart-never-cancels.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">client.restart() never cancels or rejects in-flight worker promises</h3><p class="ba-bug-summary">In src/moto/client.js (used by Mesh:Tool), client.restart() calls...</p><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/run-23-client-restart-never-cancels.png" alt="Before (b5858e7e) visual for run-23-client-restart-never-cancels" loading="lazy"><div class="ba-caption">On rel-next, client.restart() left in-flight worker Promises stuck in &quot;pending&quot; forever.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-moto-client-restart-and-reply-handling</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/run-23-client-restart-never-cancels.png" alt="After (mass-fix-moto-client-restart-and-reply-handling) visual for run-23-client-restart-never-cancels" loading="lazy"><div class="ba-caption">client.restart() rejected in-flight call (state=&quot;rejected&quot;, reason=&quot;cancelled operation&quot;).</div></div></div></article><article class="ba-bug-card" id="run-24-moto-client-js-drops"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/run-24-moto-client-js-drops.html">run-24-moto-client-js-drops</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: Mesh</span><a class="badge badge-plan" href="../bugs/run-24-moto-client-js-drops.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">moto/client.js drops falsy worker replies, clobbers jobs on error+done, and wedges on postMessage errors</h3><p class="ba-bug-summary">Three bugs in src/moto/client.js (used by Mesh:Tool) corrupt replies or...</p><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/run-24-moto-client-js-drops.png" alt="Before (b5858e7e) visual for run-24-moto-client-js-drops" loading="lazy"><div class="ba-caption">On rel-next, moto/client.js turned data:0 into [] and wedged free=0/state=pending on postMessage throw.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-moto-client-restart-and-reply-handling</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/run-24-moto-client-js-drops.png" alt="After (mass-fix-moto-client-restart-and-reply-handling) visual for run-24-moto-client-js-drops" loading="lazy"><div class="ba-caption">moto/client.js returned 0 for data:0 and recovered cleanly on throw (state=rejected, free=1, running=0).</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 6 chunks &middot; 55 lines</span></summary><div class="rg-body"><p class="rg-intro">Snapshot active runs before client.stop() terminates workers in restart() so callers receive cancellation rejections, free worker slots when postMessage() throws, return after error replies so follow-up done flags cannot clobber the next job, and deliver falsy data values. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-client-restart-and-reply-handling" target="_blank" rel="noopener noreferrer"><code>mass-fix-moto-client-restart-and-reply-handling</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/33b78e3ca44c3e8253551226072d444c8ae3f272" target="_blank" rel="noopener noreferrer"><code>33b78e3c</code></a>)</span></p><ul class="rg-checks"><li><code>node test/moto-client.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8104 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/moto/client.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Fix RPC lifecycle handling on restart, postMessage exceptions, error+done pairs, and falsy payloads.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/33b78e3ca44c3e8253551226072d444c8ae3f272/src/moto/client.js#L145-L152" target="_blank" rel="noopener noreferrer">src/moto/client.js#L145-L152</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/33b78e3ca44c3e8253551226072d444c8ae3f272" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 33b78e3c</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">145
+146
+147
+148
+149
+150
+151
+152</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="c1">// Free the worker slot and reject the caller so postMessage failures never wedge the pool</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">run</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">worker</span><span class="p">.</span><span class="nx">run</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">worker</span><span class="p">.</span><span class="nx">run</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">run</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">run</span><span class="p">.</span><span class="nx">onerror</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">run</span><span class="p">.</span><span class="nx">onerror</span><span class="p">(</span><span class="nx">error</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">client</span><span class="p">.</span><span class="nx">kick</span><span class="p">();</span>
+<span class="w">        </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">If postMessage() throws (for example DataCloneError), worker.run stayed set forever and blocked that worker slot permanently. Clear worker.run, reject via onerror, and kick the queue.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/33b78e3ca44c3e8253551226072d444c8ae3f272/src/moto/client.js#L184-L193" target="_blank" rel="noopener noreferrer">src/moto/client.js#L184-L193</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/33b78e3ca44c3e8253551226072d444c8ae3f272" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 33b78e3c</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">184
+185
+186
+187
+188
+189
+190
+191
+192
+193</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="nx">restart</span><span class="o">:</span><span class="w"> </span><span class="kd">function</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// Snapshot in-flight runs before stop() terminates workers and clears the array</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">active</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">workers</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">w</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">w</span><span class="p">.</span><span class="nx">run</span><span class="p">).</span><span class="nx">map</span><span class="p">(</span><span class="nx">w</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">w</span><span class="p">.</span><span class="nx">run</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">client</span><span class="p">.</span><span class="nx">stop</span><span class="p">();</span>
+
+<span class="w">        </span><span class="c1">// send cancel/error notification to requestors</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">run</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">active</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">run</span><span class="p">.</span><span class="nx">onerror</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">run</span><span class="p">.</span><span class="nx">onerror</span><span class="p">(</span><span class="s2">"cancelled operation"</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">stop() empties the workers array, so filtering workers afterward found nothing and never notified pending requests. Snapshot active runs first and call run.onerror (not run.ondone) with &#x27;cancelled operation&#x27;.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/33b78e3ca44c3e8253551226072d444c8ae3f272/src/moto/client.js#L235-L243" target="_blank" rel="noopener noreferrer">src/moto/client.js#L235-L243</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/33b78e3ca44c3e8253551226072d444c8ae3f272" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 33b78e3c</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">235
+236
+237
+238
+239
+240
+241
+242
+243</pre><pre class="rg-pre highlight"><code><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">worker</span><span class="p">.</span><span class="nx">run</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">handled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">onerror</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">onerror</span><span class="p">(</span><span class="nx">error</span><span class="p">);</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                    </span><span class="nx">client</span><span class="p">.</span><span class="nx">kick</span><span class="p">();</span>
+<span class="w">                    </span><span class="k">return</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">When a worker sends { error, done: true }, returning right after handling error prevents the fallthrough done block from clearing worker.run belonging to a newly kicked job. Guard onerror before calling it.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/33b78e3ca44c3e8253551226072d444c8ae3f272/src/moto/client.js#L244-L247" target="_blank" rel="noopener noreferrer">src/moto/client.js#L244-L247</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/33b78e3ca44c3e8253551226072d444c8ae3f272" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 33b78e3c</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">244
+245
+246
+247</pre><pre class="rg-pre highlight"><code>
+<span class="w">                </span><span class="c1">// Compare against undefined so falsy values (0, false, "", null) are delivered</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ondata</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">data</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">ondata</span><span class="p">(</span><span class="nx">data</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">if (ondata &amp;&amp; data) silently dropped valid falsy replies like 0, false, &#x27;&#x27;, and null. Check data !== undefined instead.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/moto-client.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node test covering restart cancellation, falsy values, error+done sequencing, and postMessage throws.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/33b78e3ca44c3e8253551226072d444c8ae3f272/test/moto-client.mjs#L31-L41" target="_blank" rel="noopener noreferrer">test/moto-client.mjs#L31-L41</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/33b78e3ca44c3e8253551226072d444c8ae3f272" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 33b78e3c</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">31
+32
+33
+34
+35
+36
+37
+38
+39
+40
+41</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="nx">client</span><span class="p">.</span><span class="nx">restart</span><span class="p">();</span>
+<span class="w">    </span><span class="k">await</span><span class="w"> </span><span class="nx">assert</span><span class="p">.</span><span class="nx">rejects</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">pending</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'cancelled operation'</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">spawned</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">terminated</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="c1">// 2. Falsy replies (0, false, "", null) are preserved instead of resolving [] (run-24)</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">const</span><span class="w"> </span><span class="nx">val</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="p">[</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="s1">''</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">])</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">postBehavior</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">w</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">queueMicrotask</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">w</span><span class="p">.</span><span class="nx">onmessage</span><span class="p">({</span><span class="w"> </span><span class="nx">data</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">done</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="o">:</span><span class="w"> </span><span class="nx">val</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}));</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">client</span><span class="p">.</span><span class="nx">call</span><span class="p">(</span><span class="s1">'falsy'</span><span class="p">,</span><span class="w"> </span><span class="p">{});</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">strictEqual</span><span class="p">(</span><span class="nx">result</span><span class="p">,</span><span class="w"> </span><span class="nx">val</span><span class="p">);</span>
+<span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Confirms restart() terminates the worker and rejects the pending promise with &#x27;cancelled operation&#x27;, and falsy replies (0, false, &#x27;&#x27;, null) pass through with strict equality.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/33b78e3ca44c3e8253551226072d444c8ae3f272/test/moto-client.mjs#L58-L70" target="_blank" rel="noopener noreferrer">test/moto-client.mjs#L58-L70</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/33b78e3ca44c3e8253551226072d444c8ae3f272" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 33b78e3c</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">58
+59
+60
+61
+62
+63
+64
+65
+66
+67
+68
+69
+70</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="k">await</span><span class="w"> </span><span class="nx">assert</span><span class="p">.</span><span class="nx">rejects</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">p1</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'fail1'</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">firstWorker</span><span class="p">.</span><span class="nx">run</span><span class="p">,</span><span class="w"> </span><span class="s1">'job2 worker.run must remain intact after job1 error+done'</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">firstWorker</span><span class="p">.</span><span class="nx">onmessage</span><span class="p">({</span><span class="w"> </span><span class="nx">data</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">done</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="o">:</span><span class="w"> </span><span class="s1">'ok2'</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="k">await</span><span class="w"> </span><span class="nx">p2</span><span class="p">,</span><span class="w"> </span><span class="s1">'ok2'</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="c1">// 4. Throwing postMessage rejects and frees worker slot (run-24)</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="nx">postBehavior</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">throw</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="s1">'DataCloneError'</span><span class="p">);</span><span class="w"> </span><span class="p">};</span>
+<span class="w">    </span><span class="k">await</span><span class="w"> </span><span class="nx">assert</span><span class="p">.</span><span class="nx">rejects</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">client</span><span class="p">.</span><span class="nx">call</span><span class="p">(</span><span class="s1">'bad'</span><span class="p">,</span><span class="w"> </span><span class="p">{}),</span><span class="w"> </span><span class="sr">/DataCloneError/</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">client</span><span class="p">.</span><span class="nx">free</span><span class="p">(),</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">client</span><span class="p">.</span><span class="nx">running</span><span class="p">(),</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Confirms { error, done: true } on job 1 leaves job 2 intact on the same worker slot, and a throwing postMessage() rejects and frees the worker.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-worker-dispatch-gerber-png-belt-drivers.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-worker-dispatch-gerber-png-belt-drivers</span></a>
+  <a class="pager-card right" href="mass-fix-2d-mode-worker-prepare-and-export-stream.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-2d-mode-worker-prepare-and-export-stream</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

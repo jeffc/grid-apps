@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-09-wedm-init-ui-js - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">wedm/init-ui.js preview.view flips preview origin Y across X in all modes</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-09-wedm-init-ui-js</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: WEDM, LASER, DRAG, WJET</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-17">Plan: PR-UI-17</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-2d-drag-and-wedm-controls.html"><code>mass-fix-ui-2d-drag-and-wedm-controls</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-2d-drag-and-wedm-controls" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/d32e558991bc573edacb8423b9bdd341763b3e2d" target="_blank" rel="noopener noreferrer"><code>d32e5589</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-2d-drag-and-wedm-controls.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-2d-drag-and-wedm-controls" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-2d-drag-and-wedm-controls">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-09-wedm-init-ui-js.kmz" download>Download ui-09-wedm-init-ui-js.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The <code>preview.view</code> event listener in <code>wedm/init-ui.js</code> has no mode guard, so it runs in every mode whenever <code>ctOriginBounds</code> is enabled. Worse, it converts Three.js scene-space <code>Box3</code> bounds back to world coordinates without negating and swapping the Z axis, which flips the displayed origin marker across the X axis for asymmetric previews. Kiri:Moto should guard this listener to WEDM (or whichever 2D modes intend it) and convert scene bounds <code>(x, z, -y)</code> back to world bounds properly.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-09-wedm-init-ui-js.gif" alt="Animated preview showing the origin marker placed across the X axis in LASER mode" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>In <code>LASER</code> mode, the unguarded <code>wedm/init-ui.js</code> listener runs and places the preview origin at <code>(-10, 10, 0)</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-09-wedm-init-ui-js.kmz">ui-09-wedm-init-ui-js.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In LASER, DRAG, WJET, or WEDM mode, enable <code>ctOriginBounds: true</code> and <code>showOrigin: true</code>.</li>
+<li>Slice and preview an asymmetric model or layout whose Y bounds are not symmetric about 0 (for example, <code>y</code> in <code>[5, 25]</code>).</li>
+<li>Check the displayed origin marker position: because <code>WORLD.rotation.x = -PI2</code>, <code>Box3().expandByObject(view)</code> returns <code>min.z = -25</code> and <code>max.z = -5</code>. Passing <code>min.y = -25</code> makes <code>platform.js</code> set <code>origin.y = +25</code>, placing the marker at scene <code>z = +25</code> (world <code>y = -25</code>, off the preview) instead of scene <code>z = -5</code> (world <code>y = 5</code>).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/input.js#L13-L13" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/input.js:13-13</code></a> imports and initializes <code>wedm/init-ui.js</code> globally, so its <code>preview.view</code> listener runs in every mode whenever <code>process.ctOriginBounds</code> is truthy (<code>api.event.emit('preview.view', view)</code> fires at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/function.js#L546-L546" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/function.js:546-546</code></a>). The handler in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/wedm/init-ui.js#L24-L32" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/wedm/init-ui.js:24-32</code></a> passes <code>(min.x, min.z, min.y)</code> and <code>(max.x, max.z, max.y)</code> without inverting the scene rotation:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/wedm/init-ui.js:24-32</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">event</span><span class="p">.</span><span class="nx">on</span><span class="p">(</span><span class="s2">"preview.view"</span><span class="p">,</span><span class="w"> </span><span class="nx">view</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">process</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">get</span><span class="p">().</span><span class="nx">process</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">process</span><span class="p">.</span><span class="nx">ctOriginBounds</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">bounds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Box3</span><span class="p">().</span><span class="nx">expandByObject</span><span class="p">(</span><span class="nx">view</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">platform</span><span class="p">.</span><span class="nx">set_bounds</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Box3</span><span class="p">(</span>
+<span class="w">            </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Vector3</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="p">),</span>
+<span class="w">            </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Vector3</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="p">),</span>
+<span class="w">        </span><span class="p">));</span>
+<span class="w">    </span><span class="p">});</span>
+</code></pre></div>
+<p>Because <code>WORLD.rotation.x = -PI2</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L2078-L2078" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:2078-2078</code></a>) maps world <code>(x, y, z)</code> to scene <code>(x, z, -y)</code>, <code>Box3().expandByObject(view)</code> returns <code>min.z = -maxY</code> and <code>max.z = -minY</code>. Passing un-negated <code>bounds.min.z</code> sets <code>b.min.y = -maxY</code> instead of <code>minY</code>. From there:</p>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L93-L96" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:93-96</code></a> sets <code>origin.y = -b.min.y = +maxY</code> (and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L105-L113" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:105-113</code></a> similarly flips Y if <code>center &amp;&amp; ctOriginBounds</code> are both set; <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L136-L140" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:136-140</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L275-L309" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:275-309</code></a> handle related bounds updates, with line 304 overwriting <code>current().bounds</code> even outside 2D modes).</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L958-L961" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:958-961</code></a> assigns <code>group.position.z = origin.y = +maxY</code> (world <code>y = -maxY</code>) instead of scene <code>z = -minY</code> (world <code>y = +minY</code>).</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>mode</code>: <code>&quot;LASER&quot;</code></li>
+<li><code>origin</code>: <code>{ &quot;x&quot;: -10, &quot;y&quot;: 10, &quot;z&quot;: 0 }</code></li>
+<li><code>hasUnguardedListener</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>PRs #521 and #538 only edit DXF import and cylindrical stock code in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js</code></a>; neither touches <code>update_origin</code> or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/wedm/init-ui.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/wedm/init-ui.js</code></a>.</p>
+<p>Add a mode check (<code>if (!api.mode.is_wedm()) return;</code>) and invert the scene Z axis when constructing the world-space <code>Box3</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/wedm/init-ui.js#L24-L32" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/wedm/init-ui.js:24-32</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">event</span><span class="p">.</span><span class="nx">on</span><span class="p">(</span><span class="s2">"preview.view"</span><span class="p">,</span><span class="w"> </span><span class="nx">view</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">api</span><span class="p">.</span><span class="nx">mode</span><span class="p">.</span><span class="nx">is_wedm</span><span class="p">())</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">process</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">get</span><span class="p">().</span><span class="nx">process</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">process</span><span class="p">.</span><span class="nx">ctOriginBounds</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">bounds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Box3</span><span class="p">().</span><span class="nx">expandByObject</span><span class="p">(</span><span class="nx">view</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">platform</span><span class="p">.</span><span class="nx">set_bounds</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Box3</span><span class="p">(</span>
+<span class="w">            </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Vector3</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="p">),</span>
+<span class="w">            </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Vector3</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="p">),</span>
+<span class="w">        </span><span class="p">));</span>
+<span class="w">    </span><span class="p">});</span>
+</code></pre></div>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Preview an asymmetric part spanning world <code>y in [5, 25]</code> in WEDM with <code>ctOriginBounds: true</code> and <code>showOrigin: true</code>; confirm the origin marker sits at world <code>y = 5</code> (scene <code>z = -5</code>).</li>
+<li>Repeat in LASER mode with <code>ctOriginBounds: true</code> and confirm the WEDM listener does not overwrite <code>current().bounds</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-08-wireedm-ctadaptive-adaptive-speed.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-08-wireedm-ctadaptive-adaptive-speed</span></a>
+  <a class="pager-card right" href="ui-10-parsegcode-corrupts-layer-comments.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-10-parsegcode-corrupts-layer-comments</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

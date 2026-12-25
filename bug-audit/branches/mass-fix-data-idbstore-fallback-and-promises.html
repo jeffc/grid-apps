@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-data-idbstore-fallback-and-promises - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-RUN-01</code></span>
+    <span class="badge prio-P0">P0 Critical</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>2e62f6a6</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-data-idbstore-fallback-and-promises</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(data): fix IDBStore fallback loop, queued clear args, promise wait, and iterate collect</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-data-idbstore-fallback-and-promises &amp;&amp; git checkout -b mass-fix-data-idbstore-fallback-and-promises FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-data-idbstore-fallback-and-promises" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-data-idbstore-fallback-and-promises" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-data-idbstore-fallback-and-promises &amp;&amp; git checkout -b mass-fix-data-idbstore-fallback-and-promises FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-RUN-01">PR-RUN-01 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/data-idbstore.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (1)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/2e62f6a69663c9657f83cc054516a82e87d2a25e/src/data/index.js" target="_blank" rel="noopener noreferrer">src/data/index.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> All four bugs live exclusively inside src/data/index.js (IDBStore); shipping them together makes IndexedDB queueing, fallback, and promises testable in one Node suite.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Write a Node test exercising fallback() iterate/keys/clear, queued clear(store), promise().wait(), and promise().iterate({ collect: true }).</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (4)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="run-04-idb-fallback-inf-loop"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/run-04-idb-fallback-inf-loop.html">run-04-idb-fallback-inf-loop</a><span class="badge sev-Critical">Critical</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh, Void</span><a class="badge badge-plan" href="../bugs/run-04-idb-fallback-inf-loop.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">IndexedDB fallback() infinite-loops on queued iterate/keys/clear and collides across stores</h3><p class="ba-bug-summary">If IndexedDB fails to open (private browsing, blocked storage, or quota/security errors), [src/data/index.js](https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed816...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/run-04-idb-fallback-inf-loop.kmz" download>Download run-04-idb-fallback-inf-loop.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/run-04-idb-fallback-inf-loop.png" alt="Before (b5858e7e) visual for run-04-idb-fallback-inf-loop" loading="lazy"><div class="ba-caption">On rel-next, IndexedDB fallback collided across stores so s1.get(&quot;k1&quot;) returned &quot;from_s2&quot;.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-data-idbstore-fallback-and-promises</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/run-04-idb-fallback-inf-loop.png" alt="After (mass-fix-data-idbstore-fallback-and-promises) visual for run-04-idb-fallback-inf-loop" loading="lazy"><div class="ba-caption">IndexedDB fallback isolated stores: s1=&quot;from_s1&quot;, s2=&quot;from_s2&quot;, collided=false, iterate=0.</div></div></div></article><article class="ba-bug-card" id="run-20-queued-idbstore-clear-shifts"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/run-20-queued-idbstore-clear-shifts.html">run-20-queued-idbstore-clear-shifts</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh, Void</span><a class="badge badge-plan" href="../bugs/run-20-queued-idbstore-clear-shifts.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Queued IDBStore.clear() shifts the store argument into key and clears the wrong store</h3><p class="ba-bug-summary">When IDBStore.clear(key, store) is called before IndexedDB finishes opening, it drops key and enqueues [&#x27;clear&#x27;, store].</p><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/run-20-queued-idbstore-clear-shifts.png" alt="Before (b5858e7e) visual for run-20-queued-idbstore-clear-shifts" loading="lazy"><div class="ba-caption">On rel-next, db.clear(undefined, &quot;s2&quot;) queued [[&quot;clear&quot;,&quot;s2&quot;]] and cleared &quot;s1&quot;.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-data-idbstore-fallback-and-promises</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/run-20-queued-idbstore-clear-shifts.png" alt="After (mass-fix-data-idbstore-fallback-and-promises) visual for run-20-queued-idbstore-clear-shifts" loading="lazy"><div class="ba-caption">db.clear(undefined, &quot;s2&quot;) queued [[&quot;clear&quot;,null,&quot;s2&quot;]] and cleared &quot;s2&quot;.</div></div></div></article><article class="ba-bug-card" id="run-21-idbstore-promise-wait-throws"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/run-21-idbstore-promise-wait-throws.html">run-21-idbstore-promise-wait-throws</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh, Void</span><a class="badge badge-plan" href="../bugs/run-21-idbstore-promise-wait-throws.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">IDBStore.promise().wait() throws ReferenceError: promise is not defined</h3><p class="ba-bug-summary">IDBStore.promise().wait() passes an undeclared identifier promise to db.onIdle(), so awaiting it always rejects immediately with ReferenceError: promise is not defined.</p><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/run-21-idbstore-promise-wait-throws.png" alt="Before (b5858e7e) visual for run-21-idbstore-promise-wait-throws" loading="lazy"><div class="ba-caption">On rel-next, db.promise(&quot;test&quot;).wait() threw ReferenceError: promise is not defined.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-data-idbstore-fallback-and-promises</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/run-21-idbstore-promise-wait-throws.png" alt="After (mass-fix-data-idbstore-fallback-and-promises) visual for run-21-idbstore-promise-wait-throws" loading="lazy"><div class="ba-caption">db.promise(&quot;test&quot;).wait() ran with error=none (ok=true).</div></div></div></article><article class="ba-bug-card" id="run-22-idbstore-promise-iterate-collect"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/run-22-idbstore-promise-iterate-collect.html">run-22-idbstore-promise-iterate-collect</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh, Void</span><a class="badge badge-plan" href="../bugs/run-22-idbstore-promise-iterate-collect.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">IDBStore.promise().iterate({ collect }) resolves prematurely before iteration starts</h3><p class="ba-bug-summary">When a caller supplies a custom collect callback to IDBStore.promise(store).iterate({ collect }), the else branch calls resolve() synchronously before db.iterate() is even invoked.</p><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/run-22-idbstore-promise-iterate-collect.png" alt="Before (b5858e7e) visual for run-22-idbstore-promise-iterate-collect" loading="lazy"><div class="ba-caption">On rel-next, db.promise(&quot;s1&quot;).iterate({collect}) resolved prematurely with seen=0 and 1 queued item.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-data-idbstore-fallback-and-promises</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/run-22-idbstore-promise-iterate-collect.png" alt="After (mass-fix-data-idbstore-fallback-and-promises) visual for run-22-idbstore-promise-iterate-collect" loading="lazy"><div class="ba-caption">iterate({collect}) waited for cursor end (settledEarly=false) and collected 2 items.</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 17 chunks &middot; 180 lines</span></summary><div class="rg-body"><p class="rg-intro">Replace the shared IDBStore fallback object with a per-instance Map of stores, stop fallback recursion and queue replay loops, keep clear()&#x27;s store argument slot, and fix promise().wait() and promise().iterate({ collect }). <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-data-idbstore-fallback-and-promises" target="_blank" rel="noopener noreferrer"><code>mass-fix-data-idbstore-fallback-and-promises</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer"><code>2e62f6a6</code></a>)</span></p><ul class="rg-checks"><li><code>node test/data-idbstore.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8104 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/data/index.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Isolate IndexedDB fallback storage per instance/store and fix queue replay and promise wrappers.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/2e62f6a69663c9657f83cc054516a82e87d2a25e/src/data/index.js#L12" target="_blank" rel="noopener noreferrer">src/data/index.js#L12</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 2e62f6a6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">12</pre><pre class="rg-pre highlight"><code><span class="kd">let</span><span class="w"> </span><span class="nx">IDB</span><span class="p">,</span><span class="w"> </span><span class="nx">IRR</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">Drop the module-level local object so separate IDBStore instances and named object stores do not overwrite each other&#x27;s keys when IndexedDB is unavailable.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/2e62f6a69663c9657f83cc054516a82e87d2a25e/src/data/index.js#L34" target="_blank" rel="noopener noreferrer">src/data/index.js#L34</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 2e62f6a6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">34</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">Track fallback state on each IDBStore instance so fallback mode stays scoped to the store that failed to open.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/2e62f6a69663c9657f83cc054516a82e87d2a25e/src/data/index.js#L76-L84" target="_blank" rel="noopener noreferrer">src/data/index.js#L76-L84</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 2e62f6a6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">76
+77
+78
+79
+80
+81
+82
+83
+84</pre><pre class="rg-pre highlight"><code><span class="w">                </span><span class="c1">// Wrap the caller's callback so the promise waits for the end sentinel</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">userCollect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">collect</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">collect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">value</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">key</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">resolve</span><span class="p">();</span>
+<span class="w">                    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">userCollect</span><span class="p">(</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">value</span><span class="p">);</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                </span><span class="p">};</span></code></pre></div></td><td class="rg-why-cell">Previously promise().iterate({ collect }) called resolve() before iteration even started. Wrapping the caller callback forwards each key/value pair and only resolves when IndexedDB (or fallback) emits the key === null end sentinel.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/2e62f6a69663c9657f83cc054516a82e87d2a25e/src/data/index.js#L102-L104" target="_blank" rel="noopener noreferrer">src/data/index.js#L102-L104</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 2e62f6a6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">102
+103
+104</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="nx">wait</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Promise</span><span class="p">(</span><span class="kd">function</span><span class="p">(</span><span class="nx">resolve</span><span class="p">,</span><span class="w"> </span><span class="nx">reject</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">db</span><span class="p">.</span><span class="nx">onIdle</span><span class="p">(</span><span class="nx">resolve</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}),</span></code></pre></div></td><td class="rg-why-cell">db.onIdle(promise) passed an undeclared variable and threw ReferenceError. Passing resolve completes wait() once pending IDB requests drain.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/2e62f6a69663c9657f83cc054516a82e87d2a25e/src/data/index.js#L114-L118" target="_blank" rel="noopener noreferrer">src/data/index.js#L114-L118</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 2e62f6a6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">114
+115
+116
+117
+118</pre><pre class="rg-pre highlight"><code><span class="nx">SP</span><span class="p">.</span><span class="nx">keys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">callback</span><span class="p">,</span><span class="w"> </span><span class="nx">lower</span><span class="p">,</span><span class="w"> </span><span class="nx">upper</span><span class="p">,</span><span class="w"> </span><span class="nx">store</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">current</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">db</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">init</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">db</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">Call init() only when neither db nor fallback exists, then check both again before queueing so a synchronous throw inside indexedDB.open() runs immediately against fallback instead of re-entering init() or sitting stuck in the queue.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/2e62f6a69663c9657f83cc054516a82e87d2a25e/src/data/index.js#L131-L152" target="_blank" rel="noopener noreferrer">src/data/index.js#L131-L152</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 2e62f6a6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">131
+132
+133
+134
+135
+136
+137
+138
+139
+140
+141
+142
+143
+144
+145
+146
+147
+148
+149
+150
+151
+152</pre><pre class="rg-pre highlight"><code><span class="nx">SP</span><span class="p">.</span><span class="nx">iterate</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">callback</span><span class="p">,</span><span class="w"> </span><span class="nx">lower</span><span class="p">,</span><span class="w"> </span><span class="nx">upper</span><span class="p">,</span><span class="w"> </span><span class="nx">nullterm</span><span class="p">,</span><span class="w"> </span><span class="nx">store</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">current</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">db</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">init</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">bucket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="nx">store</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">bucket</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// Sort keys ascending to approximate IndexedDB cursor ordering</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">keys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[...</span><span class="nx">bucket</span><span class="p">.</span><span class="nx">keys</span><span class="p">()].</span><span class="nx">sort</span><span class="p">((</span><span class="nx">a</span><span class="p">,</span><span class="w"> </span><span class="nx">b</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">a</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">b</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">-</span><span class="mf">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">a</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">b</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">key</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">keys</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">lower</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">lower</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">key</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">lower</span><span class="p">)</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">upper</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">upper</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">null</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">key</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">upper</span><span class="p">)</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">callback</span><span class="p">(</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">bucket</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="nx">key</span><span class="p">));</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">nullterm</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">callback</span><span class="p">(</span><span class="kc">null</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">db</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">queue</span><span class="p">.</span><span class="nx">push</span><span class="p">([</span><span class="s2">"iterate"</span><span class="p">,</span><span class="w"> </span><span class="nx">callback</span><span class="p">,</span><span class="w"> </span><span class="nx">lower</span><span class="p">,</span><span class="w"> </span><span class="nx">upper</span><span class="p">,</span><span class="w"> </span><span class="nx">nullterm</span><span class="p">,</span><span class="w"> </span><span class="nx">store</span><span class="p">]);</span></code></pre></div></td><td class="rg-why-cell">Implement iterate() against the per-store fallback Map with sorted keys, lower/upper bounds, and optional null sentinel so fallback callers match IDB cursor order and termination semantics.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/2e62f6a69663c9657f83cc054516a82e87d2a25e/src/data/index.js#L185-L198" target="_blank" rel="noopener noreferrer">src/data/index.js#L185-L198</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 2e62f6a6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">185
+186
+187
+188
+189
+190
+191
+192
+193
+194
+195
+196
+197
+198</pre><pre class="rg-pre highlight"><code>
+<span class="w">    </span><span class="c1">// Mark init started before opening IDB so sync-throw fallbacks cannot recurse</span>
+<span class="w">    </span><span class="k">this</span><span class="p">.</span><span class="nx">initCalled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">storage</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">name</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">request</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+
+<span class="w">    </span><span class="kd">function</span><span class="w"> </span><span class="nx">fallback</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="sb">`IndexedDB disabled: unable to initialize '</span><span class="si">${</span><span class="nx">name</span><span class="si">}</span><span class="sb">'`</span><span class="p">);</span>
+<span class="w">        </span><span class="c1">// Isolate fallback data per IDBStore instance and per object store</span>
+<span class="w">        </span><span class="nx">storage</span><span class="p">.</span><span class="nx">fallback</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Map</span><span class="p">();</span>
+<span class="w">        </span><span class="nx">storage</span><span class="p">.</span><span class="nx">current</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">storage</span><span class="p">.</span><span class="nx">current</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">storage</span><span class="p">.</span><span class="nx">stores</span><span class="p">[</span><span class="mf">0</span><span class="p">];</span>
+<span class="w">        </span><span class="nx">storage</span><span class="p">.</span><span class="nx">runQueue</span><span class="p">();</span></code></pre></div></td><td class="rg-why-cell">Set initCalled before calling indexedDB.open() so a synchronous throw cannot recurse into init(). On fallback, create a fresh Map on storage.fallback and default storage.current before draining queued operations.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/2e62f6a69663c9657f83cc054516a82e87d2a25e/src/data/index.js#L240-L245" target="_blank" rel="noopener noreferrer">src/data/index.js#L240-L245</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 2e62f6a6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">240
+241
+242
+243
+244
+245</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="nx">fallback</span><span class="p">();</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">;</span>
+<span class="p">};</span></code></pre></div></td><td class="rg-why-cell">Return this from the fallback branch so chained callers receive the store instance instead of undefined.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/2e62f6a69663c9657f83cc054516a82e87d2a25e/src/data/index.js#L248-L264" target="_blank" rel="noopener noreferrer">src/data/index.js#L248-L264</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 2e62f6a6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">248
+249
+250
+251
+252
+253
+254
+255
+256
+257
+258
+259
+260
+261
+262
+263
+264</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">queue</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// Drain a snapshot so entries that re-queue during replay cannot loop forever</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">q</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">queue</span><span class="p">;</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">queue</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">q</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">q</span><span class="p">[</span><span class="nx">i</span><span class="p">];</span>
+<span class="w">            </span><span class="c1">// console.log('runQ', i, ...e);</span>
+<span class="w">            </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="nx">e</span><span class="p">.</span><span class="nx">shift</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'iterate'</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">iterate</span><span class="p">(...</span><span class="nx">e</span><span class="p">);</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'keys'</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">keys</span><span class="p">(...</span><span class="nx">e</span><span class="p">);</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'put'</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">put</span><span class="p">(...</span><span class="nx">e</span><span class="p">);</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'get'</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">get</span><span class="p">(...</span><span class="nx">e</span><span class="p">);</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'remove'</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">remove</span><span class="p">(...</span><span class="nx">e</span><span class="p">);</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'clear'</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">clear</span><span class="p">(...</span><span class="nx">e</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Snapshot and empty this.queue before replaying queued calls (removing the post-loop this.queue = []). Otherwise any call that re-queues during replay extends the array being looped and hangs forever.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/2e62f6a69663c9657f83cc054516a82e87d2a25e/src/data/index.js#L270-L289" target="_blank" rel="noopener noreferrer">src/data/index.js#L270-L289</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 2e62f6a6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">270
+271
+272
+273
+274
+275
+276
+277
+278
+279
+280
+281
+282
+283
+284
+285
+286
+287
+288
+289</pre><pre class="rg-pre highlight"><code><span class="nx">SP</span><span class="p">.</span><span class="nx">getFallbackStore</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">store</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">current</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">bucket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="nx">store</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">bucket</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">bucket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Map</span><span class="p">();</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="p">.</span><span class="nx">set</span><span class="p">(</span><span class="nx">store</span><span class="p">,</span><span class="w"> </span><span class="nx">bucket</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">bucket</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="nx">SP</span><span class="p">.</span><span class="nx">put</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">value</span><span class="p">,</span><span class="w"> </span><span class="nx">callback</span><span class="p">,</span><span class="w"> </span><span class="nx">store</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">current</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">db</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">init</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">getFallbackStore</span><span class="p">(</span><span class="nx">store</span><span class="p">).</span><span class="nx">set</span><span class="p">(</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">value</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">callback</span><span class="p">)</span><span class="w"> </span><span class="nx">callback</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">db</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">queue</span><span class="p">.</span><span class="nx">push</span><span class="p">([</span><span class="s1">'put'</span><span class="p">,</span><span class="w"> </span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">value</span><span class="p">,</span><span class="w"> </span><span class="nx">callback</span><span class="p">,</span><span class="w"> </span><span class="nx">store</span><span class="p">]);</span></code></pre></div></td><td class="rg-why-cell">Lazily create a separate Map per object store name and write put() entries into it when in fallback mode so keys with the same name in different stores stay separated.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/2e62f6a69663c9657f83cc054516a82e87d2a25e/src/data/index.js#L309-L319" target="_blank" rel="noopener noreferrer">src/data/index.js#L309-L319</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 2e62f6a6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">309
+310
+311
+312
+313
+314
+315
+316
+317
+318
+319</pre><pre class="rg-pre highlight"><code><span class="nx">SP</span><span class="p">.</span><span class="nx">get</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">callback</span><span class="p">,</span><span class="w"> </span><span class="nx">store</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">current</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">db</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">init</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">bucket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="nx">store</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">callback</span><span class="p">)</span><span class="w"> </span><span class="nx">callback</span><span class="p">(</span><span class="nx">bucket</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">bucket</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="nx">key</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+<span class="w">        </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">db</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">queue</span><span class="p">.</span><span class="nx">push</span><span class="p">([</span><span class="s1">'get'</span><span class="p">,</span><span class="w"> </span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">callback</span><span class="p">,</span><span class="w"> </span><span class="nx">store</span><span class="p">]);</span></code></pre></div></td><td class="rg-why-cell">Check both db and fallback before initializing in get(), read from the requested store&#x27;s Map in fallback mode, and return undefined when that store has no entries yet.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/2e62f6a69663c9657f83cc054516a82e87d2a25e/src/data/index.js#L339-L350" target="_blank" rel="noopener noreferrer">src/data/index.js#L339-L350</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 2e62f6a6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">339
+340
+341
+342
+343
+344
+345
+346
+347
+348
+349
+350</pre><pre class="rg-pre highlight"><code><span class="nx">SP</span><span class="p">.</span><span class="nx">remove</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">callback</span><span class="p">,</span><span class="w"> </span><span class="nx">store</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">current</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">db</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">init</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">bucket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="nx">store</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">bucket</span><span class="p">)</span><span class="w"> </span><span class="nx">bucket</span><span class="p">.</span><span class="ow">delete</span><span class="p">(</span><span class="nx">key</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">callback</span><span class="p">)</span><span class="w"> </span><span class="nx">callback</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">db</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">queue</span><span class="p">.</span><span class="nx">push</span><span class="p">([</span><span class="s1">'remove'</span><span class="p">,</span><span class="w"> </span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">callback</span><span class="p">,</span><span class="w"> </span><span class="nx">store</span><span class="p">]);</span></code></pre></div></td><td class="rg-why-cell">Match get()/put() ordering in remove() so deletes run against the right store Map in fallback mode and never re-queue after fallback starts.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/2e62f6a69663c9657f83cc054516a82e87d2a25e/src/data/index.js#L366-L376" target="_blank" rel="noopener noreferrer">src/data/index.js#L366-L376</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 2e62f6a6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">366
+367
+368
+369
+370
+371
+372
+373
+374
+375
+376</pre><pre class="rg-pre highlight"><code><span class="nx">SP</span><span class="p">.</span><span class="nx">clear</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">store</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">current</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">db</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">init</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">bucket</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">fallback</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="nx">store</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">bucket</span><span class="p">)</span><span class="w"> </span><span class="nx">bucket</span><span class="p">.</span><span class="nx">clear</span><span class="p">();</span>
+<span class="w">        </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">db</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">queue</span><span class="p">.</span><span class="nx">push</span><span class="p">([</span><span class="s1">'clear'</span><span class="p">,</span><span class="w"> </span><span class="nx">key</span><span class="p">,</span><span class="w"> </span><span class="nx">store</span><span class="p">]);</span></code></pre></div></td><td class="rg-why-cell">Queued clear() used to drop the leading key argument and push [&#x27;clear&#x27;, store], shifting store into the key parameter on replay. Keeping [&#x27;clear&#x27;, key, store] and clearing only the target store Map preserves both arguments.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/data-idbstore.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node regression test covering sync/async fallback, queued clear args, wait(), and iterate({ collect }).</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/2e62f6a69663c9657f83cc054516a82e87d2a25e/test/data-idbstore.mjs#L40-L56" target="_blank" rel="noopener noreferrer">test/data-idbstore.mjs#L40-L56</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 2e62f6a6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">40
+41
+42
+43
+44
+45
+46
+47
+48
+49
+50
+51
+52
+53
+54
+55
+56</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">values</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s1">'a-s1'</span><span class="p">,</span><span class="w"> </span><span class="s1">'a-s2'</span><span class="p">,</span><span class="w"> </span><span class="s1">'b-s1'</span><span class="p">]);</span>
+
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">foundKeys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">dbA</span><span class="p">.</span><span class="nx">keys</span><span class="p">(</span><span class="nx">keys</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">foundKeys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">keys</span><span class="p">;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="kc">undefined</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">,</span><span class="w"> </span><span class="s1">'s1'</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">foundKeys</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s1">'k1'</span><span class="p">,</span><span class="w"> </span><span class="s1">'k2'</span><span class="p">,</span><span class="w"> </span><span class="s1">'k3'</span><span class="p">]);</span>
+
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">bounded</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="nx">dbA</span><span class="p">.</span><span class="nx">iterate</span><span class="p">((</span><span class="nx">k</span><span class="p">,</span><span class="w"> </span><span class="nx">v</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">bounded</span><span class="p">.</span><span class="nx">push</span><span class="p">([</span><span class="nx">k</span><span class="p">,</span><span class="w"> </span><span class="nx">v</span><span class="p">]),</span><span class="w"> </span><span class="s1">'k1'</span><span class="p">,</span><span class="w"> </span><span class="s1">'k2'</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="s1">'s1'</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">bounded</span><span class="p">,</span><span class="w"> </span><span class="p">[[</span><span class="s1">'k1'</span><span class="p">,</span><span class="w"> </span><span class="s1">'a-s1'</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="s1">'k2'</span><span class="p">,</span><span class="w"> </span><span class="s1">'a-s1-2'</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">]]);</span>
+
+<span class="w">    </span><span class="nx">dbA</span><span class="p">.</span><span class="nx">clear</span><span class="p">(</span><span class="kc">undefined</span><span class="p">,</span><span class="w"> </span><span class="s1">'s1'</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">dbA</span><span class="p">.</span><span class="nx">keys</span><span class="p">(</span><span class="nx">keys</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">foundKeys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">keys</span><span class="p">;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="kc">undefined</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">,</span><span class="w"> </span><span class="s1">'s1'</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">foundKeys</span><span class="p">,</span><span class="w"> </span><span class="p">[]);</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">s2Val</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">dbA</span><span class="p">.</span><span class="nx">get</span><span class="p">(</span><span class="s1">'k1'</span><span class="p">,</span><span class="w"> </span><span class="nx">v</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">s2Val</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">v</span><span class="p">;</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="s1">'s2'</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">s2Val</span><span class="p">,</span><span class="w"> </span><span class="s1">'a-s2'</span><span class="p">);</span>
+<span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Verifies two IDBStore instances and two object stores stay isolated under a synchronous open() throw, and that keys(), bounded iterate() with null sentinel, and clear() only affect the targeted store.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/2e62f6a69663c9657f83cc054516a82e87d2a25e/test/data-idbstore.mjs#L74-L83" target="_blank" rel="noopener noreferrer">test/data-idbstore.mjs#L74-L83</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 2e62f6a6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">74
+75
+76
+77
+78
+79
+80
+81
+82
+83</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">pendingRequests</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">pendingRequests</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">onerror</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="s1">'denied'</span><span class="p">));</span>
+
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">read1</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">read2</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">keys1</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s1">'a'</span><span class="p">]);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">iterated</span><span class="p">,</span><span class="w"> </span><span class="p">[[</span><span class="s1">'a'</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">]]);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">afterClear</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">db</span><span class="p">.</span><span class="nx">queue</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Verifies queued put/get/keys/iterate/clear drain cleanly with queue.length === 0 when indexedDB.open() fails asynchronously via onerror.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/2e62f6a69663c9657f83cc054516a82e87d2a25e/test/data-idbstore.mjs#L91-L102" target="_blank" rel="noopener noreferrer">test/data-idbstore.mjs#L91-L102</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 2e62f6a6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">91
+92
+93
+94
+95
+96
+97
+98
+99
+100
+101
+102</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">db</span><span class="p">.</span><span class="nx">queue</span><span class="p">,</span><span class="w"> </span><span class="p">[[</span><span class="s1">'clear'</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">,</span><span class="w"> </span><span class="s1">'s2'</span><span class="p">]]);</span>
+
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">clearedStore</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">db</span><span class="p">.</span><span class="nx">db</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">transaction</span><span class="p">(</span><span class="nx">store</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">clearedStore</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">store</span><span class="p">;</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">objectStore</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">clear</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">};</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">};</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">};</span>
+<span class="w">    </span><span class="nx">db</span><span class="p">.</span><span class="nx">runQueue</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">clearedStore</span><span class="p">,</span><span class="w"> </span><span class="s1">'s2'</span><span class="p">);</span>
+<span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Checks that queued clear(undefined, &#x27;s2&#x27;) retains the store argument slot and clears &#x27;s2&#x27; on replay.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/2e62f6a69663c9657f83cc054516a82e87d2a25e/test/data-idbstore.mjs#L135-L143" target="_blank" rel="noopener noreferrer">test/data-idbstore.mjs#L135-L143</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/2e62f6a69663c9657f83cc054516a82e87d2a25e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 2e62f6a6</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">135
+136
+137
+138
+139
+140
+141
+142
+143</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">resolved</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">seen</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">db</span><span class="p">.</span><span class="nx">queue</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+
+<span class="w">    </span><span class="nx">db</span><span class="p">.</span><span class="nx">fallback</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Map</span><span class="p">([[</span><span class="s1">'s1'</span><span class="p">,</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Map</span><span class="p">([[</span><span class="s1">'x'</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="s1">'y'</span><span class="p">,</span><span class="w"> </span><span class="mf">20</span><span class="p">]])]]);</span>
+<span class="w">    </span><span class="nx">db</span><span class="p">.</span><span class="nx">runQueue</span><span class="p">();</span>
+<span class="w">    </span><span class="k">await</span><span class="w"> </span><span class="nx">iterPromise</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">resolved</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">seen</span><span class="p">,</span><span class="w"> </span><span class="p">[[</span><span class="s1">'x'</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="s1">'y'</span><span class="p">,</span><span class="w"> </span><span class="mf">20</span><span class="p">]]);</span></code></pre></div></td><td class="rg-why-cell">Checks that promise().iterate({ collect }) stays pending until the key === null sentinel arrives and collects all pairs in order.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-remove-dead-do-js.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-remove-dead-do-js</span></a>
+  <a class="pager-card right" href="mass-fix-frame-api-origin-and-export-cb.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-frame-api-origin-and-export-cb</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

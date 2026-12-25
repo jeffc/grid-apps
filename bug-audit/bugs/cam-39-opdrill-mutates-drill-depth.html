@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-39-opdrill-mutates-drill-depth - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">OpDrill mutates drill.depth in mark mode and miscomputes or ignores fromTop</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-39-opdrill-mutates-drill-depth</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-pr-Partial">Partial PR #517</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-20">Plan: PR-CAM-20</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-opdrill-mark-depth-mutation.html"><code>mass-fix-cam-opdrill-mark-depth-mutation</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-opdrill-mark-depth-mutation" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/e98482c2c4928e8f57b88cb71379deeca599fe70" target="_blank" rel="noopener noreferrer"><code>e98482c2</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-opdrill-mark-depth-mutation.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-opdrill-mark-depth-mutation" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-opdrill-mark-depth-mutation">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-39-opdrill-mutates-drill-depth.kmz" download>Download cam-39-opdrill-mutates-drill-depth.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>OpDrill</code> permanently overwrites <code>drill.depth</code> on the stored hole object whenever <code>mark</code> is enabled, so disabling <code>mark</code> and re-slicing still only plunges to <code>op.down</code> instead of the full hole depth. Separately, <code>op-drill.js</code> ignores <code>op.fromTop</code> on re-slice, and <code>slice.js:holes()</code> sets <code>h.z = widget.track.top</code> (work space) without subtracting <code>wmz</code>, misplacing <code>fromTop</code> starts by <code>5</code> mm on a <code>10</code> mm part with <code>camStockZ = 5</code>. Kiri:Moto should use a local <code>depth</code> variable in mark mode and handle <code>fromTop</code> in widget-local coordinates inside <code>OpDrill.slice</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-39-opdrill-mutates-drill-depth.gif" alt="Animated comparison showing drill.depth starting at 10mm, overwritten to 2mm with mark=true, and staying stuck at 2mm after mark=false" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>After slicing a <code>10</code> mm hole with <code>mark: true</code> and <code>down: 2</code>, disabling <code>mark</code> and re-slicing keeps <code>drill.depth</code> stuck at <code>2</code> mm.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-39-opdrill-mutates-drill-depth.kmz">cam-39-opdrill-mutates-drill-depth.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Select a <code>10</code> mm deep hole in a Drill op with <code>down: 2</code> and <code>mark: true</code>, then slice.</li>
+<li>Turn <code>mark: false</code> and slice again: the drill still plunges only <code>2</code> mm deep because <code>drill.depth</code> inside <code>op.drills[widget.id]</code> was overwritten in place.</li>
+<li>Separately, on a <code>10</code> mm tall part with <code>camStockOffset: true</code> and <code>camStockZ: 5</code> (<code>stock.z = 15</code>), enable <code>fromTop: true</code> and detect holes: <code>camZAnchor: 'bottom'</code> (<code>track.top = 10, wmz = 0</code>) sets <code>h.z = 10</code> (<code>5</code> mm below stock top), and <code>camZAnchor: 'top'</code> (<code>track.top = 15, wmz = 5</code>) emits at work <code>Z = 20</code> (<code>5</code> mm above stock top). Toggling <code>fromTop</code> after detection has no effect on re-slice.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-drill.js#L34-L53" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-drill.js:34-53</code></a>, <code>drill.depth</code> is mutated directly when <code>op.mark</code> is truthy:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">slice</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newSlice</span><span class="p">(</span><span class="mf">0</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">op</span><span class="p">.</span><span class="nx">mark</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// replace depth with single down peck</span>
+<span class="w">                </span><span class="nx">drill</span><span class="p">.</span><span class="nx">depth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">down</span>
+<span class="w">            </span><span class="p">}</span>
+
+<span class="w">            </span><span class="nx">drill</span><span class="p">.</span><span class="nx">zBottom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">drill</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">drill</span><span class="p">.</span><span class="nx">depth</span><span class="p">;</span>
+
+<span class="w">            </span><span class="c1">// honor zBottom when set</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">zBottom</span><span class="p">)</span><span class="w"> </span><span class="nx">drill</span><span class="p">.</span><span class="nx">zBottom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">zBottom</span><span class="p">,</span><span class="w"> </span><span class="nx">drill</span><span class="p">.</span><span class="nx">zBottom</span><span class="p">);</span>
+
+<span class="w">            </span><span class="c1">// for thru holes, follow z thru when set</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">op</span><span class="p">.</span><span class="nx">thru</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">op</span><span class="p">.</span><span class="nx">mark</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">drill</span><span class="p">.</span><span class="nx">zBottom</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">thru</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p>Three issues appear across <code>op-drill.js</code> and <code>slice.js</code>:</p>
+<ul>
+<li><strong>In-place mutation:</strong> Assigning <code>drill.depth = op.down</code> mutates the persisted record in <code>op.drills[widget.id]</code>, destroying the original hole depth permanently.</li>
+<li><strong><code>op.fromTop</code> ignored on re-slice:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-drill.js#L34-L53" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-drill.js:34-53</code></a> never reads <code>op.fromTop</code>, so toggling it after hole detection does not change toolpaths.</li>
+<li><strong>Wrong coordinate space in <code>holes()</code>:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L805-L814" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:805-814</code></a> sets <code>h.z = wztop</code> (<code>widget.track.top</code>, work space) and <code>h.depth += wztop - h.z</code> without subtracting <code>wmz</code> (<code>ztOff</code>, computed at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L703-L706" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:703-706</code></a>, goes unused). (See also <a href="cam-13-opdrill-fromtop-workspace.html"><code>cam-13-opdrill-fromtop-workspace</code></a> for the work-space offset in <code>holes()</code>.)</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>mutatesInPlace</code>: <code>true</code></li>
+<li><code>origDepth</code>: <code>10</code></li>
+<li><code>afterMarkTrue</code>: <code>2</code></li>
+<li><code>afterMarkFalse</code>: <code>2</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/pull/517" target="_blank" rel="noopener noreferrer">PR #517</a> (<em>Fix drill operation to respect 'from stock top' setting</em>) partially addresses this. Remaining gap: &quot;PR #517 fixes the drill.depth mutation in mark mode (uses local depth) and moves fromTop handling out of slice.js:holes() into op-drill.js (PR #518 supersedes it with ov_topz/ov_botz selectors). Remaining gap: both PR #517 and PR #518 read settings.stock.z (total stock height) instead of workarea.top_stock, so camZAnchor='middle'/'top' or zbOff &gt; 0 still misplaces stock-top start Z, and widget.track.top is used when fromTop is unchecked.&quot;</p>
+<p>To close the remaining gap, replace <code>settings.stock.z</code> reads in <code>OpDrill.slice</code> with widget-local stock top (<code>state.zTop</code> / <code>workarea.top_stock</code> adjusted for <code>wmz</code>) so all Z-anchor modes match.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Slice a <code>10</code> mm hole with <code>mark: true, down: 2</code>, then set <code>mark: false</code> and re-slice -- confirm depth returns to <code>10</code> mm.</li>
+<li>Toggle <code>fromTop</code> on and off without re-detecting holes and verify the start Z updates immediately.</li>
+<li>Verify <code>fromTop: true</code> with <code>camZAnchor</code> set to <code>'bottom'</code>, <code>'middle'</code>, and <code>'top'</code> all start at actual stock top (<code>Z = 15</code>).</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-38-opregister-z-range-ignores.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-38-opregister-z-range-ignores</span></a>
+  <a class="pager-card right" href="cam-40-opcontour-oplathe-execute-direct.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-40-opcontour-oplathe-execute-direct</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

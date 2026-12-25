@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-57-3d-animation-interpolates-nan - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">3D animation interpolates NaN rotary angles when transitioning from undefined lp.a</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-57-3d-animation-interpolates-nan</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-28">Plan: PR-CAM-28</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-anim-3d-worker-crashes-and-tool.html"><code>mass-fix-cam-anim-3d-worker-crashes-and-tool</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-anim-3d-worker-crashes-and-tool" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/2b4535655056db83309628c2299f09d782848fad" target="_blank" rel="noopener noreferrer"><code>2b453565</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-anim-3d-worker-crashes-and-tool.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-anim-3d-worker-crashes-and-tool" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-anim-3d-worker-crashes-and-tool">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-57-3d-animation-interpolates-nan.kmz" download>Download cam-57-3d-animation-interpolates-nan.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In 3D CAM animation for indexed stock jobs, the very first move into a rotary index emits <code>NaN</code> rotary angles for every intermediate interpolation step. Because <code>NaN !== undefined</code> evaluates to <code>true</code>, those <code>NaN</code> values flow into tool mesh rotation, stock and mesh index updates, the A-axis readout label, and the path tracker. Kiri:Moto should default <code>a</code> to <code>lp.a ?? 0</code> when starting the interpolation loop, matching how <code>da</code> is already computed a few lines earlier.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-57-3d-animation-interpolates-nan.gif" alt="Animated preview showing 3D CAM animation emitting NaN rotary angles on the initial indexed move" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Watch the initial indexed rotary transition where interpolated <code>a</code> turns into <code>NaN</code> and propagates into <code>stock_index</code> and mesh rotation updates.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-57-3d-animation-interpolates-nan.kmz">cam-57-3d-animation-interpolates-nan.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open CAM mode and enable indexed stock (<code>camStockIndexed: true</code>).</li>
+<li>Add an <code>index</code> operation with <code>degrees: 90</code> followed by any cut operation.</li>
+<li>Slice the job and run 3D animation (<code>animate2</code>).</li>
+<li>Inspect the interpolated moves emitted during the first transition into the <code>index</code> operation: step <code>0</code> carries <code>a: undefined</code>, and steps <code>1..st-1</code> carry <code>a: NaN</code>, sending <code>{ stock_index: NaN }</code> and <code>{ mesh_index: { id, index: NaN } }</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>prepare_one</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L1058-L1064" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:1058-1064</code></a>) initializes <code>printPoint</code> from <code>origin</code>, where <code>a</code> is <code>undefined</code>. <code>OpIndex.prepare</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-index.js#L43-L45" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-index.js:43-45</code></a>) emits a Z-safe point with <code>lp.a === undefined</code> followed by <code>np.a === this.degrees</code> (for example <code>-90</code> for a <code>90 deg</code> index).</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/anim-3d.js#L188" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/anim-3d.js:188</code></a>, <code>da</code> already uses nullish coalescing: <code>(np.a ?? 0) - (lp.a ?? 0)</code>. However, the interpolation loop at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/anim-3d.js#L201-L207" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/anim-3d.js:201-207</code></a> starts <code>a = lp.a</code> without <code>?? 0</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lp</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lp</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lp</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lp</span><span class="p">.</span><span class="nx">a</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">st</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">moves</span><span class="p">.</span><span class="nx">push</span><span class="p">({</span><span class="w"> </span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">a</span><span class="p">,</span><span class="w"> </span><span class="nx">md</span><span class="o">:</span><span class="w"> </span><span class="nx">sd</span><span class="p">,</span><span class="w"> </span><span class="nx">dx</span><span class="p">,</span><span class="w"> </span><span class="nx">dy</span><span class="p">,</span><span class="w"> </span><span class="nx">dz</span><span class="p">,</span><span class="w"> </span><span class="nx">da</span><span class="p">,</span><span class="w"> </span><span class="nx">sp</span><span class="w"> </span><span class="p">});</span>
+<span class="w">            </span><span class="nx">x</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">mx</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">y</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">my</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">z</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">mz</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">a</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">ma</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>On iteration <code>i = 0</code>, <code>a</code> is <code>undefined</code> (which <code>toolMove</code> skips at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/anim-3d.js#L284-L292" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/anim-3d.js:284-292</code></a>). Then <code>a += ma</code> computes <code>undefined + ma</code>, which evaluates to <code>NaN</code> for all remaining steps <code>i = 1..st-1</code>. Because <code>pos.a !== undefined</code> is <code>true</code> for <code>NaN</code>, <code>toolMove</code> calls <code>toolMesh.mesh.rotate([NaN, 0, 0])</code>, sets <code>stockIndex = NaN</code>, and sends <code>{ stock_index: NaN }</code> and <code>{ mesh_index: { id, index: NaN } }</code> to <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/anim-3d.js#L312-L324" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/anim-3d.js:312-324</code></a>, setting <code>label.a.value = &quot;NaN&quot;</code>, calling <code>setAxisIndex(NaN)</code>, and calling <code>lineTracker.rotate(NaN)</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>hasStockIndex</code>: <code>true</code></li>
+<li><code>interpA</code>: <code>&quot;NaN&quot;</code></li>
+<li><code>isNaN</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes rotary angle interpolation in <code>renderPath</code> (PR #548 only modifies <code>toolUpdate</code> in <code>anim-3d.js</code>).</p>
+<p>Initialize <code>a</code> with nullish coalescing in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/anim-3d.js#L201-L207" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/anim-3d.js:201-207</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lp</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lp</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lp</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lp</span><span class="p">.</span><span class="nx">a</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">st</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<p>Quick verification checks:</p>
+<ol>
+<li>Run 3D animation on an indexed job starting with an <code>index</code> of <code>90 deg</code> and confirm no emitted move has <code>Number.isNaN(move.a)</code> or <code>{ stock_index: NaN }</code>.</li>
+<li>Verify <code>label.a.value</code> interpolates smoothly from <code>0</code> to <code>-90</code> without flashing <code>&quot;NaN&quot;</code>.</li>
+<li>Confirm non-indexed jobs (where <code>np.a</code> and <code>lp.a</code> are both <code>undefined</code>) still skip rotary moves unless <code>da</code> is non-zero or only emit <code>a</code> when <code>lp.a !== undefined || np.a !== undefined</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-56-3d-animation-crashes-dwell.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-56-3d-animation-crashes-dwell</span></a>
+  <a class="pager-card right" href="cam-59-tool-editor-preview-over.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-59-tool-editor-preview-over</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

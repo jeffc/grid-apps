@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-11-print-constreplace-bypasses-quickj - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Print.constReplace bypasses QuickJS sandbox by falling back to unsandboxed host eval()</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-11-print-constreplace-bypasses-quickj</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-RUN-04">Plan: PR-RUN-04</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-print-constreplace-quickjs-sandbox.html"><code>mass-fix-print-constreplace-quickjs-sandbox</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-print-constreplace-quickjs-sandbox" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/3a9f3020d1ebc861845adcb2b7f43652a8536d8a" target="_blank" rel="noopener noreferrer"><code>3a9f3020</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-print-constreplace-quickjs-sandbox.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-print-constreplace-quickjs-sandbox" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-print-constreplace-quickjs-sandbox">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/run-11-print-constreplace-bypasses-quickj.kmz" download>Download run-11-print-constreplace-bypasses-quickj.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>Print.constReplace</code> evaluates G-code <code>{...}</code> macros inside a QuickJS sandbox, yet falls back to unsandboxed host <code>eval()</code> (<code>tryeval</code>) via <code>??</code> whenever <code>doSafeEval</code> returns <code>undefined</code>--which happens on every QuickJS error as well as on valid <code>null</code> or <code>undefined</code> results. Any macro referencing blocked host globals (<code>self</code>, <code>postMessage</code>, <code>fetch</code>, <code>globalThis</code>) escapes the sandbox and runs directly on the worker runtime. When <code>pad</code> is set, calling <code>nutok.toString()</code> on a <code>null</code> or <code>undefined</code> result also throws <code>TypeError</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-11-print-constreplace-bypasses-quickj.png" alt="Diagnostic card for run-11 showing a G-code macro escaping QuickJS to set globalThis.__kiri_eval_escape to true and null with padding throwing TypeError" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The macro <code>; { (globalThis.__kiri_eval_escape = true, 42) }</code> sets <code>globalThis.__kiri_eval_escape = true</code> on the host runtime and outputs <code>&quot;; 42&quot;</code>, while <code>print.constReplace(&quot;{null}&quot;, {}, 0, true)</code> throws <code>TypeError</code> on <code>nutok.toString()</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/run-11-print-constreplace-bypasses-quickj.kmz">run-11-print-constreplace-bypasses-quickj.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In FDM or CAM mode, add a G-code header macro such as <code>{self.postMessage({pwn:1})}</code>, <code>{fetch('https://example.com')}</code>, <code>{(globalThis.__kiri_eval_escape = true, 42)}</code>, or <code>{undefined}</code> to a device/process header script.</li>
+<li>Slice, prepare, and export G-code. QuickJS throws (so <code>doSafeEval</code> returns <code>undefined</code>), and <code>??</code> immediately invokes <code>tryeval()</code>'s host <code>eval()</code> inside the worker.</li>
+<li>Call <code>print.constReplace(&quot;{null}&quot;, {}, 0, true)</code>. It throws <code>TypeError: Cannot read properties of null (reading 'toString')</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Although both <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L51" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:51</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L35" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:35</code></a> await <code>print.ready()</code>, <code>doSafeEval</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js#L275-L354" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js:275-354</code></a>, lines 291-297) catches errors thrown by <code>QuickJSVM.eval</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/quickjs.js#L165-L177" target="_blank" rel="noopener noreferrer"><code>src/moto/quickjs.js:165-177</code></a>) and returns <code>undefined</code>. Line 329 then falls back via <code>??</code> to <code>tryeval()</code> (line 300), which runs host <code>eval()</code> in the worker context:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="nx">eva</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="sb">`function range(a,b) { return (a + (layer / layers) * (b-a)).round(4) }`</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">eva</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="sb">`try {( </span><span class="si">${</span><span class="nx">tok</span><span class="si">}</span><span class="sb"> )} catch (e) {console.log(e);0}`</span><span class="p">);</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">evl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">doSafeEval</span><span class="p">(</span><span class="nx">tok</span><span class="p">)</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="nx">tryeval</span><span class="p">(</span><span class="nx">eva</span><span class="p">.</span><span class="nx">join</span><span class="p">(</span><span class="s1">''</span><span class="p">));</span>
+<span class="w">            </span><span class="nx">nutok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">evl</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">pad</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">666</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="nx">evl</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">pad</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">nutok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">nutok</span><span class="p">.</span><span class="nx">toString</span><span class="p">();</span>
+</code></pre></div>
+<p>Three extra bugs sit in the same function (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js#L275-L354" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js:275-354</code></a>):</p>
+<ul>
+<li><code>range(a, b)</code> is unrounded in QuickJS (line 277) versus <code>.round(4)</code> in <code>tryeval</code> (line 327).</li>
+<li>Line 323 only escapes <code>\&quot;</code> in string constants (not backslashes or newlines).</li>
+<li>Line 335 calls <code>nutok.toString()</code> without guarding <code>null</code> or <code>undefined</code> when <code>pad</code> is truthy.</li>
+</ul>
+<p>Callers include <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L248-L262" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:248-262</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L156" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:156</code></a>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>out</code>: <code>&quot;; 42&quot;</code></li>
+<li><code>escaped</code>: <code>true</code> (<code>globalThis.__kiri_eval_escape = true</code>)</li>
+<li><code>padNullErr</code>: <code>&quot;TypeError: Cannot read properties of null (reading 'toString')&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <code>constReplace()</code> or <code>createSafeEval()</code>. PR #548 modifies <code>print.js</code> and <code>cam/work/export.js</code> only for threading and helical output metadata.</p>
+<ol>
+<li>Remove the <code>tryeval()</code> host <code>eval()</code> fallback at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js#L275-L354" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js:275-354</code></a> (line 329) so macros run strictly inside QuickJS; return/report QuickJS errors directly instead of retrying on the host runtime.</li>
+<li>Provide any needed helpers (such as <code>.round()</code> and matching <code>range(a, b)</code> rounding) inside the QuickJS guest context and escape backslashes/newlines properly.</li>
+<li>Guard <code>nutok == null</code> before calling <code>nutok.toString()</code> when <code>pad</code> is truthy.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>print.constReplace(&quot;; { (globalThis.__kiri_eval_escape = true, 42) }&quot;, ...)</code> and confirm <code>globalThis.__kiri_eval_escape</code> stays unset.</li>
+<li>Run <code>print.constReplace(&quot;{null}&quot;, {}, 0, true)</code> and confirm no <code>TypeError</code> is thrown.</li>
+<li>Verify existing FDM/CAM macro expressions (including <code>range(a, b)</code>) evaluate strictly in QuickJS with matching rounding.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-05-moonraker-hdr-referror.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-05-moonraker-hdr-referror</span></a>
+  <a class="pager-card right" href="run-12-engine-mutates-global-conf.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-12-engine-mutates-global-conf</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

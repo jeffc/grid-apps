@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-load-platform-grouping-and-autoscale - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-LOAD-16</code></span>
+    <span class="badge prio-P1">P1 High</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">Loaders</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>bd567bfe</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-load-platform-grouping-and-autoscale</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(load): fix autoscale, grouping leak on errors, and silent &lt;1 mm 1000x scaling</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-load-platform-grouping-and-autoscale &amp;&amp; git checkout -b mass-fix-load-platform-grouping-and-autoscale FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-platform-grouping-and-autoscale" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-load-platform-grouping-and-autoscale" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-load-platform-grouping-and-autoscale &amp;&amp; git checkout -b mass-fix-load-platform-grouping-and-autoscale FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-LOAD-16">PR-LOAD-16 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div><a href="https://github.com/GridSpace/grid-apps/pull/543" target="_blank" rel="noopener noreferrer">PR #543</a></div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/load-platform-autoscale.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (4)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/src/kiri/core/widget.js" target="_blank" rel="noopener noreferrer">src/kiri/core/widget.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/src/kiri/app/widgets.js" target="_blank" rel="noopener noreferrer">src/kiri/app/widgets.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/src/kiri/app/platform.js" target="_blank" rel="noopener noreferrer">src/kiri/app/platform.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/src/kiri/app/selected.js" target="_blank" rel="noopener noreferrer">src/kiri/app/selected.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Groups platform/widget ingestion state fixes. Coordinate with open PR #543 if it modifies load_verts() scaling behavior.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Verify load-28, load-29, and load-30 .kmz / sub-millimeter fixtures confirming autoscale works, failed loads reset grouping=false, and small parts are not silently scaled 1000x.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (3)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="load-28-widget-loadvertices-ignores-autosc"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/load-28-widget-loadvertices-ignores-autosc.html">load-28-widget-loadvertices-ignores-autosc</a><span class="badge sev-Low">Low</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span><a class="badge badge-plan" href="../bugs/load-28-widget-loadvertices-ignores-autosc.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Widget.loadVertices ignores { autoscale: true } and fails to invalidate caches on vertex replacement</h3><p class="ba-bug-summary">Widget.loadVertices switches on typeof(autoscale) instead of typeof(options).</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/load-28-widget-loadvertices-ignores-autosc.kmz" download>Download load-28-widget-loadvertices-ignores-autosc.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/load-28-widget-loadvertices-ignores-autosc.png" alt="Before (b5858e7e) visual for load-28-widget-loadvertices-ignores-autosc" loading="lazy"><div class="ba-caption">Widget.loadVertices ignored {autoscale:true} (max=0.02 mm) and left cache.geo=&quot;sentinel&quot;, shadows=1, geomVersion=0.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-load-platform-grouping-and-autoscale</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/load-28-widget-loadvertices-ignores-autosc.png" alt="After (mass-fix-load-platform-grouping-and-autoscale) visual for load-28-widget-loadvertices-ignores-autosc" loading="lazy"><div class="ba-caption">Scales to 20 mm and invalidates caches (geo=undefined, shadows=0, bboxNeedsUpdate=true, geomVersion=1).</div></div></div></article><article class="ba-bug-card" id="load-29-load-files-load-url"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/load-29-load-files-load-url.html">load-29-load-files-load-url</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span><a class="badge badge-plan" href="../bugs/load-29-load-files-load-url.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">load_files() and load_url() permanently leak grouping = true on several file types and cancellations</h3><p class="ba-bug-summary">platform.load_files() sets module-local grouping = true before iterating dropped files, but skips load_dec() on Gerber, KMZ, KM/B64 settings, PNG, JPG, INI, unsupported files, and...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/load-29-load-files-load-url.kmz" download>Download load-29-load-files-load-url.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">GIF</span></div><img class="zoomable" src="../screenshots/load-29-load-files-load-url.gif" alt="Before (b5858e7e) visual for load-29-load-files-load-url" loading="lazy"><div class="ba-caption">Dropping unsupported notes.txt leaked grouping=true; two added widgets stayed stuck at box={0,0,0}, pos={0,0,0}.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-load-platform-grouping-and-autoscale</code>)</span><span class="badge badge-impl">GIF</span></div><img class="zoomable" src="../screenshots/after/load-29-load-files-load-url.gif" alt="After (mass-fix-load-platform-grouping-and-autoscale) visual for load-29-load-files-load-url" loading="lazy"><div class="ba-caption">After notes.txt drop, two widgets lay out with box={&quot;w&quot;:20,&quot;h&quot;:20,&quot;d&quot;:15}, w0 pos={&quot;x&quot;:10.5,&quot;y&quot;:0,&quot;z&quot;:0}, w1 pos={&quot;x&quot;:-10.5,&quot;y&quot;:0,&quot;z&quot;:0}.</div></div></div></article><article class="ba-bug-card" id="load-30-load-verts-silently-scales"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/load-30-load-verts-silently-scales.html">load-30-load-verts-silently-scales</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span><a class="badge badge-plan" href="../bugs/load-30-load-verts-silently-scales.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">load_verts() silently scales small (&lt;1 mm coord) models by 1000x across all formats</h3><p class="ba-bug-summary">platform.load_verts() unconditionally passes true as the second argument to Widget.loadVertices() for every caller--not just OBJ imports.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/load-30-load-verts-silently-scales.kmz" download>Download load-30-load-verts-silently-scales.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/load-30-load-verts-silently-scales.png" alt="Before (b5858e7e) visual for load-30-load-verts-silently-scales" loading="lazy"><div class="ba-caption">load_verts silently scaled a 1.5 x 1.5 x 0.8 mm STL by 1000x to 1500 x 1500 x 800 mm.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-load-platform-grouping-and-autoscale</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/load-30-load-verts-silently-scales.png" alt="After (mass-fix-load-platform-grouping-and-autoscale) visual for load-30-load-verts-silently-scales" loading="lazy"><div class="ba-caption">Imports at true size 1.5 x 1.5 x 0.8 mm without unintended 1000x scaling.</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">3 files &middot; 15 chunks &middot; 239 lines</span></summary><div class="rg-body"><p class="rg-intro">Check typeof(options) in Widget.loadVertices() and invalidate cached geometry/bounds/shadows, default load_verts() autoscale to false (enabling it only for OBJ), keep per-file group state local, and call load_dec()/group_done() across every load_files()/load_url() branch and dialog cancel. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-platform-grouping-and-autoscale" target="_blank" rel="noopener noreferrer"><code>mass-fix-load-platform-grouping-and-autoscale</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer"><code>bd567bfe</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/load-platform-autoscale.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8104 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/core/widget.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Honor boolean/object autoscale option and clear stale caches when replacing vertex data.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/src/kiri/core/widget.js#L123-L125" target="_blank" rel="noopener noreferrer">src/kiri/core/widget.js#L123-L125</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ bd567bfe</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">123
+124
+125</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="nx">loadVertices</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">options</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">normalize</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">options</span><span class="o">?</span><span class="p">.</span><span class="nx">normalize</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">console</span><span class="p">.</span><span class="nx">time</span><span class="p">(</span><span class="s1">'mesh normalize'</span><span class="p">)</span></code></pre></div></td><td class="rg-why-cell">Use optional chaining on options?.normalize so passing null does not throw before the type switch.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/src/kiri/core/widget.js#L145-L154" target="_blank" rel="noopener noreferrer">src/kiri/core/widget.js#L145-L154</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ bd567bfe</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">145
+146
+147
+148
+149
+150
+151
+152
+153
+154</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="ow">typeof</span><span class="p">(</span><span class="nx">options</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">case</span><span class="w"> </span><span class="s1">'boolean'</span><span class="o">:</span>
+<span class="w">                </span><span class="nx">autoscale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">options</span><span class="p">;</span>
+<span class="w">                </span><span class="k">break</span><span class="p">;</span>
+<span class="w">            </span><span class="k">case</span><span class="w"> </span><span class="s1">'object'</span><span class="o">:</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">options</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">null</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">autoscale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">options</span><span class="p">.</span><span class="nx">autoscale</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="k">break</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">The switch inspected typeof(autoscale) (always boolean false) instead of typeof(options), so passing true or { autoscale: true } was ignored. Guard options !== null before reading options.autoscale.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/src/kiri/core/widget.js#L178-L182" target="_blank" rel="noopener noreferrer">src/kiri/core/widget.js#L178-L182</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ bd567bfe</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">178
+179
+180
+181
+182</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="k">this</span><span class="p">.</span><span class="nx">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">            </span><span class="k">this</span><span class="p">.</span><span class="nx">bounds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">            </span><span class="c1">// Invalidate cached geometry, shadows, bounding box, and geomVersion</span>
+<span class="w">            </span><span class="k">this</span><span class="p">.</span><span class="nx">setModified</span><span class="p">(</span><span class="s1">'loadVertices'</span><span class="p">);</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">Clear this.bounds and call setModified(&#x27;loadVertices&#x27;) so geometry, shadow, bounding-box caches, and geomVersion stay in sync after vertex replacement.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/app/platform.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Stop silent 1000x scaling on non-OBJ parts and prevent group/grouping-counter leaks across files and errors.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/src/kiri/app/platform.js#L512-L514" target="_blank" rel="noopener noreferrer">src/kiri/app/platform.js#L512-L514</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ bd567bfe</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">512
+513
+514</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="p">}).</span><span class="k">catch</span><span class="p">(</span><span class="nx">error</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">platform</span><span class="p">.</span><span class="nx">group_done</span><span class="p">();</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="nx">error</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Balance platform.group() when load_url() rejects so platform grouping mode does not remain stuck on.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/src/kiri/app/platform.js#L957-L961" target="_blank" rel="noopener noreferrer">src/kiri/app/platform.js#L957-L961</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ bd567bfe</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">957
+958
+959
+960
+961</pre><pre class="rg-pre highlight"><code><span class="w"> </span><span class="o">*</span><span class="err">/</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">load_verts</span><span class="p">(</span><span class="nx">group</span><span class="p">,</span><span class="w"> </span><span class="nx">vertices</span><span class="p">,</span><span class="w"> </span><span class="nx">filename</span><span class="p">,</span><span class="w"> </span><span class="nx">autoscale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// Only opt-in callers (e.g. OBJ meter heuristic) should scale &lt;1 mm geometry by 1000x</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">widget</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newWidget</span><span class="p">(</span><span class="kc">undefined</span><span class="p">,</span><span class="w"> </span><span class="nx">group</span><span class="p">).</span><span class="nx">loadVertices</span><span class="p">(</span><span class="nx">vertices</span><span class="p">.</span><span class="nx">toFloat32</span><span class="p">(),</span><span class="w"> </span><span class="nx">autoscale</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">widget</span><span class="p">.</span><span class="nx">meta</span><span class="p">.</span><span class="nx">file</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">filename</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">Default load_verts() autoscale to false so genuine sub-millimeter STLs/3MFs are not silently scaled up 1000x; only callers with a meter heuristic opt in.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/src/kiri/app/platform.js#L976-L978" target="_blank" rel="noopener noreferrer">src/kiri/app/platform.js#L976-L978</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ bd567bfe</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">976
+977
+978</pre><pre class="rg-pre highlight"><code><span class="kd">function</span><span class="w"> </span><span class="nx">load_files</span><span class="p">(</span><span class="nx">files</span><span class="p">,</span><span class="w"> </span><span class="nx">group</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">files</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">!</span><span class="nx">files</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">platform</span><span class="p">.</span><span class="nx">group</span><span class="p">();</span></code></pre></div></td><td class="rg-why-cell">Return early on an empty file list so platform.group() is not called without a matching group_done().</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/src/kiri/app/platform.js#L999-L1009" target="_blank" rel="noopener noreferrer">src/kiri/app/platform.js#L999-L1009</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ bd567bfe</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">999
+1000
+1001
+1002
+1003
+1004
+1005
+1006
+1007
+1008
+1009</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">e</span><span class="p">.</span><span class="nx">target</span><span class="p">.</span><span class="nx">result</span><span class="p">;</span>
+<span class="w">            </span><span class="c1">// Keep per-file group state local so one file cannot leak grouping into siblings</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">fileGroup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">group</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">function</span><span class="w"> </span><span class="nx">load_dec</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">--</span><span class="nx">loading</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">platform</span><span class="p">.</span><span class="nx">group_done</span><span class="p">(</span><span class="nx">isgcode</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">israw</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">load_verts</span><span class="p">(</span><span class="nx">fileGroup</span><span class="p">,</span><span class="w"> </span><span class="nb">JSON</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">data</span><span class="p">));</span>
+<span class="w">                </span><span class="nx">load_dec</span><span class="p">();</span></code></pre></div></td><td class="rg-why-cell">Copy group into a per-file fileGroup binding so confirming grouping on one multi-part file does not leak into sibling files loaded concurrently.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/src/kiri/app/platform.js#L1017-L1031" target="_blank" rel="noopener noreferrer">src/kiri/app/platform.js#L1017-L1031</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ bd567bfe</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">1017
+1018
+1019
+1020
+1021
+1022
+1023
+1024
+1025
+1026
+1027
+1028
+1029
+1030
+1031</pre><pre class="rg-pre highlight"><code><span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">stl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">file_load</span><span class="p">.</span><span class="nx">STL</span><span class="p">().</span><span class="nx">parse</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">view</span><span class="p">.</span><span class="nx">unit_scale</span><span class="p">());</span>
+<span class="w">                </span><span class="nx">load_verts</span><span class="p">(</span><span class="nx">fileGroup</span><span class="p">,</span><span class="w"> </span><span class="nx">stl</span><span class="p">,</span><span class="w"> </span><span class="nx">name</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">load_dec</span><span class="p">();</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isobj</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">objs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">file_load</span><span class="p">.</span><span class="nx">OBJ</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">data</span><span class="p">.</span><span class="nx">textDecode</span><span class="p">(</span><span class="s1">'utf-8'</span><span class="p">));</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">ondn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">obj</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">objs</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">load_verts</span><span class="p">(</span><span class="nx">fileGroup</span><span class="p">,</span><span class="w"> </span><span class="nx">obj</span><span class="p">,</span><span class="w"> </span><span class="nx">obj</span><span class="p">.</span><span class="nx">name</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="sb">`</span><span class="si">${</span><span class="nx">obj</span><span class="p">.</span><span class="nx">name</span><span class="si">}</span><span class="sb">-</span><span class="si">${</span><span class="nx">name</span><span class="si">}</span><span class="sb">`</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">name</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                    </span><span class="nx">load_dec</span><span class="p">();</span>
+<span class="w">                </span><span class="p">};</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">objs</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">fileGroup</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">api</span><span class="p">.</span><span class="nx">uc</span><span class="p">.</span><span class="nx">confirm</span><span class="p">(</span><span class="s1">'group objects?'</span><span class="p">).</span><span class="nx">then</span><span class="p">(</span><span class="nx">ok</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">fileGroup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ok</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">[]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">fileGroup</span><span class="p">;</span>
+<span class="w">                        </span><span class="nx">ondn</span><span class="p">();</span></code></pre></div></td><td class="rg-why-cell">Use fileGroup in STL and OBJ branches and opt OBJ into autoscale=true explicitly.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/src/kiri/app/platform.js#L1039-L1054" target="_blank" rel="noopener noreferrer">src/kiri/app/platform.js#L1039-L1054</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ bd567bfe</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">1039
+1040
+1041
+1042
+1043
+1044
+1045
+1046
+1047
+1048
+1049
+1050
+1051
+1052
+1053
+1054</pre><pre class="rg-pre highlight"><code><span class="w">                    </span><span class="nx">api</span><span class="p">.</span><span class="nx">event</span><span class="p">.</span><span class="nx">emit</span><span class="p">(</span><span class="s1">'cam.parse.gerber'</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">data</span><span class="o">:</span><span class="w"> </span><span class="nx">text</span><span class="w"> </span><span class="p">});</span>
+<span class="w">                    </span><span class="nx">load_dec</span><span class="p">();</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">api</span><span class="p">.</span><span class="nx">client</span><span class="p">.</span><span class="nx">gerber2mesh</span><span class="p">(</span><span class="nx">text</span><span class="p">,</span><span class="w"> </span><span class="nx">progress</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">progress</span><span class="p">(</span><span class="nx">progress</span><span class="p">,</span><span class="w"> </span><span class="s2">"converting"</span><span class="p">);</span>
+<span class="w">                    </span><span class="p">},</span><span class="w"> </span><span class="nx">vertices</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">progress</span><span class="p">(</span><span class="mf">0</span><span class="p">);</span>
+<span class="w">                        </span><span class="kd">let</span><span class="w"> </span><span class="nx">wid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">load_verts</span><span class="p">(</span><span class="nx">fileGroup</span><span class="p">,</span><span class="w"> </span><span class="nx">vertices</span><span class="p">,</span><span class="w"> </span><span class="nx">name</span><span class="p">);</span>
+<span class="w">                        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">api</span><span class="p">.</span><span class="nx">mode</span><span class="p">.</span><span class="nx">is_cam</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="c1">// attach raw illustration</span>
+<span class="w">                            </span><span class="c1">// api.event.emit('cam.parse.gerber', { data: text, mesh: wid.mesh });</span>
+<span class="w">                        </span><span class="p">}</span>
+<span class="w">                        </span><span class="nx">load_dec</span><span class="p">();</span>
+<span class="w">                    </span><span class="p">});</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">is3mf</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">Call load_dec() after Gerber emission and after async image-to-mesh conversion so grouping closes cleanly.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/src/kiri/app/platform.js#L1057-L1080" target="_blank" rel="noopener noreferrer">src/kiri/app/platform.js#L1057-L1080</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ bd567bfe</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">1057
+1058
+1059
+1060
+1061
+1062
+1063
+1064
+1065
+1066
+1067
+1068
+1069
+1070
+1071
+1072
+1073
+1074
+1075
+1076
+1077
+1078
+1079
+1080</pre><pre class="rg-pre highlight"><code><span class="w">                    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">model</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">models</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">load_verts</span><span class="p">(</span><span class="nx">fileGroup</span><span class="p">,</span><span class="w"> </span><span class="nx">model</span><span class="p">.</span><span class="nx">faces</span><span class="p">,</span><span class="w"> </span><span class="nx">model</span><span class="p">.</span><span class="nx">name</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="sb">`</span><span class="si">${</span><span class="nx">model</span><span class="p">.</span><span class="nx">name</span><span class="si">}</span><span class="sb">-</span><span class="si">${</span><span class="nx">name</span><span class="si">}</span><span class="sb">`</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">name</span><span class="p">);</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                    </span><span class="nx">load_dec</span><span class="p">();</span>
+<span class="w">                    </span><span class="nx">api</span><span class="p">.</span><span class="nx">hide</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="nx">msg</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">msg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="s1">'Decoding 3MF'</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">file_load</span><span class="p">.</span><span class="nx">TMF</span><span class="p">.</span><span class="nx">parseAsync</span><span class="p">(</span><span class="nx">data</span><span class="p">).</span><span class="nx">then</span><span class="p">(</span><span class="nx">models</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">api</span><span class="p">.</span><span class="nx">hide</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="nx">msg</span><span class="p">);</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">models</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">fileGroup</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">api</span><span class="p">.</span><span class="nx">uc</span><span class="p">.</span><span class="nx">confirm</span><span class="p">(</span><span class="sb">`group </span><span class="si">${</span><span class="nx">models</span><span class="p">.</span><span class="nx">length</span><span class="si">}</span><span class="sb"> objects?`</span><span class="p">).</span><span class="nx">then</span><span class="p">(</span><span class="nx">ok</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ok</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                                </span><span class="nx">fileGroup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">                            </span><span class="p">}</span>
+<span class="w">                            </span><span class="nx">odon</span><span class="p">(</span><span class="nx">models</span><span class="p">);</span>
+<span class="w">                        </span><span class="p">});</span>
+<span class="w">                    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">odon</span><span class="p">(</span><span class="nx">models</span><span class="p">);</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                </span><span class="p">}).</span><span class="k">catch</span><span class="p">(</span><span class="nx">err</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">api</span><span class="p">.</span><span class="nx">hide</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="nx">msg</span><span class="p">);</span>
+<span class="w">                    </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="nx">err</span><span class="p">);</span>
+<span class="w">                    </span><span class="nx">load_dec</span><span class="p">();</span>
+<span class="w">                </span><span class="p">});</span></code></pre></div></td><td class="rg-why-cell">Keep 3MF grouping local to fileGroup and add a .catch() handler that dismisses the alert and calls load_dec() on corrupt 3MF files.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/src/kiri/app/platform.js#L1085-L1118" target="_blank" rel="noopener noreferrer">src/kiri/app/platform.js#L1085-L1118</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ bd567bfe</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">1085
+1086
+1087
+1088
+1089
+1090
+1091
+1092
+1093
+1094
+1095
+1096
+1097
+1098
+1099
+1100
+1101
+1102
+1103
+1104
+1105
+1106
+1107
+1108
+1109
+1110
+1111
+1112
+1113
+1114
+1115
+1116
+1117
+1118</pre><pre class="rg-pre highlight"><code><span class="w">                </span><span class="nx">loadSVGDialog</span><span class="p">(</span><span class="nx">opt</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">fileGroup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fileGroup</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">svg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">file_load</span><span class="p">.</span><span class="nx">SVG</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">data</span><span class="p">.</span><span class="nx">textDecode</span><span class="p">(</span><span class="s1">'utf-8'</span><span class="p">),</span><span class="w"> </span><span class="nx">opt</span><span class="p">);</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">ind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">svg</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="sb">`SVG contains no polylines`</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">);</span>
+<span class="w">                        </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="sb">`Fonts must be converted to paths`</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">);</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">v</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">svg</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">load_verts</span><span class="p">(</span><span class="nx">fileGroup</span><span class="p">,</span><span class="w"> </span><span class="nx">svg</span><span class="p">[</span><span class="nx">ind</span><span class="o">++</span><span class="p">],</span><span class="w"> </span><span class="nx">ind</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="sb">`</span><span class="si">${</span><span class="nx">name</span><span class="si">}</span><span class="sb">-</span><span class="si">${</span><span class="nx">ind</span><span class="si">}</span><span class="sb">`</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">name</span><span class="p">);</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                    </span><span class="nx">load_dec</span><span class="p">();</span>
+<span class="w">                </span><span class="p">},</span><span class="w"> </span><span class="nx">load_dec</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isdxf</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">loadDXFDialog</span><span class="p">(</span><span class="nx">opt</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">fileGroup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fileGroup</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">dxf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">file_load</span><span class="p">.</span><span class="nx">DXF</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">data</span><span class="p">.</span><span class="nx">textDecode</span><span class="p">(</span><span class="s1">'utf-8'</span><span class="p">),</span><span class="w"> </span><span class="nx">opt</span><span class="p">);</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">ind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">dxf</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="sb">`DXF contains no supported entities`</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">);</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">v</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">dxf</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">load_verts</span><span class="p">(</span><span class="nx">fileGroup</span><span class="p">,</span><span class="w"> </span><span class="nx">dxf</span><span class="p">[</span><span class="nx">ind</span><span class="o">++</span><span class="p">],</span><span class="w"> </span><span class="nx">ind</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="sb">`</span><span class="si">${</span><span class="nx">name</span><span class="si">}</span><span class="sb">-</span><span class="si">${</span><span class="nx">ind</span><span class="si">}</span><span class="sb">`</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">name</span><span class="p">);</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                    </span><span class="nx">load_dec</span><span class="p">();</span>
+<span class="w">                </span><span class="p">},</span><span class="w"> </span><span class="nx">load_dec</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">iskmz</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">settings</span><span class="p">.</span><span class="nx">import_zip</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span><span class="w"> </span><span class="nx">load_dec</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+<span class="w">            </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isset</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">settings</span><span class="p">.</span><span class="k">import</span><span class="p">(</span><span class="nx">data</span><span class="p">.</span><span class="nx">textDecode</span><span class="p">(</span><span class="s1">'utf-8'</span><span class="p">),</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span><span class="w"> </span><span class="nx">load_dec</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+<span class="w">            </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ispng</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">image</span><span class="p">.</span><span class="nx">dialog</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">name</span><span class="p">);</span><span class="w"> </span><span class="nx">load_dec</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+<span class="w">            </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isjpg</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">image</span><span class="p">.</span><span class="nx">convert</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">name</span><span class="p">);</span><span class="w"> </span><span class="nx">load_dec</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+<span class="w">            </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isini</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">settings</span><span class="p">.</span><span class="nx">import_prusa</span><span class="p">(</span><span class="nx">data</span><span class="p">.</span><span class="nx">textDecode</span><span class="p">(</span><span class="s1">'utf-8'</span><span class="p">));</span><span class="w"> </span><span class="nx">load_dec</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+<span class="w">            </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="sb">`Unsupported file: </span><span class="si">${</span><span class="nx">reader</span><span class="p">.</span><span class="nx">file</span><span class="p">.</span><span class="nx">name</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span><span class="w"> </span><span class="nx">load_dec</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+<span class="w">        </span><span class="p">};</span></code></pre></div></td><td class="rg-why-cell">Keep SVG and DXF grouping local to fileGroup, pass load_dec as the dialog cancel callback, and call load_dec() on KMZ/settings/image/INI/unsupported branches so none leak grouping state.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/src/kiri/app/platform.js#L1126-L1158" target="_blank" rel="noopener noreferrer">src/kiri/app/platform.js#L1126-L1158</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ bd567bfe</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">1126
+1127
+1128
+1129
+1130
+1131
+1132
+1133
+1134
+1135
+1136
+1137
+1138
+1139
+1140
+1141
+1142
+1143
+1144
+1145
+1146
+1147
+1148
+1149
+1150
+1151
+1152
+1153
+1154
+1155
+1156
+1157
+1158</pre><pre class="rg-pre highlight"><code><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="err">@</span><span class="nx">param</span><span class="w"> </span><span class="p">{</span><span class="nb">Function</span><span class="p">}</span><span class="w"> </span><span class="nx">doit</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">Callback</span><span class="w"> </span><span class="kd">with</span><span class="w"> </span><span class="nx">options</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="nx">soup</span><span class="p">,</span><span class="w"> </span><span class="nx">resolution</span><span class="p">,</span><span class="w"> </span><span class="nx">segmin</span><span class="p">,</span><span class="w"> </span><span class="nx">depth</span><span class="p">,</span><span class="w"> </span><span class="nx">dpi</span><span class="p">}</span>
+<span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="err">@</span><span class="nx">param</span><span class="w"> </span><span class="p">{</span><span class="nb">Function</span><span class="p">}</span><span class="w"> </span><span class="p">[</span><span class="nx">oncancel</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">Optional</span><span class="w"> </span><span class="nx">callback</span><span class="w"> </span><span class="nx">invoked</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="nx">the</span><span class="w"> </span><span class="nx">dialog</span><span class="w"> </span><span class="nx">is</span><span class="w"> </span><span class="nx">cancelled</span>
+<span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="err">@</span><span class="kr">private</span>
+<span class="w"> </span><span class="o">*</span><span class="err">/</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">loadSVGDialog</span><span class="p">(</span><span class="nx">doit</span><span class="p">,</span><span class="w"> </span><span class="nx">oncancel</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">opt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="nx">pre</span><span class="o">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="s2">"&lt;div class='f-col a-center'&gt;"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"  &lt;h3&gt;Import SVG&lt;/h3&gt;"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"  &lt;p class='t-just' style='width:300px;line-height:1.5em'&gt;"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"  Extrude a 3D model from a 2D SVG."</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"  Fonts must be converted to paths in an SVG editor."</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"  &lt;/p&gt;"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"  &lt;div class='f-row t-right'&gt;&lt;table&gt;"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"  &lt;tr&gt;&lt;th&gt;z height in mm&lt;/th&gt;&lt;td&gt;&lt;input id='svg-depth' value='5' size='3'&gt;&lt;/td&gt;&lt;/tr&gt;"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"  &lt;tr&gt;&lt;th title='higher values results in more points. floating point values like 0.5 are accepted'&gt;arc segments / mm&lt;/th&gt;&lt;td&gt;&lt;input id='svg-arcs' value='1' size='3'&gt;&lt;/td&gt;&lt;/tr&gt;"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"  &lt;tr&gt;&lt;th title='minimum number of segments in an arc. helps better represent small arcs'&gt;minimum arc segments&lt;/th&gt;&lt;td&gt;&lt;input id='svg-marc' value='10' size='3'&gt;&lt;/td&gt;&lt;/tr&gt;"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"  &lt;tr&gt;&lt;th title='interpret dimensions as pixels using dpi'&gt;pixel dpi (optional)&lt;/th&gt;&lt;td&gt;&lt;input id='svg-dpi' value='0' size='3'&gt;&lt;/td&gt;&lt;/tr&gt;"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"  &lt;tr&gt;&lt;th&gt;nest shapes&lt;/th&gt;&lt;td&gt;&lt;input id='svg-nest' value='1' type='checkbox' checked&gt;&lt;/td&gt;&lt;/tr&gt;"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"  &lt;/table&gt;&lt;/div&gt;"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"&lt;/div&gt;"</span>
+<span class="w">    </span><span class="p">]};</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">uc</span><span class="p">.</span><span class="nx">confirm</span><span class="p">(</span><span class="kc">undefined</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="nx">convert</span><span class="o">:</span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">cancel</span><span class="o">:</span><span class="kc">false</span><span class="p">},</span><span class="w"> </span><span class="kc">undefined</span><span class="p">,</span><span class="w"> </span><span class="nx">opt</span><span class="p">).</span><span class="nx">then</span><span class="p">((</span><span class="nx">ok</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">depth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0.1</span><span class="p">,</span><span class="w"> </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">$</span><span class="p">(</span><span class="s1">'svg-depth'</span><span class="p">).</span><span class="nx">value</span><span class="p">));</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">arcs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0.01</span><span class="p">,</span><span class="w"> </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">$</span><span class="p">(</span><span class="s1">'svg-arcs'</span><span class="p">).</span><span class="nx">value</span><span class="p">));</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">marc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nb">parseInt</span><span class="p">(</span><span class="nx">$</span><span class="p">(</span><span class="s1">'svg-marc'</span><span class="p">).</span><span class="nx">value</span><span class="p">));</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">sdpi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nb">parseInt</span><span class="p">(</span><span class="nx">$</span><span class="p">(</span><span class="s1">'svg-dpi'</span><span class="p">).</span><span class="nx">value</span><span class="p">));</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">soup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">$</span><span class="p">(</span><span class="s1">'svg-nest'</span><span class="p">).</span><span class="nx">checked</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ok</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">doit</span><span class="p">({</span><span class="w"> </span><span class="nx">soup</span><span class="p">,</span><span class="w"> </span><span class="nx">resolution</span><span class="o">:</span><span class="w"> </span><span class="nx">arcs</span><span class="p">,</span><span class="w"> </span><span class="nx">segmin</span><span class="o">:</span><span class="w"> </span><span class="nx">marc</span><span class="p">,</span><span class="w"> </span><span class="nx">depth</span><span class="p">,</span><span class="w"> </span><span class="nx">dpi</span><span class="o">:</span><span class="w"> </span><span class="nx">sdpi</span><span class="w"> </span><span class="p">});</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">oncancel</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">oncancel</span><span class="p">();</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">});</span></code></pre></div></td><td class="rg-why-cell">Add optional oncancel callback to loadSVGDialog() and invoke it when the user cancels or closes the modal.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/src/kiri/app/platform.js#L1164-L1216" target="_blank" rel="noopener noreferrer">src/kiri/app/platform.js#L1164-L1216</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ bd567bfe</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">1164
+1165
+1166
+1167
+1168
+1169
+1170
+1171
+1172
+1173
+1174
+1175
+1176
+1177
+1178
+1179
+1180
+1181
+1182
+1183
+1184
+1185
+1186
+1187
+1188
+1189
+1190
+1191
+1192
+1193
+1194
+1195
+1196
+1197
+1198
+1199
+1200
+1201
+1202
+1203
+1204
+1205
+1206
+1207
+1208
+1209
+1210
+1211
+1212
+1213
+1214
+1215
+1216</pre><pre class="rg-pre highlight"><code><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="err">@</span><span class="nx">param</span><span class="w"> </span><span class="p">{</span><span class="nb">Function</span><span class="p">}</span><span class="w"> </span><span class="nx">doit</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">Callback</span><span class="w"> </span><span class="kd">with</span><span class="w"> </span><span class="nx">options</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="nx">soup</span><span class="p">,</span><span class="w"> </span><span class="nx">depth</span><span class="p">,</span><span class="w"> </span><span class="nx">segmentSize</span><span class="p">,</span><span class="w"> </span><span class="nx">minSegments</span><span class="p">}</span>
+<span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="err">@</span><span class="nx">param</span><span class="w"> </span><span class="p">{</span><span class="nb">Function</span><span class="p">}</span><span class="w"> </span><span class="p">[</span><span class="nx">oncancel</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">Optional</span><span class="w"> </span><span class="nx">callback</span><span class="w"> </span><span class="nx">invoked</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="nx">the</span><span class="w"> </span><span class="nx">dialog</span><span class="w"> </span><span class="nx">is</span><span class="w"> </span><span class="nx">cancelled</span>
+<span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="err">@</span><span class="kr">private</span>
+<span class="w"> </span><span class="o">*</span><span class="err">/</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">loadDXFDialog</span><span class="p">(</span><span class="nx">doit</span><span class="p">,</span><span class="w"> </span><span class="nx">oncancel</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">rnd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Date</span><span class="p">.</span><span class="nx">now</span><span class="p">().</span><span class="nx">toString</span><span class="p">(</span><span class="mf">36</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">host</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">$</span><span class="p">(</span><span class="s1">'mod-any'</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">host</span><span class="p">.</span><span class="nx">innerHTML</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="sb">`&lt;div class="image-convert-dialog f-col a-center"&gt;`</span><span class="p">,</span>
+<span class="w">        </span><span class="sb">`  &lt;h3 class="image-convert-title"&gt;Import DXF&lt;/h3&gt;`</span><span class="p">,</span>
+<span class="w">        </span><span class="sb">`  &lt;p class="image-convert-copy t-just"&gt;`</span><span class="p">,</span>
+<span class="w">        </span><span class="sb">`  Extrude a 3D model from a 2D DXF.`</span><span class="p">,</span>
+<span class="w">        </span><span class="sb">`  Supports POLYLINE, LWPOLYLINE, LINE, CIRCLE, ARC, and SPLINE entities.`</span><span class="p">,</span>
+<span class="w">        </span><span class="sb">`  &lt;/p&gt;`</span><span class="p">,</span>
+<span class="w">        </span><span class="sb">`  &lt;div class="f-row t-right image-convert-fields"&gt;&lt;table&gt;`</span><span class="p">,</span>
+<span class="w">        </span><span class="sb">`  &lt;tr&gt;&lt;th&gt;units&lt;/th&gt;&lt;td&gt;&lt;select id="dxf-units-</span><span class="si">${</span><span class="nx">rnd</span><span class="si">}</span><span class="sb">"&gt;&lt;option value="auto" selected&gt;auto&lt;/option&gt;&lt;option value="mm"&gt;millimeters&lt;/option&gt;&lt;option value="inch"&gt;inches&lt;/option&gt;&lt;/select&gt;&lt;/td&gt;&lt;/tr&gt;`</span><span class="p">,</span>
+<span class="w">        </span><span class="sb">`  &lt;tr&gt;&lt;th&gt;z height&lt;/th&gt;&lt;td&gt;&lt;input id="dxf-depth-</span><span class="si">${</span><span class="nx">rnd</span><span class="si">}</span><span class="sb">" value="5" size="3"&gt;&lt;/td&gt;&lt;/tr&gt;`</span><span class="p">,</span>
+<span class="w">        </span><span class="sb">`  &lt;tr&gt;&lt;th title="target length of each line segment when converting arcs and circles"&gt;arc segment size&lt;/th&gt;&lt;td&gt;&lt;input id="dxf-seg-</span><span class="si">${</span><span class="nx">rnd</span><span class="si">}</span><span class="sb">" value="1" size="3"&gt;&lt;/td&gt;&lt;/tr&gt;`</span><span class="p">,</span>
+<span class="w">        </span><span class="sb">`  &lt;tr&gt;&lt;th title="minimum number of segments for very small arcs to avoid degenerate geometry"&gt;minimum arc segments&lt;/th&gt;&lt;td&gt;&lt;input id="dxf-min-</span><span class="si">${</span><span class="nx">rnd</span><span class="si">}</span><span class="sb">" value="4" size="3"&gt;&lt;/td&gt;&lt;/tr&gt;`</span><span class="p">,</span>
+<span class="w">        </span><span class="sb">`  &lt;tr&gt;&lt;th&gt;nest shapes&lt;/th&gt;&lt;td&gt;&lt;input id="dxf-nest-</span><span class="si">${</span><span class="nx">rnd</span><span class="si">}</span><span class="sb">" type="checkbox" checked&gt;&lt;/td&gt;&lt;/tr&gt;`</span><span class="p">,</span>
+<span class="w">        </span><span class="sb">`  &lt;/table&gt;&lt;/div&gt;`</span><span class="p">,</span>
+<span class="w">        </span><span class="sb">`  &lt;div class="f-row j-end image-convert-actions"&gt;`</span><span class="p">,</span>
+<span class="w">        </span><span class="sb">`    &lt;button id="dxf-convert-ok-</span><span class="si">${</span><span class="nx">rnd</span><span class="si">}</span><span class="sb">"&gt;import&lt;/button&gt;`</span><span class="p">,</span>
+<span class="w">        </span><span class="sb">`    &lt;button id="dxf-convert-cancel-</span><span class="si">${</span><span class="nx">rnd</span><span class="si">}</span><span class="sb">"&gt;cancel&lt;/button&gt;`</span><span class="p">,</span>
+<span class="w">        </span><span class="sb">`  &lt;/div&gt;`</span><span class="p">,</span>
+<span class="w">        </span><span class="sb">`&lt;/div&gt;`</span>
+<span class="w">    </span><span class="p">].</span><span class="nx">join</span><span class="p">(</span><span class="s1">''</span><span class="p">);</span>
+
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">units</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">$</span><span class="p">(</span><span class="sb">`dxf-units-</span><span class="si">${</span><span class="nx">rnd</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">depth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">$</span><span class="p">(</span><span class="sb">`dxf-depth-</span><span class="si">${</span><span class="nx">rnd</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">segmentSize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">$</span><span class="p">(</span><span class="sb">`dxf-seg-</span><span class="si">${</span><span class="nx">rnd</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">minSegments</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">$</span><span class="p">(</span><span class="sb">`dxf-min-</span><span class="si">${</span><span class="nx">rnd</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">nest</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">$</span><span class="p">(</span><span class="sb">`dxf-nest-</span><span class="si">${</span><span class="nx">rnd</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">okBtn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">$</span><span class="p">(</span><span class="sb">`dxf-convert-ok-</span><span class="si">${</span><span class="nx">rnd</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">cancelBtn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">$</span><span class="p">(</span><span class="sb">`dxf-convert-cancel-</span><span class="si">${</span><span class="nx">rnd</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+
+<span class="w">    </span><span class="nx">okBtn</span><span class="p">.</span><span class="nx">onclick</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">modal</span><span class="p">.</span><span class="nx">hide</span><span class="p">();</span>
+<span class="w">        </span><span class="nx">setTimeout</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">doit</span><span class="p">({</span>
+<span class="w">                </span><span class="nx">soup</span><span class="o">:</span><span class="w"> </span><span class="nx">nest</span><span class="p">.</span><span class="nx">checked</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">depth</span><span class="o">:</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0.1</span><span class="p">,</span><span class="w"> </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">depth</span><span class="p">.</span><span class="nx">value</span><span class="p">)),</span>
+<span class="w">                </span><span class="nx">segmentSize</span><span class="o">:</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0.01</span><span class="p">,</span><span class="w"> </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">segmentSize</span><span class="p">.</span><span class="nx">value</span><span class="p">)),</span>
+<span class="w">                </span><span class="nx">minSegments</span><span class="o">:</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">3</span><span class="p">,</span><span class="w"> </span><span class="nb">parseInt</span><span class="p">(</span><span class="nx">minSegments</span><span class="p">.</span><span class="nx">value</span><span class="p">)),</span>
+<span class="w">                </span><span class="nx">units</span><span class="o">:</span><span class="w"> </span><span class="nx">units</span><span class="p">.</span><span class="nx">value</span>
+<span class="w">            </span><span class="p">});</span>
+<span class="w">        </span><span class="p">},</span><span class="w"> </span><span class="mf">50</span><span class="p">);</span>
+<span class="w">    </span><span class="p">};</span>
+<span class="w">    </span><span class="nx">cancelBtn</span><span class="p">.</span><span class="nx">onclick</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">modal</span><span class="p">.</span><span class="nx">hide</span><span class="p">();</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">oncancel</span><span class="p">)</span><span class="w"> </span><span class="nx">oncancel</span><span class="p">();</span>
+<span class="w">    </span><span class="p">};</span>
+<span class="w">    </span><span class="nx">depth</span><span class="p">.</span><span class="nx">onkeypress</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">ev</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">Add optional oncancel callback to loadDXFDialog() and invoke it from the cancel button click handler.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/load-platform-autoscale.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Regression test for Widget.loadVertices autoscale/cache invalidation and platform.js grouping invariants.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/test/load-platform-autoscale.mjs#L54-L67" target="_blank" rel="noopener noreferrer">test/load-platform-autoscale.mjs#L54-L67</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ bd567bfe</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">54
+55
+56
+57
+58
+59
+60
+61
+62
+63
+64
+65
+66
+67</pre><pre class="rg-pre highlight"><code><span class="c1">// autoscale: true scales 0.02 m -&gt; 20 mm</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">vertsTrue</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Float32Array</span><span class="p">([</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.02</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.02</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">]);</span>
+<span class="nx">w</span><span class="p">.</span><span class="nx">loadVertices</span><span class="p">(</span><span class="nx">vertsTrue</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">autoscale</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(...</span><span class="nx">vertsTrue</span><span class="p">),</span><span class="w"> </span><span class="mf">20</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">w</span><span class="p">.</span><span class="nx">cache</span><span class="p">.</span><span class="nx">geo</span><span class="p">,</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="o">!</span><span class="nx">w</span><span class="p">.</span><span class="nx">cache</span><span class="p">.</span><span class="nx">shadows</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nb">Object</span><span class="p">.</span><span class="nx">keys</span><span class="p">(</span><span class="nx">w</span><span class="p">.</span><span class="nx">cache</span><span class="p">.</span><span class="nx">shadows</span><span class="p">).</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">w</span><span class="p">.</span><span class="nx">boundingBoxNeedsUpdate</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">w</span><span class="p">.</span><span class="nx">geomVersion</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+
+<span class="c1">// autoscale: false leaves 0.02 untouched</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">vertsFalse</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Float32Array</span><span class="p">([</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.02</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0.02</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">]);</span>
+<span class="nx">w</span><span class="p">.</span><span class="nx">loadVertices</span><span class="p">(</span><span class="nx">vertsFalse</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">autoscale</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(...</span><span class="nx">vertsFalse</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">0.02</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Checks autoscale=true scales 0.02 -&gt; 20 while clearing geo/shadow caches and bumping geomVersion, and autoscale=false leaves 0.02 unchanged.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/bd567bfe80fb41929b0cbf503a688885fab43f09/test/load-platform-autoscale.mjs#L70-L79" target="_blank" rel="noopener noreferrer">test/load-platform-autoscale.mjs#L70-L79</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/bd567bfe80fb41929b0cbf503a688885fab43f09" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ bd567bfe</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">70
+71
+72
+73
+74
+75
+76
+77
+78
+79</pre><pre class="rg-pre highlight"><code><span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">platSrc</span><span class="p">,</span><span class="w"> </span><span class="sr">/function load_verts\(group, vertices, filename, autoscale = false\)/</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">platSrc</span><span class="p">,</span><span class="w"> </span><span class="sr">/loadVertices\(vertices\.toFloat32\(\), autoscale\)/</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">platSrc</span><span class="p">,</span><span class="w"> </span><span class="sr">/load_verts\(fileGroup, obj,[^;]+,\s*true\)/</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">platSrc</span><span class="p">,</span><span class="w"> </span><span class="sr">/\.catch\(error =&gt; \{\s*platform\.group_done\(\);/</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">platSrc</span><span class="p">,</span><span class="w"> </span><span class="sr">/else if \(iskmz\) \{[^}]*load_dec\(\);/</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">platSrc</span><span class="p">,</span><span class="w"> </span><span class="sr">/else \{ api\.show\.alert\(`Unsupported file: \$\{reader\.file\.name\}`\); load_dec\(\); \}/</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">platSrc</span><span class="p">,</span><span class="w"> </span><span class="sr">/loadSVGDialog\(opt =&gt; \{[\s\S]*?\}, load_dec\);/</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">platSrc</span><span class="p">,</span><span class="w"> </span><span class="sr">/loadDXFDialog\(opt =&gt; \{[\s\S]*?\}, load_dec\);/</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">platSrc</span><span class="p">,</span><span class="w"> </span><span class="sr">/if \(oncancel\) oncancel\(\);/</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Verifies platform.js defaults autoscale=false, opts OBJ into true, calls group_done() on load_url errors, calls load_dec() on all branches, and wires oncancel callbacks.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-load-file-and-url-error-utf8-headers.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-load-file-and-url-error-utf8-headers</span></a>
+  <a class="pager-card right" href="mass-fix-load-dxf-blocks-insert-and-ellipse.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-load-dxf-blocks-insert-and-ellipse</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

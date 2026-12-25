@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-load-dxf-spline-weights-and-knots - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-LOAD-07</code></span>
+    <span class="badge prio-P1">P1 High</span>
+    <span class="badge badge-neutral">Size: M</span>
+    <span class="badge badge-neutral">Loaders</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>66d19b59</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-load-dxf-spline-weights-and-knots</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(load-dxf): handle rational SPLINE weights, short knot vectors, and stitching</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-load-dxf-spline-weights-and-knots &amp;&amp; git checkout -b mass-fix-load-dxf-spline-weights-and-knots FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-dxf-spline-weights-and-knots" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-load-dxf-spline-weights-and-knots" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-load-dxf-spline-weights-and-knots &amp;&amp; git checkout -b mass-fix-load-dxf-spline-weights-and-knots FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-LOAD-07">PR-LOAD-07 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/load-dxf-spline.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (1)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/src/load/dxf.js" target="_blank" rel="noopener noreferrer">src/load/dxf.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Standalone medium NURBS/spline fix in src/load/dxf.js separated from bulge arcs and block inserts.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Import the load-10 rational-spline .dxf fixture and confirm smooth non-collapsed curves stitched into closed contours.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (1)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="load-10-dxf-spline-ignores-rational"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/load-10-dxf-spline-ignores-rational.html">load-10-dxf-spline-ignores-rational</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Medium</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span><a class="badge badge-plan" href="../bugs/load-10-dxf-spline-ignores-rational.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">DXF SPLINE ignores rational weights, collapses short knot vectors to (0,0), and skips stitching</h3><p class="ba-bug-summary">DXF SPLINE support has four accuracy and parsing defects.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/load-10-dxf-spline-ignores-rational.kmz" download>Download load-10-dxf-spline-ignores-rational.kmz</a><a class="dl-btn" href="../workspaces/load-10-rational-spline.dxf" download>Download load-10-rational-spline.dxf</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/load-10-dxf-spline-ignores-rational.png" alt="Before (b5858e7e) visual for load-10-dxf-spline-ignores-rational" loading="lazy"><div class="ba-caption">DXF SPLINE ignored rational weights (mid r=10.6066), collapsed short knots to (0,0), and dropped fit-point splines (0 polys).</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-load-dxf-spline-weights-and-knots</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/load-10-dxf-spline-ignores-rational.png" alt="After (mass-fix-load-dxf-spline-weights-and-knots) visual for load-10-dxf-spline-ignores-rational" loading="lazy"><div class="ba-caption">Mid radius=9.9999 mm, badAllZero=false (len=4), fit-point polys=1.</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 19 chunks &middot; 168 lines</span></summary><div class="rg-body"><p class="rg-intro">Parse rational SPLINE weights (code 41) and fit points (codes 11/21/31), guard short/invalid knot vectors, evaluate rational NURBS points, and allow open splines to stitch with adjacent segments. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-dxf-spline-weights-and-knots" target="_blank" rel="noopener noreferrer"><code>mass-fix-load-dxf-spline-weights-and-knots</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer"><code>66d19b59</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/load-dxf-spline.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8103 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/load/dxf.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Support rational weights, fit points, valid knot checks, and open spline stitching.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/src/load/dxf.js#L40-L44" target="_blank" rel="noopener noreferrer">src/load/dxf.js#L40-L44</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">40
+41
+42
+43
+44</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="c1">// Stitch together open paths that share endpoints (tolerance in mm now)</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">tolerance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="mf">0.001</span><span class="p">,</span><span class="w"> </span><span class="nx">segmentSize</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">0.001</span><span class="p">);</span><span class="w"> </span><span class="c1">// 0.1% of segment size, min 0.001mm</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">stitchedEntities</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">stitchPaths</span><span class="p">(</span><span class="nx">entities</span><span class="p">,</span><span class="w"> </span><span class="nx">tolerance</span><span class="p">,</span><span class="w"> </span><span class="nx">segmentSize</span><span class="p">,</span><span class="w"> </span><span class="nx">minSegments</span><span class="p">);</span>
+
+<span class="w">    </span><span class="c1">// Convert entities to polygons (no scaling needed, already in mm)</span></code></pre></div></td><td class="rg-why-cell">Pass segmentSize and minSegments into stitchPaths so open splines can sample endpoints at the caller&#x27;s resolution.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/src/load/dxf.js#L155-L160" target="_blank" rel="noopener noreferrer">src/load/dxf.js#L155-L160</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">155
+156
+157
+158
+159
+160</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="nx">polys</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">poly</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">entity</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'SPLINE'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// Convert NURBS spline (or fit-point-only spline) to polyline by sampling (already in mm)</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">entity</span><span class="p">.</span><span class="nx">controlPoints</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">entity</span><span class="p">.</span><span class="nx">fitPoints</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">entity</span><span class="p">.</span><span class="nx">fitPoints</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">2</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Allow splines that supply fitPoints instead of controlPoints to proceed instead of being dropped.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/src/load/dxf.js#L458-L463" target="_blank" rel="noopener noreferrer">src/load/dxf.js#L458-L463</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">458
+459
+460
+461
+462
+463</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">closed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">controlPoints</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">fitPoints</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">weights</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">knots</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">numKnots</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">Allocate fitPoints and weights arrays when starting a SPLINE entity.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/src/load/dxf.js#L479-L486" target="_blank" rel="noopener noreferrer">src/load/dxf.js#L479-L486</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">479
+480
+481
+482
+483
+484
+485
+486</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="nx">knots</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">value</span><span class="p">));</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">code</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'41'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// Rational control-point weight</span>
+<span class="w">            </span><span class="nx">weights</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">value</span><span class="p">));</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">code</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'10'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// Control point X - start new point</span></code></pre></div></td><td class="rg-why-cell">Parse group code 41 rational control-point weights.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/src/load/dxf.js#L495-L511" target="_blank" rel="noopener noreferrer">src/load/dxf.js#L495-L511</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">495
+496
+497
+498
+499
+500
+501
+502
+503
+504
+505
+506
+507
+508
+509
+510
+511</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="nx">controlPoints</span><span class="p">[</span><span class="nx">controlPoints</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">].</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">value</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">code</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'11'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// Fit point X - start new fit point</span>
+<span class="w">            </span><span class="nx">fitPoints</span><span class="p">.</span><span class="nx">push</span><span class="p">({</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">value</span><span class="p">),</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">});</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">code</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'21'</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">fitPoints</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">fitPoints</span><span class="p">[</span><span class="nx">fitPoints</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">].</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">value</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">code</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'31'</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">fitPoints</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">fitPoints</span><span class="p">[</span><span class="nx">fitPoints</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">].</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">value</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">code</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'0'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">type</span><span class="o">:</span><span class="w"> </span><span class="s1">'SPLINE'</span><span class="p">,</span><span class="w"> </span><span class="nx">degree</span><span class="p">,</span><span class="w"> </span><span class="nx">closed</span><span class="p">,</span><span class="w"> </span><span class="nx">knots</span><span class="p">,</span><span class="w"> </span><span class="nx">weights</span><span class="p">,</span><span class="w"> </span><span class="nx">controlPoints</span><span class="p">,</span><span class="w"> </span><span class="nx">fitPoints</span><span class="p">,</span><span class="w"> </span><span class="nx">numKnots</span><span class="p">,</span><span class="w"> </span><span class="nx">numControlPoints</span><span class="p">,</span><span class="w"> </span><span class="nx">endIndex</span><span class="o">:</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="p">};</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div></td><td class="rg-why-cell">Parse group codes 11/21/31 fit-point coordinates and attach weights, fitPoints, and counts to the parsed entity.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/src/load/dxf.js#L513-L529" target="_blank" rel="noopener noreferrer">src/load/dxf.js#L513-L529</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">513
+514
+515
+516
+517
+518
+519
+520
+521
+522
+523
+524
+525
+526
+527
+528
+529</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">type</span><span class="o">:</span><span class="w"> </span><span class="s1">'SPLINE'</span><span class="p">,</span><span class="w"> </span><span class="nx">degree</span><span class="p">,</span><span class="w"> </span><span class="nx">closed</span><span class="p">,</span><span class="w"> </span><span class="nx">knots</span><span class="p">,</span><span class="w"> </span><span class="nx">weights</span><span class="p">,</span><span class="w"> </span><span class="nx">controlPoints</span><span class="p">,</span><span class="w"> </span><span class="nx">fitPoints</span><span class="p">,</span><span class="w"> </span><span class="nx">numKnots</span><span class="p">,</span><span class="w"> </span><span class="nx">numControlPoints</span><span class="p">,</span><span class="w"> </span><span class="nx">endIndex</span><span class="o">:</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="p">};</span>
+<span class="p">}</span>
+
+<span class="c1">// Evaluate NURBS B-spline curve to generate sample points (entities already scaled to mm)</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">evaluateSpline</span><span class="p">(</span><span class="nx">entity</span><span class="p">,</span><span class="w"> </span><span class="nx">segmentSize</span><span class="p">,</span><span class="w"> </span><span class="nx">minSegments</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">degree</span><span class="p">,</span><span class="w"> </span><span class="nx">controlPoints</span><span class="p">,</span><span class="w"> </span><span class="nx">fitPoints</span><span class="p">,</span><span class="w"> </span><span class="nx">knots</span><span class="p">,</span><span class="w"> </span><span class="nx">weights</span><span class="p">,</span><span class="w"> </span><span class="nx">closed</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">entity</span><span class="p">;</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">controlPoints</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">fitPoints</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">fitPoints</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">fitPoints</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">z</span><span class="p">));</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="c1">// Require a full knot vector (controlPoints.length + degree + 1) to avoid undefined knot bounds.</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">controlPoints</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">degree</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">knots</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">controlPoints</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">degree</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">controlPoints</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">z</span><span class="p">));</span>
+<span class="w">    </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Fall back to fitPoints when controlPoints are absent, and require a full knot vector (controlPoints.length + degree + 1) so indexing knots[knots.length - degree - 1] cannot read undefined.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/src/load/dxf.js#L545-L549" target="_blank" rel="noopener noreferrer">src/load/dxf.js#L545-L549</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">545
+546
+547
+548
+549</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">knotEnd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">knots</span><span class="p">[</span><span class="nx">knots</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">degree</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">];</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nb">Number</span><span class="p">.</span><span class="nb">isFinite</span><span class="p">(</span><span class="nx">knotStart</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">!</span><span class="nb">Number</span><span class="p">.</span><span class="nb">isFinite</span><span class="p">(</span><span class="nx">knotEnd</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">knotStart</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="nx">knotEnd</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// Invalid knot vector, return control points</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">controlPoints</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">p</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">z</span><span class="p">));</span></code></pre></div></td><td class="rg-why-cell">Guard against non-finite knot bounds before sampling parameter values.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/src/load/dxf.js#L553-L557" target="_blank" rel="noopener noreferrer">src/load/dxf.js#L553-L557</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">553
+554
+555
+556
+557</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="nx">numSamples</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">knotStart</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="nx">i</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">numSamples</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="nx">knotEnd</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">knotStart</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">evaluateNURBS</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">degree</span><span class="p">,</span><span class="w"> </span><span class="nx">controlPoints</span><span class="p">,</span><span class="w"> </span><span class="nx">knots</span><span class="p">,</span><span class="w"> </span><span class="nx">weights</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">points</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="p">));</span>
+<span class="w">    </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Pass rational weights into evaluateNURBS().</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/src/load/dxf.js#L560-L565" target="_blank" rel="noopener noreferrer">src/load/dxf.js#L560-L565</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">560
+561
+562
+563
+564
+565</pre><pre class="rg-pre highlight"><code><span class="p">}</span>
+
+<span class="c1">// Evaluate a single point on a rational NURBS curve using Cox-de Boor basis functions</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">evaluateNURBS</span><span class="p">(</span><span class="nx">t</span><span class="p">,</span><span class="w"> </span><span class="nx">degree</span><span class="p">,</span><span class="w"> </span><span class="nx">controlPoints</span><span class="p">,</span><span class="w"> </span><span class="nx">knots</span><span class="p">,</span><span class="w"> </span><span class="nx">weights</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[])</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">controlPoints</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+</code></pre></div></td><td class="rg-why-cell">Accept optional weights defaulting to 1 in evaluateNURBS().</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/src/load/dxf.js#L614-L632" target="_blank" rel="noopener noreferrer">src/load/dxf.js#L614-L632</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">614
+615
+616
+617
+618
+619
+620
+621
+622
+623
+624
+625
+626
+627
+628
+629
+630
+631
+632</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="c1">// Compute rational curve point: sum(N_i * w_i * P_i) / sum(N_i * w_i)</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">denom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="nx">n</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">basis</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">N</span><span class="p">[</span><span class="nx">i</span><span class="p">][</span><span class="nx">degree</span><span class="p">]</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">weights</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">weights</span><span class="p">[</span><span class="nx">i</span><span class="p">]</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">weights</span><span class="p">[</span><span class="nx">i</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">weighted</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">basis</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">w</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">x</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">controlPoints</span><span class="p">[</span><span class="nx">i</span><span class="p">].</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">weighted</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">y</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">controlPoints</span><span class="p">[</span><span class="nx">i</span><span class="p">].</span><span class="nx">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">weighted</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">z</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">controlPoints</span><span class="p">[</span><span class="nx">i</span><span class="p">].</span><span class="nx">z</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">weighted</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">denom</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">weighted</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">denom</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">x</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">denom</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">denom</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">denom</span><span class="w"> </span><span class="p">};</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="p">};</span>
+<span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Divide the weighted sum of basis * weight * P by the denominator sum(basis * weight) so rational splines (like exact circular arcs) do not collapse toward the origin.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/src/load/dxf.js#L666-L676" target="_blank" rel="noopener noreferrer">src/load/dxf.js#L666-L676</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">666
+667
+668
+669
+670
+671
+672
+673
+674
+675
+676</pre><pre class="rg-pre highlight"><code><span class="w">                </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">scale</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">entity</span><span class="p">.</span><span class="nx">fitPoints</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">point</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">entity</span><span class="p">.</span><span class="nx">fitPoints</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="nx">scale</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="nx">scale</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">scale</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Scale fitPoints to millimeters alongside controlPoints.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/src/load/dxf.js#L735-L739" target="_blank" rel="noopener noreferrer">src/load/dxf.js#L735-L739</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">735
+736
+737
+738
+739</pre><pre class="rg-pre highlight"><code>
+<span class="c1">// Stitch together open paths that share endpoints</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">stitchPaths</span><span class="p">(</span><span class="nx">entities</span><span class="p">,</span><span class="w"> </span><span class="nx">tolerance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.01</span><span class="p">,</span><span class="w"> </span><span class="nx">segmentSize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">minSegments</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">4</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">stitched</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">used</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Set</span><span class="p">();</span></code></pre></div></td><td class="rg-why-cell">Extend stitchPaths signature to forward segmentSize and minSegments.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/src/load/dxf.js#L770-L781" target="_blank" rel="noopener noreferrer">src/load/dxf.js#L770-L781</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">770
+771
+772
+773
+774
+775
+776
+777
+778
+779
+780
+781</pre><pre class="rg-pre highlight"><code><span class="w">                </span><span class="nx">end</span><span class="o">:</span><span class="w"> </span><span class="nx">entity</span><span class="p">.</span><span class="nx">points</span><span class="p">[</span><span class="nx">entity</span><span class="p">.</span><span class="nx">points</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">]</span>
+<span class="w">            </span><span class="p">};</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">entity</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'SPLINE'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">entity</span><span class="p">.</span><span class="nx">closed</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">pts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">evaluateSpline</span><span class="p">(</span><span class="nx">entity</span><span class="p">,</span><span class="w"> </span><span class="nx">segmentSize</span><span class="p">,</span><span class="w"> </span><span class="nx">minSegments</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">pts</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">entity</span><span class="p">.</span><span class="nx">reversed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">start</span><span class="o">:</span><span class="w"> </span><span class="nx">pts</span><span class="p">[</span><span class="nx">pts</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="nx">end</span><span class="o">:</span><span class="w"> </span><span class="nx">pts</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="p">};</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">start</span><span class="o">:</span><span class="w"> </span><span class="nx">pts</span><span class="p">[</span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="nx">end</span><span class="o">:</span><span class="w"> </span><span class="nx">pts</span><span class="p">[</span><span class="nx">pts</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="p">};</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">Compute start/end points for open splines (respecting reversed) so splines can join adjacent lines and arcs into closed contours.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/src/load/dxf.js#L793-L802" target="_blank" rel="noopener noreferrer">src/load/dxf.js#L793-L802</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">793
+794
+795
+796
+797
+798
+799
+800
+801
+802</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="p">};</span>
+
+<span class="w">    </span><span class="c1">// First, identify stitchable entities (LINE, ARC, open POLYLINE, open SPLINE)</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">stitchable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">entities</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">entity</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">entities</span><span class="p">[</span><span class="nx">i</span><span class="p">];</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">entity</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'LINE'</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">entity</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'ARC'</span><span class="w"> </span><span class="o">||</span>
+<span class="w">            </span><span class="p">((</span><span class="nx">entity</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'POLYLINE'</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">entity</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'LWPOLYLINE'</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">entity</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'SPLINE'</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">entity</span><span class="p">.</span><span class="nx">closed</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">stitchable</span><span class="p">.</span><span class="nx">push</span><span class="p">({</span><span class="w"> </span><span class="nx">entity</span><span class="p">,</span><span class="w"> </span><span class="nx">index</span><span class="o">:</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="p">});</span>
+<span class="w">        </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Include open splines in the stitchable entity list.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/src/load/dxf.js#L888-L893" target="_blank" rel="noopener noreferrer">src/load/dxf.js#L888-L893</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">888
+889
+890
+891
+892
+893</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">entities</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">entity</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">entities</span><span class="p">[</span><span class="nx">i</span><span class="p">];</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">entity</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'CIRCLE'</span><span class="w"> </span><span class="o">||</span>
+<span class="w">            </span><span class="p">((</span><span class="nx">entity</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'POLYLINE'</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">entity</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'LWPOLYLINE'</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">entity</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'SPLINE'</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">entity</span><span class="p">.</span><span class="nx">closed</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">stitched</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">entity</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Emit only closed splines directly in the non-stitchable pass so open splines are not duplicated.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/src/load/dxf.js#L921-L929" target="_blank" rel="noopener noreferrer">src/load/dxf.js#L921-L929</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">921
+922
+923
+924
+925
+926
+927
+928
+929</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="nx">closed</span><span class="o">:</span><span class="w"> </span><span class="nx">entity</span><span class="p">.</span><span class="nx">closed</span>
+<span class="w">        </span><span class="p">};</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">entity</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'SPLINE'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="p">...</span><span class="nx">entity</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">reversed</span><span class="o">:</span><span class="w"> </span><span class="o">!</span><span class="nx">entity</span><span class="p">.</span><span class="nx">reversed</span>
+<span class="w">        </span><span class="p">};</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">entity</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">Toggle reversed when reversing an open spline during stitching.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/src/load/dxf.js#L936-L942" target="_blank" rel="noopener noreferrer">src/load/dxf.js#L936-L942</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">936
+937
+938
+939
+940
+941
+942</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">entity</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'POLYLINE'</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">entity</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'LWPOLYLINE'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="p">[...</span><span class="nx">entity</span><span class="p">.</span><span class="nx">points</span><span class="p">];</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">entity</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'SPLINE'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">pts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">evaluateSpline</span><span class="p">(</span><span class="nx">entity</span><span class="p">,</span><span class="w"> </span><span class="nx">segmentSize</span><span class="p">,</span><span class="w"> </span><span class="nx">minSegments</span><span class="p">);</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">entity</span><span class="p">.</span><span class="nx">reversed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">pts</span><span class="p">.</span><span class="nx">reverse</span><span class="p">()</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">pts</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">entity</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'ARC'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// DXF arcs always go counterclockwise. Handle angle wrapping.</span></code></pre></div></td><td class="rg-why-cell">Sample open splines in convertEntityToPoints() and reverse order when flagged.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/load-dxf-spline.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Regression test for rational weights, short knot fallback, fit points, and open-spline stitching.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/test/load-dxf-spline.mjs#L51-L58" target="_blank" rel="noopener noreferrer">test/load-dxf-spline.mjs#L51-L58</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">51
+52
+53
+54
+55
+56
+57
+58</pre><pre class="rg-pre highlight"><code><span class="mf">0</span><span class="err">\</span><span class="nx">nENDSEC</span><span class="err">\</span><span class="nx">n0</span><span class="err">\</span><span class="nx">nEOF</span><span class="err">\</span><span class="nx">n</span><span class="sb">`;</span>
+<span class="sb">const [arc] = parse(rationalDxf, { flat: true, segmentSize: 1 });</span>
+<span class="sb">assert.ok(arc.points.length &gt;= 10);</span>
+<span class="sb">const mid = arc.points[Math.floor(arc.points.length / 2)];</span>
+<span class="sb">assert.ok(Math.abs(Math.hypot(mid.x, mid.y) - 10) &lt; 1e-4, `</span><span class="nx">expected</span><span class="w"> </span><span class="nx">midpoint</span><span class="w"> </span><span class="nx">radius</span><span class="w"> </span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="nx">got</span><span class="w"> </span><span class="nx">$</span><span class="p">{</span><span class="nb">Math</span><span class="p">.</span><span class="nx">hypot</span><span class="p">(</span><span class="nx">mid</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">mid</span><span class="p">.</span><span class="nx">y</span><span class="p">)}</span><span class="sb">`);</span>
+<span class="sb">for (const p of arc.points) {</span>
+<span class="sb">    assert.ok(Math.abs(Math.hypot(p.x, p.y) - 10) &lt; 1e-4);</span>
+<span class="sb">}</span></code></pre></div></td><td class="rg-why-cell">Checks rational NURBS circular arc radius, safe fallback on short knot vectors, fit-point scaling, and stitching an open spline with lines into a closed contour.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/66d19b59396e958bc1f3652f9ad6f9a50404ebce/test/load-dxf-spline.mjs#L68-L73" target="_blank" rel="noopener noreferrer">test/load-dxf-spline.mjs#L68-L73</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/66d19b59396e958bc1f3652f9ad6f9a50404ebce" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 66d19b59</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">68
+69
+70
+71
+72
+73</pre><pre class="rg-pre highlight"><code><span class="mf">0</span><span class="err">\</span><span class="nx">nENDSEC</span><span class="err">\</span><span class="nx">n0</span><span class="err">\</span><span class="nx">nEOF</span><span class="err">\</span><span class="nx">n</span><span class="sb">`;</span>
+<span class="sb">const [fallback] = parse(shortKnotDxf, { flat: true });</span>
+<span class="sb">assert.equal(fallback.points.length, 4);</span>
+<span class="sb">assert.equal(fallback.points[1].x, 5);</span>
+<span class="sb">assert.equal(fallback.points[1].y, 10);</span>
+</code></pre></div></td><td class="rg-why-cell">Additional assertions covering the remaining edge cases in this PR.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-load-dxf-lwpolyline-bulge-arcs.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-load-dxf-lwpolyline-bulge-arcs</span></a>
+  <a class="pager-card right" href="mass-fix-load-svg-viewbox-units-and-open-paths.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-load-svg-viewbox-units-and-open-paths</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

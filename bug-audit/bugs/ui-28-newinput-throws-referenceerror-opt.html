@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-28-newinput-throws-referenceerror-opt - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">newInput() throws ReferenceError: options is not defined on comma keydown</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-28-newinput-throws-referenceerror-opt</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, LASER, DRAG, WJET, WEDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-12">Plan: PR-UI-12</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-inputs-position-comma-and-shortcuts.html"><code>mass-fix-ui-inputs-position-comma-and-shortcuts</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-inputs-position-comma-and-shortcuts" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/0fddf5238db035ae59d816353c6300e12de499e9" target="_blank" rel="noopener noreferrer"><code>0fddf523</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-inputs-position-comma-and-shortcuts.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-inputs-position-comma-and-shortcuts" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-inputs-position-comma-and-shortcuts">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-28-newinput-throws-referenceerror-opt.kmz" download>Download ui-28-newinput-throws-referenceerror-opt.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Pressing <code>,</code> inside any numeric parameter field created by <code>uc.newInput()</code> throws an uncaught <code>ReferenceError: options is not defined</code> because the keydown handler reads <code>options.comma</code> instead of <code>opt.comma</code>. Because the exception fires before <code>event.preventDefault()</code>, the comma character also slips into numeric inputs. Kiri:Moto should change <code>options.comma</code> to <code>opt.comma</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-28-newinput-throws-referenceerror-opt.png" alt="Side-by-side comparison showing pressing comma in a newInput field throwing ReferenceError: options is not defined" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Actual vs. expected keydown behavior: pressing <code>,</code> in a numeric <code>newInput()</code> field throws <code>Uncaught ReferenceError: options is not defined</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-28-newinput-throws-referenceerror-opt.kmz">ui-28-newinput-throws-referenceerror-opt.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Click into any numeric field created with <code>uc.newInput</code> (such as <code>bedWidth</code>, <code>sliceHeight</code>, or <code>camRoughDown</code>).</li>
+<li>Press the <code>,</code> key.</li>
+<li>Check the console: <code>Uncaught ReferenceError: options is not defined</code> is thrown at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/inputs.js#L791" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/inputs.js:791</code></a>, and <code>,</code> is inserted into the input because <code>event.preventDefault()</code> on line 795 is never reached.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>newInput(label, opt = {})</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/inputs.js#L731-L740" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/inputs.js:731-740</code></a>) names its options parameter <code>opt</code> (and documents <code>comma</code> on line 731). Inside the <code>if (action)</code> block (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/inputs.js#L776-L797" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/inputs.js:776-797</code></a>, where <code>action</code> defaults to <code>opt.action || bindTo || inputAction</code>), line 791 references undeclared <code>options.comma</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">event</span><span class="p">.</span><span class="nx">key</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span>
+<span class="w">                </span><span class="nx">opt</span><span class="p">.</span><span class="nx">text</span><span class="w"> </span><span class="o">||</span>
+<span class="w">                </span><span class="p">(</span><span class="nx">key</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="s1">'0'</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">key</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="s1">'9'</span><span class="p">)</span><span class="w"> </span><span class="o">||</span>
+<span class="w">                </span><span class="nx">key</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'.'</span><span class="w"> </span><span class="o">||</span>
+<span class="w">                </span><span class="nx">key</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'-'</span><span class="w"> </span><span class="o">||</span>
+<span class="w">                </span><span class="nx">key</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'Backspace'</span><span class="w"> </span><span class="o">||</span>
+<span class="w">                </span><span class="nx">key</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'Delete'</span><span class="w"> </span><span class="o">||</span>
+<span class="w">                </span><span class="nx">key</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'ArrowLeft'</span><span class="w"> </span><span class="o">||</span>
+<span class="w">                </span><span class="nx">key</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'ArrowRight'</span><span class="w"> </span><span class="o">||</span>
+<span class="w">                </span><span class="nx">key</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'Tab'</span><span class="w"> </span><span class="o">||</span>
+<span class="w">                </span><span class="nx">event</span><span class="p">.</span><span class="nx">metaKey</span><span class="w"> </span><span class="o">||</span>
+<span class="w">                </span><span class="nx">event</span><span class="p">.</span><span class="nx">ctrlKey</span><span class="w"> </span><span class="o">||</span>
+<span class="w">                </span><span class="p">(</span><span class="nx">key</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">','</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">options</span><span class="p">.</span><span class="nx">comma</span><span class="p">)</span>
+<span class="w">            </span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">event</span><span class="p">.</span><span class="nx">preventDefault</span><span class="p">();</span>
+<span class="w">            </span><span class="nx">event</span><span class="p">.</span><span class="nx">stopPropagation</span><span class="p">();</span>
+</code></pre></div>
+<ul>
+<li><code>options</code> is not declared in <code>newInput</code> or module scope in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/inputs.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/inputs.js</code></a>, so every <code>,</code> keydown in a non-text <code>newInput</code> throws before <code>event.preventDefault()</code> executes.</li>
+<li>Separately, <code>newText</code> at line 717 also mixes <code>opt.title</code> and <code>options.title</code>, though <code>options</code> is in scope in <code>newText</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>err</code>: <code>&quot;Uncaught ReferenceError: options is not defined&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. Open PR #538 edits <code>newInput()</code> only to expose <code>row.__label</code> for dynamic labels; it does not touch the comma keydown handler.</p>
+<p>Minimal fix: in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/inputs.js#L791" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/inputs.js:791</code></a>, change <code>options.comma</code> to <code>opt.comma</code>.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Press <code>,</code> in a numeric input with <code>comma</code> unset/false and confirm no error is thrown and <code>,</code> is blocked.</li>
+<li>Press <code>,</code> in an input with <code>comma: true</code> and confirm no error is thrown and <code>,</code> is accepted.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-27-stack-renderlayer-produces-nan.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-27-stack-renderlayer-produces-nan</span></a>
+  <a class="pager-card right" href="ui-29-slicedone-marks-slice-complete.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-29-slicedone-marks-slice-complete</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

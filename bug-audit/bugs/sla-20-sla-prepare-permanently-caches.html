@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-20-sla-prepare-permanently-caches - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">sla_prepare permanently caches rejected SLA.wasmPromise on transient load failure</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-20-sla-prepare-permanently-caches</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-14">Plan: PR-SLA-14</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-lifecycle-guards-and-defaults.html"><code>mass-fix-sla-lifecycle-guards-and-defaults</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-lifecycle-guards-and-defaults" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/25e160ecf638d54be998664a6b43d89809b91abd" target="_blank" rel="noopener noreferrer"><code>25e160ec</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-lifecycle-guards-and-defaults.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-lifecycle-guards-and-defaults" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-lifecycle-guards-and-defaults">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-20-sla-prepare-permanently-caches.kmz" download>Download sla-20-sla-prepare-permanently-caches.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>If the initial fetch or instantiation of <code>/wasm/kiri-sla.wasm</code> fails once due to a transient network error, <code>sla_prepare</code> keeps that rejected promise in <code>SLA.wasmPromise</code> forever. Every later <code>prepare()</code> call hits the cached rejection and fails right away without retrying, even after connectivity returns. Kiri:Moto should clear <code>SLA.wasmPromise</code> when loading fails so the next call retries cleanly.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-20-sla-prepare-permanently-caches.png" alt="Side-by-side comparison showing sla_prepare rejecting twice with &quot;network blip&quot; after only 1 fetch call, contrasted with clearing SLA.wasmPromise inside .catch() so a second call retries" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Both calls fail with <code>&quot;network blip&quot;</code> while <code>fetch()</code> runs only once; clearing <code>SLA.wasmPromise = null</code> on rejection lets the second call retry.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-20-sla-prepare-permanently-caches.kmz">sla-20-sla-prepare-permanently-caches.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In an SLA worker session before <code>/wasm/kiri-sla.wasm</code> has loaded, make the first <code>fetch('/wasm/kiri-sla.wasm')</code> reject with a transient error (for example, <code>&quot;network blip&quot;</code>).</li>
+<li>Restore network connectivity so subsequent fetches succeed.</li>
+<li>Call <code>sla_prepare()</code> again and inspect both the rejected error and the number of fetch attempts: <code>SLA.wasmPromise</code> is still the rejected promise, so <code>fetch()</code> is never called a second time and every later call rejects until the page or worker restarts.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/init-work.js#L46-L71" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/init-work.js:46-71</code></a>, <code>sla_prepare</code> guards WASM loading with <code>if (!SLA.wasm)</code> and caches the in-flight promise on <code>SLA.wasmPromise</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">SLA</span><span class="p">.</span><span class="nx">wasm</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">SLA</span><span class="p">.</span><span class="nx">wasmPromise</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">SLA</span><span class="p">.</span><span class="nx">wasmPromise</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">fetch</span><span class="p">(</span><span class="s1">'/wasm/kiri-sla.wasm'</span><span class="p">)</span>
+<span class="w">            </span><span class="p">.</span><span class="nx">then</span><span class="p">(</span><span class="nx">response</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">response</span><span class="p">.</span><span class="nx">arrayBuffer</span><span class="p">())</span>
+<span class="w">            </span><span class="p">.</span><span class="nx">then</span><span class="p">(</span><span class="nx">bytes</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">WebAssembly</span><span class="p">.</span><span class="nx">instantiate</span><span class="p">(</span><span class="nx">bytes</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">env</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">reportf</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">a</span><span class="p">,</span><span class="nx">b</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s1">'[f]'</span><span class="p">,</span><span class="nx">a</span><span class="p">,</span><span class="nx">b</span><span class="p">)</span><span class="w"> </span><span class="p">},</span>
+<span class="w">                    </span><span class="nx">reporti</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">a</span><span class="p">,</span><span class="nx">b</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s1">'[i]'</span><span class="p">,</span><span class="nx">a</span><span class="p">,</span><span class="nx">b</span><span class="p">)</span><span class="w"> </span><span class="p">}</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}))</span>
+<span class="w">            </span><span class="p">.</span><span class="nx">then</span><span class="p">(</span><span class="nx">results</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="nx">module</span><span class="p">,</span><span class="w"> </span><span class="nx">instance</span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">results</span><span class="p">;</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="nx">exports</span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">instance</span><span class="p">;</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">heap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="p">(</span><span class="nx">exports</span><span class="p">.</span><span class="nx">memory</span><span class="p">.</span><span class="nx">buffer</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">SLA</span><span class="p">.</span><span class="nx">wasm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">heap</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">memory</span><span class="o">:</span><span class="w"> </span><span class="nx">exports</span><span class="p">.</span><span class="nx">memory</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">render</span><span class="o">:</span><span class="w"> </span><span class="nx">exports</span><span class="p">.</span><span class="nx">render</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">rle_encode</span><span class="o">:</span><span class="w"> </span><span class="nx">exports</span><span class="p">.</span><span class="nx">rle_encode</span>
+<span class="w">                </span><span class="p">};</span>
+<span class="w">            </span><span class="p">});</span>
+<span class="w">        </span><span class="k">await</span><span class="w"> </span><span class="nx">SLA</span><span class="p">.</span><span class="nx">wasmPromise</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>There is no <code>.catch()</code> handler to reset <code>SLA.wasmPromise = null</code> if <code>fetch()</code> or <code>WebAssembly.instantiate()</code> rejects. Because <code>SLA.wasmPromise</code> holds a truthy rejected Promise object and <code>SLA.wasm</code> stays <code>undefined</code>, every future <code>sla_prepare()</code> call short-circuits <code>SLA.wasmPromise || fetch(...)</code>, awaits the same rejected promise, and fails immediately. Searching <code>src/</code> shows <code>SLA.wasmPromise</code> is only referenced on lines 49 and 68 of <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/init-work.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/init-work.js</code></a> (plus the bundled <code>src/pack/kiri-work.js</code>).</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>err1</code>: <code>&quot;network blip&quot;</code></li>
+<li><code>err2</code>: <code>&quot;network blip&quot;</code></li>
+<li><code>fetchCalls</code>: <code>1</code></li>
+<li><code>fetchUrls</code>: <code>[&quot;/wasm/kiri-sla.wasm&quot;, &quot;data:application/octet-stream;base64,... (508,493-char embedded data URI)&quot;]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Clear <code>SLA.wasmPromise</code> in a <code>.catch()</code> block and rethrow the error so the current caller still sees the failure while future calls retry:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="nx">SLA</span><span class="p">.</span><span class="nx">wasmPromise</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">SLA</span><span class="p">.</span><span class="nx">wasmPromise</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">fetch</span><span class="p">(</span><span class="s1">'/wasm/kiri-sla.wasm'</span><span class="p">)</span>
+<span class="w">    </span><span class="p">.</span><span class="nx">then</span><span class="p">(</span><span class="nx">response</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">response</span><span class="p">.</span><span class="nx">arrayBuffer</span><span class="p">())</span>
+<span class="w">    </span><span class="p">.</span><span class="nx">then</span><span class="p">(</span><span class="nx">bytes</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">WebAssembly</span><span class="p">.</span><span class="nx">instantiate</span><span class="p">(</span><span class="nx">bytes</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">env</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">reportf</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">a</span><span class="p">,</span><span class="nx">b</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s1">'[f]'</span><span class="p">,</span><span class="nx">a</span><span class="p">,</span><span class="nx">b</span><span class="p">)</span><span class="w"> </span><span class="p">},</span>
+<span class="w">            </span><span class="nx">reporti</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">a</span><span class="p">,</span><span class="nx">b</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s1">'[i]'</span><span class="p">,</span><span class="nx">a</span><span class="p">,</span><span class="nx">b</span><span class="p">)</span><span class="w"> </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}))</span>
+<span class="w">    </span><span class="p">.</span><span class="nx">then</span><span class="p">(</span><span class="nx">results</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="nx">instance</span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">results</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="nx">exports</span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">instance</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">heap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="p">(</span><span class="nx">exports</span><span class="p">.</span><span class="nx">memory</span><span class="p">.</span><span class="nx">buffer</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">SLA</span><span class="p">.</span><span class="nx">wasm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">heap</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">memory</span><span class="o">:</span><span class="w"> </span><span class="nx">exports</span><span class="p">.</span><span class="nx">memory</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">render</span><span class="o">:</span><span class="w"> </span><span class="nx">exports</span><span class="p">.</span><span class="nx">render</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">rle_encode</span><span class="o">:</span><span class="w"> </span><span class="nx">exports</span><span class="p">.</span><span class="nx">rle_encode</span>
+<span class="w">        </span><span class="p">};</span>
+<span class="w">    </span><span class="p">})).</span><span class="k">catch</span><span class="p">(</span><span class="nx">err</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">SLA</span><span class="p">.</span><span class="nx">wasmPromise</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">        </span><span class="k">throw</span><span class="w"> </span><span class="nx">err</span><span class="p">;</span>
+<span class="w">    </span><span class="p">});</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Force the first <code>/wasm/kiri-sla.wasm</code> fetch to reject, then succeed on the next fetch, and confirm the second <code>sla_prepare()</code> triggers a second fetch and populates <code>SLA.wasm</code>.</li>
+<li>Confirm two concurrent <code>sla_prepare()</code> calls during a normal load still share a single fetch request.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-19-slasupportpoints-default-ui-bounds.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-19-slasupportpoints-default-ui-bounds</span></a>
+  <a class="pager-card right" href="sla-25-cxdlp-get-layer-lines.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-25-cxdlp-get-layer-lines</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

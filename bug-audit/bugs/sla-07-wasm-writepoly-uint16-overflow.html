@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-07-wasm-writepoly-uint16-overflow - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">WASM writePoly overflows uint16 poly.length and leaves bounds unclamped</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-07-wasm-writepoly-uint16-overflow</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Critical">Critical</span>
+    <span class="badge badge-neutral">Effort: Medium</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-01">Plan: PR-SLA-01</a> <span class="badge badge-skipped">Skipped (WASM)</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Status:</strong> Skipped (WASM -- emcc not installed) (<a href="../pr-plan.html#PR-SLA-01">PR-SLA-01</a>)</span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-07-wasm-writepoly-uint16-overflow.kmz" download>Download sla-07-wasm-writepoly-uint16-overflow.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The WASM polygon serializer writes each polygon's byte length and bounding box into 16-bit unsigned integers with no range check or clamping. When a polygon (including its inner holes) exceeds 65,535 bytes (roughly 8,190 points), <code>poly.length</code> wraps modulo 65,536 so WASM reads float vertex data as the next polygon header and hangs or corrupts later geometry. When a polygon extends outside the build plate (<code>&lt; 0</code> or <code>&gt;= width</code>/<code>height</code>), wrapped negative bounds skip drawing entirely, while oversized upper bounds write <code>255</code> past the framebuffer straight into the serialized polygon metadata. Because CTB, GOO, PW, RSLA, <code>photon</code>, <code>photons</code>, and CXDLP all rely on these WASM rasterizers, every SLA exporter is affected.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-07-wasm-writepoly-uint16-overflow.png" alt="Kiri:Moto SLA mode showing a test block and a banner reporting an 8,200-vertex polygon overflowing uint16 from 65,614 bytes down to 78 bytes" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The banner captures the <code>uint16</code> wraparound on an 8,200-vertex polygon: the real struct size is <code>65614</code> bytes, but the WASM header stores <code>78</code> (<code>65614 mod 65536</code>), alongside <code>1249 / 16384</code> lit pixels from the test run.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-07-wasm-writepoly-uint16-overflow.kmz">sla-07-wasm-writepoly-uint16-overflow.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-sla.wasm" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-sla.wasm</code></a> into <code>SLA.wasm</code> in Node and call <code>photon.renderLayerWasm</code> with a small raster (for example <code>width = 10, height = 10, scaleX = 1, scaleY = 1</code>).</li>
+<li>Pass an 8,200-vertex polygon. <code>polyRecordBytes()</code> computes <code>14 + 8200 * 8 = 65614</code> bytes, but <code>writePoly()</code> writes <code>writer.view.setUint16(pos, writer.pos - pos, true)</code>, which wraps to <code>78</code>.</li>
+<li>Pass a rectangle extending below zero (<code>[-7, -2]</code> to <code>[3, 2]</code>) or past <code>height</code> (<code>miny = 8, maxy = 12, minx = 2, maxx = 4</code> on a <code>10x10</code> raster). Negative <code>minx</code>/<code>miny</code> wrap to large <code>uint16</code> values so the scan loop skips the polygon entirely, while <code>y &gt;= height</code> wraps into the next column at <code>y = 0</code> (lighting columns <code>3</code> and <code>4</code> at <code>y = 0, 1</code> and curing phantom resin on the opposite edge).</li>
+<li>Pass a rectangle extending past <code>width</code> (<code>[0, -2]</code> to <code>[8, 2]</code>, or <code>minx = 8, maxx = 11, miny = 0, maxy = 2</code> on a <code>10x10</code> raster). <code>rasterize_poly()</code> writes <code>255</code> past <code>imagelen</code> directly into <code>info-&gt;width</code> (<code>heap[100..101]</code> overwritten from <code>[10, 0]</code> to <code>[255, 255]</code>) and subsequent serialized polygon headers in WASM memory.</li>
+<li>Repeat against <code>CXDLP.render()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_cxdlp.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_cxdlp.js</code></a>, which duplicates the same <code>writePoly()</code> function.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-sla.c#L14-L22" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-sla.c:14-22</code></a> defines the polygon header with <code>Uint16</code> for both <code>length</code> and bounds:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-c"><span class="k">struct</span><span class="w"> </span><span class="nc">poly</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">Uint16</span><span class="w"> </span><span class="n">length</span><span class="p">;</span><span class="w"> </span><span class="c1">// offset to end of record in bytes</span>
+<span class="w">    </span><span class="n">Uint16</span><span class="w"> </span><span class="n">inners</span><span class="p">;</span><span class="w"> </span><span class="c1">// number of inner polygons</span>
+<span class="w">    </span><span class="n">Uint16</span><span class="w"> </span><span class="n">points</span><span class="p">;</span><span class="w"> </span><span class="c1">// number of points in polygon</span>
+<span class="w">    </span><span class="n">Uint16</span><span class="w"> </span><span class="n">minx</span><span class="p">;</span>
+<span class="w">    </span><span class="n">Uint16</span><span class="w"> </span><span class="n">maxx</span><span class="p">;</span>
+<span class="w">    </span><span class="n">Uint16</span><span class="w"> </span><span class="n">miny</span><span class="p">;</span>
+<span class="w">    </span><span class="n">Uint16</span><span class="w"> </span><span class="n">maxy</span><span class="p">;</span>
+<span class="p">};</span>
+</code></pre></div>
+<p>Both <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L409-L432" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:409-432</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_cxdlp.js#L358-L381" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_cxdlp.js:358-381</code></a> serialize polygons into that layout without checking record size or clamping bounds to the raster:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">function</span><span class="w"> </span><span class="nx">writePoly</span><span class="p">(</span><span class="nx">writer</span><span class="p">,</span><span class="w"> </span><span class="nx">poly</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">writer</span><span class="p">.</span><span class="nx">skip</span><span class="p">(</span><span class="mf">2</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">inner</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">inner</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeU16</span><span class="p">(</span><span class="nx">inner</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">inner</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">points</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">bounds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">bounds</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeU16</span><span class="p">(</span><span class="nx">points</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeU16</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">minx</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeU16</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">maxx</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeU16</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">miny</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeU16</span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">maxy</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">j</span><span class="o">=</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">jl</span><span class="o">=</span><span class="nx">points</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">j</span><span class="o">&lt;</span><span class="nx">jl</span><span class="p">;</span><span class="w"> </span><span class="nx">j</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">points</span><span class="p">[</span><span class="nx">j</span><span class="p">];</span>
+<span class="w">            </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">writer</span><span class="p">.</span><span class="nx">writeF32</span><span class="p">(</span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">inner</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">inner</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="o">=</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">il</span><span class="o">=</span><span class="nx">inner</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">&lt;</span><span class="nx">il</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">writePoly</span><span class="p">(</span><span class="nx">writer</span><span class="p">,</span><span class="w"> </span><span class="nx">inner</span><span class="p">[</span><span class="nx">i</span><span class="p">]);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="c1">// write total struct length at struct head</span>
+<span class="w">        </span><span class="nx">writer</span><span class="p">.</span><span class="nx">view</span><span class="p">.</span><span class="nx">setUint16</span><span class="p">(</span><span class="nx">pos</span><span class="p">,</span><span class="w"> </span><span class="nx">writer</span><span class="p">.</span><span class="nx">pos</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">pos</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>On the C side, <code>rasterize_poly()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-sla.c#L101-L147" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-sla.c:101-147</code></a>) trusts <code>poly-&gt;minx</code>, <code>poly-&gt;maxx</code>, <code>poly-&gt;miny</code>, <code>poly-&gt;maxy</code>, and <code>poly-&gt;length</code> blindly:</p>
+<ul>
+<li><code>Uint32 nextpoly = readoff + poly-&gt;length;</code> (line 84) jumps into the middle of the float vertex array when <code>length</code> wraps mod 65,536, and <code>readoff = nextpoly;</code> (line 146) makes subsequent polygons read garbage headers (for example, <code>{ length: 65457, inners: 16607, points: 25711, minx: 16544, maxx: 65436, miny: 16607, maxy: 28924 }</code>), causing out-of-bounds reads or multi-billion-iteration hangs. <code>struct info</code> also declares <code>Uint16 polys</code>, imposing a 16-bit polygon count limit alongside the 16-bit <code>poly.length</code>.</li>
+<li><code>for (Uint32 x=poly-&gt;minx; x&lt;poly-&gt;maxx; x++)</code> and <code>for (Uint32 y=poly-&gt;miny; y&lt;poly-&gt;maxy; y++)</code> (lines 101-102) skip drawing whenever a wrapped negative <code>minx</code>/<code>miny</code> exceeds <code>maxx</code>/<code>maxy</code>.</li>
+<li><code>(m + o)[impos] = 255;</code> (line 139, where <code>impos = y + x * height</code>) wraps <code>y &gt;= height</code> into <code>y = 0</code> of the next column (curing phantom resin along the opposite edge) and writes straight past <code>width * height</code> when <code>x &gt;= width</code>. Since <code>renderLayerWasm</code> and <code>CXDLP.render</code> place serialized polygon metadata right after the framebuffer at byte offset <code>imagelen</code>, out-of-bounds X writes overwrite <code>info-&gt;width</code>, <code>info-&gt;polys</code>, and <code>poly.length</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>pointCount</code>: <code>8200</code></li>
+<li><code>realStructBytes</code>: <code>65614</code></li>
+<li><code>wasmHeaderLen</code>: <code>78</code> (<code>65614 % 65536</code>)</li>
+<li><code>litPixels</code>: <code>1249</code></li>
+<li><code>totalPixels</code>: <code>16384</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>Minimal fix:</p>
+<ol>
+<li>Widen <code>struct poly.length</code> (and optionally <code>points</code> / <code>inners</code>) in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-sla.c#L14-L22" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-sla.c:14-22</code></a> from <code>Uint16</code> to <code>Uint32</code> (keep alignment clean and rebuild <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-sla.wasm" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-sla.wasm</code></a>), and update <code>polyRecordBytes()</code> plus both <code>writePoly()</code> implementations in <code>x_photon.js</code> and <code>x_cxdlp.js</code> to write <code>Uint32</code> lengths. (Even better, extract a shared serializer helper so the two files cannot drift.)</li>
+<li>Clamp <code>bounds.minx</code>/<code>miny</code> to <code>[0, width]</code> / <code>[0, height]</code> and <code>bounds.maxx</code>/<code>maxy</code> to <code>[0, width]</code> / <code>[0, height]</code> (or skip the polygon when <code>maxx &lt;= 0 || maxy &lt;= 0 || minx &gt;= width || miny &gt;= height</code>) in <code>writePoly()</code>, rounding <code>min</code> down (<code>Math.floor</code>) and <code>max</code> up (<code>Math.ceil</code>) so edge pixels are not dropped.</li>
+<li>As defense in depth inside <code>rasterize_poly()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-sla.c#L101-L140" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-sla.c:101-140</code></a>), clamp the <code>x</code>/<code>y</code> loop upper bounds to <code>info-&gt;width</code> and <code>info-&gt;height</code> (passing <code>width</code> in from <code>render()</code>).</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ul>
+<li>Render an 8,200+ vertex polygon (and a polygon whose outer + inner holes exceed 65,535 bytes) via both <code>photon.renderLayerWasm()</code> and <code>CXDLP.render()</code> and confirm it completes with the full polygon length stored in the header and no hang.</li>
+<li>Render a polygon straddling <code>x &lt; 0</code> and <code>y &lt; 0</code> and confirm the on-plate portion still lights pixels.</li>
+<li>Render a polygon extending past <code>x = width</code> and <code>y = height</code> and verify the metadata bytes at offset <code>imagelen</code> remain untouched.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-02-photons-rle-aa-corrupt.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-02-photons-rle-aa-corrupt</span></a>
+  <a class="pager-card right" href="sla-03-photons-nan-speeds.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-03-photons-nan-speeds</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-54-2d-animation-crashes-leading - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">2D animation crashes on leading gcode ops and swaps to tool[0] on mid-job gcode ops</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-54-2d-animation-crashes-leading</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-29">Plan: PR-CAM-29</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-anim-2d-and-ui-controls.html"><code>mass-fix-cam-anim-2d-and-ui-controls</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-anim-2d-and-ui-controls" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/c89ba983cf5fccf16b19ce4e2a7774e66dbf4ece" target="_blank" rel="noopener noreferrer"><code>c89ba983</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-anim-2d-and-ui-controls.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-anim-2d-and-ui-controls" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-anim-2d-and-ui-controls">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-54-2d-animation-crashes-leading.kmz" download>Download cam-54-2d-animation-crashes-leading.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>2D CAM animation crashes right away if a tool-less record (such as a custom <code>gcode</code> op) precedes the first cutting move, and silently switches the displayed tool mesh to <code>settings.tools[0]</code> whenever one appears mid-job. On real tool changes, the safe-Z retract message also sends <code>toolID</code> instead of <code>id</code>, so the UI ignores it. Kiri:Moto should guard <code>toolChange</code> with <code>hasToolID(nextToolID)</code> (matching <code>anim-3d.js</code>) and send <code>{ id: toolID, pos }</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-54-2d-animation-crashes-leading.gif" alt="Animated Kiri:Moto Preview showing a leading Gcode (M8) op before Rough (Tool 2) where work/anim-2d.js calls tool.getID() unguarded" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>With a <code>Gcode</code> op ahead of <code>Rough</code> (Tool 2), <code>work/anim-2d.js</code> evaluates <code>tool.getID()</code> while <code>tool</code> is still <code>null</code>, throwing a <code>TypeError</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-54-2d-animation-crashes-leading.kmz">cam-54-2d-animation-crashes-leading.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In non-indexed CAM mode with at least two tools (<code>tool 1</code> and <code>tool 2</code>), place a <code>gcode</code> op (for example <code>M8</code>) before a <code>rough</code> op.</li>
+<li>Run <strong>Slice -&gt; Preview -&gt; Animate</strong>: <code>nextToolID</code> is <code>undefined</code>, <code>tool</code> is <code>null</code>, <code>firstTool</code> is <code>false</code>, and <code>tool.getID()</code> throws <code>TypeError</code> immediately.</li>
+<li>For the mid-job bug, place a <code>gcode</code> op (<code>M0</code>) between two <code>rough</code> ops using tool 2: <code>tool.getID() !== undefined</code> evaluates true and swaps the animated tool mesh to <code>settings.tools[0]</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>OpGCode.prepare</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-gcode.js#L11" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-gcode.js:11</code></a>) calls <code>ops.addGCode</code>, which pushes records like <code>[{ gcode: text }]</code> without a <code>tool</code> property (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L184" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:184</code></a>). Inside <code>renderPath</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/anim-2d.js#L200-L214" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/anim-2d.js:200-214</code></a>, <code>toolChange</code> omits <code>hasToolID(nextToolID)</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">nextToolID</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">getToolID</span><span class="p">(</span><span class="nx">next</span><span class="p">.</span><span class="nx">tool</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">firstTool</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">!</span><span class="nx">tool</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">hasToolID</span><span class="p">(</span><span class="nx">nextToolID</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">toolChange</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">!</span><span class="nx">firstTool</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="nx">tool</span><span class="p">.</span><span class="nx">getID</span><span class="p">()</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="nx">nextToolID</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">firstTool</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">toolChange</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// on real tool change, go to safe Z first</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">tool</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">last</span><span class="p">.</span><span class="nx">point</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">last</span><span class="p">.</span><span class="nx">point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">last</span><span class="p">.</span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">last</span><span class="p">.</span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="nx">stock</span><span class="p">.</span><span class="nx">z</span>
+<span class="w">            </span><span class="p">};</span>
+<span class="w">            </span><span class="nx">send</span><span class="p">.</span><span class="nx">data</span><span class="p">({</span><span class="w"> </span><span class="nx">mesh_move</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">toolID</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="w"> </span><span class="p">}});</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">updateTool</span><span class="p">(</span><span class="nx">nextToolID</span><span class="p">,</span><span class="w"> </span><span class="nx">send</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>That causes three issues:</p>
+<ol>
+<li>A leading tool-less record leaves <code>tool === null</code> and <code>firstTool === false</code>, throwing <code>TypeError: Cannot read properties of null (reading 'getID')</code>.</li>
+<li>A mid-job tool-less record triggers <code>updateTool(undefined, send)</code>, which silently falls back to <code>settings.tools[0]</code>.</li>
+<li><code>send.data({ mesh_move: { toolID, pos }})</code> sends the wrong property name -- <code>checkMeshCommands</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/anim-2d.js#L264-L276" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/anim-2d.js:264-276</code></a> expects <code>{ id, pos }</code>, so <code>meshes[undefined]</code> is skipped and the safe-Z retract never moves the tool mesh.</li>
+</ol>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>hasNullGetId</code>: <code>true</code></li>
+<li><code>err</code>: <code>&quot;TypeError: Cannot read properties of null (reading 'getID')&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>PR #548 adds a <code>lookupTool</code> helper for threadmill patch planning in <code>anim-2d.js</code>, leaving <code>renderPath</code>'s tool-change logic unchanged.</p>
+<p>Minimal fix in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/anim-2d.js#L200-L214" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/anim-2d.js:200-214</code></a>:</p>
+<ul>
+<li>Guard <code>toolChange</code> with <code>hasToolID(nextToolID)</code>: <code>const toolChange = !firstTool &amp;&amp; hasToolID(nextToolID) &amp;&amp; (!tool || tool.getID() !== nextToolID);</code> (or <code>tool &amp;&amp; tool.getID() !== nextToolID</code> since <code>firstTool</code> already covers <code>!tool &amp;&amp; hasToolID(nextToolID)</code>).</li>
+<li>Change <code>{ mesh_move: { toolID, pos }}</code> to <code>{ mesh_move: { id: toolID, pos }}</code> so <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/anim-2d.js#L264-L276" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/anim-2d.js:264-276</code></a> moves the mesh to safe Z.</li>
+</ul>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Animate a job with a leading <code>gcode</code> op (<code>M8</code>) before a <code>rough</code> op and confirm no <code>TypeError</code> occurs.</li>
+<li>Place a <code>gcode</code> op (<code>M0</code>) between two Tool 2 ops and confirm Tool 2 stays displayed throughout.</li>
+<li>Animate a real Tool 1 -&gt; Tool 2 swap and verify the tool mesh retracts to <code>stock.z</code> before switching.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-52-topo4-cpu-gpu-lathe.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-52-topo4-cpu-gpu-lathe</span></a>
+  <a class="pager-card right" href="cam-55-3d-animation-shifts-tapermill.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-55-3d-animation-shifts-tapermill</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

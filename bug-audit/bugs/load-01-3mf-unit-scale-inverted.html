@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-01-3mf-unit-scale-inverted - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">3MF unit conversion inverts inch, foot, and centimeter scales</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-01-3mf-unit-scale-inverted</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-04">Plan: PR-LOAD-04</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-3mf-units-transforms-and-components.html"><code>mass-fix-load-3mf-units-transforms-and-components</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-3mf-units-transforms-and-components" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/643f8e9dbd203df2275b5f62d6b8094bb56b3be1" target="_blank" rel="noopener noreferrer"><code>643f8e9d</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-3mf-units-transforms-and-components.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-3mf-units-transforms-and-components" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-3mf-units-transforms-and-components">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-01-1inch-cube.3mf" download>Download load-01-1inch-cube.3mf</a><a class="dl-btn" href="../workspaces/load-01-3mf-unit-scale-inverted.kmz" download>Download load-01-3mf-unit-scale-inverted.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Kiri:Moto works internally in millimeters, but the 3MF loader multiplies <code>inch</code>, <code>foot</code>, and <code>centimeter</code> vertices by the inverse of their millimeter conversion factors (<code>1 / 25.4</code>, <code>1 / 304.8</code>, and <code>1 / 10</code>). Any 3MF saved in inches, feet, or centimeters imports tiny instead of at its real size.</p>
+<p>It should multiply by <code>25.4</code>, <code>304.8</code>, and <code>10</code> to convert those units into millimeters, matching how <code>meter</code> already multiplies by <code>1000</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-01-3mf-unit-scale-inverted.png" alt="3MF unit scale inversion comparison in Kiri:Moto FDM view" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Reference 1-inch cube shown in FDM mode; the bottom banner compares the measured <code>0.03937 mm</code> X dimension from <code>parseAsync</code> against the expected <code>25.4 mm</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-01-1inch-cube.3mf">load-01-1inch-cube.3mf</a>, <a href="../workspaces/load-01-3mf-unit-scale-inverted.kmz">load-01-3mf-unit-scale-inverted.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Create or open a 3MF archive (such as <code>load-01-1inch-cube.3mf</code>) whose <code>3D/3dmodel.model</code> sets <code>&lt;model unit=&quot;inch&quot;&gt;</code> (or <code>&quot;foot&quot;</code> or <code>&quot;centimeter&quot;</code>) with a 1 x 1 x 1 cube from <code>(0, 0, 0)</code> to <code>(1, 1, 1)</code>.</li>
+<li>Load it into Kiri:Moto or pass its <code>ArrayBuffer</code> to <code>parseAsync()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js</code></a>.</li>
+<li>Check the imported mesh dimensions on X, Y, and Z.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js#L10-L17" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js:10-17</code></a>, <code>scaleMap</code> defines multipliers for each 3MF <code>unit</code> attribute. <code>meter</code> (<code>1000</code>) and <code>micron</code> (<code>1 / 1000</code>) convert <em>to</em> millimeters, while <code>inch</code>, <code>foot</code>, and <code>centimeter</code> are written backwards (converting millimeters <em>to</em> those units):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">scaleMap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="s2">"inch"</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">25.4</span><span class="p">),</span>
+<span class="w">    </span><span class="s2">"foot"</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">304.8</span><span class="p">),</span>
+<span class="w">    </span><span class="s2">"micron"</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">1000</span><span class="p">),</span>
+<span class="w">    </span><span class="s2">"meter"</span><span class="o">:</span><span class="w"> </span><span class="mf">1000</span><span class="p">,</span>
+<span class="w">    </span><span class="s2">"millimeter"</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span>
+<span class="w">    </span><span class="s2">"centimeter"</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">10</span><span class="p">)</span>
+<span class="p">};</span>
+</code></pre></div>
+<p>In <code>loadModel()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js#L73-L76" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js:73-76</code></a>), the loader looks up <code>scaleMap[units] || 1</code> and multiplies every parsed vertex coordinate by <code>scale</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js#L94-L96" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js:94-96</code></a>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s2">"model"</span><span class="o">:</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">units</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">node</span><span class="p">.</span><span class="nx">getAttribute</span><span class="p">(</span><span class="s2">"unit"</span><span class="p">);</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">units</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="nx">scale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">scaleMap</span><span class="p">[</span><span class="nx">units</span><span class="p">]</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">                    </span><span class="p">}</span>
+</code></pre></div>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                            </span><span class="nx">vertices</span><span class="p">.</span><span class="nx">push</span><span class="p">([</span>
+<span class="w">                                </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">vertex</span><span class="p">.</span><span class="nx">getAttribute</span><span class="p">(</span><span class="s2">"x"</span><span class="p">))</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">scale</span><span class="p">,</span>
+<span class="w">                                </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">vertex</span><span class="p">.</span><span class="nx">getAttribute</span><span class="p">(</span><span class="s2">"y"</span><span class="p">))</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">scale</span><span class="p">,</span>
+<span class="w">                                </span><span class="nb">parseFloat</span><span class="p">(</span><span class="nx">vertex</span><span class="p">.</span><span class="nx">getAttribute</span><span class="p">(</span><span class="s2">"z"</span><span class="p">))</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">scale</span>
+<span class="w">                            </span><span class="p">]);</span>
+</code></pre></div>
+<p>Because <code>scale</code> multiplies source coordinates instead of dividing them, multiplying by <code>1 / 25.4</code> shrinks a 1-inch cube to <code>0.03937 mm</code> instead of scaling it up to <code>25.4 mm</code> (off by <code>25.4^2 ~ 645x</code>). By the same math from <code>scaleMap</code>, a 1-foot cube shrinks to <code>1 / 304.8 ~ 0.00328 mm</code> instead of <code>304.8 mm</code> (<code>92,903x</code> too small), and a 1-centimeter cube shrinks to <code>0.1 mm</code> instead of <code>10 mm</code> (<code>100x</code> too small).</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li>Loaded object count (<code>count</code>): <code>1</code></li>
+<li>Measured X dimension (<code>dimX</code>): <code>0.03937</code> mm</li>
+<li>Expected X dimension (<code>expectedMm</code>): <code>25.4</code> mm</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>Fix the three inverted entries in <code>scaleMap</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/3mf.js#L10-L17" target="_blank" rel="noopener noreferrer"><code>src/load/3mf.js:10-17</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">scaleMap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="s2">"inch"</span><span class="o">:</span><span class="w"> </span><span class="mf">25.4</span><span class="p">,</span>
+<span class="w">    </span><span class="s2">"foot"</span><span class="o">:</span><span class="w"> </span><span class="mf">304.8</span><span class="p">,</span>
+<span class="w">    </span><span class="s2">"micron"</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="mf">1</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">1000</span><span class="p">),</span>
+<span class="w">    </span><span class="s2">"meter"</span><span class="o">:</span><span class="w"> </span><span class="mf">1000</span><span class="p">,</span>
+<span class="w">    </span><span class="s2">"millimeter"</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span>
+<span class="w">    </span><span class="s2">"centimeter"</span><span class="o">:</span><span class="w"> </span><span class="mf">10</span>
+<span class="p">};</span>
+</code></pre></div>
+<p>Tests to verify:</p>
+<ol>
+<li>A 1-unit cube with <code>unit=&quot;inch&quot;</code>, <code>unit=&quot;foot&quot;</code>, and <code>unit=&quot;centimeter&quot;</code> imports at <code>25.4 mm</code>, <code>304.8 mm</code>, and <code>10 mm</code>.</li>
+<li><code>unit=&quot;millimeter&quot;</code>, <code>unit=&quot;meter&quot;</code>, and <code>unit=&quot;micron&quot;</code> still import at <code>1 mm</code>, <code>1000 mm</code>, and <code>0.001 mm</code>.</li>
+<li>A 3MF with no <code>unit</code> attribute defaults to <code>scale = 1</code> (millimeters).</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-02-gbr-hardcoded-format-units.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-02-gbr-hardcoded-format-units</span></a>
+  <a class="pager-card right" href="load-03-dxf-svg-dedup-bug.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-03-dxf-svg-dedup-bug</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

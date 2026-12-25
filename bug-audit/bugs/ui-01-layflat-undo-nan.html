@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-01-layflat-undo-nan - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Undo after Lay Flat, Align Y Axis, or Ctrl+Click face silently does nothing</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-01-layflat-undo-nan</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-01">Plan: PR-UI-01</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-layflat-undo-and-drag-guard.html"><code>mass-fix-ui-layflat-undo-and-drag-guard</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-layflat-undo-and-drag-guard" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/cf4b68dae633068c6633457d319654125a8ec847" target="_blank" rel="noopener noreferrer"><code>cf4b68da</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-layflat-undo-and-drag-guard.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-layflat-undo-and-drag-guard" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-layflat-undo-and-drag-guard">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-01-layflat-undo-nan.kmz" download>Download ui-01-layflat-undo-nan.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>If you rotate a part using Lay Flat, Align Y Axis, or Ctrl/Cmd+Click on a face and then click Undo, the part stays right where it is. The undo handler tries to negate a <code>THREE.Quaternion</code> like a plain number, storing <code>{ x: NaN, y: NaN, z: NaN }</code>. <code>widget._rotate()</code> then turns <code>NaN || 0</code> into a zero-degree Euler rotation, so Undo silently does nothing while Redo keeps the original quaternion queued to apply again.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-01-layflat-undo-nan.gif" alt="Animated three-step Arrange view sequence showing a flat 20x20x10 box, Lay Flat tipping it upright to 10x20x20, and clicking Undo leaving it stuck upright" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Starting with a flat <code>20x20x10</code> mm box, Lay Flat tips it upright to <code>10x20x20</code> mm; clicking Undo leaves it stuck upright at <code>10x20x20</code> mm because the negated quaternion produces <code>NaN</code>, which becomes a no-op.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-01-layflat-undo-nan.kmz">ui-01-layflat-undo-nan.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load a non-cubic box (here a <code>20x20x10</code> mm part) in Arrange view.</li>
+<li>Select the part and run Lay Flat, Align Y Axis, or Ctrl/Cmd+Click a side face so it tips to <code>10x20x20</code> mm.</li>
+<li>Click Undo (<code>#undo</code>).</li>
+<li>Check the part dimensions and mesh vertices: the box stays at <code>10x20x20</code> mm with zero <code>NaN</code> vertex coordinates, because Undo executed an identity rotation.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>All three face-alignment paths pass a <code>THREE.Quaternion</code> as the first argument to <code>rotate(x, y, z)</code>, leaving <code>y</code> and <code>z</code> <code>undefined</code>:</p>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/face-tool.js#L80-L84" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/face-tool.js:80-84</code></a> (<code>onLayFlatSelect</code>) calls <code>api.selection.rotate(q)</code>.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/face-tool.js#L91-L107" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/face-tool.js:91-107</code></a> (<code>onLeftySelect</code>) calls <code>api.selection.rotate(q)</code>.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/mouse.js#L130-L135" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/mouse.js:130-135</code></a> (<code>InteractionControl.#bindMouseHandlers</code>) calls <code>this.#selection.rotate(q)</code> on Ctrl/Cmd+Click (or when <code>on_face_select</code> is set).</li>
+</ul>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js#L271-L282" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/selected.js:271-282</code></a> (<code>rotate</code>) forwards <code>{ x, y, z }</code> in the <code>'selection.rotate'</code> event (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/selected.js#L278" target="_blank" rel="noopener noreferrer"><code>selected.js:278</code></a>). Then the listener in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/do.js#L122-L144" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/do.js:122-144</code></a> assumes <code>x</code>, <code>y</code>, and <code>z</code> are numbers and negates them to build the undo record:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">rec</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="p">(</span><span class="nx">x</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">z</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="nx">pushActions</span><span class="p">({</span>
+<span class="w">        </span><span class="nx">redo</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">type</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">widgets</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nx">undo</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">type</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">widgets</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">z</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">})</span>
+</code></pre></div>
+<p>When <code>x</code> is a <code>THREE.Quaternion</code> and <code>y</code> and <code>z</code> are <code>undefined</code>, <code>-x</code>, <code>-y</code>, and <code>-z</code> all evaluate to <code>NaN</code>. Later, <code>action()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/do.js#L82-L86" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/do.js:82-86</code></a> calls <code>w.rotate(rec.x, rec.y, rec.z)</code>. Inside <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L521-L527" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:521-527</code></a> (<code>_rotate</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">m4</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Matrix4</span><span class="p">();</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">euler</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">typeof</span><span class="p">(</span><span class="nx">x</span><span class="p">)</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'number'</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">euler</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">m4</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">m4</span><span class="p">.</span><span class="nx">makeRotationFromEuler</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Euler</span><span class="p">(</span><span class="nx">x</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="p">));</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">m4</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">m4</span><span class="p">.</span><span class="nx">makeRotationFromQuaternion</span><span class="p">(</span><span class="nx">x</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>Because <code>typeof NaN === 'number'</code> is <code>true</code>, <code>_rotate()</code> takes the Euler branch and replaces each <code>NaN</code> with <code>0</code> via <code>x || 0</code>, <code>y || 0</code>, <code>z || 0</code>. That applies a <code>(0, 0, 0)</code> rotation--leaving the mesh intact (no <code>NaN</code> vertices), leaving the part stuck in its rotated orientation, and keeping the original quaternion in <code>redo</code> (which applies a quaternion rotation a second time if you click Redo).</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>before</code>: <code>{ x: 20, y: 20, z: 10 }</code></li>
+<li><code>afterRotate</code>: <code>{ x: 10, y: 20, z: 20 }</code></li>
+<li><code>afterUndo</code>: <code>{ x: 10, y: 20, z: 20 }</code> (no change from <code>afterRotate</code>)</li>
+<li><code>afterRedo</code>: <code>{ x: 10, y: 20, z: 20 }</code></li>
+<li><code>nanCount</code>: <code>0</code></li>
+<li><code>firstVertexZBeforeRedo</code>: <code>20</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/do.js#L122-L144" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/do.js:122-144</code></a>, handle quaternion payloads explicitly instead of negating them:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">x</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">x</span><span class="p">.</span><span class="nx">isQuaternion</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">pushActions</span><span class="p">({</span>
+<span class="w">            </span><span class="nx">redo</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">type</span><span class="p">,</span><span class="w"> </span><span class="nx">widgets</span><span class="p">,</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">x</span><span class="p">.</span><span class="nx">clone</span><span class="p">()</span><span class="w"> </span><span class="p">},</span>
+<span class="w">            </span><span class="nx">undo</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">type</span><span class="p">,</span><span class="w"> </span><span class="nx">widgets</span><span class="p">,</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">x</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">invert</span><span class="p">()</span><span class="w"> </span><span class="p">}</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">        </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Checking <code>x.isQuaternion</code> avoids adding a <code>THREE</code> import to <code>do.js</code>, and cloning <code>x</code> keeps later mutations from altering the saved undo stack.</p>
+<p>Quick checks to verify:</p>
+<ol>
+<li>Run Lay Flat, Align Y Axis, and Ctrl/Cmd+Click on a <code>20x20x10</code> mm box, click Undo, and confirm the box returns to <code>20x20x10</code> mm; click Redo and confirm it tips back to <code>10x20x20</code> mm once.</li>
+<li>Verify normal numeric Euler rotations (arrow keys or Rotate panel) still negate <code>x</code>, <code>y</code>, <code>z</code> and undo/redo properly.</li>
+<li>Mix a numeric Euler rotation with a Lay Flat rotation and step backward and forward through both undo entries.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-28-widget-loadvertices-ignores-autosc.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-28-widget-loadvertices-ignores-autosc</span></a>
+  <a class="pager-card right" href="ui-02-workspace-saves-synth-tabs.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-02-workspace-saves-synth-tabs</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

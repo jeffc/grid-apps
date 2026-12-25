@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>laser-01-dragknife-missing-isknife - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">DragKnife mode drops Z lifts, multi-pass depth, and travel moves because process.isKnife is never set</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>laser-01-dragknife-missing-isknife</code></span>
+    <span class="badge badge-neutral">Laser/2D</span>
+    <span class="badge sev-Critical">Critical</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: DRAG</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LASER-01">Plan: PR-LASER-01</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-dragknife-isknife-and-path-generation.html"><code>mass-fix-dragknife-isknife-and-path-generation</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-dragknife-isknife-and-path-generation" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/8cb6f032465325725255f61ff436ba8725e2dfc2" target="_blank" rel="noopener noreferrer"><code>8cb6f032</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-dragknife-isknife-and-path-generation.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-dragknife-isknife-and-path-generation" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-dragknife-isknife-and-path-generation">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/laser-01-dragknife-missing-isknife.kmz" download>Download laser-01-dragknife-missing-isknife.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In DragKnife (<code>DRAG</code>) mode, Kiri:Moto checks <code>process.isKnife</code> / <code>proc.isKnife</code> when setting up the preview and exporting G-code, even though that property is never defined anywhere in the codebase. Because both checks evaluate to <code>undefined</code>, the preview hides travel moves and exported G-code contains a single 2D XY pass with no Z lift, plunge, or retract moves--dragging the blade through the sheet on rapid moves and ignoring <code>ctOutKnifeDepth</code> and <code>ctOutKnifePasses</code>. DragKnife mode should check <code>worker.mode === 'DRAG'</code> (or <code>settings.mode === 'DRAG'</code>) so Z lifts, multi-pass plunges, and travel-move previews work as intended.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/laser-01-dragknife-missing-isknife.png" alt="DragKnife preview showing a square path with corner swivel arcs and overlay reporting zero Z moves" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Even with <code>Cut Depth = 1</code>, <code>Cut Passes = 3</code>, and <code>move</code> checked in DragKnife preview, the exported G-code has 0 Z moves and 0 <code>; drag-knife lift/down</code> comments.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/laser-01-dragknife-missing-isknife.kmz">laser-01-dragknife-missing-isknife.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch Kiri:Moto to <strong>DRAG</strong> mode and load a simple 3D box (for example, 20 x 20 x 5 mm).</li>
+<li>Set <code>ctOutKnifeDepth = 1</code>, <code>ctOutKnifePasses = 2</code> (or <code>3</code>), and <code>ctOutKnifeTip = 2</code>.</li>
+<li>Slice, open Preview, and export G-code.</li>
+<li>Notice that travel moves are not rendered in Preview and the G-code has only one XY pass with no <code>G0 Z5</code> or <code>G0 Z-1</code> / <code>G0 Z-2</code> moves. (You can also reproduce this in Node by calling <code>LASER.exportGCode(settings, data)</code> with DRAG defaults.)</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L212" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:212</code></a>, <code>laser_prepare</code> computes the local boolean <code>isKnife = worker.mode === 'DRAG'</code> and uses it correctly for path generation. At line 428, however, it passes <code>moves: process.isKnife</code> instead of <code>moves: isKnife</code> into <code>render.path()</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/laser/init-work.js:212</span>
+<span class="nx">isKnife</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">worker</span><span class="p">.</span><span class="nx">mode</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'DRAG'</span><span class="p">,</span>
+
+<span class="c1">// src/kiri/mode/laser/init-work.js:428</span>
+<span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">thin</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="nx">ctOutStack</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">action</span><span class="o">:</span><span class="w"> </span><span class="s2">"cut"</span><span class="p">,</span><span class="w"> </span><span class="nx">moves</span><span class="o">:</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">isKnife</span><span class="w"> </span><span class="p">});</span>
+</code></pre></div>
+<p><code>exportGCode</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L607-L662" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:607-662</code></a>) repeats the same mistake by reading <code>let isKnife = proc.isKnife</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/laser/init-work.js:607-609</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">isKnife</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">proc</span><span class="p">.</span><span class="nx">isKnife</span><span class="p">;</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">knifeDepth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">proc</span><span class="p">.</span><span class="nx">ctOutKnifeDepth</span><span class="p">;</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">passes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">isKnife</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">proc</span><span class="p">.</span><span class="nx">ctOutKnifePasses</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+
+<span class="c1">// src/kiri/mode/laser/init-work.js:627-642</span>
+<span class="w">        </span><span class="kd">function</span><span class="p">(</span><span class="nx">poly</span><span class="p">,</span><span class="w"> </span><span class="nx">color</span><span class="p">,</span><span class="w"> </span><span class="nx">thick</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isKnife</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">lines</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="sb">`; start new poly id=</span><span class="si">${</span><span class="nx">poly</span><span class="p">.</span><span class="nx">id</span><span class="si">}</span><span class="sb"> len=</span><span class="si">${</span><span class="nx">poly</span><span class="p">.</span><span class="nx">length</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="o">=</span><span class="mf">1</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">&lt;</span><span class="nx">passes</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">poly</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="kd">function</span><span class="p">(</span><span class="nx">point</span><span class="p">,</span><span class="w"> </span><span class="nx">index</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">index</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isKnife</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="c1">// lift</span>
+<span class="w">                            </span><span class="nx">lines</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">([</span><span class="s1">'; drag-knife lift'</span><span class="p">,</span><span class="w"> </span><span class="sb">`G0</span><span class="si">${</span><span class="nx">space</span><span class="si">}</span><span class="sb">Z5`</span><span class="p">]);</span>
+<span class="w">                        </span><span class="p">}</span>
+<span class="w">                        </span><span class="nx">lines</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="sb">`G0</span><span class="si">${</span><span class="nx">space</span><span class="si">}${</span><span class="nx">point</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">                        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isKnife</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="c1">// drop</span>
+<span class="w">                            </span><span class="nx">lines</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">([</span><span class="s1">'; drag-knife down'</span><span class="p">,</span><span class="w"> </span><span class="sb">`G0</span><span class="si">${</span><span class="nx">space</span><span class="si">}</span><span class="sb">Z</span><span class="si">${</span><span class="o">-</span><span class="nx">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">knifeDepth</span><span class="si">}</span><span class="sb">`</span><span class="p">]);</span>
+<span class="w">                        </span><span class="p">}</span>
+</code></pre></div>
+<p>Neither <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-menu.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-menu.js</code></a>, nor <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/drag/init-work.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/drag/init-work.js</code></a> ever sets <code>process.isKnife</code>. In addition, once <code>isKnife</code> is turned back on, line 629 prints <code>poly.id</code>, which will always be <code>undefined</code> because <code>exportElements</code> initializes <code>poly = []</code> (a plain array of formatted coordinate strings) at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L447" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:447</code></a>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>zVals</code>: <code>[]</code> (zero Z moves emitted)</li>
+<li><code>hasKnifeComment</code>: <code>false</code> (no <code>; drag-knife lift</code> / <code>; drag-knife down</code> comments)</li>
+<li><code>gcodeLines</code>: <code>82</code></li>
+</ul>
+<p>First 18 lines of exported G-code:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-gcode">G21 ; set units to MM (required)
+G90 ; absolute position mode (required)
+G0 X8.100 Y-10.100
+;; Z down
+G1 X-12.092 Y-9.926 F1000
+G1 X-12.070 Y-9.753
+G1 X-12.032 Y-9.582
+G1 X-11.979 Y-9.416
+G1 X-11.913 Y-9.255
+G1 X-11.832 Y-9.100
+G1 X-11.738 Y-8.953
+G1 X-11.632 Y-8.814
+G1 X-11.514 Y-8.686
+G1 X-11.386 Y-8.568
+G1 X-11.247 Y-8.462
+G1 X-11.100 Y-8.368
+G1 X-10.945 Y-8.287
+G1 X-10.784 Y-8.221
+</code></pre></div>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>Forum thread <a href="https://forum.grid.space/t/drag-knife-parameters/2698" target="_blank" rel="noopener noreferrer">Drag Knife Parameters</a> (2025-08-18, forum.grid.space):</strong> Discusses drag knife cut depth and blade-lift behavior in exportGCode, and a 2026-01 reply on 4.6.1 reports {depth} is unassigned and {z} always returns 0 regardless of the configured cut depth.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<ol>
+<li>At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L428" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:428</code></a>, replace <code>moves: process.isKnife</code> with <code>moves: isKnife</code>.</li>
+<li>At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L607" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:607</code></a>, replace <code>let isKnife = proc.isKnife;</code> with <code>let isKnife = settings.mode === 'DRAG';</code> (confirming callers pass <code>settings.mode</code>, which <code>conf</code> defaults populate).</li>
+<li>At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L629" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:629</code></a>, remove <code>id=${poly.id}</code> or track a counter (for example <code>let polyIndex = 0;</code>) so the comment does not print <code>id=undefined</code>.</li>
+</ol>
+<p>Quick checks to verify:</p>
+<ul>
+<li>Export DRAG G-code with <code>ctOutKnifeDepth = 1</code> and <code>ctOutKnifePasses = 2</code>; confirm <code>G0 Z5</code> precedes each rapid, <code>G0 Z-1</code> and <code>G0 Z-2</code> step down across the two passes, and a final <code>G0 Z5</code> retracts at the end of each polygon.</li>
+<li>Check that Preview shows travel moves (<code>moves: true</code>) in DRAG mode while LASER/WJET/WEDM preview behavior stays unchanged.</li>
+<li>Confirm the <code>; start new poly</code> comment no longer outputs <code>id=undefined</code>.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-35-pw-encode-fails-default.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-35-pw-encode-fails-default</span></a>
+  <a class="pager-card right" href="laser-02-export-svg-viewbox-clip.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">laser-02-export-svg-viewbox-clip</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-19-cameasedown-leaves-uncut-gap - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">camEaseDown leaves an uncut gap on closed loops and truncates spanning G2/G3 arcs</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-19-cameasedown-leaves-uncut-gap</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Medium</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-15">Plan: PR-CAM-15</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-easedown-closed-loop-and-arcs.html"><code>mass-fix-cam-easedown-closed-loop-and-arcs</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-easedown-closed-loop-and-arcs" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/040af2bd2935fdceea553c58f11b1ffe706eda65" target="_blank" rel="noopener noreferrer"><code>040af2bd</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-easedown-closed-loop-and-arcs.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-easedown-closed-loop-and-arcs" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-easedown-closed-loop-and-arcs">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-19-cameasedown-leaves-uncut-gap.kmz" download>Download cam-19-cameasedown-leaves-uncut-gap.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>camEaseDown</code> rotates a closed polygon's point array to begin at the ease-down end index <code>ii</code>, but it does so after appending a duplicate closing vertex and after <code>detectArcs</code> has already annotated arc metadata. Whenever <code>ii &gt; 0</code>, the old duplicate closing vertex moves into the middle of the array and the final closing segment back to <code>points[ii]</code> is dropped, leaving an uncut gap. When <code>camArcEnabled</code> is on and an arc spans <code>ii</code>, the arc terminates early at <code>lastP</code> (leaving the same closing gap) and the leading portion of the arc loses <code>G2</code>/<code>G3</code> compression and emits as <code>G1</code> moves, though the I/J <code>center</code> offset itself remains valid relative to the arc's own starting vertex.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-19-cameasedown-leaves-uncut-gap.png" alt="camEaseDown rotating a closed polygon after appending its duplicate vertex, leaving an uncut closing gap" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Rotating a closed loop at index <code>ii &gt; 0</code> puts the duplicate <code>[0, 0]</code> vertex in the middle and ends at <code>[10, 0]</code>, dropping the closing segment back to <code>[10, 10]</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-19-cameasedown-leaves-uncut-gap.kmz">cam-19-cameasedown-leaves-uncut-gap.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, load a closed shape (such as a box, cylinder, or rounded rectangle).</li>
+<li>Enable <code>camEaseDown: true</code> (for example, <code>camEaseAngle: 15</code>) and optionally <code>camArcEnabled: true</code>.</li>
+<li>Add a <code>pocket</code> or <code>outline</code> op with <code>down: 3</code>.</li>
+<li>Slice, prepare, and inspect the post-ease <code>points</code> array when ease-down finishes at <code>ii &gt; 0</code>: the original start/end point appears twice in the middle and the array stops at <code>points[ii - 1]</code>, missing the final segment back to <code>points[ii]</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>polyEmit</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L884-L896" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:884-896</code></a>), Kiri:Moto pushes a duplicate closing vertex <code>points.push(points[0].clone())</code> (which also mutates <code>poly.points</code> directly when <code>!arcing</code>) and runs <code>detectArcs</code> before ease-down begins. Then at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L932-L953" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:932-953</code></a>, ease-down rotates <code>points</code> in place at index <code>ii</code> (both in the main condition and in the <code>zat &gt; lz</code> fallback):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">&lt;</span><span class="nx">len</span><span class="o">*</span><span class="mf">50</span><span class="w"> </span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">ii</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="nx">len</span><span class="p">;</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">pt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">points</span><span class="p">[</span><span class="nx">ii</span><span class="p">];</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">zat</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="nx">pt</span><span class="p">.</span><span class="nx">z</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="c1">// rotate points to start at end of ease</span>
+<span class="w">                        </span><span class="nx">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[...</span><span class="nx">points</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="nx">ii</span><span class="p">),</span><span class="w"> </span><span class="p">...</span><span class="nx">points</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="nx">ii</span><span class="p">)];</span>
+<span class="w">                        </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">i</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="kd">let</span><span class="w"> </span><span class="nx">dd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lp</span><span class="p">.</span><span class="nx">distTo2D</span><span class="p">(</span><span class="nx">pt</span><span class="p">);</span>
+<span class="w">                        </span><span class="nx">zat</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">pt</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">zat</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="p">(</span><span class="nx">dd</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">easeDzPerMm</span><span class="p">));</span>
+<span class="w">                        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">zat</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">lz</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="c1">// rotate points to start at end of ease</span>
+<span class="w">                            </span><span class="c1">// also should never get here unless bad geometry</span>
+<span class="w">                            </span><span class="nx">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[...</span><span class="nx">points</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="nx">ii</span><span class="p">),</span><span class="w"> </span><span class="p">...</span><span class="nx">points</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="nx">ii</span><span class="p">)];</span>
+<span class="w">                            </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                        </span><span class="p">}</span>
+</code></pre></div>
+<p>Because <code>points</code> already ended with a clone of <code>points[0]</code>:</p>
+<ul>
+<li>Rotating at any <code>ii &gt; 0</code> moves <code>p0_clone</code> next to <code>p0</code> in the middle of the rotated array and ends the array at <code>points[ii - 1]</code>, omitting the closing segment <code>points[ii - 1] -&gt; points[ii]</code>.</li>
+<li>When <code>camArcEnabled</code> is true and an annotated arc spans <code>ii</code>, the <code>skip</code> loop in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L965-L987" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:965-987</code></a> hits <code>point === lastP</code> (<code>points[ii - 1]</code>) and ends the arc early at <code>lastP</code>, leaving the same uncut closing gap while the earlier <code>points[ii]..a_end</code> section emits as linear <code>G1</code> moves instead of a <code>G2</code>/<code>G3</code> arc. Note that <code>center</code> (line 983) is computed relative to the arc's own starting vertex <code>point</code> and <code>lastP</code> lies on that same fitted circle, and <code>detectArcAt</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/arcs.js#L176-L195" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/arcs.js:176-195</code></a>, specifically line 192) breaks on duplicate points closer than <code>0.001</code>. As a result, rotation does not corrupt I/J center offsets or generate a gouging arc; the bugs are the dropped closing segment, duplicate mid-array vertex, and split/truncated arc emission.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>pushesDup</code>: <code>true</code></li>
+<li><code>rotatesAtIi</code>: <code>true</code></li>
+<li><code>rotated</code>: <code>[[10, 10], [0, 10], [0, 0], [0, 0], [10, 0]]</code></li>
+<li><code>gapStart</code>: <code>[10, 0]</code></li>
+<li><code>gapEnd</code>: <code>[10, 10]</code></li>
+<li><code>gapDist</code>: <code>10</code></li>
+<li><code>gcodeMoveLines</code>: <code>0</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Rotate a copy of the unclosed loop vertices before appending the duplicate closing vertex and before calling <code>detectArcs</code> (or strip the old duplicate, rotate, append <code>points[0].clone()</code>, and re-run <code>detectArcs</code> on the rotated array) in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L884-L958" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:884-958</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// Before rotating closed loops, drop the duplicate closing vertex:</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">openPts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">points</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mf">1</span><span class="p">);</span>
+<span class="nx">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="p">...</span><span class="nx">openPts</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="nx">ii</span><span class="p">),</span><span class="w"> </span><span class="p">...</span><span class="nx">openPts</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">ii</span><span class="p">)</span><span class="w"> </span><span class="p">];</span>
+<span class="nx">points</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">points</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">clone</span><span class="p">());</span>
+<span class="c1">// Run detectArcs on the final rotated order.</span>
+</code></pre></div>
+<p>Also avoid mutating <code>poly.points</code> directly when <code>!arcing</code> by cloning the array first.</p>
+<p>Overlapping open PRs do not modify <code>camEaseDown</code> point rotation or arc index alignment in <code>polyEmit</code>.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Ease down a closed square where <code>ii &gt; 0</code>; confirm there is no duplicate mid-array point and the last point equals the first point (<code>gapDist === 0</code>).</li>
+<li>Repeat with <code>camArcEnabled: true</code> on a rounded rectangle or cylinder; confirm arcs spanning the ease-down end point emit completely without dropping the closing segment.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-18-cameasedown-permanently-wipes-trav.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-18-cameasedown-permanently-wipes-trav</span></a>
+  <a class="pager-card right" href="cam-21-indexed-mode-shifts-camztop.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-21-indexed-mode-shifts-camztop</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

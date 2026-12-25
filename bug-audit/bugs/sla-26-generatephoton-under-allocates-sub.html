@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-26-generatephoton-under-allocates-sub - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">generatePhoton under-allocates sublayer headers (28 vs 36 bytes), causing RangeError overflow</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-26-generatephoton-under-allocates-sub</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-04">Plan: PR-SLA-04</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-photon-sublayer-headers-and-aa.html"><code>mass-fix-sla-photon-sublayer-headers-and-aa</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-photon-sublayer-headers-and-aa" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/8cc0c9a680abb51116406daff04361fbf40f5b19" target="_blank" rel="noopener noreferrer"><code>8cc0c9a6</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-photon-sublayer-headers-and-aa.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-photon-sublayer-headers-and-aa" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-photon-sublayer-headers-and-aa">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-26-generatephoton-under-allocates-sub.kmz" download>Download sla-26-generatephoton-under-allocates-sub.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>generatePhoton</code> reserves only <code>28</code> bytes per sublayer header even though it actually writes <code>36</code> bytes--an <code>8</code>-byte shortfall per sublayer. Small prints hide this error because the buffer calculation accidentally over-counts the preview images by ~<code>290 KB</code>, padding every small <code>.photon</code> export with trailing zero bytes. On tall high-AA prints (such as <code>4600</code> layers x <code>AA = 8</code>), the shortfall exceeds the slack and export crashes with a <code>RangeError</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-26-generatephoton-under-allocates-sub.png" alt="Side-by-side comparison showing 4600 layers at AA=8 throwing RangeError: Offset is outside the bounds of the DataView and a 10-layer buffer padded to 585320 bytes, contrasted with allocating 36 bytes per sublayer header" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>At <code>4600</code> layers x <code>AA = 8</code>, the <code>8</code>-byte-per-sublayer shortfall overflows the <code>ArrayBuffer</code>; on a <code>10</code>-layer export, the inflated preview allowance leaves <code>585,320</code> bytes padded with trailing zeros.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-26-generatephoton-under-allocates-sub.kmz">sla-26-generatephoton-under-allocates-sub.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Call <code>photon.generatePhoton</code> in Node with <code>4600</code> slices, <code>slaAntiAlias = 8</code> (<code>36,800</code> sublayers, e.g., a <code>92 mm</code> tall part at <code>0.02 mm</code> layer height), and <code>200x125</code> / <code>400x300</code> RGBA preview arrays.</li>
+<li>Observe <code>RangeError: Offset is outside the bounds of the DataView</code> while writing layer headers/data.</li>
+<li>Run a smaller <code>10</code>-layer export and inspect the returned <code>ArrayBuffer</code>: it is <code>585,320</code> bytes long because it is never trimmed to <code>filedat.pos</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L66-L116" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:66-116</code></a> (line 67), <code>generatePhoton</code> computes <code>buflen</code> using <code>28</code> bytes per sublayer:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">codelen</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">coded</span><span class="p">.</span><span class="nx">layers</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">buflen</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">3000</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">coded</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="nx">codelen</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">subcount</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">28</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">small</span><span class="p">.</span><span class="nx">byteLength</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">large</span><span class="p">.</span><span class="nx">byteLength</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">filebuf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">ArrayBuffer</span><span class="p">(</span><span class="nx">buflen</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">filedat</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">self</span><span class="p">.</span><span class="nx">DataWriter</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nb">DataView</span><span class="p">(</span><span class="nx">filebuf</span><span class="p">));</span>
+</code></pre></div>
+<p>Later, at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L123-L132" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:123-132</code></a>, the writer emits <code>36</code> bytes for every sublayer: three <code>float32</code> values (<code>12</code> bytes), <code>skip(4)</code> (<code>4</code> bytes), one <code>uint32</code> (<code>4</code> bytes), and <code>skip(16)</code> (<code>16</code> bytes). That leaves an <code>8</code>-byte shortfall per sublayer.</p>
+<p>Why small prints appear to work:</p>
+<ul>
+<li>The file header (lines 73-96) writes <code>100</code> bytes and print properties (lines 101-115) write <code>60</code> bytes (<code>160</code> total vs <code>3,000</code> allocated = <code>2,840</code> bytes of slack).</li>
+<li><code>writePhotonImage</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L351-L369" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:351-369</code></a>) writes <code>16 + data.byteLength / 2</code> bytes per preview (<code>50,016 + 240,016 = 290,032</code> bytes written vs <code>100,000 + 480,000 = 580,000</code> allocated = <code>289,968</code> bytes of slack).</li>
+<li>Total slack is <code>2,840 + 289,968 = 292,808</code> bytes. Once <code>codelen * subcount * 8 &gt; 292,808</code>, the buffer overflows. At <code>4600</code> layers x <code>AA = 8</code> (<code>36,800</code> sublayers), the shortfall is <code>294,400</code> bytes, overflowing by <code>1,592</code> bytes.</li>
+</ul>
+<p>On smaller exports, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L147-L162" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:147-162</code></a> (line 161) returns the untrimmed <code>filebuf</code>, leaving about <code>292,808 - 8 * codelen * subcount</code> trailing zero bytes.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>overflowErr</code> (<code>4600</code> layers x <code>AA = 8</code>): <code>&quot;RangeError: Offset is outside the bounds of the DataView&quot;</code></li>
+<li><code>smallBufBytes</code> (<code>10</code>-layer export): <code>585320</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <code>x_photon.js</code>. In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L66-L116" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:66-116</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_photon.js#L147-L162" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_photon.js:147-162</code></a>:</p>
+<ol>
+<li>Change <code>codelen * subcount * 28</code> to <code>codelen * subcount * 36</code>.</li>
+<li>Count actual preview sizes (<code>16 + small.byteLength / 2</code> and <code>16 + large.byteLength / 2</code>) plus exact header/properties size (<code>160</code> bytes), or return <code>filebuf.slice(0, filedat.pos)</code> so exported files contain no trailing zero padding.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>photon.generatePhoton</code> with <code>4600</code> slices and <code>slaAntiAlias = 8</code> and confirm it completes with no <code>RangeError</code>.</li>
+<li>Run a <code>10</code>-layer export and verify the returned buffer byte length equals <code>filedat.pos</code> (no ~<code>290 KB</code> trailing zero block).</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-22-rasterizers-mutate-slice-unioned.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-22-rasterizers-mutate-slice-unioned</span></a>
+  <a class="pager-card right" href="sla-12-cxdlp-preview-thumbnails-sheared.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-12-cxdlp-preview-thumbnails-sheared</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

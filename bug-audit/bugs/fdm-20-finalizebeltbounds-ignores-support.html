@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-20-finalizebeltbounds-ignores-support - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">finalizeBeltBounds ignores supports on empty-tops slices, setting miny = -1e8 and midy = 0</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-20-finalizebeltbounds-ignores-support</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-11">Plan: PR-FDM-11</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-belt-support-slices-and-bounds.html"><code>mass-fix-fdm-belt-support-slices-and-bounds</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-belt-support-slices-and-bounds" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/bfbe88da5e5a03f520878317d1b2f2242f78d45f" target="_blank" rel="noopener noreferrer"><code>bfbe88da</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-belt-support-slices-and-bounds.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-belt-support-slices-and-bounds" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-belt-support-slices-and-bounds">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-20-finalizebeltbounds-ignores-support.kmz" download>Download fdm-20-finalizebeltbounds-ignores-support.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When the first slice in belt mode is a support-only extension slice (<code>tops = []</code>, <code>supports</code> populated), <code>finalizeBeltBounds()</code> never enters its support fallback branch. It tests <code>if (slice.tops)</code> instead of checking length, so an empty array is always truthy and leaves <code>widget.belt.miny</code> at <code>-100000000</code> and <code>widget.belt.midy</code> at <code>0</code>. Even if the fallback ran, it passes a <code>Polygon</code> to <code>bounds.merge()</code> instead of <code>poly.bounds</code>, and it throws a <code>TypeError</code> if <code>slices</code> is empty. Severity is low because no current code under <a href="https://github.com/GridSpace/grid-apps/tree/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri" target="_blank" rel="noopener noreferrer"><code>src/kiri/</code></a> reads <code>widget.belt.miny</code> or <code>widget.belt.midy</code> (FDM <code>slice.js</code> reads <code>slice.belt.miny</code> instead).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-20-finalizebeltbounds-ignores-support.png" alt="Screenshot showing finalizeBeltBounds producing miny = -100000000 and midy = 0 on a support-only leading slice" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Because <code>slice.tops</code> is initialized to <code>[]</code>, the <code>else if (slice.supports)</code> branch is unreachable and <code>newBounds()</code> defaults flow straight into <code>widget.belt</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-20-finalizebeltbounds-ignores-support.kmz">fdm-20-finalizebeltbounds-ignores-support.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Slice an overhanging model in belt mode with automatic supports enabled and <code>firstLayerBeltLead: 0</code> so <code>slices[0]</code> is a support-only slice (<code>tops = []</code>, <code>supports = [...]</code>).</li>
+<li>Inspect <code>widget.belt.miny</code> and <code>widget.belt.midy</code> after <code>finalizeBeltBounds()</code> runs: they equal <code>-100000000</code> and <code>0</code>.</li>
+<li>Passing an empty <code>slices</code> array throws <code>TypeError: Cannot read properties of undefined (reading 'tops')</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>newSlice()</code> initializes <code>this.tops = []</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/slice.js#L20-L31" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/slice.js:20-31</code></a>, line 27). In JavaScript, <code>[]</code> is truthy, so <code>if (slice.tops)</code> in <code>finalizeBeltBounds()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/belt.js#L302-L316" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/belt.js:302-316</code></a>) always runs and loops zero times on a support-only slice:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">finalizeBeltBounds</span><span class="p">({</span><span class="w"> </span><span class="nx">slices</span><span class="p">,</span><span class="w"> </span><span class="nx">widget</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">bounds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newBounds</span><span class="p">();</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">slice</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slices</span><span class="p">[</span><span class="mf">0</span><span class="p">];</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">tops</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">top</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">tops</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">merge</span><span class="p">(</span><span class="nx">top</span><span class="p">.</span><span class="nx">poly</span><span class="p">.</span><span class="nx">bounds</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">supports</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">poly</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">supports</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">merge</span><span class="p">(</span><span class="nx">poly</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="nx">widget</span><span class="p">.</span><span class="nx">belt</span><span class="p">.</span><span class="nx">miny</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">miny</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">widget</span><span class="p">.</span><span class="nx">belt</span><span class="p">.</span><span class="nx">midy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">miny</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">maxy</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Three separate issues appear in those lines:</p>
+<ol>
+<li>If <code>slices</code> is empty, <code>slice</code> is <code>undefined</code> and line 305 throws.</li>
+<li><code>if (slice.tops)</code> never falls through to <code>else if (slice.supports)</code> when <code>slice.tops</code> is <code>[]</code>, so <code>bounds</code> keeps the <code>newBounds()</code> defaults (<code>miny = 10e7</code>, <code>maxy = -10e7</code> from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/bounds.js#L16-L21" target="_blank" rel="noopener noreferrer"><code>src/geo/bounds.js:16-21</code></a>).</li>
+<li>Line 311 calls <code>bounds.merge(poly)</code>, but <code>Bounds.merge()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/bounds.js#L86-L92" target="_blank" rel="noopener noreferrer"><code>src/geo/bounds.js:86-92</code></a>) expects <code>b.minx/maxx/miny/maxy</code> (<code>poly.bounds</code>), so reaching that branch would produce <code>NaN</code>.</li>
+</ol>
+<p>Searching <a href="https://github.com/GridSpace/grid-apps/tree/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri" target="_blank" rel="noopener noreferrer"><code>src/kiri/</code></a> found no current readers of <code>widget.belt.miny</code> or <code>widget.belt.midy</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1019" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1019</code></a> reads <code>slice.belt.miny</code>), limiting current user-facing impact.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>miny</code>: <code>-100000000</code></li>
+<li><code>midy</code>: <code>0</code></li>
+<li><code>emptyErr</code>: <code>TypeError: Cannot read properties of undefined (reading 'tops')</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Guard for empty <code>slices</code>, check <code>slice.tops?.length</code>, and pass <code>poly.bounds</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/belt.js#L302-L316" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/belt.js:302-316</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">finalizeBeltBounds</span><span class="p">({</span><span class="w"> </span><span class="nx">slices</span><span class="p">,</span><span class="w"> </span><span class="nx">widget</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">slice</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slices</span><span class="p">[</span><span class="mf">0</span><span class="p">];</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">slice</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">bounds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newBounds</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">tops</span><span class="o">?</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">top</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">tops</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">merge</span><span class="p">(</span><span class="nx">top</span><span class="p">.</span><span class="nx">poly</span><span class="p">.</span><span class="nx">bounds</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">supports</span><span class="o">?</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">poly</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">supports</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">merge</span><span class="p">(</span><span class="nx">poly</span><span class="p">.</span><span class="nx">bounds</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="nx">widget</span><span class="p">.</span><span class="nx">belt</span><span class="p">.</span><span class="nx">miny</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">miny</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">widget</span><span class="p">.</span><span class="nx">belt</span><span class="p">.</span><span class="nx">midy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">miny</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">maxy</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Call <code>finalizeBeltBounds</code> with a support-only <code>slices[0]</code> and confirm <code>widget.belt.miny</code> and <code>midy</code> match the support polygons' bounds.</li>
+<li>Call <code>finalizeBeltBounds</code> with <code>slices = []</code> and confirm it returns without throwing.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-44-paint-js-creates-0.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-44-paint-js-creates-0</span></a>
+  <a class="pager-card right" href="fdm-21-fillcubic-has-step-math.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-21-fillcubic-has-step-math</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

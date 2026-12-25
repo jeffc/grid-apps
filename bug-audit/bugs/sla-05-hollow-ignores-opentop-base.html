@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-05-hollow-ignores-opentop-base - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Hollowed SLA parts silently ignore slaOpenTop and slaOpenBase (never cap top or base)</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-05-hollow-ignores-opentop-base</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Medium</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-05">Plan: PR-SLA-05</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-hollow-open-top-and-base.html"><code>mass-fix-sla-hollow-open-top-and-base</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-hollow-open-top-and-base" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/8b1a47f0fc8bfd272fe24d2464b8dbe81d597707" target="_blank" rel="noopener noreferrer"><code>8b1a47f0</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-hollow-open-top-and-base.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-hollow-open-top-and-base" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-hollow-open-top-and-base">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-05-hollow-ignores-opentop-base.kmz" download>Download sla-05-hollow-ignores-opentop-base.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Turning off <code>slaOpenTop</code> or <code>slaOpenBase</code> has no effect on hollowed SLA prints: the top, bottom, and internal horizontal faces never get solid caps, so the part stays an open-ended tube. With <code>slaOpenTop: false</code>, Kiri:Moto only appends a single empty cap slice above the top of the model. Separately, when <code>0 &lt; slaShell &lt; slaSlice / 2</code>, <code>solidLayers</code> rounds to <code>0</code>, leaving <code>slice.unioned</code> completely solid even though shells and infill still run.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-05-hollow-ignores-opentop-base.gif" alt="Animated comparison stepping through SLA slice layers of a hollowed cube with slaOpenTop and slaOpenBase set to false, showing holes at base, middle, and top layers plus an empty final cap layer" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Even with both <code>slaOpenTop</code> and <code>slaOpenBase</code> set to <code>false</code>, base (<code>z = 0.25</code>), middle (<code>z = 10.25</code>), and top (<code>z = 19.75</code>) slices all remain hollow rings, followed by a blank cap slice at <code>z = 20.5</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-05-hollow-ignores-opentop-base.kmz">sla-05-hollow-ignores-opentop-base.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch to SLA mode and load a 20 mm solid cube.</li>
+<li>Configure <code>slaShell = 1.0</code>, <code>slaOpenTop = false</code>, <code>slaOpenBase = false</code>, and <code>slaFillDensity = 0</code> (for example with <code>slaSlice = 0.05</code>, giving 400 model slices plus 1 cap slice).</li>
+<li>Slice and inspect <code>slice.unioned</code> near the base, middle, and top, as well as the final slice: every non-cap slice stays a hollow ring (<code>unionedHasHole: true</code>), and the final cap slice above <code>bounds.max.z</code> is empty.</li>
+<li>Also test <code>slaShell = 0.02</code> with <code>slaSlice = 0.05</code>: <code>solidLayers</code> rounds to <code>0</code>, so <code>slice.unioned</code> falls back to solid <code>slice.topPolys()</code> even though <code>slaShell</code> is non-zero.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>The <code>slaOpenTop</code> and <code>slaOpenBase</code> checkboxes are defined in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/app/init-menu.js#L28-L29" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/app/init-menu.js:28-29</code></a> and defaulted in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L387-L388" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:387-388</code></a>, but the SLA slicer (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L137-L183" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:137-183</code></a>) never projects solid caps into <code>slice.unioned</code>:</p>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L158-L163" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:158-163</code></a> passes <code>fakedown: !process.slaOpenBase</code> (at line <code>162</code>) to <code>layerDiff()</code>, yet <code>layerDiff</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1500-L1560" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1500-1560</code></a>) only destructures <code>{ sla, grow, area, thick }</code> and never reads <code>options.fakedown</code>.</li>
+<li>Neither <code>slice.flats</code>, <code>slice.bridges</code>, nor <code>solidLayers</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L137" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:137</code></a>) is ever projected into <code>slice.unioned</code> (note the placeholder <code>0, // shell project</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L142" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:142</code></a>).</li>
+<li>For <code>slaOpenTop: false</code>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L76-L81" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:76-81</code></a> only appends an empty cap slice at <code>bounds.max.z + height</code>.</li>
+<li>When <code>0 &lt; slaShell &lt; slaSlice / 2</code> (for example <code>0.02</code> with <code>0.05</code>), <code>solidLayers</code> rounds to <code>0</code>. Lines <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L150-L151" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:150-151</code></a> still generate 2 shells and line <code>177</code> still runs <code>fillPolys</code> (if <code>slaFillDensity &gt; 0</code>), while <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L171-L175" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:171-175</code></a> leaves <code>slice.unioned = slice.topPolys()</code> completely solid.</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">forSlices</span><span class="p">(</span><span class="nx">slices</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="nx">slice</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">synth</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">layerDiff</span><span class="p">(</span><span class="nx">slice</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">sla</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">area</span><span class="o">:</span><span class="w"> </span><span class="mf">0.000001</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">thick</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">fakedown</span><span class="o">:</span><span class="w"> </span><span class="o">!</span><span class="nx">process</span><span class="p">.</span><span class="nx">slaOpenBase</span>
+<span class="w">            </span><span class="p">});</span>
+<span class="w">        </span><span class="p">},</span><span class="w"> </span><span class="s2">"delta"</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">solidLayers</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">function</span><span class="w"> </span><span class="nx">doUnionSolid</span><span class="p">(</span><span class="nx">slice</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">synth</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">slice</span><span class="p">.</span><span class="nx">unioned</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">POLY</span><span class="p">.</span><span class="nx">nest</span><span class="p">(</span><span class="nx">POLY</span><span class="p">.</span><span class="nx">flatten</span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">topShells</span><span class="p">()));</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">forSlices</span><span class="p">(</span><span class="nx">slices</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="nx">doUnionSolid</span><span class="p">,</span><span class="w"> </span><span class="s2">"solid"</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">forSlices</span><span class="p">(</span><span class="nx">slices</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="nx">slice</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">synth</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">slice</span><span class="p">.</span><span class="nx">unioned</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">topPolys</span><span class="p">();</span>
+<span class="w">            </span><span class="p">},</span><span class="w"> </span><span class="s2">"solid"</span><span class="p">);</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<p>Measured across a 20 mm cube run (<code>totalSlices: 41</code>, 0.5 mm layer spacing plus 1 appended cap slice) with <code>slaOpenTop: false</code> and <code>slaOpenBase: false</code>:</p>
+<ul>
+<li><code>openBase</code>: <code>{ &quot;z&quot;: 0.25, &quot;unionedCount&quot;: 1, &quot;unionedHasHole&quot;: true, &quot;topCount&quot;: 1, &quot;topHasHole&quot;: false }</code></li>
+<li><code>openMid</code>: <code>{ &quot;z&quot;: 10.25, &quot;unionedCount&quot;: 1, &quot;unionedHasHole&quot;: true, &quot;topCount&quot;: 1, &quot;topHasHole&quot;: false }</code></li>
+<li><code>openTop</code>: <code>{ &quot;z&quot;: 19.75, &quot;unionedCount&quot;: 1, &quot;unionedHasHole&quot;: true, &quot;topCount&quot;: 1, &quot;topHasHole&quot;: false }</code></li>
+<li><code>lastCap</code>: <code>{ &quot;z&quot;: 20.5, &quot;unionedCount&quot;: 0, &quot;unionedHasHole&quot;: false, &quot;topCount&quot;: 0, &quot;topHasHole&quot;: false }</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js</code></a>. To close hollowed shells properly:</p>
+<ol>
+<li>Honor <code>options.fakedown</code> in <code>layerDiff</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1500-L1560" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1500-1560</code></a>) or mark bottom/top layers directly inside the SLA slicer when <code>!process.slaOpenBase</code> / <code>!process.slaOpenTop</code>.</li>
+<li>Project <code>solidLayers</code> worth of <code>slice.flats</code> / <code>slice.bridges</code> (or top/bottom <code>solidLayers</code> of <code>slice.topPolys()</code>) into <code>slice.unioned</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L137-L183" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:137-183</code></a> so top, base, and horizontal faces actually close to wall thickness <code>slaShell</code>.</li>
+<li>Clamp <code>solidLayers</code> to at least <code>1</code> whenever <code>slaShell &gt; 0</code> (or skip shell/infill generation if <code>solidLayers === 0</code>), and stop appending an empty cap slice when it carries no geometry.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Slice a 20 mm hollowed cube with <code>slaOpenTop: false, slaOpenBase: false</code> and confirm base and top <code>solidLayers</code> have <code>unionedHasHole: false</code>, while mid-height slices have <code>unionedHasHole: true</code>.</li>
+<li>Flip <code>slaOpenTop: true</code> or <code>slaOpenBase: true</code> independently and verify only the requested end opens.</li>
+<li>Slice with <code>0 &lt; slaShell &lt; slaSlice / 2</code> and verify <code>slice.unioned</code> matches the generated shell/infill behavior instead of staying unexpectedly solid.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-04-cxdlp-aborts-empty-layer.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-04-cxdlp-aborts-empty-layer</span></a>
+  <a class="pager-card right" href="sla-06-pw-extra-table-length.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-06-pw-extra-table-length</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

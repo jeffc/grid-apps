@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-20-wasm-polygon-serialization-truncat - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">WASM polygon serialization truncates vertex counts at 65535 (Uint16 wrap)</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-20-wasm-polygon-serialization-truncat</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-01">Plan: PR-GEO-01</a> <span class="badge badge-skipped">Skipped (WASM)</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Status:</strong> Skipped (WASM -- emcc not installed) (<a href="../pr-plan.html#PR-GEO-01">PR-GEO-01</a>)</span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-20-wasm-polygon-serialization-truncat.kmz" download>Download geo-20-wasm-polygon-serialization-truncat.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The shared-buffer IPC between JavaScript and <code>kiri-geo.wasm</code> stores each polygon's vertex count in an unsigned 16-bit integer (<code>Uint16</code>). Any polygon with 65,536 or more vertices wraps around modulo 65,536: a count of <code>65536</code> wraps to <code>0</code>, ending parsing early or causing subsequent coordinate bytes to be read as bogus polygon headers and vertices. Kiri:Moto should widen the vertex count header to <code>Uint32</code> on both the JavaScript and C++ sides.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-20-wasm-polygon-serialization-truncat.png" alt="Side-by-side comparison showing a 65,536-vertex circle and 4-vertex square passed through polyOffset returning 8 bogus polygons after Uint16 wrap" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Passing a 65,536-vertex circle (<code>r = 50</code>) plus a 4-vertex square into <code>polyOffset()</code> wraps the header count to <code>0</code> and returns <code>8</code> corrupted polygons with huge out-of-bounds coordinates.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-20-wasm-polygon-serialization-truncat.kmz">geo-20-wasm-polygon-serialization-truncat.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>With WASM enabled (<code>controller.assembly = true</code>), pass a closed polygon with <code>65536</code> or more vertices (for example, a dense high-resolution mesh slice or Clipper offset output) plus a second small polygon into <code>base.wasm.js.offset</code> or <code>POLY.offset([poly, sq], -0.4, { wasm: true })</code>.</li>
+<li><code>writeU16(65536, true)</code> writes <code>0x0000</code>, so <code>readU16(true)</code> reads <code>0</code> instead of <code>65536</code>.</li>
+<li>Depending on the read path, either parsing stops early (dropping following polygons) or raw coordinate bytes get interpreted as bogus polygon headers and vertices (<code>65537</code> wraps to <code>1</code> and misaligns every following read as well).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Both JavaScript and C++ use 16-bit unsigned counts with no overflow check. In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/wasm.js#L39-L56" target="_blank" rel="noopener noreferrer"><code>src/geo/wasm.js:39-56</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">inners</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">inner</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">view</span><span class="p">.</span><span class="nx">writeU16</span><span class="p">(</span><span class="nx">points</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="o">=</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">il</span><span class="o">=</span><span class="nx">points</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">&lt;</span><span class="nx">il</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">points</span><span class="p">[</span><span class="nx">i</span><span class="p">];</span>
+<span class="w">        </span><span class="nx">view</span><span class="p">.</span><span class="nx">writeI32</span><span class="p">((</span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">)</span><span class="o">|</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">view</span><span class="p">.</span><span class="nx">writeI32</span><span class="p">((</span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">)</span><span class="o">|</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">inners</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="o">=</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">il</span><span class="o">=</span><span class="nx">inners</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">&lt;</span><span class="nx">il</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">count</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">writePoly</span><span class="p">(</span><span class="nx">view</span><span class="p">,</span><span class="w"> </span><span class="nx">inners</span><span class="p">[</span><span class="nx">i</span><span class="p">],</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">count</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kd">function</span><span class="w"> </span><span class="nx">readPoly</span><span class="p">(</span><span class="nx">view</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">view</span><span class="p">.</span><span class="nx">readU16</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">points</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+</code></pre></div>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/add/class.js#L72-L75" target="_blank" rel="noopener noreferrer"><code>src/add/class.js:72-75</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/add/class.js#L130-L134" target="_blank" rel="noopener noreferrer"><code>src/add/class.js:130-134</code></a> call <code>DataView.setUint16</code> / <code>getUint16</code> directly, which silently wrap modulo <code>65536</code>.</li>
+<li>The C++ counterpart uses a <code>length16 { Uint16 length; }</code> struct in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.cpp#L19-L21" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.cpp:19-21</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.cpp#L47-L50" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.cpp:47-50</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.cpp#L71-L72" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.cpp:71-72</code></a>.</li>
+<li>Memory size is not the limiting factor: a 65,536-vertex polygon takes roughly 524 KiB (<code>2 + 65536 * 8</code> bytes), easily fitting in the 30 MiB shared buffer (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/wasm.js#L183" target="_blank" rel="noopener noreferrer"><code>src/geo/wasm.js:183</code></a>).</li>
+</ul>
+<p>This issue is distinct from <code>sla-07-wasm-writepoly-uint16-overflow</code>, which covers SLA exporter code in <code>x_cxdlp.js</code>, <code>x_photon.js</code>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-sla.c" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-sla.c</code></a>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>inputCount</code>: <code>2</code></li>
+<li><code>bigVerts</code>: <code>65536</code></li>
+<li><code>outputCount</code>: <code>8</code></li>
+<li>First 6 returned polygons in <code>sample</code>:
+<ul>
+<li><code>len: 94</code>, <code>x0: 20396.1</code>, <code>y0: -8737.9</code></li>
+<li><code>len: 54</code>, <code>x0: 16302.2</code>, <code>y0: -19242.9</code></li>
+<li><code>len: 47</code>, <code>x0: 14608.8</code>, <code>y0: -12946.2</code></li>
+<li><code>len: 22</code>, <code>x0: 12286.6</code>, <code>y0: 16422.9</code></li>
+<li><code>len: 88</code>, <code>x0: 12484</code>, <code>y0: -18630.9</code></li>
+<li><code>len: 349</code>, <code>x0: 11308.2</code>, <code>y0: -21297.2</code></li>
+</ul>
+</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/wasm.js" target="_blank" rel="noopener noreferrer"><code>src/geo/wasm.js</code></a> or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.cpp" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.cpp</code></a> to widen polygon vertex counts.</p>
+<p>Switch the polygon length field from <code>Uint16</code> to <code>Uint32</code> on both sides:</p>
+<ol>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/wasm.js#L39-L56" target="_blank" rel="noopener noreferrer"><code>src/geo/wasm.js:39-56</code></a>, use <code>view.writeU32(points.length, true)</code> and <code>view.readU32(true)</code>.</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.cpp#L19-L21" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.cpp:19-21</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.cpp#L47-L50" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.cpp:47-50</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/wasm/kiri-geo.cpp#L71-L72" target="_blank" rel="noopener noreferrer"><code>src/wasm/kiri-geo.cpp:71-72</code></a>, widen the length struct and reads/writes to 32-bit unsigned integers, then rebuild <code>kiri-geo.wasm</code>.</li>
+</ol>
+<p>Verification checks:</p>
+<ol>
+<li><code>polyOffset()</code> on a 65,536-vertex circle plus a 4-vertex square returns <code>2</code> valid polygons within the expected coordinate bounds.</li>
+<li>Check a 65,537-vertex polygon followed by a second polygon to confirm alignment stays intact.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-19-wasm-polynest-inverts-hole.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-19-wasm-polynest-inverts-hole</span></a>
+  <a class="pager-card right" href="geo-22-csg-frompositionarray-truncates-10.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-22-csg-frompositionarray-truncates-10</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

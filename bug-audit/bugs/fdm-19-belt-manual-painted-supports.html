@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-19-belt-manual-painted-supports - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Belt manual painted supports shift in Z when sliceAngle != 45 deg with non-zero anchor lead</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-19-belt-manual-painted-supports</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-11">Plan: PR-FDM-11</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-belt-support-slices-and-bounds.html"><code>mass-fix-fdm-belt-support-slices-and-bounds</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-belt-support-slices-and-bounds" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/bfbe88da5e5a03f520878317d1b2f2242f78d45f" target="_blank" rel="noopener noreferrer"><code>bfbe88da</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-belt-support-slices-and-bounds.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-belt-support-slices-and-bounds" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-belt-support-slices-and-bounds">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-19-belt-manual-painted-supports.kmz" download>Download fdm-19-belt-manual-painted-supports.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In belt printing mode, manually painted supports drift in Z whenever <code>sliceAngle</code> is not <code>45 deg</code> and the belt anchor/lead length (<code>firstLayerBeltLead</code>) is non-zero. The code shifts the painted point by <code>-yoff</code> before rotating by <code>sliceAngle</code>, then adds the scalar <code>anchor.len</code> (<code>yoff * cos(theta)</code>) to both Y and Z. That cancels the Y offset cleanly, but leaves a Z shift of <code>yoff * (cos(theta) - sin(theta))</code> -- about <code>+3.66 mm</code> at <code>30 deg</code> with a <code>10 mm</code> lead.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-19-belt-manual-painted-supports.png" alt="Screenshot showing belt manual painted support Z shift when sliceAngle is not 45 degrees with non-zero anchor lead" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>At <code>sliceAngle = 30 deg</code> with <code>firstLayerBeltLead = 10 mm</code>, adding <code>anchor.len</code> (<code>yoff * cos(theta)</code>) to both Y and Z leaves a <code>+3.6603 mm</code> error in Z (<code>0</code> at <code>45 deg</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-19-belt-manual-painted-supports.kmz">fdm-19-belt-manual-painted-supports.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Configure a belt printer in FDM mode with <code>sliceAngle: 30</code>, <code>firstLayerBeltLead: 10</code>, and <code>sliceSupportType: &quot;manual&quot;</code>.</li>
+<li>Load an overhanging part and paint a support dot beneath the overhang.</li>
+<li>Slice and compare the transformed manual support position against the rotated mesh overhang: Y cancels (<code>-8.66 + 8.66 = 0</code>), while Z shifts by <code>-10 * sin(30 deg) + 10 * cos(30 deg) = +3.6603 mm</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>Widget.moveMesh()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L347-L360" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:347-360</code></a>, line 357) subtracts <code>y</code> (<code>pa[i+1] -= y</code>). In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L573-L595" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:573-595</code></a>, line 578 calls <code>moveMesh(0, miny, 0)</code> (shifting vertices by <code>-miny</code>, not <code>-yoff</code>) and rotates around X by <code>angle</code>:</p>
+<ul>
+<li><code>y' = (y - miny) * cos(theta) - z * sin(theta)</code></li>
+<li><code>z' = (y - miny) * sin(theta) + z * cos(theta)</code></li>
+</ul>
+<p>Line 588 sets <code>dy = -miny - yoff</code>. Then <code>processSupports()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L538-L553" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:538-553</code></a> rotates <code>(point.y + dy, point.z)</code> via <code>Point.rotate()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js#L876-L881" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js:876-881</code></a>), which shifts the point by <code>(-yoff * cos(theta), -yoff * sin(theta))</code>. Meanwhile, <code>generateBeltAnchor()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/belt.js#L102-L108" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/belt.js:102-108</code></a>) always populates <code>belt.anchor.len = yoff * cos(theta)</code>. Lines 548-551 add that scalar to both <code>point.y</code> and <code>point.z</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">np</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">dy</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">).</span><span class="nx">rotate</span><span class="p">(</span><span class="nx">angle</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">PI</span><span class="o">/</span><span class="mf">180</span><span class="p">));</span>
+<span class="w">                </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">np</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">np</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">anchor</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">anchor</span><span class="p">.</span><span class="nx">len</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">anchor</span><span class="p">.</span><span class="nx">len</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+</code></pre></div>
+<p>At <code>45 deg</code>, <code>cos(45 deg) === sin(45 deg)</code> so the mistake cancels out (<code>deltaAt45 = 0</code>). At any other angle, Y cancels (<code>-yoff * cos(theta) + yoff * cos(theta) = 0</code>), while Z retains <code>yoff * (cos(theta) - sin(theta))</code>. This bug is distinct from <code>fdm-26</code> and <code>fdm-35</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>lead</code>: <code>10</code></li>
+<li><code>deltaAt45</code>: <code>0</code></li>
+<li><code>deltaAt30</code>: <code>3.6603</code></li>
+<li><code>srcOk</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug (PR #548 only edits <code>worker.js</code> animation record export/import for helical/thread fields).</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L545-L551" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:545-551</code></a>, either add the proper vector components <code>(yoff * cos(theta), yoff * sin(theta))</code> instead of adding <code>anchor.len</code> to both axes, or drop <code>yoff</code> from the manual-support <code>dy</code> offset since <code>moveMesh()</code> never translates mesh vertices by <code>yoff</code>.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>With <code>firstLayerBeltLead: 10</code>, check that the manual support Z error relative to the painted mesh point is <code>0</code> at <code>sliceAngle: 30</code>, <code>45</code>, and <code>60</code>.</li>
+<li>Confirm Y alignment remains <code>0</code> across those same angles and when <code>firstLayerBeltLead: 0</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-18-tree-support-setting-slicesupportt.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-18-tree-support-setting-slicesupportt</span></a>
+  <a class="pager-card right" href="fdm-27-travel-moves-cancel-z.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-27-travel-moves-cancel-z</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-39-gyroid-slice-builds-rez - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">gyroid.slice builds (rez+1)x(rez+1) grid at standard infill densities, duplicating seam</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-39-gyroid-slice-builds-rez</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-17">Plan: PR-FDM-17</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-gyroid-grid-and-filter.html"><code>mass-fix-geo-gyroid-grid-and-filter</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-gyroid-grid-and-filter" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/229057b635703426c1722681d022e5a655cd2921" target="_blank" rel="noopener noreferrer"><code>229057b6</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-gyroid-grid-and-filter.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-gyroid-grid-and-filter" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-gyroid-grid-and-filter">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-39-gyroid-slice-builds-rez.kmz" download>Download fdm-39-gyroid-slice-builds-rez.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Floating-point loop accumulation (<code>x += PI2 / rez</code>) in <code>gyroid.slice()</code> runs <code>rez + 1</code> iterations instead of <code>rez</code> at standard FDM gyroid densities (<code>20%</code>, <code>40%</code>, <code>60%</code>, <code>80%</code>, plus the default <code>res = 200</code>). That creates a <code>(rez + 1) x (rez + 1)</code> grid, emits duplicated seam coordinates at <code>x = 1</code> / <code>y = 1</code>, and leaves the top-down pass scanning <code>0..rez-1</code> while wrapping <code>lval</code> from row <code>rez</code>. Kiri:Moto should loop over integer indices <code>0..rez-1</code> and compute <code>x = xi * inc</code> / <code>y = yi * inc</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-39-gyroid-slice-builds-rez.png" alt="Gyroid grid row counts at resolutions 400, 300, 200, and 100 each exceeding rez by 1" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Resolutions <code>400</code>, <code>300</code>, <code>200</code>, and <code>100</code> each build <code>rez + 1</code> rows/columns (<code>401</code>, <code>301</code>, <code>201</code>, and <code>101</code>) instead of <code>rez</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-39-gyroid-slice-builds-rez.kmz">fdm-39-gyroid-slice-builds-rez.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Call <code>slice(0.5, 400)</code>, <code>slice(0.5, 300)</code>, <code>slice(0.5, 200)</code> (also the default <code>res || 200</code>), or <code>slice(0.5, 100)</code> from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/gyroid.js" target="_blank" rel="noopener noreferrer"><code>src/geo/gyroid.js</code></a> (matching <code>fillGyroid</code>'s formula <code>(1 - density) * 500</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/fill.js#L107" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/fill.js:107</code></a> for densities <code>0.2</code>, <code>0.4</code>, <code>0.6</code>, and near <code>0.8</code>).</li>
+<li>Check <code>edge.length</code>: you get <code>401</code>, <code>301</code>, <code>201</code>, and <code>101</code> instead of <code>400</code>, <code>300</code>, <code>200</code>, and <code>100</code>.</li>
+<li>Note that emitted points reach <code>x === 1</code> / <code>y === 1</code> while the top-down pass stops at <code>rez - 1</code> yet wraps from row <code>rez</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/gyroid.js#L24-L25" target="_blank" rel="noopener noreferrer"><code>src/geo/gyroid.js:24-25</code></a>, <code>inc = PI2 / rez</code>. Then <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/gyroid.js#L38-L89" target="_blank" rel="noopener noreferrer"><code>src/geo/gyroid.js:38-89</code></a> accumulates <code>x += inc</code> and <code>y += inc</code> against <code>PI2</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">x</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">x</span><span class="o">&lt;</span><span class="nx">PI2</span><span class="p">;</span><span class="w"> </span><span class="nx">x</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">inc</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">vrow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span><span class="w"> </span><span class="c1">// raw values row</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">erow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span><span class="w"> </span><span class="c1">// edge values row</span>
+<span class="w">        </span><span class="nx">edge</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">erow</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">vals</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">vrow</span><span class="p">);</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">y</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">y</span><span class="o">&lt;</span><span class="nx">PI2</span><span class="p">;</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">inc</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">erow</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="mf">0</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">vrow</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span>
+<span class="p">...</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">x</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">x</span><span class="o">&lt;</span><span class="nx">rez</span><span class="p">;</span><span class="w"> </span><span class="nx">x</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">lval</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">vals</span><span class="p">[</span><span class="nx">vals</span><span class="p">.</span><span class="nx">length</span><span class="o">-</span><span class="mf">1</span><span class="p">][</span><span class="nx">x</span><span class="p">];</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">y</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">y</span><span class="o">&lt;</span><span class="nx">rez</span><span class="p">;</span><span class="w"> </span><span class="nx">y</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">val</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">vals</span><span class="p">[</span><span class="nx">y</span><span class="p">][</span><span class="nx">x</span><span class="p">];</span>
+</code></pre></div>
+<p>Repeatedly adding <code>PI2 / rez</code> accumulates slight downward rounding drift, so on the <code>rez</code>-th step <code>x</code> is still <code>&lt; PI2</code> and the loop runs an extra time. That creates a duplicate periodic seam at <code>x = rez</code> (<code>x / rez === 1</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/gyroid.js#L102" target="_blank" rel="noopener noreferrer"><code>src/geo/gyroid.js:102</code></a>) and puts the left-right and top-down passes out of sync because the top-down loop bounds stop at <code>rez</code> yet initialize <code>lval = vals[vals.length - 1][x]</code>.</p>
+<p>Note on <code>fillGyroid()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/fill.js#L107" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/fill.js:107</code></a>): densities <code>0.2</code>, <code>0.4</code>, and <code>0.6</code> produce exact <code>400</code>, <code>300</code>, and <code>200</code> (<code>401</code>, <code>301</code>, <code>201</code> rows). Density <code>0.8</code> evaluates <code>(1 - 0.8) * 500 = 99.99999999999997</code>, which <code>parseInt</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/gyroid.js#L24-L25" target="_blank" rel="noopener noreferrer"><code>src/geo/gyroid.js:24-25</code></a> truncates to <code>rez = 99</code> -- and <code>rez = 99</code> still runs <code>100</code> iterations (<code>rez + 1</code>). Across tested ranges, the share of resolutions hitting <code>rez + 1</code> varies (for example <code>13/50</code> in the initial test, <code>16/50</code> for <code>1..50</code>, and <code>20/50</code> for <code>10..59</code>).</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>r400</code>: <code>401</code></li>
+<li><code>r300</code>: <code>301</code></li>
+<li><code>r200</code>: <code>201</code></li>
+<li><code>r100</code>: <code>101</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Switch the sampling loops at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/gyroid.js#L38-L89" target="_blank" rel="noopener noreferrer"><code>src/geo/gyroid.js:38-89</code></a> to integer indices so the grid always has exactly <code>rez x rez</code> samples in <code>[0, 2pi)</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">xi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">xi</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">rez</span><span class="p">;</span><span class="w"> </span><span class="nx">xi</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">xi</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">inc</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">vrow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span><span class="w"> </span><span class="c1">// raw values row</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">erow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span><span class="w"> </span><span class="c1">// edge values row</span>
+<span class="w">        </span><span class="nx">edge</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">erow</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">vals</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">vrow</span><span class="p">);</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">yi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">yi</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">rez</span><span class="p">;</span><span class="w"> </span><span class="nx">yi</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">yi</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">inc</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">erow</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="mf">0</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">vrow</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span>
+</code></pre></div>
+<p>Also consider <code>Math.round</code> instead of <code>parseInt</code> on <code>res</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/gyroid.js#L24-L25" target="_blank" rel="noopener noreferrer"><code>src/geo/gyroid.js:24-25</code></a> so density <code>0.8</code> (<code>99.99999999999997</code>) maps to <code>100</code> instead of <code>99</code>.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Call <code>slice(0.5, rez)</code> for <code>rez</code> in <code>[99, 100, 200, 300, 350, 400]</code> and confirm <code>edge.length === rez</code> and every row has length <code>rez</code>.</li>
+<li>Confirm no emitted point has <code>x &gt;= 1</code> or <code>y &gt;= 1</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-37-centers-marks-short-open.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-37-centers-marks-short-open</span></a>
+  <a class="pager-card right" href="fdm-40-gyroid-filter-uses-radian.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-40-gyroid-filter-uses-radian</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

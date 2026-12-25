@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-43-opoutline-outside-only-cuts - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">OpOutline outside-only cuts interior features by default and honors hidden omitthru</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-43-opoutline-outside-only-cuts</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-18">Plan: PR-CAM-18</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-oprough-omitthru-and-stock-center.html"><code>mass-fix-cam-oprough-omitthru-and-stock-center</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-oprough-omitthru-and-stock-center" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/97c5acbd717163dc290238d172ac85f04c4b30f6" target="_blank" rel="noopener noreferrer"><code>97c5acbd</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-oprough-omitthru-and-stock-center.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-oprough-omitthru-and-stock-center" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-oprough-omitthru-and-stock-center">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-43-opoutline-outside-only-cuts.kmz" download>Download cam-43-opoutline-outside-only-cuts.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In <code>OpOutline</code>, the default &quot;outside only&quot; mode still cuts interior pockets and through holes unless you also turn on <code>omitvoid</code>, and it silently obeys <code>omitthru</code> even though the UI hides that checkbox while <code>outside</code> is enabled. On top of that, &quot;inside only&quot; mode ignores <code>omitvoid</code> because <code>OpArea</code> only applies either <code>omitouter</code> or <code>omitinner</code>, never both. Kiri:Moto should cut only exterior part boundaries when <code>outside</code> is checked, ignore hidden <code>omitthru</code> in that mode, and let <code>inside</code> mode respect <code>omitvoid</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-43-opoutline-outside-only-cuts.gif" alt="Animated Kiri:Moto Preview showing OpOutline with outside=true and omitthru=false still cutting the interior circular hole alongside the outer perimeter" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>With default <code>outside=true</code> and <code>omitthru=false</code>, the preview toolpath still mills the center hole (<code>41</code> lines), and toggling the hidden <code>omitthru</code> flag drops the output to <code>13</code> lines.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-43-opoutline-outside-only-cuts.kmz">cam-43-opoutline-outside-only-cuts.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load a 50x50x10 mm plate with a 20 mm pocket and a 10 mm through hole in CAM mode.</li>
+<li>Add an <code>Outline</code> operation with default settings (<code>outside: true</code>, <code>omitvoid: false</code>, <code>omitthru: false</code>) and slice: the interior pocket and through hole are still cut despite &quot;outside only&quot; mode.</li>
+<li>Set <code>outside: false</code>, enable <code>omitthru: true</code>, and switch <code>outside: true</code> back on (the <code>omitthru</code> checkbox disappears in the UI): re-slicing still silently applies <code>omitthru</code>.</li>
+<li>Set <code>inside: true</code> and <code>omitvoid: true</code> and slice: interior pockets are still cut because <code>OpArea</code> skips <code>omitinner</code> when <code>omitouter</code> is true.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>The default settings in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L563-L566" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:563-566</code></a> start with <code>camOutlineOut: true</code>, <code>camOutlineOmitThru: false</code>, and <code>camOutlineOmitVoid: false</code>. Help text in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/lang/en.js#L584-L585" target="_blank" rel="noopener noreferrer"><code>web/kiri/lang/en.js:584-585</code></a> describes <code>outside</code> as limiting cutting to exterior part boundaries (&quot;the shadow outline&quot;), yet <code>OpOutline.slice</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-outline.js#L24-L80" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-outline.js:24-80</code></a> passes <code>shadow.base</code> (which still contains interior holes and pockets) with <code>omitinner: omitvoid</code> instead of <code>omitinner: true</code>, and forwards <code>omitthru</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">outside</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">areas</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">shadow</span><span class="p">.</span><span class="nx">base</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">ops_list</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nx">OpArea</span><span class="p">(</span><span class="nx">state</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">areas</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">[</span><span class="nx">widget</span><span class="p">.</span><span class="nx">id</span><span class="p">]</span><span class="o">:</span><span class="w"> </span><span class="nx">areas</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">toArray</span><span class="p">())</span><span class="w"> </span><span class="p">},</span>
+<span class="w">                </span><span class="nx">base</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">direction</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">dogbones</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">down</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">drape</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">expand</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">mode</span><span class="o">:</span><span class="w"> </span><span class="s1">'trace'</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">omitinner</span><span class="o">:</span><span class="w"> </span><span class="nx">omitvoid</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">omitthru</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">ov_botz</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">ov_topz</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">over</span><span class="o">:</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">wide</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">step</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+</code></pre></div>
+<p>Three separate quirks compound here:</p>
+<ul>
+<li>In <code>outside</code> mode, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L340-L342" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:340-342</code></a> applies <code>omitthru</code> whenever <code>op.drape</code> is true, even though <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L381-L384" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:381-384</code></a> hides the <code>omitthru</code> checkbox when <code>outside</code> is checked.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L381-L384" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:381-384</code></a> uses <code>xshow</code> for <code>omitvoid</code>, leaving the checkbox visible in the UI even when it shouldn't matter.</li>
+<li>In <code>inside</code> mode (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-outline.js#L24-L80" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-outline.js:24-80</code></a>), <code>OpOutline</code> sends both <code>omitouter: true</code> and <code>omitinner: omitvoid</code>, while <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L358-L362" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:358-362</code></a> checks <code>if (op.omitouter) ... else if (op.omitinner)</code>, so <code>omitvoid</code> is silently ignored.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>outsideOnlyHasInnerHole</code>: <code>true</code></li>
+<li><code>hiddenOmitThruHasInnerHole</code>: <code>true</code></li>
+<li><code>linesDefault</code>: <code>41</code></li>
+<li><code>linesHiddenOmitThru</code>: <code>13</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct report matches the current <code>omitvoid</code> / hidden <code>omitthru</code> code path, though a closed historical issue reported the same symptom:</p>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/103" target="_blank" rel="noopener noreferrer">#103</a> (Closed, 2020-12-28, <code>related</code>) -- Kiri:moto - CNC - Outline operation - Outside only issue:</strong> Closed 2020 report of the same 'outside only' symptom (still milling inner holes in v2.4/v2.5); included as historical context since the current cause involves <code>omitvoid</code> and hidden <code>omitthru</code>.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>None of the current PRs resolve this: PR #523 adds leave stock to <code>OpOutline</code> and keeps <code>omitinner: omitvoid</code> and <code>omitthru</code> unchanged, PR #526 changes clearing mode only (not <code>OpOutline</code>'s trace mode), and PR #547 does not touch <code>op-outline.js</code>.</p>
+<p>Minimal fix:</p>
+<ul>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-outline.js#L24-L80" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-outline.js:24-80</code></a>, pass <code>omitinner: true</code> and <code>omitthru: false</code> in the <code>if (outside)</code> branch (or strip inner rings from <code>areas</code> when <code>outside</code> is true).</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L358-L362" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:358-362</code></a>, change <code>else if (op.omitinner)</code> to a separate <code>if (op.omitinner)</code> so <code>inside: true</code> with <code>omitvoid: true</code> omits interior pockets too.</li>
+<li>Fix the <code>omitvoid</code> visibility condition in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L381-L384" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:381-384</code></a> so hidden options match active behavior.</li>
+</ul>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Slice a plate with a pocket and through hole using default <code>Outline</code> (<code>outside: true</code>) and confirm only the outer perimeter is cut.</li>
+<li>Enable <code>omitthru: true</code> while <code>outside: false</code>, flip <code>outside: true</code>, and verify the cut output does not change.</li>
+<li>Slice with <code>inside: true</code> and <code>omitvoid: true</code> and verify interior pockets are skipped.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-42-oplevel-stepover-and-rapids.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-42-oplevel-stepover-and-rapids</span></a>
+  <a class="pager-card right" href="cam-50-topo3-contour-deadlocks-concurrent.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-50-topo3-contour-deadlocks-concurrent</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

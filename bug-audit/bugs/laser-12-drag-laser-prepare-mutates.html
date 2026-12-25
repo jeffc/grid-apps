@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>laser-12-drag-laser-prepare-mutates - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">DRAG laser_prepare mutates slice.offset in place and drops simple: isKnife in merged mode</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>laser-12-drag-laser-prepare-mutates</code></span>
+    <span class="badge badge-neutral">Laser/2D</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: DRAG</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LASER-01">Plan: PR-LASER-01</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-dragknife-isknife-and-path-generation.html"><code>mass-fix-dragknife-isknife-and-path-generation</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-dragknife-isknife-and-path-generation" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/8cb6f032465325725255f61ff436ba8725e2dfc2" target="_blank" rel="noopener noreferrer"><code>8cb6f032</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-dragknife-isknife-and-path-generation.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-dragknife-isknife-and-path-generation" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-dragknife-isknife-and-path-generation">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/laser-12-drag-laser-prepare-mutates.kmz" download>Download laser-12-drag-laser-prepare-mutates.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In DRAG knife mode, <code>laser_prepare</code> has two bugs in the same block. First, in the unmerged branch, it overwrites <code>slice.offset</code> in place with the flattened, drag-knife-compensated paths, so calling <code>prepare()</code> again without re-slicing compounds the blade offset and swivel arcs a second time (and permanently drops inner hole nesting). Second, in the <code>ctOutMerged</code> branch, the <code>print.PPP(...)</code> call omits <code>simple: isKnife</code>, allowing <code>polyPrintPath</code> to rotate compensated polygons to start mid-arc or jump end-to-start on open paths. Kiri:Moto should store compensated polygons in a local variable without mutating <code>slice.offset</code>, and pass <code>simple: isKnife</code> in both branches.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/laser-12-drag-laser-prepare-mutates.png" alt="Drag-knife square comparison showing first-pass compensated path versus double-offset second pass" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Re-running drag-knife compensation on the mutated <code>slice.offset</code> expands the <code>10x10</code> mm square from <code>76</code> points (<code>[-1.99, 11.99]</code>) to <code>290</code> points (<code>[-3.98, 13.98]</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/laser-12-drag-laser-prepare-mutates.kmz">laser-12-drag-laser-prepare-mutates.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In DRAG mode via the worker/Engine API with <code>ctOutKnifeTip = 2</code>, slice a <code>10x10</code> mm square once.</li>
+<li>Call <code>prepare()</code> twice without re-slicing (for example, after adjusting speed or origin). On the second pass, <code>slice.offset</code> already contains the compensated path, so <code>generateDragKnifePath</code> adds another <code>2</code> mm offset and extra swivel arcs at prior arc vertices.</li>
+<li>Separately, run DRAG mode with <code>ctOutMerged: true</code> (reachable via API or imported workspace even though <code>defaults.drag.p.ctOutStack</code> hides it in the UI) and note that <code>polyPrintPath</code> omits <code>simple: true</code>, allowing start-point rotation onto an arc vertex.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>laser_prepare</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L300-L324" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:300-324</code></a>, the merged branch calls <code>print.PPP</code> without <code>simple: isKnife</code> (unlike the unmerged call at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L328" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:328</code></a>), and the unmerged <code>else</code> branch assigns the flattened drag-knife output straight back onto <code>slice.offset</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                </span><span class="nx">print</span><span class="p">.</span><span class="nx">PPP</span><span class="p">(</span><span class="nx">poly</span><span class="p">,</span><span class="w"> </span><span class="nx">gather</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">extrude</span><span class="o">:</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">depth</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">rate</span><span class="o">:</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">depth</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">10</span>
+<span class="w">                </span><span class="p">})</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">layers</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">gather</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// output a layer for each slice</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isKnife</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">slice</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">slices</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">slice</span><span class="p">.</span><span class="nx">offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">POLY</span>
+<span class="w">                        </span><span class="p">.</span><span class="nx">flatten</span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">offset</span><span class="p">)</span>
+<span class="w">                        </span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">poly</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">generateDragKnifePath</span><span class="p">(</span><span class="nx">poly</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOutKnifeTip</span><span class="p">));</span>
+</code></pre></div>
+<ul>
+<li><strong>In-place mutation (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L312-L324" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:312-324</code></a>):</strong> Overwriting <code>slice.offset</code> permanently flattens inner holes and replaces the raw slice geometry with compensated blade paths. Running <code>prepare()</code> a second time without re-slicing feeds those already-compensated points back into <code>generateDragKnifePath</code>.</li>
+<li><strong>Missing <code>simple: isKnife</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L300-L308" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:300-308</code></a>):</strong> In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js#L130" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js:130</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js#L145-L148" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js:145-148</code></a>, a falsy <code>options.simple</code> calls <code>poly.findClosestPointTo(startPoint)</code> and rotates <code>poly.points</code>. Passing <code>simple: true</code> causes <code>poly.first()</code> to return a <code>Point</code> whose <code>.index</code> is <code>undefined</code>, skipping rotation. Without it, closed compensated paths can start mid-arc, and open paths can pick <code>index === points.length - 1</code> and jump end-to-start.</li>
+</ul>
+<p>Note that <code>defaults.drag.p.ctOutStack</code> is <code>true</code> (see <a href="ui-07-drag-p-ctoutstack-true.html"><code>ui-07-drag-p-ctoutstack-true</code></a>), which hides <code>ctOutMerged</code> in the menu (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-menu.js#L51" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-menu.js:51</code></a>), yet <code>laser_prepare</code> forces <code>ctOutStack = false</code> in DRAG mode so <code>ctOutMerged: true</code> remains reachable via API or workspace import. (See also <a href="laser-05-export-mutates-points.html"><code>laser-05-export-mutates-points</code></a>.)</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>rawPts</code>: <code>4</code></li>
+<li><code>pass1Pts</code>: <code>76</code> (<code>pass1BBox</code>: <code>minX: -1.99</code>, <code>maxX: 11.99</code>, <code>minY: -1.99</code>, <code>maxY: 11.99</code>)</li>
+<li><code>pass2Pts</code>: <code>290</code> (<code>pass2BBox</code>: <code>minX: -3.98</code>, <code>maxX: 13.98</code>, <code>minY: -3.98</code>, <code>maxY: 13.98</code>)</li>
+<li><code>livePtsPrepare1</code>: <code>77</code></li>
+<li><code>livePtsPrepare2</code>: <code>77</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. PR #494 does not fix it and adds another in-place <code>poly.move()</code> on <code>slice.offset</code> in <code>laser_prepare</code>; PR #493 (concentric fill) and PR #548 (threading fields in <code>print.js</code>) are unrelated.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L300-L324" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:300-324</code></a>:</p>
+<ol>
+<li>Add <code>simple: isKnife</code> to the <code>print.PPP(...)</code> options in the <code>ctOutMerged</code> branch to match <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L328" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:328</code></a>.</li>
+<li>Write the drag-knife result to a local array (for example, <code>const polys = ...</code>) instead of overwriting <code>slice.offset</code>, leaving <code>slice.offset</code> intact for later <code>prepare()</code> calls.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Call <code>slice()</code> once and <code>prepare()</code> twice in DRAG mode with <code>ctOutKnifeTip = 2</code>; confirm both outputs have identical point counts and bounding boxes (<code>76</code> points, <code>[-1.99, 11.99]</code>).</li>
+<li>Confirm <code>slice.offset</code> still holds the original <code>4</code> uncompensated points after <code>prepare()</code>.</li>
+<li>With <code>ctOutMerged: true</code> and <code>isKnife</code>, confirm compensated polygons keep index <code>0</code> as their start point instead of rotating into a swivel arc.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="laser-11-hidden-ctoutfilter-default-1.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">laser-11-hidden-ctoutfilter-default-1</span></a>
+  <a class="pager-card right" href="laser-13-generatedragknifepath-omits-corner.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">laser-13-generatedragknifepath-omits-corner</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

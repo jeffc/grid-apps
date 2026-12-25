@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dev-02-wjet-drag-missing-macros - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">exportGCode never falls back to WaterJet or DragKnife on/off G-code macros</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>dev-02-wjet-drag-missing-macros</code></span>
+    <span class="badge badge-neutral">Device Profiles</span>
+    <span class="badge sev-Critical">Critical</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: DRAG, WJET</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-DEV-01">Plan: PR-DEV-01</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-dev-wjet-drag-snapmaker-macros.html"><code>mass-fix-dev-wjet-drag-snapmaker-macros</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-dev-wjet-drag-snapmaker-macros" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/f781b7c0db186522b9da76b0dd28757fb0e9f6bf" target="_blank" rel="noopener noreferrer"><code>f781b7c0</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-dev-wjet-drag-snapmaker-macros.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-dev-wjet-drag-snapmaker-macros" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-dev-wjet-drag-snapmaker-macros">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/dev-02-wjet-drag-missing-macros.kmz" download>Download dev-02-wjet-drag-missing-macros.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In DRAG and WJET modes, Kiri:Moto's G-code exporter never uses <code>gcodeKnifeDn</code>/<code>gcodeKnifeUp</code> or <code>gcodeWaterOn</code>/<code>gcodeWaterOff</code>. Instead, it always picks <code>gcodeLaserOn</code>/<code>gcodeLaserOff</code>, which are always initialized as arrays (truthy in JavaScript even when empty) and are even pre-filled with laser fan commands (<code>M106</code>/<code>M107</code>) in the stock DragKnife and HydroBLADE profiles. Custom knife or waterjet macros are silently dropped from exported G-code.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/dev-02-wjet-drag-missing-macros.png" alt="Kiri:Moto DRAG mode preview for dev02-drag-macros.stl with banner showing custom knife macros missing from G-code" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Look at the red &quot;ACTUAL&quot; panel: even with <code>gcodeKnifeDn</code> set to <code>[&quot;;; KNIFE_DOWN_CUSTOM&quot;]</code>, neither <code>KNIFE_DOWN_CUSTOM</code> nor <code>KNIFE_UP_CUSTOM</code> shows up in the exported G-code.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/dev-02-wjet-drag-missing-macros.kmz">dev-02-wjet-drag-missing-macros.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch to <strong>DRAG</strong> mode with <code>Any.Generic.DragKnife</code> (or <strong>WJET</strong> mode with <code>HydroBLADE</code>).</li>
+<li>Set custom Knife Down/Up or Water On/Off G-code macros in device settings (for example, <code>gcodeKnifeDn: [&quot;;; KNIFE_DOWN_CUSTOM&quot;]</code>, or pass <code>device: { gcodeLaserOn: [], gcodeLaserOff: [], gcodeWaterOn: ['M8'], gcodeWaterOff: ['M9'] }</code> directly to <code>exportGCode</code>).</li>
+<li>Slice, preview, and export G-code.</li>
+<li>Inspect the output: stock <code>Any.Generic.DragKnife</code> emits <code>M106 S255.000</code> / <code>M107</code> instead of knife macros, and devices with empty <code>gcodeLaserOn: []</code> / <code>gcodeLaserOff: []</code> emit no cut on/off commands at all.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Three places combine to block WaterJet and DragKnife macros from ever running:</p>
+<ol>
+<li><strong><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L605-L606" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:605-606</code></a> (<code>exportGCode</code>)</strong> picks the cut on/off macros with JavaScript <code>||</code> chaining:</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">cut_on</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">dev</span><span class="p">.</span><span class="nx">gcodeLaserOn</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">dev</span><span class="p">.</span><span class="nx">gcodeWaterOn</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">dev</span><span class="p">.</span><span class="nx">gcodeKnifeDn</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">cut_off</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">dev</span><span class="p">.</span><span class="nx">gcodeLaserOff</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">dev</span><span class="p">.</span><span class="nx">gcodeWaterOff</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">dev</span><span class="p">.</span><span class="nx">gcodeKnifeUp</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">[];</span>
+</code></pre></div>
+<p>In JavaScript, an empty array <code>[]</code> is truthy. So once <code>dev.gcodeLaserOn</code> or <code>dev.gcodeLaserOff</code> is any array (empty or populated), <code>dev.gcodeWaterOn</code>, <code>dev.gcodeKnifeDn</code>, <code>dev.gcodeWaterOff</code>, and <code>dev.gcodeKnifeUp</code> are never evaluated.</p>
+<ol start="2">
+<li><strong><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L131-L132" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:131-132</code></a> (<code>device_from_code</code>)</strong> unconditionally populates <code>gcodeLaserOn</code> and <code>gcodeLaserOff</code> as arrays for every device passed through <code>device_from_code</code>, regardless of mode:</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">gcodeLaserOn</span><span class="o">:</span><span class="w"> </span><span class="nx">valueOf</span><span class="p">(</span><span class="nx">code</span><span class="p">[</span><span class="s1">'laser-on'</span><span class="p">],</span><span class="w"> </span><span class="p">[]),</span>
+<span class="w">        </span><span class="nx">gcodeLaserOff</span><span class="o">:</span><span class="w"> </span><span class="nx">valueOf</span><span class="p">(</span><span class="nx">code</span><span class="p">[</span><span class="s1">'laser-off'</span><span class="p">],</span><span class="w"> </span><span class="p">[]),</span>
+</code></pre></div>
+<p>The mode defaults in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L714-L715" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:714-715</code></a> (<code>drag</code>) and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L759-L760" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:759-760</code></a> (<code>wjet</code>) define <code>gcodeKnifeDn</code>/<code>gcodeKnifeUp</code> and <code>gcodeWaterOn</code>/<code>gcodeWaterOff</code>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/input.js#L279-L284" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/input.js:279-284</code></a> exposes separate UI buttons for <code>LASER</code>, <code>WJET</code>, and <code>DRAG</code>. Yet <code>exportGCode</code> never checks the active mode.</p>
+<ol start="3">
+<li><strong>Stock profiles also carry laser macros</strong>, so even without the <code>|| []</code> bug, stock devices would still run <code>M106</code>/<code>M107</code> unless the exporter checks mode or the profiles are updated:
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/drag/Any.Generic.DragKnife.json#L11-L16" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/drag/Any.Generic.DragKnife.json:11-16</code></a>:</li>
+</ul>
+</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-json"><span class="w">    </span><span class="nt">"laser-on"</span><span class="p">:[</span>
+<span class="w">        </span><span class="s2">"M106 S{power}"</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"laser-off"</span><span class="p">:[</span>
+<span class="w">        </span><span class="s2">"M107"</span>
+<span class="w">    </span><span class="p">],</span>
+</code></pre></div>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/wjet/HydroBLADE.json#L18-L23" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/wjet/HydroBLADE.json:18-23</code></a> (which sets <code>&quot;internal&quot;: 0</code> at line 3, so <code>device_from_code</code> returns it early at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L77" target="_blank" rel="noopener noreferrer"><code>defaults.js:77</code></a>):</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-json"><span class="w">    </span><span class="nt">"gcodeLaserOn"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="s2">"M106 S{power}"</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">"gcodeLaserOff"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="s2">"M107"</span>
+<span class="w">    </span><span class="p">],</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li>Measured export check:
+<ul>
+<li><code>hasCustomDn</code>: <code>false</code></li>
+<li><code>hasCustomUp</code>: <code>false</code></li>
+<li><code>gcodeSample</code>: <code>[&quot;&quot;]</code> (no matching custom macro lines found)</li>
+</ul>
+</li>
+<li>Screenshot readout for the DRAG test (<code>Any.Generic.DragKnife</code>):
+<ul>
+<li>Configured: <code>gcodeKnifeDn = [&quot;;; KNIFE_DOWN_CUSTOM&quot;]</code></li>
+<li><code>Found KNIFE_DOWN_CUSTOM in G-code: false</code></li>
+<li><code>Found KNIFE_UP_CUSTOM in G-code:   false</code></li>
+</ul>
+</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>Forum thread <a href="https://forum.grid.space/t/drag-knife-parameters/2698" target="_blank" rel="noopener noreferrer">Drag Knife Parameters</a> (2025-08-18, forum.grid.space):</strong> Users report drag knife down/up macro variables like {depth} and {z} fail while laser power reports 255.000, and Stewart notes drag knife shares the laser export path; it does not report gcodeKnifeDn/gcodeKnifeUp being shadowed by gcodeLaserOn/gcodeLaserOff.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>There is no open PR for this issue. A minimal fix has two parts:</p>
+<ol>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L605-L606" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:605-606</code></a>, pick the macro pair based on the mode (<code>settings.mode</code> / <code>dev.mode</code>) instead of relying on <code>||</code> truthiness over <code>gcodeLaserOn</code>/<code>gcodeLaserOff</code>:
+<ul>
+<li>For <code>DRAG</code>, use <code>dev.gcodeKnifeDn</code> / <code>dev.gcodeKnifeUp</code> (falling back only if missing or empty when appropriate).</li>
+<li>For <code>WJET</code>, use <code>dev.gcodeWaterOn</code> / <code>dev.gcodeWaterOff</code>.</li>
+<li>For <code>LASER</code>, use <code>dev.gcodeLaserOn</code> / <code>dev.gcodeLaserOff</code>.</li>
+<li>Also check <code>device_from_code</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L131-L132" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:131-132</code></a>) so it does not stamp empty <code>gcodeLaserOn</code>/<code>gcodeLaserOff</code> arrays onto non-laser devices (and check whether <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/devices.js#L222-L223" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/devices.js:222-223</code></a> needs to include <code>gcodeWaterOn</code>/<code>gcodeWaterOff</code>/<code>gcodeKnifeDn</code>/<code>gcodeKnifeUp</code> in the enable/disable list).</li>
+</ul>
+</li>
+<li>Update stock profiles so they match the mode's macro keys:
+<ul>
+<li>Replace <code>gcodeLaserOn</code>/<code>gcodeLaserOff</code> with <code>gcodeWaterOn</code>/<code>gcodeWaterOff</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/wjet/HydroBLADE.json#L18-L23" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/wjet/HydroBLADE.json:18-23</code></a>.</li>
+<li>Define knife macros (instead of <code>laser-on</code>/<code>laser-off</code>) for <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/drag/Any.Generic.DragKnife.json#L11-L16" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/drag/Any.Generic.DragKnife.json:11-16</code></a>, or map them intentionally if <code>M106</code>/<code>M107</code> was meant to be the DragKnife default.</li>
+</ul>
+</li>
+</ol>
+<p><strong>Tests / edge cases to verify:</strong></p>
+<ul>
+<li><code>DRAG</code> mode with custom <code>gcodeKnifeDn</code> / <code>gcodeKnifeUp</code> and <code>gcodeLaserOn: []</code> / <code>gcodeLaserOff: []</code> emits the custom knife macros before/after each cut.</li>
+<li><code>WJET</code> mode with custom <code>gcodeWaterOn</code> / <code>gcodeWaterOff</code> (including <code>HydroBLADE</code>) emits the waterjet macros even when <code>gcodeLaserOn</code> is <code>[]</code> or populated.</li>
+<li><code>LASER</code> mode still emits <code>gcodeLaserOn</code> / <code>gcodeLaserOff</code> with <code>{power}</code>, <code>{color}</code>, <code>{thick}</code>, and <code>{z}</code> substitution unchanged, and a device that intentionally sets empty <code>gcodeLaserOn: []</code> in <code>LASER</code> mode does not fall through to knife/waterjet macros.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-29-src-moto-service-js.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-29-src-moto-service-js</span></a>
+  <a class="pager-card right" href="dev-01-makera-z1-g4-dwell.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">dev-01-makera-z1-g4-dwell</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

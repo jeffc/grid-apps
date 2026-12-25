@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-36-orbit-getposition-true-drops - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Orbit.getPosition(true) drops orthographic zoom scale on save/reload and projection switch</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-36-orbit-getposition-true-drops</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-09">Plan: PR-UI-09</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom.html"><code>mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/996cfec208bccfe31bf88887b1fc342e8bdcbfe6" target="_blank" rel="noopener noreferrer"><code>996cfec2</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-moto-orbit-wheel-pinch-and-ortho-zoom">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-36-orbit-getposition-true-drops.kmz" download>Download ui-36-orbit-getposition-true-drops.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>Orbit.getPosition()</code> expects an options object (<code>{ scaled }</code>), but <code>space.js</code> calls it with the boolean <code>true</code>. Destructuring <code>true</code> produces <code>scaled === undefined</code>, so <code>scale</code> is always omitted from saved Orbit camera positions. Every save/reload, workspace import, and orthographic-to-perspective switch therefore drops the orthographic zoom level and resets it to <code>1.0</code>. In addition, <code>Orbit</code> and <code>Trackball</code> serialize camera coordinates under different field names (<code>posX/posY/posZ</code> vs. <code>camX/camY/camZ</code>) and different <code>getPosition</code> signatures, breaking <code>setCtrl()</code> transitions between the two controllers.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-36-orbit-getposition-true-drops.png" alt="Side-by-side comparison showing Orbit.getPosition(true) returning scale undefined so orthographic zoom resets to 1 on reload or projection switch" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The card summarizes how <code>Orbit.getPosition(true)</code> drops <code>scale</code> (<code>undefined</code>) instead of saving the orthographic zoom scale factor.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-36-orbit-getposition-true-drops.kmz">ui-36-orbit-getposition-true-drops.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Kiri:Moto, enable Preferences -&gt; Orthographic view and zoom far in or out.</li>
+<li>Reload the page (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/manager.js#L50-L53" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/manager.js:50-53</code></a> calls <code>space.view.save()</code>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/workspace.js#L164-L166" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/workspace.js:164-166</code></a> restores it via <code>SPACE.view.load(camera)</code>): orthographic zoom resets to <code>1.0</code>.</li>
+<li>Toggling Orthographic -&gt; Perspective (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/preferences.js#L111" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/preferences.js:111</code></a>, which calls <code>space.setProjection()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L2004-L2005" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:2004-2005</code></a> and <code>2058</code>) hits the same <code>getPosition(true)</code> mismatch and drops the zoom scale.</li>
+<li>Equivalent JS check in Node: <code>const f = ({ scaled } = { scaled: false }) =&gt; ({ scale: scaled ? 0.25 : undefined }); f(true)</code> returns <code>{ scale: undefined }</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>Orbit.getPosition</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/orbit.js#L235-L266" target="_blank" rel="noopener noreferrer"><code>src/moto/orbit.js:235-266</code></a> (lines 251-266) destructures its single parameter as <code>{ scaled }</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">this</span><span class="p">.</span><span class="nx">getPosition</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kd">function</span><span class="p">({</span><span class="w"> </span><span class="nx">scaled</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">scaled</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">target</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">position</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">left</span><span class="o">:</span><span class="w"> </span><span class="nx">theta</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">up</span><span class="o">:</span><span class="w"> </span><span class="nx">phi</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">panX</span><span class="o">:</span><span class="w"> </span><span class="nx">t</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">panY</span><span class="o">:</span><span class="w"> </span><span class="nx">t</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">panZ</span><span class="o">:</span><span class="w"> </span><span class="nx">t</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">posX</span><span class="o">:</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">posY</span><span class="o">:</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">posZ</span><span class="o">:</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">scale</span><span class="o">:</span><span class="w"> </span><span class="nx">scaled</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">scaleSave</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">undefined</span>
+<span class="w">                </span><span class="p">};</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nx">pos</span><span class="p">;</span>
+<span class="w">        </span><span class="p">};</span>
+</code></pre></div>
+<p>All three callers in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js</code></a> pass boolean <code>true</code> instead of <code>{ scaled: true }</code>:</p>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1588-L1590" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1588-1590</code></a> (<code>Space.view.save()</code>, line 1589)</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1785-L1808" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1785-1808</code></a> (<code>setCtrl()</code>, line 1786)</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L2004-L2005" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:2004-2005</code></a> (<code>Space.setProjection()</code>, line 2005)</li>
+</ul>
+<p>When <code>getPosition(true)</code> runs, <code>const { scaled } = true</code> sets <code>scaled</code> to <code>undefined</code>, so <code>pos.scale</code> is <code>undefined</code>. When restored via <code>Orbit.setPosition()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/orbit.js#L235-L266" target="_blank" rel="noopener noreferrer"><code>src/moto/orbit.js:235-266</code></a>, lines 246-247), <code>scale</code> falls back to <code>1</code>, resetting orthographic zoom to <code>1.0</code> (and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/orbit.js#L304" target="_blank" rel="noopener noreferrer"><code>src/moto/orbit.js:304</code></a> multiplies perspective <code>radius</code> by <code>scale</code>, so switching orthographic -&gt; perspective also loses zoom scale; see also <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/orbit.js#L328-L348" target="_blank" rel="noopener noreferrer"><code>src/moto/orbit.js:328-348</code></a>).</p>
+<p>A second mismatch appears when switching controllers via <code>setCtrl()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1785-L1808" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1785-1808</code></a>): <code>Orbit</code> reads and writes <code>{ posX, posY, posZ }</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/orbit.js#L235-L266" target="_blank" rel="noopener noreferrer"><code>src/moto/orbit.js:235-266</code></a>), whereas <code>Trackball.getPosition(scaled)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/trackball.js#L296-L315" target="_blank" rel="noopener noreferrer"><code>src/moto/trackball.js:296-315</code></a>) expects a boolean <code>scaled</code> argument and reads/writes <code>{ camX, camY, camZ }</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/trackball.js#L229-L253" target="_blank" rel="noopener noreferrer"><code>src/moto/trackball.js:229-253</code></a> and <code>296-315</code>).</p>
+<p>Note: this bug is distinct from <a href="ui-37-trackball-setposition-compounds-or.html"><code>ui-37-trackball-setposition-compounds-or</code></a>, where <code>Trackball.setPosition()</code> divides <code>this.object.zoom</code> by the saved absolute <code>scale</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li>Calling <code>Orbit.getPosition(true)</code> destructures <code>{ scaled } = true</code>, producing <code>scaled === undefined</code> and omitting <code>scale</code> (<code>saved.scale === undefined</code>) on every save/reload and projection switch.</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/orbit.js" target="_blank" rel="noopener noreferrer"><code>src/moto/orbit.js</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js</code></a>, or <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/trackball.js" target="_blank" rel="noopener noreferrer"><code>src/moto/trackball.js</code></a>.</p>
+<p>Align the <code>getPosition()</code> signature and saved position schema across <code>Orbit</code> and <code>Trackball</code>:</p>
+<ol>
+<li>Either accept a boolean in <code>Orbit.getPosition(opts)</code> (e.g., <code>const scaled = typeof opts === 'boolean' ? opts : Boolean(opts?.scaled);</code>) or pass <code>{ scaled: true }</code> from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1589" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1589</code></a>, <code>1786</code>, and <code>2005</code> while updating <code>Trackball.getPosition()</code> to accept the same form.</li>
+<li>Unify camera position keys (<code>camX</code>/<code>camY</code>/<code>camZ</code> vs. <code>posX</code>/<code>posY</code>/<code>posZ</code>) or normalize them in <code>setCtrl()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/space.js#L1785-L1808" target="_blank" rel="noopener noreferrer"><code>src/moto/space.js:1785-1808</code></a>) so controller switches preserve camera coordinates.</li>
+</ol>
+<p>Quick checks to verify:</p>
+<ol>
+<li>In Orthographic mode with Orbit controls, zoom in/out, call <code>space.view.save()</code>, and confirm <code>scale</code> is a finite positive number (not <code>undefined</code>).</li>
+<li>Reload the page and toggle Orthographic &lt;-&gt; Perspective; confirm the apparent zoom level is preserved.</li>
+<li>Switch between Orbit and Trackball controls via <code>setCtrl()</code> and confirm the camera position stays put.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-35-memory-local-fallback-removeitem.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-35-memory-local-fallback-removeitem</span></a>
+  <a class="pager-card right" href="ui-37-trackball-setposition-compounds-or.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-37-trackball-setposition-compounds-or</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

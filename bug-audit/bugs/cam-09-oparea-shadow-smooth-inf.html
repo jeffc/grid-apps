@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-09-oparea-shadow-smooth-inf - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">OpArea with shadow: true and smooth &gt; 0 sets Z to Infinity and hangs in trace mode</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-09-oparea-shadow-smooth-inf</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Critical">Critical</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-02">Plan: PR-CAM-02</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-oparea-shadow-smooth-inf.html"><code>mass-fix-cam-oparea-shadow-smooth-inf</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-oparea-shadow-smooth-inf" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/d8a7a522c7fdb19910ca3584958b8fec6fe95316" target="_blank" rel="noopener noreferrer"><code>d8a7a522</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-oparea-shadow-smooth-inf.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-oparea-shadow-smooth-inf" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-oparea-shadow-smooth-inf">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-09-oparea-shadow-smooth-inf.kmz" download>Download cam-09-oparea-shadow-smooth-inf.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Using an Area operation with <code>shadow: true</code> and any non-zero <code>smooth</code> value (the default <code>camAreaSmooth</code> is <code>1</code>) overwrites every closed shadow polygon vertex's Z coordinate with <code>Infinity</code>. In <code>trace</code> mode with <code>down &gt; 0</code> (and <code>thru</code> disabled), that <code>Infinity</code> feeds into <code>base_util.lerp</code> and locks the CAM worker in an infinite loop; when <code>down === 0</code>, the toolpath Z levels become <code>[Infinity]</code>. Kiri:Moto should keep <code>aminz</code> derived from the shadow polygons (or only apply <code>POLY.setZ</code> when <code>aminz</code> is finite) so shadow toolpaths always produce finite Z coordinates and finish cleanly.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-09-oparea-shadow-smooth-inf.png" alt="OpArea shadow mode with default smoothing producing Infinity Z coordinates and worker timeout" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Area op with <code>shadow: true</code> and default <code>smooth: 1</code> leaves <code>aminz</code> at <code>Infinity</code>, causing <code>trace</code> slicing with <code>down &gt; 0</code> to time out inside <code>base_util.lerp</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-09-oparea-shadow-smooth-inf.kmz">cam-09-oparea-shadow-smooth-inf.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch to CAM mode and load any solid part (for example, a 20x20x10 mm box).</li>
+<li>Add an <code>area</code> operation with <code>mode: 'trace'</code>, <code>shadow: true</code>, <code>smooth: 1</code> (default <code>camAreaSmooth</code>), and <code>down: 1</code> (or <code>mode: 'clear'</code>, <code>shadow: true</code>, <code>smooth: 1</code>, <code>down: 0</code>).</li>
+<li>Run slice.</li>
+<li>In <code>trace</code> mode with <code>down: 1</code> and <code>thru: false</code>, slicing hangs permanently because <code>base_util.lerp(zTop, Infinity, 1)</code> computes <code>steps = Infinity</code>; with <code>down: 0</code>, <code>zs</code> becomes <code>[Infinity]</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L85-L150" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:85-150</code></a>, <code>aminz</code> starts at <code>Infinity</code> (line 85) and is only updated inside the two <code>if (!op.shadow)</code> branches (lines 100-111 and 119-136). The <code>if (op.shadow)</code> branch (lines 139-141) clones <code>shadowBase</code> without updating <code>aminz</code>, yet line 148 unconditionally stamps <code>aminz</code> onto every closed polygon whenever <code>smoothVal = (smooth ?? 0) / 10</code> is truthy (<code>camAreaSmooth</code> defaults to <code>1</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L460" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:460</code></a>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="c1">// use part shadow instead of areas or surfaces</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">op</span><span class="p">.</span><span class="nx">shadow</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">polys</span><span class="p">.</span><span class="nx">push</span><span class="p">(...</span><span class="nx">shadowBase</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="kc">true</span><span class="p">));</span>
+<span class="w">        </span><span class="p">}</span>
+
+<span class="w">        </span><span class="c1">// smoothing for jaggies usually caused by vertical walls</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">smoothVal</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">open</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">polys</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">isOpen</span><span class="p">());</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">closed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">polys</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">isClosed</span><span class="p">())</span>
+<span class="w">                </span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">poly</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">POLY</span><span class="p">.</span><span class="nx">offset</span><span class="p">(</span><span class="nx">POLY</span><span class="p">.</span><span class="nx">offset</span><span class="p">([</span><span class="w"> </span><span class="nx">poly</span><span class="w"> </span><span class="p">],</span><span class="w"> </span><span class="nx">smoothVal</span><span class="p">),</span><span class="w"> </span><span class="o">-</span><span class="nx">smoothVal</span><span class="p">)).</span><span class="nx">flat</span><span class="p">();</span>
+<span class="w">            </span><span class="nx">POLY</span><span class="p">.</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">closed</span><span class="p">,</span><span class="w"> </span><span class="nx">aminz</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">polys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="p">...</span><span class="nx">open</span><span class="p">,</span><span class="w"> </span><span class="p">...</span><span class="nx">closed</span><span class="w"> </span><span class="p">];</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>Downstream in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L197-L206" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:197-206</code></a>, <code>mode === 'clear'</code> with <code>down === 0</code> sets <code>zs = [bounds.min.z]</code>, which evaluates to <code>[Infinity]</code> (line 201). In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L322-L328" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:322-328</code></a>, <code>mode === 'trace'</code> with <code>down &gt; 0</code> and <code>!op.thru</code> calls <code>base_util.lerp(zTop, Math.max(zBottom, area.minZ()), down)</code> (line 324), passing <code>Infinity</code> as the end value. (<code>op.thru === true</code> uses <code>zBottom</code> instead of <code>area.minZ()</code> and avoids the hang; <code>mode === 'trace'</code> with <code>down === 0</code> yields <code>[Infinity]</code>.)</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/base.js#L24-L40" target="_blank" rel="noopener noreferrer"><code>src/geo/base.js:24-40</code></a>, <code>lerp(zTop, Infinity, down)</code> computes <code>delta = Infinity</code>, <code>steps = Infinity</code>, <code>rem = Infinity % maxInc</code> (<code>NaN</code>, falsy), and <code>per = Infinity / Infinity</code> (<code>NaN</code>). Because <code>Infinity - 1 === Infinity</code>, the loop <code>while (steps-- &gt; 0)</code> never terminates and pushes <code>NaN</code> until the worker hangs or runs out of memory.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>lerpCappedIterations</code>: <code>100000</code></li>
+<li><code>lerpPer</code>: <code>&quot;NaN&quot;</code></li>
+<li><code>sliceRes</code>: <code>{ &quot;timedOut&quot;: true }</code></li>
+<li><code>sliceCount</code>: <code>0</code></li>
+<li><code>sliceZs</code>: <code>[]</code></li>
+<li><code>firstPtZ</code>: <code>&quot;none&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Update <code>aminz</code> from the cloned shadow polygons inside <code>if (op.shadow)</code> (and guard <code>POLY.setZ(closed, aminz)</code> with <code>Number.isFinite(aminz)</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L139-L149" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:139-149</code></a>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">op</span><span class="p">.</span><span class="nx">shadow</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">cloned</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">shadowBase</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">poly</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">cloned</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">aminz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">aminz</span><span class="p">,</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">minZ</span><span class="p">());</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="nx">polys</span><span class="p">.</span><span class="nx">push</span><span class="p">(...</span><span class="nx">cloned</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">smoothVal</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">open</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">polys</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">isOpen</span><span class="p">());</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">closed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">polys</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">isClosed</span><span class="p">())</span>
+<span class="w">        </span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">poly</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">POLY</span><span class="p">.</span><span class="nx">offset</span><span class="p">(</span><span class="nx">POLY</span><span class="p">.</span><span class="nx">offset</span><span class="p">([</span><span class="w"> </span><span class="nx">poly</span><span class="w"> </span><span class="p">],</span><span class="w"> </span><span class="nx">smoothVal</span><span class="p">),</span><span class="w"> </span><span class="o">-</span><span class="nx">smoothVal</span><span class="p">)).</span><span class="nx">flat</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">Number</span><span class="p">.</span><span class="nb">isFinite</span><span class="p">(</span><span class="nx">aminz</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">POLY</span><span class="p">.</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">closed</span><span class="p">,</span><span class="w"> </span><span class="nx">aminz</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="nx">polys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="w"> </span><span class="p">...</span><span class="nx">open</span><span class="p">,</span><span class="w"> </span><span class="p">...</span><span class="nx">closed</span><span class="w"> </span><span class="p">];</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>No open PR touches <code>aminz = Infinity</code> or the <code>smoothVal</code> Z assignment in <code>op-area.js</code>.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run an <code>area</code> op with <code>mode: 'trace'</code>, <code>shadow: true</code>, <code>smooth: 1</code>, <code>down: 1</code>, and <code>thru: false</code>; confirm slicing finishes with finite Z levels.</li>
+<li>Run the same setup with <code>mode: 'clear'</code> and <code>down: 0</code>; confirm <code>zs</code> contains the shadow's finite Z value instead of <code>Infinity</code>.</li>
+<li>Verify <code>smooth: 0</code> and non-shadow <code>area</code> ops produce unchanged Z values.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-03-opindex-negated-angle.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-03-opindex-negated-angle</span></a>
+  <a class="pager-card right" href="cam-12-ophelical-pitch-zero-hang.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-12-ophelical-pitch-zero-hang</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

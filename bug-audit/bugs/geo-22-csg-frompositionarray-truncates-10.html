@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-22-csg-frompositionarray-truncates-10 - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">CSG.fromPositionArray truncates at 1000x while indexVertices hashes at 100000x</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-22-csg-frompositionarray-truncates-10</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: Mesh:Tool, CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-02">Plan: PR-GEO-02</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-vertex-and-point-hash-keys.html"><code>mass-fix-geo-vertex-and-point-hash-keys</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-vertex-and-point-hash-keys" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/df69ab7fddd7f44ec71ca35f150d8dd29562adf9" target="_blank" rel="noopener noreferrer"><code>df69ab7f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-vertex-and-point-hash-keys.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-vertex-and-point-hash-keys" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-vertex-and-point-hash-keys">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-22-csg-frompositionarray-truncates-10.kmz" download>Download geo-22-csg-frompositionarray-truncates-10.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>CSG.fromPositionArray()</code> quantizes vertex coordinates with bitwise truncation at <code>1000x</code> (<code>0.001 mm</code>), right after <code>indexVertices()</code> deduplicates them at <code>100000x</code> (<code>0.00001 mm</code>). Two vertices separated by less than <code>0.001 mm</code> stay as separate indices during hashing, then collapse to the exact same truncated coordinate -- creating degenerate duplicate-position vertices for Manifold and biasing positive and negative coordinates toward zero. Kiri:Moto should share one consistent scale factor and use <code>Math.round()</code> in both functions.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-22-csg-frompositionarray-truncates-10.png" alt="Side-by-side comparison showing indexVertices keeping 3 vertices at 100000x before fromPositionArray truncates two of them to X=1000 at 1000x" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Vertices at <code>x = 1.0001</code> and <code>x = 1.0005</code> stay separate in <code>indexVertices()</code> (<code>100000x</code>), then both truncate to <code>1000</code> (<code>1.000 mm</code>) in <code>fromPositionArray()</code>, while <code>-1.0009</code> truncates toward zero to <code>-1000</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-22-csg-frompositionarray-truncates-10.kmz">geo-22-csg-frompositionarray-truncates-10.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Pass a triangle with two vertices separated by <code>0.0004 mm</code> -- for example <code>(1.0001, 0, 0)</code>, <code>(1.0005, 0, 0)</code>, and <code>(0, 1, 0)</code> -- into <code>CSG.fromPositionArray()</code>.</li>
+<li><code>indexVertices()</code> keeps all <code>3</code> vertices as separate indices (<code>index = [0, 1, 2]</code>).</li>
+<li><code>fromPositionArray()</code> then applies <code>(v * 1000) | 0</code>, turning both <code>1.0001</code> and <code>1.0005</code> into <code>1000</code> (<code>1.000 mm</code>), so indices <code>0</code> and <code>1</code> point to identical coordinates.</li>
+<li>Negative values truncate toward zero as well: <code>(-1.0009 * 1000) | 0</code> yields <code>-1000</code> instead of <code>-1001</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/csg.js#L8-L9" target="_blank" rel="noopener noreferrer"><code>src/geo/csg.js:8-9</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/csg.js#L71-L78" target="_blank" rel="noopener noreferrer"><code>src/geo/csg.js:71-78</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/csg.js#L101-L105" target="_blank" rel="noopener noreferrer"><code>src/geo/csg.js:101-105</code></a>, <code>indexVertices()</code> hashes scaled coordinates at <code>100000x</code> with bitwise truncation <code>| 0</code> (overflowing 32-bit signed integers above +/-21,474.83 mm), while <code>fromPositionArray()</code> multiplies by <code>factor = 1000</code> and truncates again (overflowing 32-bit signed integers above +/-2,147,483.647 mm):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">fromPositionArray</span><span class="p">(</span><span class="nx">pos</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">index</span><span class="p">,</span><span class="w"> </span><span class="nx">vertices</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">indexVertices</span><span class="p">(</span><span class="nx">pos</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">mesh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Instance</span><span class="p">.</span><span class="nx">Mesh</span><span class="p">({</span>
+<span class="w">            </span><span class="nx">vertProperties</span><span class="o">:</span><span class="w"> </span><span class="nx">vertices</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">v</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">(</span><span class="nx">v</span><span class="o">*</span><span class="nx">factor</span><span class="p">)</span><span class="o">|</span><span class="mf">0</span><span class="p">).</span><span class="nx">toFloat32</span><span class="p">(),</span>
+<span class="w">            </span><span class="nx">triVerts</span><span class="o">:</span><span class="w"> </span><span class="nx">index</span><span class="p">.</span><span class="nx">toUint32</span><span class="p">()</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">mesh</span><span class="p">;</span>
+<span class="w">    </span><span class="p">},</span>
+</code></pre></div>
+<ul>
+<li><strong>Asymmetric bias:</strong> <code>(v * factor) | 0</code> shifts positive coordinates down and negative coordinates up by up to <code>0.001 mm</code>.</li>
+<li><strong>Distinct indices, identical positions:</strong> Any pair of vertices separated by less than <code>0.001 mm</code> (above <code>0.00001 mm</code>) gets distinct keys in <code>indexVertices()</code> and then collapses to the same integer coordinate in <code>fromPositionArray()</code>.</li>
+<li><strong>Callers:</strong> Confirmed in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/gbr.js#L101-L118" target="_blank" rel="noopener noreferrer"><code>src/load/gbr.js:101-118</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/mesh/work.js#L183-L208" target="_blank" rel="noopener noreferrer"><code>src/mesh/work.js:183-208</code></a>.</li>
+</ul>
+<p>This bug shares <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/csg.js#L101-L105" target="_blank" rel="noopener noreferrer"><code>src/geo/csg.js:101-105</code></a> with <code>geo-02-csg-key-collision</code>, but covers the scale mismatch and <code>| 0</code> truncation rather than the delimiter-less key collision.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>uniqueVertsAfterIndex</code>: <code>3</code></li>
+<li><code>indexArray</code>: <code>[0, 1, 2]</code></li>
+<li><code>truncated1000x</code>: <code>[1000, 0, 0, 1000, 0, 0, 0, 1000, 0]</code></li>
+<li><code>negTrunc</code>: <code>-1000</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this. PR #548 touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/csg.js" target="_blank" rel="noopener noreferrer"><code>src/geo/csg.js</code></a> only to export the <code>CSG.ready</code> initialization promise and does not change <code>fromPositionArray</code> or <code>indexVertices</code>.</p>
+<p>Use the same scale factor (<code>factor</code>) and <code>Math.round()</code> in both <code>indexVertices()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/csg.js#L71-L78" target="_blank" rel="noopener noreferrer"><code>src/geo/csg.js:71-78</code></a>) and <code>fromPositionArray()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/csg.js#L101-L105" target="_blank" rel="noopener noreferrer"><code>src/geo/csg.js:101-105</code></a>), avoiding 32-bit <code>| 0</code> truncation so vertices that map to the same quantized coordinate are always merged into one index.</p>
+<p>Verification checks:</p>
+<ol>
+<li>Passing <code>[(1.0001, 0, 0), (1.0005, 0, 0), (0, 1, 0)]</code> produces identical quantization in both indexing and vertex properties (no distinct indices with identical coordinates).</li>
+<li>Negative <code>-1.0009</code> at <code>1000x</code> rounds to <code>-1001</code> instead of truncating to <code>-1000</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-20-wasm-polygon-serialization-truncat.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-20-wasm-polygon-serialization-truncat</span></a>
+  <a class="pager-card right" href="geo-23-point-key-delimiter-less.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-23-point-key-delimiter-less</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

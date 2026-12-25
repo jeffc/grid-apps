@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-load-file-and-url-error-utf8-headers - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-LOAD-15</code></span>
+    <span class="badge prio-P1">P1 High</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">Loaders</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/6c793aa3dc286792c47f1b637de3c3a5926ebb68" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>6c793aa3</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-load-file-and-url-error-utf8-headers</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(load): fix Content-Disposition parsing, UTF-8/BOM decoding, and file/url error handling</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-load-file-and-url-error-utf8-headers &amp;&amp; git checkout -b mass-fix-load-file-and-url-error-utf8-headers FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-file-and-url-error-utf8-headers" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-load-file-and-url-error-utf8-headers" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-load-file-and-url-error-utf8-headers &amp;&amp; git checkout -b mass-fix-load-file-and-url-error-utf8-headers FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-LOAD-15">PR-LOAD-15 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/load-file-url.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (3)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/6c793aa3dc286792c47f1b637de3c3a5926ebb68/src/load/url.js" target="_blank" rel="noopener noreferrer">src/load/url.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/6c793aa3dc286792c47f1b637de3c3a5926ebb68/src/load/stl.js" target="_blank" rel="noopener noreferrer">src/load/stl.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/6c793aa3dc286792c47f1b637de3c3a5926ebb68/src/load/file.js" target="_blank" rel="noopener noreferrer">src/load/file.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> All three bugs sit in the load/file.js and load/url.js ingestion wrapper shared across all mesh and 2D formats.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Add Node tests for unquoted/lowercase Content-Disposition headers, UTF-8 BOM names, string load_data inputs, and rejected network/3MF errors.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (3)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="load-20-content-disposition-filename-parsi"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/load-20-content-disposition-filename-parsi.html">load-20-content-disposition-filename-parsi</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span><a class="badge badge-plan" href="../bugs/load-20-content-disposition-filename-parsi.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Content-Disposition filename parsing truncates unquoted names and misses lowercase headers</h3><p class="ba-bug-summary">Both url.js and STL.load() assume Content-Disposition filenames are always wrapped in double quotes, so they chop the first and last character off unquoted names (turning...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/load-20-content-disposition-filename-parsi.kmz" download>Download load-20-content-disposition-filename-parsi.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/load-20-content-disposition-filename-parsi.png" alt="Before (b5858e7e) visual for load-20-content-disposition-filename-parsi" loading="lazy"><div class="ba-caption">Content-Disposition parsing truncated unquoted filename=part.stl to &quot;art.st&quot; and missed lowercase header name.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-load-file-and-url-error-utf8-headers</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/load-20-content-disposition-filename-parsi.png" alt="After (mass-fix-load-file-and-url-error-utf8-headers) visual for load-20-content-disposition-filename-parsi" loading="lazy"><div class="ba-caption">Extracts &quot;part.stl&quot; cleanly (RFC5987 filename* -&gt; &quot;UTF-8&#x27;&#x27;my%20part.stl&quot;).</div></div></div></article><article class="ba-bug-card" id="load-26-file-js-swallows-3mf"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/load-26-file-js-swallows-3mf.html">load-26-file-js-swallows-3mf</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span><a class="badge badge-plan" href="../bugs/load-26-file-js-swallows-3mf.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">file.js swallows 3MF errors, crashes load_data on string names, and mangles UTF-8/BOM</h3><p class="ba-bug-summary">src/load/file.js has three loader bugs in one place: corrupt 3MF files hang...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/load-26-file-js-swallows-3mf.kmz" download>Download load-26-file-js-swallows-3mf.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/load-26-file-js-swallows-3mf.png" alt="Before (b5858e7e) visual for load-26-file-js-swallows-3mf" loading="lazy"><div class="ba-caption">file.js threw TypeError on string name, hung on corrupt 3MF (unhandled JSZip rejection), and read UTF-8 with readAsBinaryString.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-load-file-and-url-error-utf8-headers</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/load-26-file-js-swallows-3mf.png" alt="After (mass-fix-load-file-and-url-error-utf8-headers) visual for load-26-file-js-swallows-3mf" loading="lazy"><div class="ba-caption">String name -&gt; resolved, bad 3MF -&gt; rejected: Can&#x27;t find end of central direct, usesReadAsText=true (UTF-8 ok=true).</div></div></div></article><article class="ba-bug-card" id="load-27-url-js-hangs-network"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/load-27-url-js-hangs-network.html">load-27-url-js-hangs-network</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser</span><a class="badge badge-plan" href="../bugs/load-27-url-js-hangs-network.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">url.js hangs on network/3MF errors, corrupts UTF-8 text via x-user-defined, and drops SVG/DXF options</h3><p class="ba-bug-summary">load_url in src/load/url.js leaves Promises hanging forever when a...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/load-27-url-js-hangs-network.kmz" download>Download load-27-url-js-hangs-network.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/load-27-url-js-hangs-network.png" alt="Before (b5858e7e) visual for load-27-url-js-hangs-network" loading="lazy"><div class="ba-caption">url.js hung in pending_timeout on both network failure and corrupt 3MF, and forced x-user-defined on text.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-load-file-and-url-error-utf8-headers</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/load-27-url-js-hangs-network.png" alt="After (mass-fix-load-file-and-url-error-utf8-headers) visual for load-27-url-js-hangs-network" loading="lazy"><div class="ba-caption">Network -&gt; rejected: failed to load http://127.0.0.1:, bad 3MF -&gt; rejected: Can&#x27;t find end of central direct, UTF-8 cafe ok=true.</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">4 files &middot; 9 chunks &middot; 114 lines</span></summary><div class="rg-body"><p class="rg-intro">Fix Content-Disposition filename parsing (case-insensitive, first header line, quoted or unquoted), read text files as UTF-8 in file.js, accept string names in load_data(), decode text overrides and forward SVG/DXF options in url.js, and reject 3MF/XHR failures instead of hanging. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-file-and-url-error-utf8-headers" target="_blank" rel="noopener noreferrer"><code>mass-fix-load-file-and-url-error-utf8-headers</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/6c793aa3dc286792c47f1b637de3c3a5926ebb68" target="_blank" rel="noopener noreferrer"><code>6c793aa3</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/load-file-url.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8104 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/load/file.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Catch 3MF parse rejections, accept string file names, and read text formats as UTF-8.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/6c793aa3dc286792c47f1b637de3c3a5926ebb68/src/load/file.js#L31-L33" target="_blank" rel="noopener noreferrer">src/load/file.js#L31-L33</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/6c793aa3dc286792c47f1b637de3c3a5926ebb68" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 6c793aa3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">31
+32
+33</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="p">}));</span>
+<span class="w">        </span><span class="p">}).</span><span class="k">catch</span><span class="p">(</span><span class="nx">reject</span><span class="p">);</span>
+<span class="w">    </span><span class="p">},</span></code></pre></div></td><td class="rg-why-cell">Attach .catch(reject) to TMF.parseAsync() so corrupt 3MF files reject instead of leaving the load promise pending forever.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/6c793aa3dc286792c47f1b637de3c3a5926ebb68/src/load/file.js#L72-L75" target="_blank" rel="noopener noreferrer">src/load/file.js#L72-L75</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/6c793aa3dc286792c47f1b637de3c3a5926ebb68" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 6c793aa3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">72
+73
+74
+75</pre><pre class="rg-pre highlight"><code><span class="kd">function</span><span class="w"> </span><span class="nx">load_data</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">file</span><span class="p">,</span><span class="w"> </span><span class="nx">ext</span><span class="p">,</span><span class="w"> </span><span class="nx">opt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{})</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">fname</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">typeof</span><span class="w"> </span><span class="nx">file</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'string'</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">file</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">file</span><span class="o">?</span><span class="p">.</span><span class="nx">name</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="s1">''</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">ext</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ext</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">fname</span><span class="p">.</span><span class="nx">toLowerCase</span><span class="p">().</span><span class="nx">split</span><span class="p">(</span><span class="s1">'.'</span><span class="p">).</span><span class="nx">pop</span><span class="p">();</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Promise</span><span class="p">((</span><span class="nx">resolve</span><span class="p">,</span><span class="w"> </span><span class="nx">reject</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">Guard typeof file === &#x27;string&#x27; before reading .name so callers passing a raw filename string do not hit undefined.toLowerCase().</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/6c793aa3dc286792c47f1b637de3c3a5926ebb68/src/load/file.js#L104-L107" target="_blank" rel="noopener noreferrer">src/load/file.js#L104-L107</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/6c793aa3dc286792c47f1b637de3c3a5926ebb68" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 6c793aa3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">104
+105
+106
+107</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// Decode text formats as UTF-8 (strips BOM cleanly in browsers)</span>
+<span class="w">            </span><span class="nx">reader</span><span class="p">.</span><span class="nx">readAsText</span><span class="p">(</span><span class="nx">reader</span><span class="p">.</span><span class="nx">file</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">readAsBinaryString() mangles multi-byte UTF-8 characters and leaves BOM bytes intact. readAsText() decodes UTF-8 and strips the BOM cleanly.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/load/stl.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Parse quoted and unquoted Content-Disposition filenames consistently.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/6c793aa3dc286792c47f1b637de3c3a5926ebb68/src/load/stl.js#L200-L203" target="_blank" rel="noopener noreferrer">src/load/stl.js#L200-L203</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/6c793aa3dc286792c47f1b637de3c3a5926ebb68" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 6c793aa3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">200
+201
+202
+203</pre><pre class="rg-pre highlight"><code><span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="ow">typeof</span><span class="w"> </span><span class="nx">cdhVal</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s2">"string"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="kd">const</span><span class="w"> </span><span class="nx">match</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sr">/filename\*?=(?:"([^"]+)"|([^;\s]+))/i</span><span class="p">.</span><span class="nx">exec</span><span class="p">(</span><span class="nx">cdhVal</span><span class="p">);</span>
+<span class="w">                        </span><span class="nx">cdhVal</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">match</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">(</span><span class="nx">match</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">match</span><span class="p">[</span><span class="mf">2</span><span class="p">])</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">                    </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">The old substring(10, length - 1) blindly chopped off characters even on unquoted values or filename* parameters. A regex handles both quoted and unquoted forms case-insensitively.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/load/url.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Fix header lookup, text decoding, SVG/DXF option forwarding, and XHR/parse error rejection.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/6c793aa3dc286792c47f1b637de3c3a5926ebb68/src/load/url.js#L21-L26" target="_blank" rel="noopener noreferrer">src/load/url.js#L21-L26</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/6c793aa3dc286792c47f1b637de3c3a5926ebb68" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 6c793aa3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">21
+22
+23
+24
+25
+26</pre><pre class="rg-pre highlight"><code><span class="w">                </span><span class="c1">// getResponseHeader is case-insensitive and matches even the first header line</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">cd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">getResponseHeader</span><span class="p">(</span><span class="nx">CDH</span><span class="p">);</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="ow">typeof</span><span class="w"> </span><span class="nx">cd</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'string'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">match</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sr">/filename\*?=(?:"([^"]+)"|([^;\s]+))/i</span><span class="p">.</span><span class="nx">exec</span><span class="p">(</span><span class="nx">cd</span><span class="p">);</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">fname</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">match</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">(</span><span class="nx">match</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">match</span><span class="p">[</span><span class="mf">2</span><span class="p">])</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">fname</span><span class="p">)</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">getAllResponseHeaders().indexOf(CDH) &gt; 0 missed headers on the first line (index 0) and failed on lowercase &#x27;content-disposition&#x27;. getResponseHeader() is case-insensitive and avoids both traps.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/6c793aa3dc286792c47f1b637de3c3a5926ebb68/src/load/url.js#L36-L69" target="_blank" rel="noopener noreferrer">src/load/url.js#L36-L69</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/6c793aa3dc286792c47f1b637de3c3a5926ebb68" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 6c793aa3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">36
+37
+38
+39
+40
+41
+42
+43
+44
+45
+46
+47
+48
+49
+50
+51
+52
+53
+54
+55
+56
+57
+58
+59
+60
+61
+62
+63
+64
+65
+66
+67
+68
+69</pre><pre class="rg-pre highlight"><code><span class="w">                </span><span class="c1">// Decode binary responses to UTF-8 text when Content-Disposition selects a text format</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">((</span><span class="nx">ext</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'obj'</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">ext</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'svg'</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">ext</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'dxf'</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">data</span><span class="w"> </span><span class="ow">instanceof</span><span class="w"> </span><span class="nb">ArrayBuffer</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">TextDecoder</span><span class="p">(</span><span class="s1">'utf-8'</span><span class="p">).</span><span class="nx">decode</span><span class="p">(</span><span class="nx">data</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="k">try</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="nx">ext</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="k">case</span><span class="w"> </span><span class="s2">"stl"</span><span class="o">:</span>
+<span class="w">                            </span><span class="nx">resolve</span><span class="p">([{</span>
+<span class="w">                                </span><span class="nx">mesh</span><span class="o">:</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">STL</span><span class="p">().</span><span class="nx">parse</span><span class="p">(</span><span class="nx">data</span><span class="p">),</span><span class="w"> </span><span class="nx">file</span>
+<span class="w">                            </span><span class="p">}]);</span>
+<span class="w">                            </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                        </span><span class="k">case</span><span class="w"> </span><span class="s2">"obj"</span><span class="o">:</span>
+<span class="w">                            </span><span class="nx">resolve</span><span class="p">(</span><span class="nx">OBJ</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">data</span><span class="p">).</span><span class="nx">map</span><span class="p">(</span><span class="nx">m</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="nx">mesh</span><span class="o">:</span><span class="w"> </span><span class="nx">m</span><span class="p">.</span><span class="nx">toFloat32</span><span class="p">(),</span><span class="w"> </span><span class="nx">file</span><span class="p">}</span><span class="w"> </span><span class="p">}));</span>
+<span class="w">                            </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                        </span><span class="k">case</span><span class="w"> </span><span class="s2">"3mf"</span><span class="o">:</span>
+<span class="w">                            </span><span class="nx">TMF</span><span class="p">.</span><span class="nx">parseAsync</span><span class="p">(</span><span class="nx">data</span><span class="p">).</span><span class="nx">then</span><span class="p">((</span><span class="nx">meshes</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                                </span><span class="nx">resolve</span><span class="p">(</span><span class="nx">meshes</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">m</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                                    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">mesh</span><span class="o">:</span><span class="w"> </span><span class="nx">m</span><span class="p">.</span><span class="nx">faces</span><span class="p">.</span><span class="nx">toFloat32</span><span class="p">(),</span><span class="w"> </span><span class="nx">file</span><span class="w"> </span><span class="p">}</span>
+<span class="w">                                </span><span class="p">}));</span>
+<span class="w">                            </span><span class="p">}).</span><span class="k">catch</span><span class="p">(</span><span class="nx">reject</span><span class="p">);</span>
+<span class="w">                            </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                        </span><span class="k">case</span><span class="w"> </span><span class="s2">"svg"</span><span class="o">:</span>
+<span class="w">                            </span><span class="nx">resolve</span><span class="p">(</span><span class="nx">SVG</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">options</span><span class="p">).</span><span class="nx">map</span><span class="p">(</span><span class="nx">m</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="nx">mesh</span><span class="o">:</span><span class="w"> </span><span class="nx">m</span><span class="p">.</span><span class="nx">toFloat32</span><span class="p">(),</span><span class="w"> </span><span class="nx">file</span><span class="p">}</span><span class="w"> </span><span class="p">}));</span>
+<span class="w">                            </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                        </span><span class="k">case</span><span class="w"> </span><span class="s2">"dxf"</span><span class="o">:</span>
+<span class="w">                            </span><span class="nx">resolve</span><span class="p">(</span><span class="nx">DXF</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">options</span><span class="p">).</span><span class="nx">map</span><span class="p">(</span><span class="nx">m</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="nx">mesh</span><span class="o">:</span><span class="w"> </span><span class="nx">m</span><span class="p">.</span><span class="nx">toFloat32</span><span class="p">(),</span><span class="w"> </span><span class="nx">file</span><span class="p">}</span><span class="w"> </span><span class="p">}));</span>
+<span class="w">                            </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                        </span><span class="k">default</span><span class="o">:</span>
+<span class="w">                            </span><span class="nx">reject</span><span class="p">(</span><span class="sb">`unknown file type: "</span><span class="si">${</span><span class="nx">ext</span><span class="si">}</span><span class="sb">" from </span><span class="si">${</span><span class="nx">url</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">                            </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">reject</span><span class="p">(</span><span class="nx">error</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">If Content-Disposition switches the extension to obj/svg/dxf after fetching an ArrayBuffer, decode it as UTF-8 first. Wrap synchronous parsers in try/catch, attach .catch(reject) to 3MF, and forward options into SVG.parse and DXF.parse.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/6c793aa3dc286792c47f1b637de3c3a5926ebb68/src/load/url.js#L76-L83" target="_blank" rel="noopener noreferrer">src/load/url.js#L76-L83</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/6c793aa3dc286792c47f1b637de3c3a5926ebb68" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 6c793aa3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">76
+77
+78
+79
+80
+81
+82
+83</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">addEventListener</span><span class="p">(</span><span class="s1">'progress'</span><span class="p">,</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="p">(</span><span class="nx">event</span><span class="p">)</span><span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">addEventListener</span><span class="p">(</span><span class="s1">'error'</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">reject</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="sb">`failed to load </span><span class="si">${</span><span class="nx">url</span><span class="si">}</span><span class="sb">`</span><span class="p">)),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">addEventListener</span><span class="p">(</span><span class="s1">'abort'</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">reject</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="sb">`aborted loading </span><span class="si">${</span><span class="nx">url</span><span class="si">}</span><span class="sb">`</span><span class="p">)),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">addEventListener</span><span class="p">(</span><span class="s1">'timeout'</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">reject</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="sb">`timed out loading </span><span class="si">${</span><span class="nx">url</span><span class="si">}</span><span class="sb">`</span><span class="p">)),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+
+<span class="w">        </span><span class="c1">// Preserve UTF-8 decoding for text formats; only use x-user-defined for binary fetches</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">datatype</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="s1">'text'</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">overrideMimeType</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">overrideMimeType</span><span class="p">(</span><span class="s1">'text/plain; charset=x-user-defined'</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Wire XHR error, abort, and timeout listeners to reject instead of hanging silently, and skip the x-user-defined MIME override for text fetches so UTF-8 text is not corrupted byte-by-byte.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/load-file-url.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node test exercising file.js and url.js header parsing, UTF-8 text handling, option forwarding, and rejections.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/6c793aa3dc286792c47f1b637de3c3a5926ebb68/test/load-file-url.mjs#L88-L99" target="_blank" rel="noopener noreferrer">test/load-file-url.mjs#L88-L99</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/6c793aa3dc286792c47f1b637de3c3a5926ebb68" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 6c793aa3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">88
+89
+90
+91
+92
+93
+94
+95
+96
+97
+98
+99</pre><pre class="rg-pre highlight"><code><span class="kd">const</span><span class="w"> </span><span class="nx">stlRes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">load_data</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nb">ArrayBuffer</span><span class="p">(</span><span class="mf">0</span><span class="p">),</span><span class="w"> </span><span class="s1">'cube.stl'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">stlRes</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">file</span><span class="p">,</span><span class="w"> </span><span class="s1">'cube.stl'</span><span class="p">);</span>
+
+<span class="c1">// 2. file.js: corrupt 3MF rejects instead of hanging (load-26)</span>
+<span class="nx">shouldFail3mf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="k">await</span><span class="w"> </span><span class="nx">assert</span><span class="p">.</span><span class="nx">rejects</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">load_data</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nb">ArrayBuffer</span><span class="p">(</span><span class="mf">0</span><span class="p">),</span><span class="w"> </span><span class="s1">'bad.3mf'</span><span class="p">,</span><span class="w"> </span><span class="s1">'3mf'</span><span class="p">),</span><span class="w"> </span><span class="sr">/bad 3mf/</span><span class="p">);</span>
+
+<span class="c1">// 3. file.js: text format uses readAsText instead of readAsBinaryString (load-26)</span>
+<span class="nx">lastFileReaderMethod</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="k">await</span><span class="w"> </span><span class="nx">load_file</span><span class="p">({</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s1">'part.obj'</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">lastFileReaderMethod</span><span class="p">,</span><span class="w"> </span><span class="s1">'readAsText'</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Checks string filenames in load_data(), corrupt 3MF rejection, and readAsText selection for text files.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/6c793aa3dc286792c47f1b637de3c3a5926ebb68/test/load-file-url.mjs#L106-L144" target="_blank" rel="noopener noreferrer">test/load-file-url.mjs#L106-L144</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/6c793aa3dc286792c47f1b637de3c3a5926ebb68" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 6c793aa3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">106
+107
+108
+109
+110
+111
+112
+113
+114
+115
+116
+117
+118
+119
+120
+121
+122
+123
+124
+125
+126
+127
+128
+129
+130
+131
+132
+133
+134
+135
+136
+137
+138
+139
+140
+141
+142
+143
+144</pre><pre class="rg-pre highlight"><code><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">cdRes</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">file</span><span class="p">,</span><span class="w"> </span><span class="s1">'part.stl'</span><span class="p">);</span>
+
+<span class="c1">// 5. url.js: quoted Content-Disposition with spaces (load-20)</span>
+<span class="nx">xhrBehavior</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">xhr</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">headers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s1">'content-disposition'</span><span class="o">:</span><span class="w"> </span><span class="s1">'attachment; filename="my part.stl"'</span><span class="w"> </span><span class="p">};</span>
+<span class="w">    </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">listeners</span><span class="p">.</span><span class="nx">load</span><span class="p">({</span><span class="w"> </span><span class="nx">target</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">status</span><span class="o">:</span><span class="w"> </span><span class="mf">200</span><span class="p">,</span><span class="w"> </span><span class="nx">response</span><span class="o">:</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">ArrayBuffer</span><span class="p">(</span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">});</span>
+<span class="p">};</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">cdQuoted</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">load_url</span><span class="p">(</span><span class="s1">'https://example.com/download'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">cdQuoted</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">file</span><span class="p">,</span><span class="w"> </span><span class="s1">'my part.stl'</span><span class="p">);</span>
+
+<span class="c1">// 6. url.js: text format skips x-user-defined override and forwards options (load-27)</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">seenMime</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'unset'</span><span class="p">;</span>
+<span class="nx">xhrBehavior</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">xhr</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">seenMime</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">mimeOverride</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">headers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">    </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">listeners</span><span class="p">.</span><span class="nx">load</span><span class="p">({</span><span class="w"> </span><span class="nx">target</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">status</span><span class="o">:</span><span class="w"> </span><span class="mf">200</span><span class="p">,</span><span class="w"> </span><span class="nx">response</span><span class="o">:</span><span class="w"> </span><span class="s1">'&lt;svg&gt;café&lt;/svg&gt;'</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">});</span>
+<span class="p">};</span>
+<span class="k">await</span><span class="w"> </span><span class="nx">load_url</span><span class="p">(</span><span class="s1">'https://example.com/shape.svg'</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">depth</span><span class="o">:</span><span class="w"> </span><span class="mf">15</span><span class="p">,</span><span class="w"> </span><span class="nx">dpi</span><span class="o">:</span><span class="w"> </span><span class="mf">96</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">seenMime</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">lastSvgOpts</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">depth</span><span class="o">:</span><span class="w"> </span><span class="mf">15</span><span class="p">,</span><span class="w"> </span><span class="nx">dpi</span><span class="o">:</span><span class="w"> </span><span class="mf">96</span><span class="w"> </span><span class="p">});</span>
+
+<span class="nx">xhrBehavior</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">xhr</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">headers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">    </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">listeners</span><span class="p">.</span><span class="nx">load</span><span class="p">({</span><span class="w"> </span><span class="nx">target</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">status</span><span class="o">:</span><span class="w"> </span><span class="mf">200</span><span class="p">,</span><span class="w"> </span><span class="nx">response</span><span class="o">:</span><span class="w"> </span><span class="s1">'0\nSECTION'</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">});</span>
+<span class="p">};</span>
+<span class="k">await</span><span class="w"> </span><span class="nx">load_url</span><span class="p">(</span><span class="s1">'https://example.com/shape.dxf'</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">units</span><span class="o">:</span><span class="w"> </span><span class="s1">'in'</span><span class="w"> </span><span class="p">});</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">lastDxfOpts</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">units</span><span class="o">:</span><span class="w"> </span><span class="s1">'in'</span><span class="w"> </span><span class="p">});</span>
+
+<span class="c1">// 7. url.js: network/abort/timeout errors and corrupt 3MF reject cleanly (load-27)</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">const</span><span class="w"> </span><span class="nx">ev</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="p">[</span><span class="s1">'error'</span><span class="p">,</span><span class="w"> </span><span class="s1">'abort'</span><span class="p">,</span><span class="w"> </span><span class="s1">'timeout'</span><span class="p">])</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">xhrBehavior</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">xhr</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">listeners</span><span class="p">[</span><span class="nx">ev</span><span class="p">]({});</span>
+<span class="w">    </span><span class="k">await</span><span class="w"> </span><span class="nx">assert</span><span class="p">.</span><span class="nx">rejects</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">load_url</span><span class="p">(</span><span class="s1">'https://example.com/part.stl'</span><span class="p">));</span>
+<span class="p">}</span>
+<span class="nx">xhrBehavior</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">xhr</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">headers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">    </span><span class="nx">xhr</span><span class="p">.</span><span class="nx">listeners</span><span class="p">.</span><span class="nx">load</span><span class="p">({</span><span class="w"> </span><span class="nx">target</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">status</span><span class="o">:</span><span class="w"> </span><span class="mf">200</span><span class="p">,</span><span class="w"> </span><span class="nx">response</span><span class="o">:</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">ArrayBuffer</span><span class="p">(</span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">});</span>
+<span class="p">};</span>
+<span class="k">await</span><span class="w"> </span><span class="nx">assert</span><span class="p">.</span><span class="nx">rejects</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">load_url</span><span class="p">(</span><span class="s1">'https://example.com/bad.3mf'</span><span class="p">),</span><span class="w"> </span><span class="sr">/bad 3mf/</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Checks lowercase unquoted and quoted Content-Disposition headers, skipped x-user-defined MIME override, forwarded SVG/DXF options, and XHR error/abort/timeout plus 3MF rejections.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-load-step-units-and-degenerate-edges.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-load-step-units-and-degenerate-edges</span></a>
+  <a class="pager-card right" href="mass-fix-load-platform-grouping-and-autoscale.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-load-platform-grouping-and-autoscale</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

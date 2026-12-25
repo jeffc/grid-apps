@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-25-purge-tower-mispositions-blocks - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Purge tower mispositions blocks, allocates unused support nozzles, skips layer-0 purge, and drops raft Z offset</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-25-purge-tower-mispositions-blocks</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-02">Plan: PR-FDM-02</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-purge-tower-belt-and-placement.html"><code>mass-fix-fdm-purge-tower-belt-and-placement</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-purge-tower-belt-and-placement" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/fa4ec52aca7e232d7362f28e36b3b1fb254094a7" target="_blank" rel="noopener noreferrer"><code>fa4ec52a</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-purge-tower-belt-and-placement.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-purge-tower-belt-and-placement" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-purge-tower-belt-and-placement">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-25-purge-tower-mispositions-blocks.kmz" download>Download fdm-25-purge-tower-mispositions-blocks.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Multi-extruder purge tower generation in <code>fdm_prepare()</code> has four separate defects. It multiplies block spacing by <code>extruderIndex</code> instead of the 0-based block index (shifting blocks off-center or off-bed), unconditionally registers <code>sliceSupportNozzle</code> even when supports are disabled (crashing if out of range), consumes a tower block on layer 0 before any tool change occurs, and omits raft Z offset (<code>zoff</code>) from <code>purge()</code> calls. This item is distinct from <code>fdm-03-belt-purge-tower-divzero</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-25-purge-tower-mispositions-blocks.png" alt="Screenshot demonstrating purge tower bugs including out-of-range sliceSupportNozzle TypeError on extNozzle" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Setting <code>sliceSupportNozzle</code> past <code>device.extruders</code> crashes inside <code>mkrec()</code> even with supports disabled and <code>outputPurgeTower = 0</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-25-purge-tower-mispositions-blocks.kmz">fdm-25-purge-tower-mispositions-blocks.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Configure a 2-extruder (or 3-extruder) non-belt printer with <code>outputPurgeTower: 100</code>, place two cubes assigned to tools <code>0</code> and <code>1</code> (or <code>0</code> and <code>2</code>), and run <code>fdm_prepare</code>: the tower block shifts by <code>1 * step</code> (or <code>2 * step</code> for tool <code>2</code>) away from the centered <code>blokpos</code>, and layer 0 consumes the single block on tool <code>0</code> before any tool change, logging <code>{no_purge_tower_for: 1}</code>.</li>
+<li>Set <code>sliceSupportNozzle: 1</code> with <code>sliceSupportType: &quot;disabled&quot;</code>: a purge tower is still allocated for unused tool <code>1</code>, and switching to a 1-extruder device throws <code>TypeError: Cannot read properties of undefined (reading 'extNozzle')</code> even if <code>outputPurgeTower === 0</code>.</li>
+<li>Enable a raft together with <code>outputScarfLength &gt; 0</code> (<code>scarfZ</code>): <code>purge()</code> receives <code>slice.z</code> / <code>lastOut.z</code> without raft <code>offset.z</code> (<code>zoff</code>), placing purge tower Z moves inside the raft.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>All four bugs live in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js</code></a>:</p>
+<ol>
+<li><strong>Wrong block offset (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L306-L310" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:306-310</code></a>, <code>342-344</code>):</strong> <code>mkrec()</code> multiplies <code>walkpos</code> by <code>i</code>, which is <code>extruderIndex</code> from <code>usedExtruderIndices.slice(1)</code> rather than the 0-based <code>blockIndex</code>, pushing blocks off-center (<code>1</code> step too far for tool <code>1</code>, <code>2</code> steps for tool <code>2</code>):</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">function</span><span class="w"> </span><span class="nx">mkrec</span><span class="p">(</span><span class="nx">i</span><span class="p">,</span><span class="w"> </span><span class="nx">angle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">45</span><span class="p">,</span><span class="w"> </span><span class="nx">thin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">6</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">exi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">device</span><span class="p">.</span><span class="nx">extruders</span><span class="p">[</span><span class="nx">i</span><span class="p">],</span>
+<span class="w">            </span><span class="nx">noz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">exi</span><span class="p">.</span><span class="nx">extNozzle</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">pos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="nx">x</span><span class="o">:</span><span class="nx">blokpos</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">walkpos</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">i</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="nx">blokpos</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">walkpos</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">i</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="mf">0</span><span class="p">},</span>
+<span class="w">            </span><span class="nx">rect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPolygon</span><span class="p">().</span><span class="nx">centerRectangle</span><span class="p">(</span><span class="nx">pos</span><span class="p">,</span><span class="w"> </span><span class="nx">blok</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">blok</span><span class="p">.</span><span class="nx">y</span><span class="p">),</span>
+</code></pre></div>
+<ol start="2">
+<li><strong>Unused/unchecked support nozzle (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L231-L234" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:231-234</code></a>, <code>342</code>):</strong> <code>sliceSupportNozzle</code> is added to <code>extruders</code> unconditionally even when <code>sliceSupportType === &quot;disabled&quot;</code>, with no check that <code>device.extruders[sliceSupportNozzle]</code> exists. Line 342 calls <code>mkrec()</code> even when <code>outputPurgeTower === 0</code>, crashing on <code>exi.extNozzle</code> at line 308 for out-of-range indices.</li>
+<li><strong>Layer-0 block consumed too early (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L490-L493" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:490-493</code></a>, <code>697-700</code>):</strong> Line 697 triggers <code>purge()</code> on <code>!lastOut || lastOut.extruder !== slice.extruder</code>, spending one of the <code>extcount - 1</code> tower blocks before any tool change happens on layer 0 and logging <code>{no_purge_tower_for: ...}</code> at line 491 on the last tool change of layer 0.</li>
+<li><strong>Missing raft Z offset (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L516-L520" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:516-520</code></a>, <code>697-700</code>, <code>795-798</code>):</strong> Lines 699 and 797 pass <code>slice.z</code> and <code>lastOut.z</code> instead of <code>layer.z</code> (omitting <code>offset.z</code> / <code>zoff</code> computed around lines 518 and 567). That offset surfaces in G-code Z whenever <code>scarfZ</code> (<code>outputScarfLength &gt; 0</code>) is enabled (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L665" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:665</code></a>, <code>710</code>, <code>717</code>).</li>
+</ol>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>errMsg</code>: <code>TypeError: Cannot read properties of undefined (reading 'extNozzle')</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Update <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js</code></a>:</p>
+<ol>
+<li>Pass both <code>extruderIndex</code> and <code>blockIndex</code> into <code>mkrec()</code> (<code>lines 306-310</code>, <code>342-344</code>) and multiply <code>walkpos</code> by <code>blockIndex</code>.</li>
+<li>Only add <code>sliceSupportNozzle</code> (<code>lines 231-234</code>) when supports are enabled and present (and <code>device.extruders[sliceSupportNozzle]</code> exists), and skip building tower rectangles when <code>outputPurgeTower === 0</code>.</li>
+<li>Only trigger <code>purge()</code> at <code>line 697</code> on an actual tool change (<code>lastOut &amp;&amp; lastOut.extruder !== slice.extruder</code>).</li>
+<li>Pass <code>layer.z</code> (including raft <code>zoff</code>) instead of <code>slice.z</code> / <code>lastOut.z</code> at <code>lines 699</code> and <code>797</code>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Prepare a 3-extruder print using tools <code>0</code> and <code>2</code> and confirm the single purge block sits centered at <code>blokpos</code> with no <code>{no_purge_tower_for: ...}</code> logs on layer 0.</li>
+<li>Disable supports on a 1-extruder printer with <code>sliceSupportNozzle: 1</code> and confirm no <code>TypeError</code> or purge tower is emitted.</li>
+<li>Slice with a raft and <code>outputScarfLength &gt; 0</code> and verify purge tower Z coordinates include the raft <code>zoff</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-24-fdmarcenabled-emits-arcs-seek.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-24-fdmarcenabled-emits-arcs-seek</span></a>
+  <a class="pager-card right" href="fdm-26-manual-support-supportupdate-mixes.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-26-manual-support-supportupdate-mixes</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

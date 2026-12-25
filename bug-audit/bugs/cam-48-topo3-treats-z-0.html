@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-48-topo3-treats-z-0 - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Topo3 treats Z=0 heightmap cells as empty via || zMin, gouging when zBottom &lt; 0</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-48-topo3-treats-z-0</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-24">Plan: PR-CAM-24</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-topo3-heightmap-cache-and-z0.html"><code>mass-fix-cam-topo3-heightmap-cache-and-z0</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-topo3-heightmap-cache-and-z0" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/41e48d7425039fbe36ff177faa628f64181dc272" target="_blank" rel="noopener noreferrer"><code>41e48d74</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-topo3-heightmap-cache-and-z0.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-topo3-heightmap-cache-and-z0" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-topo3-heightmap-cache-and-z0">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-48-topo3-treats-z-0.kmz" download>Download cam-48-topo3-treats-z-0.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Topo3 allocates its heightmap as a zero-initialized <code>Float32Array</code> and reads cells with <code>data[...] || zMin</code>, treating exact <code>0</code> as an empty cell. Whenever <code>zBottom &lt; 0</code> (<code>zMin &lt; 0</code>), valid <code>Z = 0</code> surfaces evaluate as falsy and snap down to <code>zMin</code>, letting lower triangles overwrite them and plunging the cutter straight through <code>Z = 0</code> faces. Kiri:Moto should fill empty heightmap cells with <code>-Infinity</code> (or <code>zMin</code> / <code>NaN</code>) and stop using <code>|| zMin</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-48-topo3-treats-z-0.png" alt="Plot comparing expected Z=0 surface against actual probe.zAtXY and probe.toolAtXY returning -4.9999 mm when data[0] = 0" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>With <code>data[0] = 0</code> and <code>zBottom = -5</code> (<code>zMin = -4.9999</code>), both <code>zAtXY</code> and <code>toolAtXY</code> treat <code>0</code> as empty and drop <code>~5 mm</code> to <code>Z = -4.9999</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-48-topo3-treats-z-0.kmz">cam-48-topo3-treats-z-0.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load a part with a horizontal surface at <code>Z = 0</code> that also extends below <code>0</code> (for example, an indexed stepped half-cylinder centered on <code>Z = 0</code> with <code>camZBottom: -5</code>, or top-aligned non-indexed stock taller than the part giving <code>workarea.bottom_z = -5</code>).</li>
+<li>Add a CPU <code>contour</code> operation with <code>bottom: true</code> and slice.</li>
+<li>Because <code>zMin</code> is <code>-4.9999</code>, <code>raster_slice</code> writes <code>0</code> at the <code>Z = 0</code> face, and <code>Probe.toolAtZ</code> evaluates <code>0 || -4.9999</code> -&gt; <code>-4.9999</code>, dropping the toolpath <code>~5 mm</code> below the <code>Z = 0</code> surface.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>topo.data</code> is created as a zero-initialized <code>Float32Array</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L61" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:61</code></a> and is never pre-filled with <code>zMin</code> or <code>-Infinity</code>. When <code>zBottom &lt; 0</code> (computed in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L102-L114" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:102-114</code></a>), <code>zMin</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L37-L38" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:37-38</code></a>) is negative (<code>zBottom + 0.0001</code>).</p>
+<p>Three lookup sites conflate numeric <code>0</code> with &quot;empty&quot; via logical OR (<code>|| zMin</code>):</p>
+<ul>
+<li><code>Probe.toolAtZ</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L711-L715" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:711-715</code></a>:</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">tx</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">tx</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">xl</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">ty</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">ty</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">yl</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="c1">// if outside max topo steps, use zMin</span>
+<span class="w">                    </span><span class="nx">gv</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zMin</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="c1">// lookup grid value @ tx, ty</span>
+<span class="w">                    </span><span class="nx">gv</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">data</span><span class="p">[</span><span class="nx">tx</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">sy</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">ty</span><span class="p">]</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">zMin</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="c1">// update the rest</span>
+<span class="w">                </span><span class="nx">mz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">tz</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">gv</span><span class="p">,</span><span class="w"> </span><span class="nx">mz</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li><code>Probe.zAtXY</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L729-L733" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:729-733</code></a>.</li>
+<li><code>raster_slice</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L1027-L1053" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:1027-1053</code></a>, where <code>0</code> written for a valid <code>Z = 0</code> triangle reads back falsy and can be overwritten by lower triangles.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>cellValue</code>: <code>0</code></li>
+<li><code>zAt</code>: <code>-4.9999</code></li>
+<li><code>toolAt</code>: <code>-4.9999</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>None of the overlapping PRs (#546, #547, #544, #538, #517, #518, #548) change the <code>data[idx] || zMin</code> check in <code>topo3.js</code>.</p>
+<p>Minimal fix in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L61" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:61</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L711-L715" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:711-715</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L729-L733" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:729-733</code></a>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/topo3.js#L1027-L1053" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/topo3.js:1027-1053</code></a>:</p>
+<ul>
+<li>Pre-fill <code>topo.data.fill(NaN)</code> (or <code>-Infinity</code>) when creating a fresh heightmap buffer.</li>
+<li>Replace <code>data[idx] || zMin</code> with an explicit sentinel check such as <code>const v = data[idx]; gv = Number.isFinite(v) ? v : zMin;</code> (or <code>v === -Infinity ? zMin : v</code>, and <code>Math.max(existing, z)</code> when rasterizing).</li>
+</ul>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Store <code>0</code> into a cell with <code>zMin = -4.9999</code> and verify both <code>zAtXY</code> and <code>toolAtZ</code> return <code>0</code> instead of <code>-4.9999</code>.</li>
+<li>Rasterize a <code>Z = 0</code> face above a <code>Z = -3</code> face with <code>zBottom = -5</code> and confirm the heightmap keeps <code>0</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-47-topo3-heightmap-cache-omits.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-47-topo3-heightmap-cache-omits</span></a>
+  <a class="pager-card right" href="cam-49-topo3-cpu-trace-push.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-49-topo3-cpu-trace-push</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

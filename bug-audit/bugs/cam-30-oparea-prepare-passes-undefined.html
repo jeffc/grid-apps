@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-30-oparea-prepare-passes-undefined - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">OpArea.prepare passes undefined ov_conv to pocket(), inverting climb/conventional direction</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-30-oparea-prepare-passes-undefined</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-17">Plan: PR-CAM-17</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-oparea-pocket-direction-and-flats.html"><code>mass-fix-cam-oparea-pocket-direction-and-flats</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-oparea-pocket-direction-and-flats" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/47947bf1ed767aa34568eaaee3ce0145192ddbd9" target="_blank" rel="noopener noreferrer"><code>47947bf1</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-oparea-pocket-direction-and-flats.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-oparea-pocket-direction-and-flats" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-oparea-pocket-direction-and-flats">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-30-oparea-prepare-passes-undefined.kmz" download>Download cam-30-oparea-prepare-passes-undefined.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Area, Pocket, Rough, Outline, and Trace operations always flip their outer toolpath winding and force inner polygons clockwise because <code>OpArea.prepare</code> passes <code>op.ov_conv</code> -- which is <code>undefined</code> for those ops -- into <code>pocket()</code>. <code>OpArea.slice</code> already sets polygon winding from <code>direction === 'climb'</code>, but <code>prepare.js</code> then calls <code>POLY.setWinding(t, undefined)</code> and <code>POLY.setWinding(c, !undefined)</code>, undoing the slice winding. Kiri:Moto should pass the op's resolved cut direction (<code>op.direction === 'climb'</code> or <code>undefined</code> skipped in <code>pocket()</code>) instead of the undefined <code>op.ov_conv</code> field.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-30-oparea-prepare-passes-undefined.png" alt="Screenshot comparing Outline climb and conventional toolpath winding on rel-next, both emitting CW with signedArea 69.3" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On <code>rel-next</code>, running Outline with <code>climb</code> and with <code>conventional</code> both emit <code>CW</code> winding (<code>signedArea = 69.3</code>) over 24 polygons because <code>OpArea.prepare</code> passes <code>cutdir: op.ov_conv</code> (<code>undefined</code>) into <code>pocket()</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-30-oparea-prepare-passes-undefined.kmz">cam-30-oparea-prepare-passes-undefined.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode with default settings (no <code>camConventional</code> key in <code>defaults.js</code>), load a <code>40x40x10</code> mm box.</li>
+<li>Add a Rough, Outline, Area (<code>mode: 'clear'</code> or <code>'trace'</code>), Pocket (<code>contour: false</code>), or Trace operation with <code>direction: 'climb'</code>.</li>
+<li>Slice and prepare toolpaths, then inspect the outer polygon winding in the prepared output.</li>
+<li>Repeat with <code>direction: 'conventional'</code> and compare the emitted polygon winding directions and signed areas.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>OpArea.slice</code> sets winding from <code>direction === 'climb'</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L297-L297" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:297-297</code></a> (clear mode) and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L366-L366" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:366-366</code></a> (trace mode). Later, <code>OpArea.prepare</code> calls <code>pocket()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L591-L598" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:591-598</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                </span><span class="nx">pocket</span><span class="p">({</span>
+<span class="w">                    </span><span class="nx">cutdir</span><span class="o">:</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">ov_conv</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">depthFirst</span><span class="o">:</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">camDepthFirst</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">easeDown</span><span class="o">:</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">down</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">easeDown</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">down</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">outline</span><span class="o">:</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">drape</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">mode</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'trace'</span><span class="p">,</span>
+<span class="w">                    </span><span class="nx">progress</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">n</span><span class="p">,</span><span class="nx">m</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">progress</span><span class="p">(</span><span class="nx">n</span><span class="o">/</span><span class="nx">m</span><span class="p">,</span><span class="w"> </span><span class="s2">"area"</span><span class="p">),</span>
+<span class="w">                    </span><span class="nx">slices</span><span class="o">:</span><span class="w"> </span><span class="nx">min</span><span class="p">.</span><span class="nx">area</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">slice</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">camLines</span><span class="p">)</span>
+<span class="w">                </span><span class="p">});</span>
+</code></pre></div>
+<p>Line 592 passes <code>cutdir: op.ov_conv</code>, which is <code>undefined</code> for ops that do not set <code>ov_conv</code>:</p>
+<ul>
+<li><code>OpPocket</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-pocket.js#L13-L37" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-pocket.js:13-37</code></a>) and <code>OpTrace</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-trace.js#L15-L46" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-trace.js:15-46</code></a>) both omit <code>ov_conv</code> when constructing <code>OpArea</code>. Area, Rough, and Outline never define <code>ov_conv</code> either.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L498-L498" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:498-498</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L550-L550" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:550-550</code></a> map <code>~camConventional</code> (with <code>~</code> stripped by <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L130-L138" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:130-138</code></a>), even though <code>camConventional</code> is absent from <code>defaults.js</code>. Three Makera presets (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/cam/Makera.Z1.json#L124-L124" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/cam/Makera.Z1.json:124-124</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/cam/Makera.Carvera.json#L123-L123" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/cam/Makera.Carvera.json:123-123</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/cam/Makera.Carvera.Air.json#L124-L124" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/cam/Makera.Carvera.Air.json:124-124</code></a>) set <code>camConventional: false</code>, though that cannot force outer CCW through <code>OpTrace</code> or <code>OpPocket</code> because both drop <code>ov_conv</code> (it would only happen if <code>ov_conv: false</code> were placed directly on a raw area op).</li>
+<li>Inside <code>pocket()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L762-L765" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:762-765</code></a>, <code>POLY.setWinding(t, cutdir)</code> runs on outer polygons and <code>POLY.setWinding(c, !cutdir)</code> runs on inner polygons.</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L314-L323" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:314-323</code></a>, <code>setWinding</code> checks <code>if (poly.isClockwise() !== CW) poly.reverse();</code>. When <code>CW</code> is <code>undefined</code>, <code>poly.isClockwise() !== undefined</code> is always <code>true</code>, so every outer polygon is reversed unconditionally, and <code>!undefined === true</code> forces every inner polygon clockwise.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<p>Running Outline with <code>climb</code> and with <code>conventional</code> on <code>rel-next</code> both emitted <code>CW (signedArea=69.3)</code>:</p>
+<ul>
+<li><code>climb</code>: <code>count = 24</code>, <code>signedArea = 69.3</code>, <code>dir = &quot;CW&quot;</code></li>
+<li><code>conv</code>: <code>count = 24</code>, <code>signedArea = 69.3</code>, <code>dir = &quot;CW&quot;</code></li>
+</ul>
+<p>Because <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L592" target="_blank" rel="noopener noreferrer"><code>op-area.js:592</code></a> passes <code>cutdir: op.ov_conv</code> (<code>undefined</code> for ops without <code>ov_conv</code>), <code>POLY.setWinding(t, undefined)</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L314-L323" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:314-323</code></a> reverses every outer polygon after <code>op-area.js:297,366</code> sets winding from <code>direction === 'climb'</code>.</p>
+<h2 id="prior-reports">Prior Reports</h2>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/388" target="_blank" rel="noopener noreferrer">#388</a> (2025-06-15, closed, <code>related</code>) -- climb / conventional checkbox sense is inverted:</strong> Reported inverted climb/conventional cutting direction (CW/CCW swapped) on roughing and outlining ops in 4.1.9 (closed 2025-06-27); useful triage context for the same winding inversion symptom.</li>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/23" target="_blank" rel="noopener noreferrer">#23</a> (2018-03-04, closed, <code>related</code>) -- Support real climb/conventional milling:</strong> Original issue defining climb/conventional versus CW/CCW direction; <code>prepare.js:pocket()</code> still documents <code>cutdir</code> as <code>true=CW, false=CCW</code>.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. (PR #526 rewrites area clearing in <code>OpArea.slice</code> and <code>OpPocket</code> flags, but does not touch <code>OpArea.prepare</code>'s <code>cutdir: op.ov_conv</code> call, <code>prepare.js:pocket()</code> winding logic, or <code>OpPocket</code> direction handling. PR #546 also keeps <code>cutdir: op.ov_conv</code> in its non-spiral branch.)</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L591-L598" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js:591-598</code></a>, pass <code>cutdir: op.ov_conv ?? (op.direction === 'climb')</code> (or derive winding solely in <code>OpArea.slice</code> and skip <code>POLY.setWinding</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L762-L765" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:762-765</code></a> when <code>cutdir === undefined</code>).</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run Outline and Area (<code>clear</code> and <code>trace</code>) with <code>direction: 'climb'</code> and <code>direction: 'conventional'</code> and verify the two runs emit opposite winding directions matching <code>OpArea.slice</code>.</li>
+<li>Confirm inner pocket polygons follow the opposite winding of outer perimeters instead of always being forced <code>CW</code>.</li>
+<li>Confirm Makera presets (<code>camConventional: false</code>) do not override <code>op.direction</code> on Pocket or Trace ops.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-23-between-op-end-widget.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-23-between-op-end-widget</span></a>
+  <a class="pager-card right" href="cam-31-trace-mode-ignores-tr.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-31-trace-mode-ignores-tr</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>laser-16-thick-always-undefined-emitting - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">thick is always undefined, emitting literal undefined for {thick} macro</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>laser-16-thick-always-undefined-emitting</code></span>
+    <span class="badge badge-neutral">Laser/2D</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: LASER, DRAG, WJET, WEDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LASER-02">Plan: PR-LASER-02</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-laser-export-elements-mutation-and-bounds.html"><code>mass-fix-laser-export-elements-mutation-and-bounds</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-laser-export-elements-mutation-and-bounds" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/7b27d8d0868ec497d209085a6286e611d1ec9cec" target="_blank" rel="noopener noreferrer"><code>7b27d8d0</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-laser-export-elements-mutation-and-bounds.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-laser-export-elements-mutation-and-bounds" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-laser-export-elements-mutation-and-bounds">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/laser-16-thick-always-undefined-emitting.kmz" download>Download laser-16-thick-always-undefined-emitting.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Layer thickness (<code>thick</code>) is always <code>undefined</code> during Laser/2D export. Adding <code>{thick}</code> to a device's cut-on G-code macro outputs the literal text <code>undefined</code>, and SVG exports always omit the <code>h</code> attribute on polylines. Kiri:Moto should populate <code>slice.thick</code> during slicing and read thickness from the same object where <code>sliceEmitObjects</code> attaches it.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/laser-16-thick-always-undefined-emitting.png" alt="LASER G-code export output showing M106 S255.000 ; h=undefined and missing SVG h attribute" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Using <code>{thick}</code> in <code>gcodeLaserOn</code> emits <code>M106 S255.000 ; h=undefined</code>, and the exported SVG omits <code>h</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/laser-16-thick-always-undefined-emitting.kmz">laser-16-thick-always-undefined-emitting.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In LASER mode, edit the device's <code>gcodeLaserOn</code> macro to include <code>{thick}</code> (for example, <code>M106 S{power} ; h={thick}</code>).</li>
+<li>Slice any part and export G-code (and optionally SVG).</li>
+<li>Inspect the emitted cut-on line: <code>{thick}</code> is replaced with literal <code>undefined</code> (<code>M106 S255.000 ; h=undefined</code>), and SVG polylines contain no <code>h</code> attribute.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Two separate breaks keep <code>thick</code> permanently <code>undefined</code>:</p>
+<ol>
+<li><code>slice.thick</code> is never assigned anywhere across <a href="https://github.com/GridSpace/grid-apps/tree/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri" target="_blank" rel="noopener noreferrer"><code>src/kiri/</code></a> or <a href="https://github.com/GridSpace/grid-apps/tree/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo" target="_blank" rel="noopener noreferrer"><code>src/geo/</code></a>.</li>
+<li>Even if <code>slice.thick</code> were set, <code>sliceEmitObjects</code> attaches <code>group.thick = slice.thick</code> onto the layer array (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L84" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:84</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L92" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:92</code></a>), whereas <code>exportElements</code> reads <code>out.thick</code> from each individual <code>Output</code> item (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L520-L528" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:520-528</code></a>), overwriting <code>let thick = 0</code> with <code>undefined</code>:</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">output</span><span class="p">.</span><span class="nx">forEach</span><span class="p">((</span><span class="nx">layer</span><span class="p">,</span><span class="w"> </span><span class="nx">index</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">thick</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">color</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">layer</span><span class="p">.</span><span class="nx">forEach</span><span class="p">((</span><span class="nx">out</span><span class="p">,</span><span class="w"> </span><span class="nx">li</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">thick</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">thick</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">point</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">point</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">onlayer</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">onlayer</span><span class="p">(</span><span class="nx">index</span><span class="p">,</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">thick</span><span class="p">,</span><span class="w"> </span><span class="nx">output</span><span class="p">.</span><span class="nx">length</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p>Downstream, <code>exportGCode</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L644-L650" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:644-650</code></a>) substitutes <code>{thick}</code> with <code>undefined</code>, and <code>exportSVG</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L748" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:748</code></a>) checks <code>if (thick !== undefined)</code> and always skips emitting <code>h</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>badLine</code>: <code>M106 S255.000 ; h=undefined</code></li>
+<li><code>hasSvgH</code>: <code>false</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug (PRs #493 and #494 leave <code>group.thick = slice.thick</code> unchanged and do not assign <code>slice.thick</code> or fix <code>exportElements</code>/<code>exportGCode</code>).</p>
+<ol>
+<li>Populate <code>slice.thick</code> in <code>laser_slice</code> from the computed slice thickness (for example, <code>sliceHeight</code> or delta between consecutive slice Z levels).</li>
+<li>In <code>exportElements</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L520-L528" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:520-528</code></a>), read <code>layer.thick</code> (with <code>out.thick ?? layer.thick ?? 0</code> fallback) instead of overwriting <code>thick</code> with <code>out.thick</code>.</li>
+<li>In <code>exportGCode</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L644-L650" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:644-650</code></a>), default missing <code>thick</code> to <code>0</code> (or omit/document the token if thickness is intentionally unused).</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export G-code with <code>M106 S{power} ; h={thick}</code> in <code>gcodeLaserOn</code> and confirm a finite numeric thickness appears instead of <code>undefined</code>.</li>
+<li>Export SVG and confirm <code>h=&quot;...&quot;</code> matches the slice thickness when thickness is defined.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="laser-15-exportdxf-hardcodes-closed-flag.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">laser-15-exportdxf-hardcodes-closed-flag</span></a>
+  <a class="pager-card right" href="geo-01-wasm-poly-union-evenodd.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-01-wasm-poly-union-evenodd</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-72-tool-editor-previews-stale - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Tool editor previews stale saved tools, leaves deleted tool selected, and mishandles drill/taperball angles</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-72-tool-editor-previews-stale</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-pr-Partial">Partial PR #548</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-27">Plan: PR-CAM-27</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-tool-profile-and-editor.html"><code>mass-fix-cam-tool-profile-and-editor</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-tool-profile-and-editor" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/e955d0894f0abd05431dfb836fee1ab338276046" target="_blank" rel="noopener noreferrer"><code>e955d089</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-tool-profile-and-editor.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-tool-profile-and-editor" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-tool-profile-and-editor">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-72-tool-editor-previews-stale.kmz" download>Download cam-72-tool-editor-previews-stale.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Four related bugs sit inside the CAM tool editor dialog. Newly added or copied tools preview the first saved tool instead of the edited tool until saved, deleting a tool leaves <code>selectedTool</code> dangling, drill tools always show and store a taper angle of <code>0</code> instead of <code>90</code>, and <code>taperball</code> angle math disagrees between selecting and editing a tool. Kiri:Moto should preview directly from the active <code>editTools</code> entry, update selection after deletion, check <code>tool.type === 'drill'</code>, and compute <code>taperball</code> angles the same way in <code>selectTool</code>, <code>updateTool</code>, and <code>Tool.getTaperAngle()</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-72-tool-editor-previews-stale.gif" alt="Animated reproduction showing CAM tool editor preview, deletion, drill angle, and taperball angle bugs" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Reproducing stale previews for unsaved tools, dangling selection state after deletion, drill taper angle reporting <code>0</code>, and <code>taperball</code> angle jumping from <code>11.3 deg</code> to <code>12.5 deg</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-72-tool-editor-previews-stale.kmz">cam-72-tool-editor-previews-stale.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open CAM mode and launch the Tools dialog.</li>
+<li>Click <code>+</code> to add a new tool and change its type to <code>ball end</code> or <code>tapermill</code> before clicking <code>save</code>: the SVG preview still renders <code>settings().tools[0]</code> (flat endmill).</li>
+<li>Select a <code>drill</code> tool: the taper angle field shows <code>0</code> instead of <code>90</code>.</li>
+<li>Select a tool, click <code>-</code> (delete), then click <code>copy</code>: the deleted tool is cloned back into the list.</li>
+<li>Select a <code>taperball</code> tool (<code>flute_diam: 6</code>, <code>taper_tip: 2</code>, <code>flute_len: 10</code>), note the taper angle (<code>11.3 deg</code>), then blur <code>flute_len</code> without changing its value: the displayed angle jumps to <code>12.5 deg</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>All four issues live in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/tools.js</code></a> alongside <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/core/tool.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/core/tool.js</code></a>:</p>
+<ul>
+<li><strong>Stale preview for unsaved tools (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js#L171-L173" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/tools.js:171-173</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/core/tool.js#L11-L17" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/core/tool.js:11-17</code></a>):</strong> <code>renderTool</code> constructs <code>new Tool(settings(), tool.id)</code> using the saved <code>settings().tools</code> list instead of the edited tool object. Because <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js#L258-L260" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/tools.js:258-260</code></a> takes a shallow copy (<code>editTools = settings().tools.slice()</code>), editing an <em>existing</em> tool mutates the saved object in place and does show up in the preview. However, unsaved <em>added</em> or <em>copied</em> tools are not in <code>settings().tools</code>, so <code>Tool</code> falls back to <code>settings().tools[0]</code>.</li>
+<li><strong>Dangling selection on delete (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js#L312-L316" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/tools.js:312-316</code></a>):</strong> <code>toolDelete.onclick</code> removes <code>selectedTool</code> from <code>editTools</code> and calls <code>renderTools()</code>, without updating <code>selectedTool</code>, <code>ui.toolSelect.selectedIndex</code>, or the form inputs. Clicking <code>copy</code> clones the deleted object back into <code>editTools</code>, and clicking <code>save</code> runs <code>updateTool()</code> on it.</li>
+<li><strong>Drill check on object instead of type (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js#L62-L73" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/tools.js:62-73</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js#L116-L134" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/tools.js:116-134</code></a>):</strong> <code>selectTool</code> checks <code>else if (tool === 'drill')</code>, which is always false for a tool object, assigning <code>taper_angle = 0</code>. <code>updateTool</code> also omits a <code>drill</code> branch and resets <code>taper_angle = 0</code>.</li>
+<li><strong>Inconsistent <code>taperball</code> angle math (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js#L62-L73" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/tools.js:62-73</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js#L116-L134" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/tools.js:116-134</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/core/tool.js#L76-L79" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/core/tool.js:76-79</code></a>):</strong> <code>selectTool</code> uses <code>taperLen = tool.flute_len</code>, matching <code>Tool.getTaperAngle()</code>. <code>updateTool</code> subtracts <code>ballRadius = selectedTool.taper_tip / 2</code> for <code>taperball</code> (and adds <code>ballRadius</code> back to <code>flute_len</code>), causing the angle to jump on edit.</li>
+</ul>
+<p>Excerpt from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js#L62-L73" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/tools.js:62-73</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">tool</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'tapermill'</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">tool</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'taperball'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">taperLen</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tool</span><span class="p">.</span><span class="nx">flute_len</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">ui</span><span class="p">.</span><span class="nx">toolTaperAngle</span><span class="p">.</span><span class="nx">value</span><span class="w"> </span><span class="o">=</span>
+<span class="w">            </span><span class="nx">selectedTool</span><span class="p">.</span><span class="nx">taper_angle</span><span class="w"> </span><span class="o">=</span>
+<span class="w">            </span><span class="nx">calcTaperAngle</span><span class="p">(</span><span class="w"> </span><span class="p">(</span><span class="nx">tool</span><span class="p">.</span><span class="nx">flute_diam</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">tool</span><span class="p">.</span><span class="nx">taper_tip</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="nx">taperLen</span><span class="w"> </span><span class="p">).</span><span class="nx">round</span><span class="p">(</span><span class="mf">1</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">tool</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'drill'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">ui</span><span class="p">.</span><span class="nx">toolTaperAngle</span><span class="p">.</span><span class="nx">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">selectedTool</span><span class="p">.</span><span class="nx">taper_angle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">90</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">ui</span><span class="p">.</span><span class="nx">toolTaperAngle</span><span class="p">.</span><span class="nx">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">selectedTool</span><span class="p">.</span><span class="nx">taper_angle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="nx">renderTool</span><span class="p">(</span><span class="nx">tool</span><span class="p">);</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>drillBug</code>: <code>true</code></li>
+<li><code>deleteKeepsSel</code>: <code>false</code></li>
+<li><code>angSelect</code>: <code>11.3</code> (degrees, for <code>flute_diam: 6</code>, <code>taper_tip: 2</code>, <code>flute_len: 10</code>)</li>
+<li><code>angUpdate</code>: <code>12.5</code> (degrees, for the same <code>taperball</code> dimensions after <code>updateTool</code>)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/pull/548" target="_blank" rel="noopener noreferrer">PR #548</a> (<em>[WIP] Add threading op</em>) partially addresses this issue.</p>
+<p><strong>Remaining gap:</strong> Partial (WIP): PR #548 fixes the stale <code>renderTool</code> preview by passing <code>{ tools: [tool], controller: settings().controller }</code> instead of <code>settings()</code>. It leaves the other three bugs unfixed (<code>toolDelete</code> leaving <code>selectedTool</code> stale, <code>selectTool</code> checking <code>tool === 'drill'</code>, and <code>taperball</code> <code>ballRadius</code> mismatch). PR #527 only adds an unsaved-changes guard on modal close.</p>
+<p>To close the remaining three bugs in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/tools.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/tools.js</code></a>:</p>
+<ol>
+<li>After removing <code>selectedTool</code> in <code>toolDelete.onclick</code>, select the nearest remaining entry in <code>editTools</code> (updating <code>ui.toolSelect.selectedIndex</code> and calling <code>selectTool</code>), or clear selection/inputs if the list is empty.</li>
+<li>Change <code>else if (tool === 'drill')</code> to <code>else if (tool.type === 'drill')</code> in <code>selectTool</code> and add the matching <code>drill</code> branch (<code>taper_angle = 90</code>) in <code>updateTool</code>.</li>
+<li>Align <code>taperball</code> length handling across <code>selectTool</code>, <code>updateTool</code>, and <code>Tool.getTaperAngle()</code> so selecting and editing produce the same angle.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-71-surface-helical-trace-selection.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-71-surface-helical-trace-selection</span></a>
+  <a class="pager-card right" href="cam-74-adddogbones-ignores-op-revbones.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-74-adddogbones-ignores-op-revbones</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

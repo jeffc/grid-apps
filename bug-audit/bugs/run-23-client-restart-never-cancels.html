@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-23-client-restart-never-cancels - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">client.restart() never cancels or rejects in-flight worker promises</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-23-client-restart-never-cancels</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-RUN-08">Plan: PR-RUN-08</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-moto-client-restart-and-reply-handling.html"><code>mass-fix-moto-client-restart-and-reply-handling</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-client-restart-and-reply-handling" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/33b78e3ca44c3e8253551226072d444c8ae3f272" target="_blank" rel="noopener noreferrer"><code>33b78e3c</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-moto-client-restart-and-reply-handling.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-moto-client-restart-and-reply-handling" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-moto-client-restart-and-reply-handling">Copy branch</button></span></div>
+  
+  <h2 id="summary">Summary</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/client.js" target="_blank" rel="noopener noreferrer"><code>src/moto/client.js</code></a> (used by Mesh:Tool), <code>client.restart()</code> calls <code>client.stop()</code> first, which terminates every worker and resets <code>workers = []</code>. The cancellation loop right after it therefore always iterates over an empty array, leaving every in-flight promise pending forever. Even if reordered, the loop calls <code>w.run.ondone({ error: &quot;cancelled operation&quot; })</code> instead of <code>w.run.onerror(...)</code>, which resolves instead of rejecting.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-23-client-restart-never-cancels.png" alt="Comparison card for run-23 showing an in-flight client.call promise remaining pending after client.restart()" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>After calling <code>client.restart()</code> while <code>&quot;slow&quot;</code> is in flight, the promise state remains <code>&quot;pending&quot;</code> after 50 ms and never settles.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> None (API/Node-only reproduction).</li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In headless Chrome (or Node with <code>globalThis.self = globalThis</code>, <code>Array.prototype.addOnce</code>, and a <code>self.createWorker</code> stub), import <code>{ client }</code> from <code>./src/moto/client.js</code>.</li>
+<li>Start a worker and invoke <code>const p = client.call('slowTask', {});</code>.</li>
+<li>Call <code>client.restart();</code>. Promise <code>p</code> never resolves or rejects.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/client.js#L162-L186" target="_blank" rel="noopener noreferrer"><code>src/moto/client.js:162-186</code></a>, <code>client.stop()</code> reassigns <code>workers = []</code> at line 166 before <code>client.restart()</code> inspects <code>workers</code> at line 181:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">workers</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="p">},</span>
+
+<span class="w">    </span><span class="c1">// same as restart</span>
+<span class="w">    </span><span class="nx">start</span><span class="o">:</span><span class="w"> </span><span class="kd">function</span><span class="p">(</span><span class="nx">url</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">workurl</span><span class="p">,</span><span class="w"> </span><span class="nx">cc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">workcc</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">workcc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">cc</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">worknum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">ccmax</span><span class="p">,</span><span class="w"> </span><span class="nx">workcc</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">workurl</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">url</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">client</span><span class="p">.</span><span class="nx">restart</span><span class="p">(</span><span class="nx">url</span><span class="p">,</span><span class="w"> </span><span class="nx">cc</span><span class="p">);</span>
+<span class="w">    </span><span class="p">},</span>
+
+<span class="w">    </span><span class="nx">restart</span><span class="o">:</span><span class="w"> </span><span class="kd">function</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">client</span><span class="p">.</span><span class="nx">stop</span><span class="p">();</span>
+
+<span class="w">        </span><span class="c1">// send cancel/error notification to requestors</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">w</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">workers</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">w</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">w</span><span class="p">.</span><span class="nx">run</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">w</span><span class="p">.</span><span class="nx">run</span><span class="p">.</span><span class="nx">ondone</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">w</span><span class="p">.</span><span class="nx">run</span><span class="p">.</span><span class="nx">ondone</span><span class="p">({</span><span class="nx">error</span><span class="o">:</span><span class="w"> </span><span class="s2">"cancelled operation"</span><span class="p">});</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>Reordering alone is not enough: line 183 calls <code>w.run.ondone({error: &quot;cancelled operation&quot;})</code> instead of <code>w.run.onerror(...)</code>. In <code>client.call()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/client.js#L60-L79" target="_blank" rel="noopener noreferrer"><code>src/moto/client.js:60-79</code></a>, specifically lines 70-75), non-stream <code>ondone</code> ignores its argument and resolves with <code>accum</code> (usually <code>[]</code>), and stream <code>ondone</code> is <code>resolve</code>.</p>
+<p>Note that <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/client.js" target="_blank" rel="noopener noreferrer"><code>src/moto/client.js</code></a> powers Mesh:Tool (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/main/mesh.js" target="_blank" rel="noopener noreferrer"><code>src/main/mesh.js</code></a>, <code>src/mesh/*</code>), while Kiri:Moto uses <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/workers.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/workers.js</code></a> (which saves and notifies <code>running</code> before clearing it).</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>stateAfterRestart</code>: <code>&quot;pending&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/moto/client.js" target="_blank" rel="noopener noreferrer"><code>src/moto/client.js</code></a>.</p>
+<p>Snapshot active requests before calling <code>client.stop()</code>, clear any queued requests if desired, and call <code>onerror</code> instead of <code>ondone</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">restart</span><span class="o">:</span><span class="w"> </span><span class="kd">function</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">active</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">workers</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">w</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">w</span><span class="p">.</span><span class="nx">run</span><span class="p">).</span><span class="nx">map</span><span class="p">(</span><span class="nx">w</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">w</span><span class="p">.</span><span class="nx">run</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">client</span><span class="p">.</span><span class="nx">stop</span><span class="p">();</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">run</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">active</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">run</span><span class="p">.</span><span class="nx">onerror</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">run</span><span class="p">.</span><span class="nx">onerror</span><span class="p">(</span><span class="s2">"cancelled operation"</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Start a stub worker task, call <code>client.restart()</code>, and confirm the in-flight promise rejects with <code>&quot;cancelled operation&quot;</code>.</li>
+<li>Confirm a new task queued after <code>client.restart()</code> runs cleanly on the restarted worker pool.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-20-queued-idbstore-clear-shifts.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-20-queued-idbstore-clear-shifts</span></a>
+  <a class="pager-card right" href="run-24-moto-client-js-drops.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-24-moto-client-js-drops</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

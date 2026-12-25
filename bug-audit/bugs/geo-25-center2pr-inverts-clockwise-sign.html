@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-25-center2pr-inverts-clockwise-sign - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">center2pr inverts clockwise sign and returns the mirrored arc center</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-25-center2pr-inverts-clockwise-sign</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM, FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-06">Plan: PR-GEO-06</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-arctopath-and-arc-helpers.html"><code>mass-fix-geo-arctopath-and-arc-helpers</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-arctopath-and-arc-helpers" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/898df26f6f16315b968000abb904ddf40d034e2f" target="_blank" rel="noopener noreferrer"><code>898df26f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-arctopath-and-arc-helpers.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-arctopath-and-arc-helpers" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-arctopath-and-arc-helpers">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-25-center2pr-inverts-clockwise-sign.kmz" download>Download geo-25-center2pr-inverts-clockwise-sign.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>center2pr()</code> picks the wrong circle center for a given <code>clockwise</code> flag in standard right-handed XY coordinates, mirroring the arc across the chord between <code>p1</code> and <code>p2</code>. That disagrees with Kiri:Moto's own <code>thetaDiff()</code> and <code>arcToPath()</code> sign convention, turning a 60 deg clockwise minor arc into a 300 deg major arc around the opposite center. Kiri:Moto should flip the cross-product comparison inside <code>center2pr()</code> and clean up an unused typo on the line above it.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-25-center2pr-inverts-clockwise-sign.png" alt="Plot of chord (0,0) to (2,0) with radius 2 showing actual CW center at (1, +1.73) in red instead of expected CW center at (1, -1.73) in green" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>For <code>p1 = (0,0)</code>, <code>p2 = (2,0)</code>, <code>radius = 2</code>, and <code>clockwise = true</code>, <code>rel-next</code> returns <code>(1, +1.732)</code> (red) instead of <code>(1, -1.732)</code> (green), yielding a <code>-300 deg</code> CW sweep via <code>thetaDiff()</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-25-center2pr-inverts-clockwise-sign.kmz">geo-25-center2pr-inverts-clockwise-sign.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Call <code>base.util.center2pr({x:0,y:0}, {x:2,y:0}, 2, true)</code> in Node.</li>
+<li>It returns <code>{ x: 1, y: 1.7320508... }</code> instead of <code>{ x: 1, y: -1.7320508... }</code>.</li>
+<li>Around <code>{ x: 1, y: 1.732 }</code>, angles to <code>p1</code> and <code>p2</code> are <code>-120 deg</code> and <code>-60 deg</code> -- the minor arc sweeps <code>+60 deg</code> (CCW), while the CW sweep via <code>thetaDiff()</code> is <code>-300 deg</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/base.js#L482-L530" target="_blank" rel="noopener noreferrer"><code>src/geo/base.js:482-530</code></a>, <code>dir.cross(vec1) &gt; 0</code> selects the center on the left side of the chord, which produces a CCW minor arc from <code>p1</code> to <code>p2</code> -- opposite Kiri:Moto's <code>thetaDiff()</code> convention (lines 519-530, where CW decreases angle) and <code>arcToPath()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js#L697-L703" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js:697-703</code></a>, where CW uses <code>-1</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">vec2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Vector2</span><span class="p">(</span><span class="nx">centerx2</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">x1</span><span class="p">,</span><span class="w"> </span><span class="nx">centery2</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">x1</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">clockwise</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">dir</span><span class="p">.</span><span class="nx">cross</span><span class="p">(</span><span class="nx">vec1</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">centerx1</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">centery1</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">centerx2</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">centery2</span>
+<span class="w">        </span><span class="p">};</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">dir</span><span class="p">.</span><span class="nx">cross</span><span class="p">(</span><span class="nx">vec1</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">centerx1</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">centery1</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">centerx2</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">centery2</span>
+<span class="w">        </span><span class="p">};</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<ul>
+<li>For <code>p1 = (0,0)</code>, <code>p2 = (2,0)</code>, <code>radius = 2</code>, <code>clockwise = true</code>: <code>c1 = (1, +1.732...)</code>, <code>c2 = (1, -1.732...)</code>, <code>dir = (2, 0)</code>, <code>vec1 = (1, +1.732...)</code>, so <code>dir.cross(vec1) = +3.464 &gt; 0</code>, returning <code>c1</code> instead of <code>c2</code>.</li>
+<li>Line 498 also contains an unused typo: <code>centery2 - x1</code> (instead of <code>centery2 - y1</code>).</li>
+<li>Note that its only in-repo caller, <code>arcToPath()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js#L673-L686" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js:673-686</code></a>), currently throws writing <code>center.x</code> when <code>center</code> is undefined (tracked separately as <code>geo-06</code>), so direct <code>base.util.center2pr</code> callers hit this now and <code>arcToPath()</code> will emit inverted R-mode arcs once <code>geo-06</code> is fixed.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>cw</code>: <code>{ &quot;x&quot;: 1, &quot;y&quot;: 1.732 }</code></li>
+<li><code>ccw</code>: <code>{ &quot;x&quot;: 1, &quot;y&quot;: -1.732 }</code></li>
+<li><code>sweepDeg</code>: <code>-300</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <code>center2pr</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/base.js" target="_blank" rel="noopener noreferrer"><code>src/geo/base.js</code></a> or <code>arcToPath</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js</code></a>.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/base.js#L482-L516" target="_blank" rel="noopener noreferrer"><code>src/geo/base.js:482-516</code></a>:</p>
+<ol>
+<li>Swap the <code>&gt;</code> and <code>&lt;</code> comparisons so <code>clockwise === true</code> returns the center where <code>dir.cross(vec1) &lt; 0</code> and <code>clockwise === false</code> returns the center where <code>dir.cross(vec1) &gt; 0</code>.</li>
+<li>Remove the unused <code>vec2</code> variable (or fix <code>centery2 - x1</code> to <code>centery2 - y1</code>).</li>
+</ol>
+<p>Verification checks:</p>
+<ol>
+<li><code>center2pr({x:0,y:0}, {x:2,y:0}, 2, true)</code> returns <code>{ x: 1, y: -1.732... }</code> (<code>thetaDiff</code> CW minor sweep <code>-60 deg</code>).</li>
+<li><code>center2pr({x:0,y:0}, {x:2,y:0}, 2, false)</code> returns <code>{ x: 1, y: 1.732... }</code> (<code>thetaDiff</code> CCW minor sweep <code>+60 deg</code>).</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-16-polygon-segment-drops-final.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-16-polygon-segment-drops-final</span></a>
+  <a class="pager-card right" href="geo-26-point-withindist2-rejects-range.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-26-point-withindist2-rejects-range</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

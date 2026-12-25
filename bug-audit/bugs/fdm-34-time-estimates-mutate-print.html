@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-34-time-estimates-mutate-print - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Time estimates mutate print.total_time, overwrite multi-slice layerout.print_time, and 4x-count retracts</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-34-time-estimates-mutate-print</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-15">Plan: PR-FDM-15</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-time-estimates-and-adaptive-extruder.html"><code>mass-fix-fdm-time-estimates-and-adaptive-extruder</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-time-estimates-and-adaptive-extruder" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/cc1a59b31069956016623547d783b8f8cd4989a4" target="_blank" rel="noopener noreferrer"><code>cc1a59b3</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-time-estimates-and-adaptive-extruder.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-time-estimates-and-adaptive-extruder" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-time-estimates-and-adaptive-extruder">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-34-time-estimates-mutate-print.kmz" download>Download fdm-34-time-estimates-mutate-print.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Three small bugs skew FDM print time and <code>M73</code> remaining-time estimates. Exporting G-code decrements <code>print.total_time</code> in place, so re-exporting without re-preparing starts from a drained remaining time. On layers with multiple widgets or supports, <code>fdm_prepare</code> overwrites <code>layerout.print_time</code> instead of summing it, so <code>remain_time</code> never reaches <code>0</code>. Both <code>retract()</code> and <code>unretract()</code> also add twice a single retraction's duration, counting each retract+unretract cycle four times.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-34-time-estimates-mutate-print.png" alt="Comparison of M73 remaining-time output across two consecutive exports without re-preparing" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Exporting the same prepared print twice drops the opening progress line from <code>M73 P1 R2</code> on the first export to <code>M73 P1 R1</code> on the second because <code>print.total_time</code> is mutated in place.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-34-time-estimates-mutate-print.kmz">fdm-34-time-estimates-mutate-print.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Select a printer whose <code>gcodeTrack</code> emits <code>M73 P{progress} R{remain_time}</code> (for example, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/fdm/Snapmaker.U1.json#L17" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/fdm/Snapmaker.U1.json:17</code></a>).</li>
+<li><strong>Repeated export:</strong> Slice and prepare a cube, then export G-code twice without re-preparing. The first export starts higher (<code>M73 P1 R2</code> in our test) and the second export starts lower (<code>M73 P1 R1</code>), dropping down to <code>R0</code> or negative minutes once <code>print.total_time</code> is drained.</li>
+<li><strong>Multi-slice layer:</strong> Place two cubes side by side (or enable supports). <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L742" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:742</code></a> sums both slice times into <code>print.total_time</code>, while line <code>741</code> overwrites <code>layerout.print_time</code> with only the last slice's time, so <code>remain_time</code> never counts down to <code>0</code>.</li>
+<li><strong>Retraction timing:</strong> With <code>outputRetractDist: 5</code> and <code>outputRetractSpeed: 10</code>, each retract+unretract cycle adds <code>2.0 s</code> (<code>2 * 0.5 s * 2</code>) instead of <code>1.0 s</code> (<code>0.5 s</code> each).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>All three defects sit in the time-tracking code paths:</p>
+<ol>
+<li><strong>In-place mutation:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L763-L764" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:763-764</code></a> subtracts directly from <code>print.total_time</code> instead of a local remaining-time variable:</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">print</span><span class="p">.</span><span class="nx">total_time</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="nx">path</span><span class="p">.</span><span class="nx">print_time</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">subst</span><span class="p">.</span><span class="nx">remain_time</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">ceil</span><span class="p">(</span><span class="nx">print</span><span class="p">.</span><span class="nx">total_time</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">60</span><span class="p">);</span>
+</code></pre></div>
+<ol start="2">
+<li><strong>Per-slice overwrite:</strong> Inside the per-slice loop (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L620-L755" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:620-755</code></a>), <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L741-L742" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:741-742</code></a> assigns <code>layerout.print_time = printPoint.layer_time</code> (overwriting earlier slices on the same layer) while summing <code>print.total_time += printPoint.layer_time</code>.</li>
+<li><strong>4x retraction counting:</strong> <code>retSpeed</code> is already in <code>mm/min</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L58" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:58</code></a>), yet both <code>retract()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L408" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:408</code></a>) and <code>unretract()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L427" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:427</code></a>) add <code>(retDist / retSpeed) * 60 * 2</code> seconds per call even though each executes only one move.</li>
+</ol>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>firstM73_1</code>: <code>&quot;M73 P1 R2&quot;</code></li>
+<li><code>firstM73_2</code>: <code>&quot;M73 P1 R1&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<ol>
+<li>Track remaining time in a local variable (<code>let remainTime = print.total_time;</code>) inside <code>fdm_export</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L763-L764" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:763-764</code></a> instead of mutating <code>print.total_time</code>.</li>
+<li>Accumulate <code>layerout.print_time = (layerout.print_time || 0) + printPoint.layer_time;</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L741-L742" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:741-742</code></a>.</li>
+<li>Drop the trailing <code>* 2</code> in both <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L408" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:408</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L427" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:427</code></a> so each move adds <code>(retDist / retSpeed) * 60</code> seconds.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export the same prepared cube twice and confirm both exports emit identical opening and closing <code>M73</code> lines.</li>
+<li>Slice two cubes side by side and confirm <code>remain_time</code> counts down to <code>0</code> on the final layer.</li>
+<li>With <code>outputRetractDist: 5</code> and <code>outputRetractSpeed: 10</code>, confirm one retract+unretract cycle adds <code>1.0 s</code> total instead of <code>2.0 s</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-33-devicezmax-unit-mismatch-mm.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-33-devicezmax-unit-mismatch-mm</span></a>
+  <a class="pager-card right" href="fdm-35-manual-support-painting-crashes.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-35-manual-support-painting-crashes</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

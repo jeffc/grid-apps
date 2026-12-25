@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-04-export-arc-invert-scale - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">cam_export corrupts G2/G3 arcs under invert or SCALE and can append I/J to G1</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-04-export-arc-invert-scale</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-09">Plan: PR-CAM-09</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-export-arcs-and-units.html"><code>mass-fix-cam-export-arcs-and-units</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-export-arcs-and-units" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/6f4581bf59c9db5d19af451959648d5e3d49d57d" target="_blank" rel="noopener noreferrer"><code>6f4581bf</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-export-arcs-and-units.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-export-arcs-and-units" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-export-arcs-and-units">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-04-export-arc-invert-scale.kmz" download>Download cam-04-export-arc-invert-scale.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When exporting CAM G-code with <code>outputInvertX</code>, <code>outputInvertY</code>, or a <code>;; SCALE</code> preamble directive, <code>cam_export</code> transforms arc endpoint coordinates (<code>out.point</code>) without transforming the relative <code>I</code>/<code>J</code> center offsets (<code>out.center</code>) or flipping <code>G2</code>/<code>G3</code> arc winding on reflections. That produces mirrored or distorted arcs that can gouge the part. In addition, if an arc record descends in Z (<code>dz &lt; 0</code>), <code>cam_export</code> downgrades the command to <code>G1</code> while still appending <code>I</code> and <code>J</code> words. <code>cam_export</code> should scale and negate <code>out.center</code> alongside <code>out.point</code>, swap <code>G2</code>/<code>G3</code> when handedness flips, and skip <code>I</code>/<code>J</code> whenever <code>gv</code> is not <code>2</code> or <code>3</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-04-export-arc-invert-scale.png" alt="Arc export comparing normal G2 output with outputInvertX showing unchanged I offset and G2 direction" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>With <code>outputInvertX</code> enabled, the <code>X</code> endpoint flips sign while the <code>I</code> offset and <code>G2</code> direction stay unchanged.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-04-export-arc-invert-scale.kmz">cam-04-export-arc-invert-scale.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, load a cylinder (for example, 30 mm diameter, 10 mm tall).</li>
+<li>Add an <code>outline</code> or <code>pocket</code> operation and enable <code>camArcEnabled: true</code>.</li>
+<li>Set <code>outputInvertX: true</code> (defined in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L645-L646" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:645-646</code></a>) or put <code>;; SCALE {&quot;X&quot;:-1}</code> or <code>;; SCALE {&quot;X&quot;:2,&quot;Y&quot;:2}</code> in <code>device.gcodePre</code>.</li>
+<li>Slice, prepare, and export G-code.</li>
+<li>Compare the <code>G2</code>/<code>G3</code> lines against the un-inverted export: <code>X</code> changes sign (or scales), while <code>I</code>, <code>J</code>, and <code>G2</code>/<code>G3</code> do not.</li>
+</ol>
+<p>For the <code>G1 ... I J</code> case, run <code>camArcEnabled: true</code> on a sloped circular polygon where <code>dz &lt; 0</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/arcs.js#L241-L274" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/arcs.js:241-274</code></a> checks 2D radius error and angle spacing without checking constant Z).</p>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>prepare.js</code> stores <code>center</code> as a relative XY offset from the arc's start point (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L983" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:983</code></a>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="nx">center</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">arc</span><span class="p">.</span><span class="nx">center</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">move</span><span class="p">({</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="p">});</span>
+</code></pre></div>
+<p>During export, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L473-L483" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:473-483</code></a> applies <code>scale</code>, <code>outputInvertX</code>, and <code>outputInvertY</code> only to <code>point</code>, leaving <code>out.center</code> and <code>out.emit</code> untouched (unlike FDM export in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/export.js#L673-L674" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/export.js:673-674</code></a>, which negates <code>center.x</code> and <code>center.y</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">scale</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="nx">scale</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="nx">scale</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="nx">scale</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">point</span><span class="p">.</span><span class="nx">a</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">scale</span><span class="p">.</span><span class="nx">a</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">point</span><span class="p">.</span><span class="nx">a</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="nx">scale</span><span class="p">.</span><span class="nx">a</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">spro</span><span class="p">.</span><span class="nx">outputInvertX</span><span class="p">)</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">point</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">spro</span><span class="p">.</span><span class="nx">outputInvertY</span><span class="p">)</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">point</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">spro</span><span class="p">.</span><span class="nx">camOriginTop</span><span class="p">)</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">zmax</span><span class="p">;</span>
+</code></pre></div>
+<p>Separately, <code>moveTo</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L297-L300" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:297-300</code></a> forces <code>gv</code> to <code>1</code> when <code>dz &lt; 0</code>, but calculates <code>arc</code> from <code>out.emit</code> rather than <code>gv</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="nx">gv</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">dz</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">emit</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">emit</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">emit</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">gn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`G</span><span class="si">${</span><span class="nx">gv</span><span class="si">}</span><span class="sb">`</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">speed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">speed</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">arc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">emit</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">out</span><span class="p">.</span><span class="nx">emit</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mf">3</span><span class="p">,</span>
+</code></pre></div>
+<p>Because <code>arc</code> stays <code>true</code>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L347-L350" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:347-350</code></a> still appends <code>I</code> and <code>J</code> to the <code>G1</code> line:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">arc</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">nl</span><span class="p">.</span><span class="nx">append</span><span class="p">(</span><span class="nx">space</span><span class="p">).</span><span class="nx">append</span><span class="p">(</span><span class="nx">axis</span><span class="p">.</span><span class="nx">I</span><span class="p">).</span><span class="nx">append</span><span class="p">(</span><span class="nx">add0</span><span class="p">(</span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">))</span>
+<span class="w">                </span><span class="p">.</span><span class="nx">append</span><span class="p">(</span><span class="nx">space</span><span class="p">).</span><span class="nx">append</span><span class="p">(</span><span class="nx">axis</span><span class="p">.</span><span class="nx">J</span><span class="p">).</span><span class="nx">append</span><span class="p">(</span><span class="nx">add0</span><span class="p">(</span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">factor</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">));</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>(The <code>;; SCALE</code> directive is parsed in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L400-L411" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:400-411</code></a>.)</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>arcCount</code>: <code>2</code></li>
+<li><code>arcNormal</code>: <code>G2 X-5.2770 Y-17.3960 Z6.0 F640 I5.2770 J17.3960</code></li>
+<li><code>arcInvertedX</code>: <code>G2 X5.2770 Y-17.3960 Z6.0 F640 I5.2770 J17.3960</code></li>
+<li><code>sameDirectionBug</code>: <code>true</code></li>
+<li><code>iOffsetUnflippedBug</code>: <code>true</code></li>
+<li><code>g1WithIJCount</code>: <code>0</code> (not triggered in this flat-Z cylinder run; the <code>G1 ... I J</code> bug is present in <code>export.js:297-300,347-350</code> when <code>dz &lt; 0</code>)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/411" target="_blank" rel="noopener noreferrer">#411</a> (Closed, 2025-07-27) -- Arcs outputing without XY coords:</strong> Reports malformed G2/G3 arc output from CAM export (missing X/Y coordinates causing GRBL error 26), a different bug in the same arc exporter.</li>
+<li><strong>Forum thread <a href="https://forum.grid.space/t/subject-issue-with-arc-output-g2-g3-missing-x-y-coordinates/2668" target="_blank" rel="noopener noreferrer">Subject: Issue with Arc Output - G2/G3 missing X/Y coordinates</a> (2025-07-26, forum.grid.space):</strong> Forum thread reporting CAM arc export emitting G2/G3 lines without X/Y target coordinates, later copied to GitHub issue #411.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js</code></a>:</p>
+<ol>
+<li>In the transform pass (lines 473-483), when <code>out.center</code> is present (and guard against double mutation alongside <code>point.mod</code>):
+<ul>
+<li>Multiply <code>out.center.x *= scale.x</code> and <code>out.center.y *= scale.y</code> when <code>scale</code> is applied. (For non-uniform XY scale where <code>Math.abs(scale.x) !== Math.abs(scale.y)</code>, a circle becomes an ellipse, so arcs should either be disabled or linearized via <code>out.arcPoints</code>.)</li>
+<li>Negate <code>out.center.x</code> when <code>spro.outputInvertX</code> is true, and <code>out.center.y</code> when <code>spro.outputInvertY</code> is true.</li>
+<li>Swap <code>out.emit</code> between <code>2</code> and <code>3</code> when handedness flips (<code>(Boolean(spro.outputInvertX) !== Boolean(spro.outputInvertY)) !== ((scale.x * scale.y) &lt; 0)</code>).</li>
+</ul>
+</li>
+<li>In <code>moveTo</code> (line 300), set <code>arc = gv === 2 || gv === 3</code> so <code>G1</code> never receives <code>I</code> or <code>J</code>.</li>
+</ol>
+<p>Tests to verify:</p>
+<ol>
+<li>Export a circular outline with <code>outputInvertX: true</code>: <code>X</code> and <code>I</code> both negate and <code>G2</code> becomes <code>G3</code>.</li>
+<li>Export with <code>outputInvertX: true</code> and <code>outputInvertY: true</code>: <code>X</code>, <code>Y</code>, <code>I</code>, and <code>J</code> all negate while <code>G2</code>/<code>G3</code> keeps its original direction.</li>
+<li>Export a <code>dz &lt; 0</code> arc record and confirm no <code>G1</code> line contains <code>I</code> or <code>J</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-17-shadow-stack-empty-pool-hang.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-17-shadow-stack-empty-pool-hang</span></a>
+  <a class="pager-card right" href="cam-05-forcezmax-ignored.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-05-forcezmax-ignored</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

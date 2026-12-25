@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-32-ctb-readlayerrecord-reads-inside - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">CTB.readLayerRecord reads inside the layer table when full records are absent</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-32-ctb-readlayerrecord-reads-inside</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-12">Plan: PR-SLA-12</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-ctb-goo-pw-rsla-headers-and-z.html"><code>mass-fix-sla-ctb-goo-pw-rsla-headers-and-z</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-ctb-goo-pw-rsla-headers-and-z" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/7a5f823bd1804f9deb185a05e42c4156b6ea711f" target="_blank" rel="noopener noreferrer"><code>7a5f823b</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-ctb-goo-pw-rsla-headers-and-z.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-ctb-goo-pw-rsla-headers-and-z" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-ctb-goo-pw-rsla-headers-and-z">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-32-ctb-readlayerrecord-reads-inside.kmz" download>Download sla-32-ctb-readlayerrecord-reads-inside.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When reading a CTB v3 file that places layer image data directly after the layer table without 84-byte full layer records, <code>CTB.readLayerRecord</code> still subtracts <code>84</code> from <code>imageOffset</code> and parses whatever bytes sit there as <code>record.full</code>. On any file with <code>3</code> or more layers, that offset lands right inside the layer table itself, returning bogus metadata even though <code>inferLayout</code> correctly reports <code>hasFullRecordsBeforeImages: false</code>. The guard should verify both <code>fullRecordLength</code> and that <code>fullOffset</code> starts at or after the end of the layer table.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-32-ctb-readlayerrecord-reads-inside.png" alt="Side-by-side comparison showing layout.hasFullRecordsBeforeImages: false yet layers[0].full.offset is 136 (inside the layer table) with garbage sentinel z=42.5, contrasted with skipping full record reads when absent" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Even though <code>layout.hasFullRecordsBeforeImages</code> is <code>false</code>, <code>CTB.read()</code> still populates <code>layers[0].full</code> from offset <code>136</code> inside the layer table, reading the sentinel <code>42.5</code> as <code>z</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-32-ctb-readlayerrecord-reads-inside.kmz">sla-32-ctb-readlayerrecord-reads-inside.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Build a valid 3-layer CTB v3 buffer with <code>layerTableOffset = 0x70</code> (<code>112</code>, so <code>tableEnd = 112 + 3 * 36 = 220</code>), <code>fullRecordLength = 0</code>, and <code>imageOffset = 220</code> for layer <code>0</code>.</li>
+<li>Write a sentinel <code>float32</code> value <code>42.5</code> at byte offset <code>136</code> (inside the layer table).</li>
+<li>Call <code>CTB.read(buf)</code>: <code>layout.hasFullRecordsBeforeImages</code> is <code>false</code>, yet <code>layers[0].full</code> is populated with <code>offset: 136</code> and <code>z: 42.5</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_ctb.js#L376-L395" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_ctb.js:376-395</code></a>, <code>readLayerRecord</code> checks <code>fullOffset</code> only against <code>header.layerTableOffset</code> (the start of the table, not its end) and ignores <code>record.fullRecordLength</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">fullOffset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">record</span><span class="p">.</span><span class="nx">imageOffset</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">LAYER_FULL_RECORD_SIZE</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">fullOffset</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="nx">header</span><span class="p">.</span><span class="nx">layerTableOffset</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">record</span><span class="p">.</span><span class="nx">full</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">readFullLayerRecord</span><span class="p">(</span><span class="nx">view</span><span class="p">,</span><span class="w"> </span><span class="nx">fullOffset</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">record</span><span class="p">;</span>
+</code></pre></div>
+<p>Each layer table entry is <code>LAYER_TABLE_RECORD_SIZE</code> (<code>36</code>) bytes. With <code>3</code> or more layers (<code>3 * 36 = 108 &gt;= 84</code>), <code>imageOffset - 84</code> falls inside the layer table when full records are absent. In the test buffer, <code>layerTableOffset = 112</code>, <code>tableEnd = 220</code>, and <code>imageOffset = 220</code>, so <code>fullOffset = 136 &gt;= 112</code> passes the check even though <code>inferLayout</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_ctb.js#L463-L476" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_ctb.js:463-476</code></a>) reports <code>hasFullRecordsBeforeImages: false</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>hasFull</code> (<code>layout.hasFullRecordsBeforeImages</code>): <code>false</code></li>
+<li><code>fullOff</code> (<code>layers[0].full.offset</code>): <code>136</code> (inside layer table spanning <code>112..220</code>)</li>
+<li><code>fullZ</code> (<code>layers[0].full.z</code>): <code>42.5</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <code>x_ctb.js</code>. Guard <code>readFullLayerRecord</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_ctb.js#L376-L395" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_ctb.js:376-395</code></a> on both <code>record.fullRecordLength === LAYER_FULL_RECORD_SIZE</code> and the end of the layer table:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">tableEnd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">header</span><span class="p">.</span><span class="nx">layerTableOffset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">header</span><span class="p">.</span><span class="nx">layerCount</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">LAYER_TABLE_RECORD_SIZE</span><span class="p">;</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">fullOffset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">record</span><span class="p">.</span><span class="nx">imageOffset</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">LAYER_FULL_RECORD_SIZE</span><span class="p">;</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">record</span><span class="p">.</span><span class="nx">fullRecordLength</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">LAYER_FULL_RECORD_SIZE</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">fullOffset</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="nx">tableEnd</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">record</span><span class="p">.</span><span class="nx">full</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">readFullLayerRecord</span><span class="p">(</span><span class="nx">view</span><span class="p">,</span><span class="w"> </span><span class="nx">fullOffset</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>CTB.read(buf)</code> on the 3-layer buffer with <code>fullRecordLength = 0</code> and <code>imageOffset = 220</code>; confirm <code>layers[0].full</code> is <code>undefined</code>.</li>
+<li>Verify a CTB v3 file with valid 84-byte full records after <code>tableEnd</code> still populates <code>record.full</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-31-ctb-goo-pw-headers.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-31-ctb-goo-pw-headers</span></a>
+  <a class="pager-card right" href="sla-33-cxdlp-export-silently-truncates.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-33-cxdlp-export-silently-truncates</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

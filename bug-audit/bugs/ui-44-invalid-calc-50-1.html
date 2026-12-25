@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-44-invalid-calc-50-1 - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Invalid calc(50%-1.5px) on #slider-line and #fr-rotate selector typo in index.css</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-44-invalid-calc-50-1</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-18">Plan: PR-UI-18</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-utils-and-index-css-polish.html"><code>mass-fix-ui-utils-and-index-css-polish</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-utils-and-index-css-polish" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/14195668fde6e03e2da783717183bdefcffa8e7b" target="_blank" rel="noopener noreferrer"><code>14195668</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-utils-and-index-css-polish.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-utils-and-index-css-polish" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-utils-and-index-css-polish">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-44-invalid-calc-50-1.kmz" download>Download ui-44-invalid-calc-50-1.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Two small CSS typos sit in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/index.css" target="_blank" rel="noopener noreferrer"><code>web/kiri/index.css</code></a>. First, <code>#slider-line</code> sets <code>top: calc(50%-1.5px)</code> without spaces around the <code>-</code> operator, which is invalid CSS syntax and gets dropped by browsers (<code>top</code> falls back to <code>auto</code>, though flex centering on <code>#slider-center</code> currently masks the visual shift). Second, <code>#fr-rotate div</code> misspells <code>#ft-rotate</code>, so the rule matches zero elements in the DOM and drops <code>margin: 0</code>, <code>text-align: center</code>, and <code>align-self: center</code> from the rotation panel divs.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-44-invalid-calc-50-1.png" alt="Table showing CSS.supports('top', 'calc(50%-1.5px)') returning false and #fr-rotate div matching 0 elements versus 7 for #ft-rotate" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em><code>CSS.supports('top', 'calc(50%-1.5px)')</code> returns <code>false</code> (<code>top = auto</code>, masked by flex static positioning), and <code>#fr-rotate div</code> matches <code>0</code> elements while <code>#ft-rotate</code> has <code>7</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-44-invalid-calc-50-1.kmz">ui-44-invalid-calc-50-1.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Open Kiri:Moto, slice a model, and switch to Preview mode to display <code>#layer-slider</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/index.html#L111-L115" target="_blank" rel="noopener noreferrer"><code>web/kiri/index.html:111-115</code></a>).</li>
+<li>Inspect <code>#slider-line</code> in DevTools (or run <code>CSS.supports('top', 'calc(50%-1.5px)')</code>): the declaration is rejected and computed <code>top</code> falls back to <code>auto</code>.</li>
+<li>Run <code>document.querySelectorAll('#fr-rotate div').length</code> in DevTools: it returns <code>0</code>, whereas <code>#ft-rotate</code> (defined in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/menu.js#L66-L82" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/menu.js:66-82</code></a>) matches <code>7</code> elements.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/index.css#L2173-L2187" target="_blank" rel="noopener noreferrer"><code>web/kiri/index.css:2173-2187</code></a> (line 2182), <code>#slider-line</code> omits the required whitespace around <code>-</code> inside <code>calc()</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-css"><span class="p">#</span><span class="nn">slider-line</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">position</span><span class="p">:</span><span class="w"> </span><span class="kc">absolute</span><span class="p">;</span>
+<span class="w">    </span><span class="k">left</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="k">right</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="k">top</span><span class="p">:</span><span class="w"> </span><span class="nb">calc</span><span class="p">(</span><span class="mi">50</span><span class="kt">%</span><span class="mf">-1.5</span><span class="kt">px</span><span class="p">);</span>
+<span class="w">    </span><span class="k">height</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="kt">px</span><span class="p">;</span>
+<span class="w">    </span><span class="k">min-height</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="kt">px</span><span class="p">;</span>
+<span class="w">    </span><span class="k">max-height</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="kt">px</span><span class="p">;</span>
+<span class="w">    </span><span class="k">background-color</span><span class="p">:</span><span class="w"> </span><span class="mh">#bbb</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>CSS requires spaces around <code>+</code> and <code>-</code> operators inside <code>calc()</code>, so parsers drop <code>top: calc(50%-1.5px)</code> and fall back to <code>top: auto</code>. However, the visual impact is largely masked today because <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/index.css#L498-L503" target="_blank" rel="noopener noreferrer"><code>web/kiri/index.css:498-503</code></a> sets <code>#app,div { display: flex; }</code> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/index.css#L2173-L2177" target="_blank" rel="noopener noreferrer"><code>web/kiri/index.css:2173-2177</code></a> sets <code>#slider &gt; div { align-items: center; }</code>, making <code>#slider-center</code> a flex container whose static position vertically centers <code>#slider-line</code> even with <code>top: auto</code>.</p>
+<p>Separately, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/index.css#L1084-L1091" target="_blank" rel="noopener noreferrer"><code>web/kiri/index.css:1084-1091</code></a> (line 1086) spells the selector <code>#fr-rotate div</code> instead of <code>#ft-rotate div</code>. <code>fr-rotate</code> does not exist anywhere else in <code>src/</code> or <code>web/</code>; <code>#ft-rotate</code> is defined at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/init/menu.js#L66-L82" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/init/menu.js:66-82</code></a>. Because <code>#ft-rotate &gt; div</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/index.css#L1103-L1107" target="_blank" rel="noopener noreferrer"><code>web/kiri/index.css:1103-1107</code></a>) already applies <code>display: flex; align-items: center; justify-content: center;</code> on direct child divs, the typo mainly omits <code>margin: 0; text-align: center; align-self: center;</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>validCalc</code>: <code>false</code></li>
+<li><code>sliderTop</code>: <code>&quot;auto&quot;</code></li>
+<li><code>frMatches</code>: <code>0</code></li>
+<li><code>ftMatches</code>: <code>7</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this. PR #521 (DXF preview) only appends <code>.dxf-import-*</code> rules at the end of <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/index.css" target="_blank" rel="noopener noreferrer"><code>web/kiri/index.css</code></a> (line 2545+) and does not touch <code>#slider-line</code> or <code>#fr-rotate</code>.</p>
+<p>Add spaces around <code>-</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/index.css#L2182" target="_blank" rel="noopener noreferrer"><code>web/kiri/index.css:2182</code></a> and fix the selector typo at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/index.css#L1086" target="_blank" rel="noopener noreferrer"><code>web/kiri/index.css:1086</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-css"><span class="c">/* line 1086 */</span>
+<span class="p">#</span><span class="nn">ft-rotate</span><span class="w"> </span><span class="nt">div</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="err">...</span><span class="w"> </span><span class="p">}</span>
+
+<span class="c">/* line 2182 */</span>
+<span class="nt">top</span><span class="o">:</span><span class="w"> </span><span class="nt">calc</span><span class="o">(</span><span class="nt">50</span><span class="o">%</span><span class="w"> </span><span class="nt">-</span><span class="w"> </span><span class="nt">1</span><span class="p">.</span><span class="nc">5px</span><span class="o">);</span>
+</code></pre></div>
+<p>Quick checks to verify:</p>
+<ol>
+<li>Confirm <code>CSS.supports('top', 'calc(50% - 1.5px)')</code> is <code>true</code> and <code>#slider-line</code> stays vertically centered in Preview mode.</li>
+<li>Confirm <code>#ft-rotate div</code> matches the rotation panel elements and check that the Rotate menu layout still looks clean.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-24-ctrl-w-toggle-edges.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-24-ctrl-w-toggle-edges</span></a>
+  <a class="pager-card right" href="ui-34-remove-dead-do-js.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-34-remove-dead-do-js</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

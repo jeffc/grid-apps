@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-62-hole-origin-selection-cleanup - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Hole and origin selection cleanup hides or wipes CAM tabs stored in widget.adds</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-62-hole-origin-selection-cleanup</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-31">Plan: PR-CAM-31</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-hole-and-origin-selection.html"><code>mass-fix-cam-hole-and-origin-selection</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-hole-and-origin-selection" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/1d8164317c4624c5dca979d39f2006cf7afeaba0" target="_blank" rel="noopener noreferrer"><code>1d816431</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-hole-and-origin-selection.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-hole-and-origin-selection" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-hole-and-origin-selection">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-62-hole-origin-selection-cleanup.kmz" download>Download cam-62-hole-origin-selection-cleanup.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>CAM stores tabs, trace overlays, drill hole meshes, and origin markers together in the same <code>widget.adds</code> array. However, <code>selectHolesDone()</code>, <code>clearHolesRec()</code>, and <code>originSelectDone()</code> iterate over or wipe all of <code>widget.adds</code> instead of filtering to only their own overlay meshes. Exiting drill hole selection hides tabs, rotating a part wipes <code>widget.adds</code> right before <code>rotateTabs</code>, and exiting origin selection removes tabs from <code>widget.adds</code> (breaking hover and deletion) while calling <code>world.remove()</code> on meshes parented to <code>widget.mesh</code>, leaving orphan tab boxes visible.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-62-hole-origin-selection-cleanup.gif" alt="Animated reproduction showing hole and origin selection cleanup hiding or wiping CAM tabs stored in widget.adds" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Exiting drill selection, exiting origin selection, or rotating the part affects every entry in <code>widget.adds</code>, hiding or stripping CAM tabs alongside hole and origin overlays.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-62-hole-origin-selection-cleanup.kmz">cam-62-hole-origin-selection-cleanup.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, add a manual tab to a part.</li>
+<li>Add a <code>drill</code> op, click <code>select</code>, and press Escape: the tab disappears because <code>selectHolesDone()</code> hides and detaches every item in <code>widget.adds</code>.</li>
+<li>Or click origin <code>select</code>, press Escape, then enter tab editing mode and hover the tab: it can no longer be hovered or deleted because <code>originSelectDone()</code> emptied <code>widget.adds</code>.</li>
+<li>Or rotate the part around Z while a tab exists: <code>clearHolesRec()</code> runs inside <code>widget.rotate</code> right before <code>rotateTabs</code>, wiping <code>widget.adds</code> so tabs can no longer be edited.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Four features push meshes into <code>widget.adds</code>: tabs (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-tab.js#L76-L89" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-tab.js:76-89</code></a>), trace overlays (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-trace.js#L62-L86" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-trace.js:62-86</code></a>), hole meshes (pushed into <code>widget.adds</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-hole.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-hole.js</code></a>), and origin markers (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-origin.js#L52-L58" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-origin.js:52-58</code></a>).</p>
+<p>Three cleanup functions treat <code>widget.adds</code> as if they owned the entire array:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/cam/app/cl-hole.js:157-162,181-186</span>
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">clearHolesRec</span><span class="p">(</span><span class="nx">widget</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">adds</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">widget</span><span class="p">.</span><span class="nx">adds</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="c1">//clear adds array</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">env</span><span class="p">.</span><span class="nx">poppedRec</span><span class="o">?</span><span class="p">.</span><span class="nx">drills</span><span class="p">)</span><span class="w"> </span><span class="ow">delete</span><span class="w"> </span><span class="nx">env</span><span class="p">.</span><span class="nx">poppedRec</span><span class="p">.</span><span class="nx">drills</span><span class="p">[</span><span class="nx">widget</span><span class="p">.</span><span class="nx">id</span><span class="p">]</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">widgets</span><span class="p">.</span><span class="k">for</span><span class="p">(</span><span class="nx">widget</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">add</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">adds</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">add</span><span class="p">.</span><span class="nx">visible</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span>
+<span class="w">            </span><span class="nx">widget</span><span class="p">.</span><span class="nx">mesh</span><span class="p">.</span><span class="nx">remove</span><span class="p">(</span><span class="nx">add</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="c1">// src/kiri/mode/cam/app/cl-origin.js:99-104</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">widgets</span><span class="p">.</span><span class="k">for</span><span class="p">(</span><span class="nx">widget</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">box</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">adds</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">world</span><span class="p">.</span><span class="nx">remove</span><span class="p">(</span><span class="nx">box</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">widget</span><span class="p">.</span><span class="nx">adds</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">    </span><span class="p">});</span>
+</code></pre></div>
+<ul>
+<li><code>clearHolesRec</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-hole.js#L157-L162" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-hole.js:157-162</code></a>) clears <code>widget.adds.length = 0</code>, and <code>widget.rotate</code> calls it at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-ui.js#L1005-L1010" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/init-ui.js:1005-1010</code></a> right before <code>rotateTabs</code>.</li>
+<li><code>selectHolesDone</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-hole.js#L181-L187" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-hole.js:181-187</code></a>) hides and removes every entry in <code>widget.adds</code> from <code>widget.mesh</code>, instead of removing only <code>widget.holeMesh</code> (and never removes <code>widget.holeMesh</code> from <code>widget.adds</code>).</li>
+<li><code>originSelectDone</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-origin.js#L92-L107" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-origin.js:92-107</code></a>) calls <code>world.remove(box)</code> on every entry in <code>widget.adds</code> (leaving tab boxes attached to <code>widget.mesh</code> as visible orphans) and clears <code>widget.adds.length = 0</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>holeClearsAllAdds</code>: <code>true</code></li>
+<li><code>originClearsAllAdds</code>: <code>true</code></li>
+<li><code>rotateCallsClearHoles</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <code>cl-hole.js</code> or <code>cl-origin.js</code>.</p>
+<p>Track and remove only the meshes each feature creates (for example, <code>widget.holeMesh</code> in <code>cl-hole.js</code> and a tracked origin-marker list or <code>add.origin</code> flag in <code>cl-origin.js</code>), instead of iterating over all of <code>widget.adds</code> or calling <code>widget.adds.length = 0</code>. Remove each feature's own meshes from both their parent (<code>widget.mesh</code> or <code>world</code>) and <code>widget.adds</code> via filtering or <code>remove()</code>.</p>
+<p>Quick verification checks:</p>
+<ol>
+<li>Add a manual tab, enter and exit <code>drill</code> selection, and verify the tab remains visible and editable.</li>
+<li>Add a manual tab, enter and exit origin selection, and verify the tab stays in <code>widget.adds</code> and can still be hovered and deleted.</li>
+<li>Rotate a part with a manual tab around Z and verify the tab stays attached, visible, and interactive.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-61-helical-selection-mode-leaks.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-61-helical-selection-mode-leaks</span></a>
+  <a class="pager-card right" href="cam-64-cam-widget-mirror-handler.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-64-cam-widget-mirror-handler</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

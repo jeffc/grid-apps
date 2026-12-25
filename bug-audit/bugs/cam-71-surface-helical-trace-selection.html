@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-71-surface-helical-trace-selection - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Surface, helical, and trace selection crash when clicking tab boxes or non-trace meshes</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-71-surface-helical-trace-selection</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-pr-Partial">Partial PR #524</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-32">Plan: PR-CAM-32</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-surface-trace-selection-guards.html"><code>mass-fix-cam-surface-trace-selection-guards</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-surface-trace-selection-guards" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/7d9cf44193706c095de3bfa49e7937c8429ab292" target="_blank" rel="noopener noreferrer"><code>7d9cf441</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-surface-trace-selection-guards.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-surface-trace-selection-guards" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-surface-trace-selection-guards">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-71-surface-helical-trace-selection.kmz" download>Download cam-71-surface-helical-trace-selection.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Manual CAM tab boxes are included in <code>api.widgets.meshes()</code>, even though they carry no <code>.widget</code> or <code>.trace</code> properties. Clicking a tab box while in surface or helical selection passes <code>undefined</code> into <code>CAM.surface_toggle</code> / <code>CAM.cylinderToggle</code> and throws a <code>TypeError</code>. Ctrl/Cmd-clicking a tab box or other non-trace mesh during trace selection also throws when <code>traceHoverUp</code> destructures <code>object.trace</code>. Kiri:Moto should guard against missing <code>obj.object.widget</code> in surface and helical selection and missing <code>object.trace</code> in trace selection.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-71-surface-helical-trace-selection.gif" alt="Animated reproduction showing surface, helical, and trace selection crashing on tab boxes" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Clicking a manual tab box in surface/helical selection or Ctrl/Cmd-clicking a non-trace mesh in trace selection hits unguarded <code>.widget</code> or <code>.trace</code> accesses.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-71-surface-helical-trace-selection.kmz">cam-71-surface-helical-trace-selection.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, add a manual tab to a part.</li>
+<li>Add a <code>pocket</code> (surface) or <code>helical</code> operation, click <code>select</code>, and click on the tab box: throws <code>TypeError: Cannot read properties of undefined (reading '_surfaces' / '_cylinders')</code>.</li>
+<li>Add a <code>trace</code> operation, click <code>select</code>, and Ctrl/Cmd-click on the tab box (or another non-trace mesh such as a hole mesh): throws <code>TypeError: Cannot destructure property 'widget' of 'object.trace'</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Manual tab boxes created by <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-tab.js#L81-L86" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-tab.js:81-86</code></a> (<code>addbox</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/boxes.js#L23-L60" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/boxes.js:23-60</code></a>) have <code>.tab</code> set and neither <code>.widget</code> nor <code>.trace</code>, yet they are pushed into <code>widget.adds</code> and returned by <code>api.widgets.meshes()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/widgets.js#L74-L83" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/widgets.js:74-83</code></a>).</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">feature</span><span class="p">.</span><span class="nx">on_mouse_up</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">obj</span><span class="p">,</span><span class="w"> </span><span class="nx">ev</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">face</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">obj</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">min</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">face</span><span class="p">.</span><span class="nx">a</span><span class="p">,</span><span class="w"> </span><span class="nx">face</span><span class="p">.</span><span class="nx">b</span><span class="p">,</span><span class="w"> </span><span class="nx">face</span><span class="p">.</span><span class="nx">c</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">faceid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">min</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">3</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">widget</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lastWidget</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">obj</span><span class="p">.</span><span class="nx">object</span><span class="p">.</span><span class="nx">widget</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">CAM</span><span class="p">.</span><span class="nx">surface_toggle</span><span class="p">(</span><span class="nx">widget</span><span class="p">,</span><span class="w"> </span><span class="nx">faceid</span><span class="p">,</span><span class="w"> </span><span class="nx">radians</span><span class="p">,</span><span class="w"> </span><span class="nx">faceids</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">surfaces</span><span class="p">[</span><span class="nx">widget</span><span class="p">.</span><span class="nx">id</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">faceids</span><span class="p">;</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">    </span><span class="p">};</span>
+</code></pre></div>
+<ul>
+<li><strong>Surface selection (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-surface.js#L38-L46" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-surface.js:38-46</code></a>):</strong> passes <code>obj.object.widget</code> (<code>undefined</code>) directly to <code>CAM.surface_toggle</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/dispatch.js#L22-L23" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/dispatch.js:22-23</code></a>), throwing <code>TypeError: Cannot read properties of undefined (reading '_surfaces')</code>.</li>
+<li><strong>Helical selection (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-helical.js#L33-L46" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-helical.js:33-46</code></a>):</strong> passes <code>obj.object.widget</code> (<code>undefined</code>) directly to <code>CAM.cylinderToggle</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/dispatch.js#L85-L86" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/dispatch.js:85-86</code></a>), throwing <code>TypeError: Cannot read properties of undefined (reading '_cylinders')</code>.</li>
+<li><strong>Trace selection (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-trace.js#L187-L201" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-trace.js:187-201</code></a>):</strong> <code>traceAdd</code> enables <code>api.feature.hover = true; api.feature.hoverAdds = true;</code>, so <code>widgets.meshes()</code> returns visible <code>widget.adds</code> including tab boxes. <code>traceToggle(object)</code> returns safely when <code>!(material &amp;&amp; obj.trace)</code>, but when <code>ev.metaKey || ev.ctrlKey</code> is true, <code>traceHoverUp</code> unconditionally executes <code>let { widget, poly } = object.trace;</code>, throwing <code>TypeError: Cannot destructure property 'widget' of 'object.trace'</code>.</li>
+</ul>
+<p>(This bug is separate from <code>cam-15</code>, <code>cam-61</code>, <code>cam-62</code>, and <code>cam-63</code>.)</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>cl-surface.js:38-46</code> and <code>cl-helical.js:33-46</code> pass <code>obj.object.widget</code> directly to <code>CAM.surface_toggle</code> and <code>CAM.cylinderToggle</code> without checking <code>if (!widget) return;</code></li>
+<li><code>trUnguarded</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/pull/524" target="_blank" rel="noopener noreferrer">PR #524</a> (<em>Improve trace op edge selection</em>) partially addresses this bug:</p>
+<blockquote>
+<p>Partial: PR #524 guards traceHover and traceHoverUp (via getConnectedTraces/getSameZTraces returning [object] when !object || !object.trace), stopping the non-trace Ctrl/Cmd-click and Shift-click TypeError in cl-trace.js. It does not touch cl-surface.js or cl-helical.js, so clicking tab boxes in surface or helical selection still throws.</p>
+</blockquote>
+<p><strong>Remaining gap:</strong> Add <code>if (!widget) return;</code> before calling <code>CAM.surface_toggle</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-surface.js#L38-L46" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-surface.js:38-46</code></a> and before calling <code>CAM.cylinderToggle</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-helical.js#L33-L46" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-helical.js:33-46</code></a> (and check <code>if (!object?.trace) return;</code> in <code>traceHoverUp</code> if PR #524 is not merged).</p>
+<p>Quick verification checks:</p>
+<ol>
+<li>Add a manual tab, enter <code>pocket</code> (surface) selection, click the tab box, and verify no <code>TypeError</code> is thrown.</li>
+<li>Repeat inside <code>helical</code> selection and verify clicking the tab box is safely ignored.</li>
+<li>Repeat Ctrl/Cmd-clicking the tab box inside <code>trace</code> selection and verify no <code>TypeError</code> is thrown.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-69-stale-rec-numloop-persists.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-69-stale-rec-numloop-persists</span></a>
+  <a class="pager-card right" href="cam-72-tool-editor-previews-stale.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-72-tool-editor-previews-stale</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-41-slice-toprouteflat-throws-typeerro - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Slice.topRouteFlat() throws TypeError when top.shells is undefined</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-41-slice-toprouteflat-throws-typeerro</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-03">Plan: PR-FDM-03</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-slice-sentinel-and-flat-meshes.html"><code>mass-fix-fdm-slice-sentinel-and-flat-meshes</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-slice-sentinel-and-flat-meshes" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/5acb344947725ac8ace58073d062d96f43f37a0e" target="_blank" rel="noopener noreferrer"><code>5acb3449</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-slice-sentinel-and-flat-meshes.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-slice-sentinel-and-flat-meshes" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-slice-sentinel-and-flat-meshes">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-41-slice-toprouteflat-throws-typeerro.kmz" download>Download fdm-41-slice-toprouteflat-throws-typeerro.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>Slice.topRouteFlat()</code> crashes with a <code>TypeError</code> if any <code>Top</code> entry on the slice has <code>shells</code> left <code>undefined</code>, such as tops created with <code>slice.addTop(poly)</code>. Sibling helpers on <code>Slice</code> and <code>Top</code> already guard against missing <code>shells</code>, while <code>topRouteFlat()</code> indexes <code>top.shells[0]</code> directly. Kiri:Moto should use optional chaining (<code>top.shells?.[0]</code>) so tops without shells are skipped cleanly.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-41-slice-toprouteflat-throws-typeerro.png" alt="Error output showing Slice.topRouteFlat throwing TypeError when top.shells is undefined" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Calling <code>topRouteFlat()</code> on a slice containing a <code>Top</code> without <code>shells</code> throws <code>TypeError: Cannot read properties of undefined (reading '0')</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-41-slice-toprouteflat-throws-typeerro.kmz">fdm-41-slice-toprouteflat-throws-typeerro.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Create a <code>Slice</code> instance.</li>
+<li>Add a polygon top with <code>slice.addTop(poly)</code> (which leaves <code>top.shells</code> as <code>undefined</code>).</li>
+<li>Call <code>slice.topRouteFlat()</code> (invoked by <code>routeAround</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1082-L1108" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1082-1108</code></a>).</li>
+<li>Observe <code>TypeError: Cannot read properties of undefined (reading '0')</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/slice.js#L73-L79" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/slice.js:73-79</code></a>, <code>topRouteFlat()</code> maps over <code>this.tops</code> and reads <code>top.shells[0]</code> without checking whether <code>top.shells</code> exists:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="c1">// FDM retract path routing using first shell</span>
+<span class="w">    </span><span class="nx">topRouteFlat</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">topFlatRoutes</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">topFlatRoutes</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">topShells0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">tops</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">top</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">top</span><span class="p">.</span><span class="nx">shells</span><span class="p">[</span><span class="mf">0</span><span class="p">]).</span><span class="nx">filter</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">p</span><span class="p">);</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">topFlatRoutes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">POLY</span><span class="p">.</span><span class="nx">flatten</span><span class="p">(</span><span class="nx">topShells0</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="kc">true</span><span class="p">),</span><span class="w"> </span><span class="p">[],</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>By contrast, <code>topShells()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/slice.js#L102-L104" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/slice.js:102-104</code></a>), <code>Top.innerShells()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/slice.js#L234" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/slice.js:234</code></a>), and <code>Top.shellsAtDepth()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/slice.js#L248" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/slice.js:248</code></a>) all guard against <code>undefined</code> <code>shells</code>. <code>Slice.addTop(poly)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/slice.js#L137-L147" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/slice.js:137-147</code></a>) creates a <code>Top</code> whose <code>shells</code> property stays <code>undefined</code>.</p>
+<p>Caller reachability in FDM on <code>rel-next</code>:</p>
+<ul>
+<li>Belt anchor slices (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/belt.js#L124-L132" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/belt.js:124-132</code></a>) call <code>addTop(poly)</code>, and anchor generation runs at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1006" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1006</code></a> after <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L936" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:936</code></a> re-indexes slices. However, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/belt.js#L124" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/belt.js:124</code></a> sets <code>addto.index = -1</code>, and <code>requiresRetract()</code> returns <code>false</code> right away when <code>slice.index &lt; 0</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1082-L1108" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1082-1108</code></a>), so belt anchors are shielded from reaching <code>topRouteFlat()</code>.</li>
+<li>Raft slices (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L124-L139" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:124-139</code></a>) call <code>slicePrintPath</code> without <code>routeAround</code>.</li>
+<li>The remaining live FDM caller that adds a <code>Top</code> without <code>shells</code> on a slice with <code>slice.index &gt;= 0</code> is the xray debug path at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/slice.js#L1208-L1214" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/slice.js:1208-1214</code></a>, because <code>prepare.js</code> does not guard <code>slice.xray</code> and <code>outputAvoidGaps</code> defaults to <code>true</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L734" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:734</code></a>).</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>err</code>: <code>&quot;TypeError: Cannot read properties of undefined (reading '0')&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <code>Slice.topRouteFlat()</code>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/slice.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/slice.js</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/belt.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/belt.js</code></a>, or FDM <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js</code></a>.</p>
+<p>Change <code>top.shells[0]</code> to <code>top.shells?.[0]</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/slice.js#L77" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/slice.js:77</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">topShells0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">tops</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">top</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">top</span><span class="p">.</span><span class="nx">shells</span><span class="o">?</span><span class="p">.[</span><span class="mf">0</span><span class="p">]).</span><span class="nx">filter</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">p</span><span class="p">);</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Call <code>slice.topRouteFlat()</code> on a slice containing a <code>Top</code> added with <code>slice.addTop(poly)</code> and confirm it returns without throwing.</li>
+<li>Confirm a slice mixing <code>Top</code> entries with and without <code>shells</code> still flattens the first shell of every entry that has <code>shells</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-36-elif-macro-conditional-executes.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-36-elif-macro-conditional-executes</span></a>
+  <a class="pager-card right" href="sla-01-hollow-infill-crash.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-01-hollow-infill-crash</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

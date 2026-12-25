@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-01-indexed-stock-z-nan - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Indexed non-offset stock sets stock.z to undefined for non-90 deg angles</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-01-indexed-stock-z-nan</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Critical">Critical</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-pr-Partial">Partial PR #538</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-01">Plan: PR-CAM-01</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-indexed-stock-z-and-opindex.html"><code>mass-fix-cam-indexed-stock-z-and-opindex</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-indexed-stock-z-and-opindex" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/db1ec7ee238b5d6f67d8432166dfb86861688c70" target="_blank" rel="noopener noreferrer"><code>db1ec7ee</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-indexed-stock-z-and-opindex.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-indexed-stock-z-and-opindex" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-indexed-stock-z-and-opindex">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-01-indexed-stock-z-nan.kmz" download>Download cam-01-indexed-stock-z-nan.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In indexed 4th-axis CAM mode with Stock Offset turned off, rotating the stock to any angle other than exact <code>0</code>, <code>90</code>, <code>180</code>, or <code>270</code> degrees turns <code>stock.z</code> into <code>undefined</code> and makes the derived Z workarea bounds <code>NaN</code>. Negative angles like <code>-90</code> (allowed by the UI and face-picking) and diagonal angles like <code>45</code> both hit this bug, breaking downstream operations. For <code>90</code> and <code>270</code> degrees, the code also swaps <code>pos.y</code> and <code>pos.z</code> in <code>stock.center</code>. Kiri:Moto should compute the positive axis-aligned YZ bounding extents of the rotated stock rectangle and leave <code>stock.center</code> aligned with the rotary axis.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-01-indexed-stock-z-nan.gif" alt="Animated two-step comparison switching an indexed non-offset CAM job from 0 degrees (268 cutting moves) to 45 degrees (2 cutting moves)" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Switching from <code>0 deg</code> (<code>268</code> <code>G1</code> moves) to <code>45 deg</code> with Stock Offset disabled causes <code>stock.z</code> to become <code>undefined</code>, collapsing the roughing toolpath down to <code>2</code> moves (<code>76</code> bytes of G-code).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-01-indexed-stock-z-nan.kmz">cam-01-indexed-stock-z-nan.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch to CAM mode with a device that supports indexed stock (for example, Makera Carvera).</li>
+<li>Load a 40x30x20 mm box.</li>
+<li>Set <code>camStockIndexed: true</code>, <code>camStockOffset: false</code>, <code>camStockX: 50</code>, <code>camStockY: 40</code>, and <code>camStockZ: 30</code>.</li>
+<li>Add an <code>index</code> operation with <code>degrees: 45</code> (or <code>-90</code>, within the <code>-360..360</code> bound in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-ops.js#L705" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-ops.js:705</code></a> and face-picking in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/init-ui.js#L595" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/init-ui.js:595</code></a>), followed by a <code>rough</code> or <code>pocket</code> operation.</li>
+<li>Run slice and inspect <code>state.stock</code>, <code>state.workarea</code>, and the exported G-code: <code>stock.z</code> is <code>undefined</code>, derived Z bounds turn into <code>NaN</code>, and the cutting moves disappear.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Inside <code>var_compute</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L82-L99" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:82-99</code></a>, non-offset indexed stock only handles exact <code>0</code>, <code>180</code>, <code>90</code>, and <code>270</code> degree values. Every other angle falls into the <code>else</code> branch, which creates a <code>THREE.Vector2</code>, rotates it, and reads back <code>p.z</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">camStockOffset</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">axisIndex</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">isIndexed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">axisIndex</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">axisIndex</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">180</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// do nothing</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">axisIndex</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">90</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">axisIndex</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">270</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// swap YZ</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">tmp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">stock</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">stock</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">stock</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">stock</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tmp</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">stock</span><span class="p">.</span><span class="nx">center</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">y</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// compute YZ hypotenuse</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Vector2</span><span class="p">(</span><span class="nx">stock</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">stock</span><span class="p">.</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">center</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Vector2</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">p</span><span class="p">.</span><span class="nx">rotateAround</span><span class="p">(</span><span class="nx">center</span><span class="p">,</span><span class="w"> </span><span class="nx">axisRotation</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">stock</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">                </span><span class="nx">stock</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>Two bugs sit right next to each other here:</p>
+<ul>
+<li><code>THREE.Vector2</code> only has <code>x</code> and <code>y</code> fields, never <code>z</code>. Assigning <code>stock.z = p.z</code> sets <code>stock.z</code> to <code>undefined</code>. Even for <code>stock.y</code>, rotating a single vector gives a signed coordinate instead of the positive height/width of a rotated rectangle.</li>
+<li>Immediately after, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L102-L118" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:102-118</code></a> computes <code>ztOff</code>, <code>zbOff</code>, <code>zTop</code>, <code>top_stock</code>, <code>top_gap</code>, <code>top_z</code>, <code>bottom_gap</code>, and <code>bottom_stock</code> from <code>stock.z</code>, so all of them become <code>NaN</code>.</li>
+<li>In the <code>90 || 270</code> branch (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L90" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:90</code></a>), <code>newPoint(pos.x, pos.z, pos.y)</code> swaps world position coordinates <code>pos.y</code> and <code>pos.z</code> for the stock center.</li>
+</ul>
+<p>Note that the exact-equality checks also miss negative angles like <code>-90</code> and <code>-180</code>, sending them into the broken <code>else</code> branch.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>cutMovesAt0Deg</code>: <code>268</code></li>
+<li><code>cutMovesAt45Deg</code>: <code>2</code></li>
+<li><code>gcode45Bytes</code>: <code>76</code></li>
+<li><code>hasNaN</code>: <code>false</code> (no cutting path was emitted into the exported G-code at 45 deg)</li>
+<li><code>camStockZCheck</code>: <code>{ &quot;top&quot;: 0, &quot;indexed&quot;: true }</code></li>
+<li>Full 45 deg G-code sample (<code>gcode45Sample</code>):</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-gcode">G21
+G90
+M6 T1
+G0 Z25.3607 F3000
+G0 X0.0 Y0.0
+G1 A-45.0
+G1 Z13.0 F500
+M30
+</code></pre></div>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/340" target="_blank" rel="noopener noreferrer">#340</a> (Closed, 2025-04-06) -- Stock bound calculation when indexed:</strong> Reports stock bounds not being recalculated after indexed rotation, though focused on missing X/Y bounds rather than stock.z becoming undefined/NaN.</li>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/267" target="_blank" rel="noopener noreferrer">#267</a> (Closed, 2024-01-26) -- max z height (clearance) off with 4th axis rotations:</strong> Reports max Z clearance height being off after 4th-axis index rotations, touching the same Z bound recalculation logic without mentioning NaN bounds.</li>
+<li><strong>Forum thread <a href="https://forum.grid.space/t/stock-rotation-indexing/2950" target="_blank" rel="noopener noreferrer">Stock rotation indexing</a> (2026-02-19, forum.grid.space):</strong> Asks why indexing stock to 45 degrees does not rotate the stock bounds or account for square corners, without mentioning NaN Z bounds.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/pull/538" target="_blank" rel="noopener noreferrer">PR #538</a> (<em>Feat: Cylindrical stock</em>) edits the same block in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js</code></a> and adds a <code>camStockCylinder</code> branch that sets <code>stock.cylindrical = true</code>, <code>stock.y = stock.z</code>, and <code>stock.radius = stock.z / 2</code>. It skips the YZ rotation block when <code>stock.cylindrical</code> is true:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">camStockOffset</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">axisIndex</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">isIndexed</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">stock</span><span class="p">.</span><span class="nx">cylindrical</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<p><strong>Remaining gap:</strong> PR #538 does not fix the <code>else</code> branch or the <code>pos.y</code>/<code>pos.z</code> swap for rectangular (non-cylindrical) indexed stock. Fix <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L82-L99" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:82-99</code></a> directly by computing the rotated bounding box extents for all angles and keeping <code>stock.center</code> un-swapped:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">camStockOffset</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">axisIndex</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">isIndexed</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">cos</span><span class="p">(</span><span class="nx">axisRotation</span><span class="p">));</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">sin</span><span class="p">(</span><span class="nx">axisRotation</span><span class="p">));</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">sy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">stock</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">sz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">stock</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">stock</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">sy</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">c</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">sz</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">s</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">stock</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">sy</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">s</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">sz</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">c</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Verify <code>stock.y</code>, <code>stock.z</code>, and <code>workarea</code> stay finite and positive at <code>0</code>, <code>45</code>, <code>90</code>, <code>-90</code>, <code>180</code>, <code>-180</code>, <code>270</code>, and <code>360</code> degrees.</li>
+<li>Confirm <code>90</code> and <code>-90</code> produce identical <code>stock.y</code>, <code>stock.z</code>, and <code>stock.center</code> values.</li>
+<li>Confirm a 45 deg indexed roughing/pocketing job emits full cutting moves instead of ending after the <code>G1 A-45.0</code> move.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <div></div>
+  <a class="pager-card right" href="cam-02-multi-widget-stock-divergence.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-02-multi-widget-stock-divergence</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

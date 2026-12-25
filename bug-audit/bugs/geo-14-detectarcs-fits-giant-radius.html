@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-14-detectarcs-fits-giant-radius - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">detectArcs() fits giant-radius arcs to noisy straight lines and accepts reversing points</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-14-detectarcs-fits-giant-radius</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM, FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-06">Plan: PR-GEO-06</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-arctopath-and-arc-helpers.html"><code>mass-fix-geo-arctopath-and-arc-helpers</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-arctopath-and-arc-helpers" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/898df26f6f16315b968000abb904ddf40d034e2f" target="_blank" rel="noopener noreferrer"><code>898df26f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-arctopath-and-arc-helpers.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-arctopath-and-arc-helpers" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-arctopath-and-arc-helpers">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-14-detectarcs-fits-giant-radius.kmz" download>Download geo-14-detectarcs-fits-giant-radius.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>detectArcs()</code> checks only radial error and per-segment chord angle, with no maximum radius cap, minimum sweep angle, or angular-direction monotonicity check. With Kiri:Moto's default settings (<code>tolerance: 0.005</code>, <code>arcRes: 1</code>), a slightly noisy straight line is turned into a giant-radius arc (<code>R = 11,596.3 mm</code>), and points oscillating back and forth along a circle pass as a single arc. When <code>fdmArcEnabled</code> or <code>camArcEnabled</code> is on, these get emitted as <code>G2</code>/<code>G3</code> moves with huge <code>I</code>/<code>J</code> offsets or wrong travel order.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-14-detectarcs-fits-giant-radius.png" alt="Visualization showing detectArcs fitting an 11,596.3 mm radius arc to a noisy straight line and accepting oscillating points on an r=50 circle" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>A <code>10 mm</code> straight line with <code>0.001 mm</code> wobble fits a circle centered at <code>y = -11,596.3 mm</code>, and zig-zagging points on an <code>r = 50 mm</code> circle collapse into one <code>skip: 5</code> arc.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-14-detectarcs-fits-giant-radius.kmz">geo-14-detectarcs-fits-giant-radius.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node, import <code>detectArcs</code> from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/arcs.js" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/arcs.js</code></a>.</li>
+<li>Build an 11-point open polyline <code>(i, Math.sin(i * 0.5) * 0.001, 0)</code> for <code>i = 0..10</code> and call <code>detectArcs(poly, { tolerance: 0.005, arcRes: 1, minPoints: 4 })</code>. Point <code>0</code> gets annotated with radius <code>11,596.3 mm</code> (<code>centerY: -11596.3</code>, <code>skip: 10</code>).</li>
+<li>Build points on an <code>r = 50</code> circle at angles <code>[0, 0.5, 0.25, 0.75, 0.5, 1.0, 0.75, 1.25]</code> degrees and call <code>detectArcs</code> with the same defaults: point <code>0</code> gets <code>{ radius: 50, clockwise: false, skip: 5 }</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/arcs.js#L226-L289" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/arcs.js:226-289</code></a>, <code>validateArc()</code> checks only radial deviation (<code>tolerance * 2</code> max, <code>tolerance</code> avg) and segment chord angle against <code>arcRes</code>, and computes <code>clockwise</code> from just the first two points:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">radius</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">const</span><span class="w"> </span><span class="nx">angle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">asin</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">dist</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="mf">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">radius</span><span class="p">)));</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">angle</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">arcRes</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="c1">// Determine arc direction</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">p0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">arcPoints</span><span class="p">[</span><span class="mf">0</span><span class="p">];</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">p1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">arcPoints</span><span class="p">[</span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">arcPoints</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">)];</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">vec1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">p1</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p0</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">p1</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p0</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="p">};</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">vec2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p0</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p0</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="p">};</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">cross</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">vec1</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">vec2</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">vec1</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">vec2</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">clockwise</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">cross</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+</code></pre></div>
+<ul>
+<li><strong>No max radius or min sweep check:</strong> <code>findBestCenter()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/arcs.js#L299-L326" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/arcs.js:299-326</code></a>) rejects only <code>!center || center.hasNaN?.() || !isFinite(center.r)</code>. A nearly collinear wave passes with <code>center = (3.888, -11596.254)</code>, <code>r = 11596.255 mm</code>, <code>maxErr = 0.00068</code>, <code>avgErr = 0.00030</code>, and <code>maxAngle = 0.000086 rad &lt;= 0.01745 rad</code>.</li>
+<li><strong>No monotonic direction check:</strong> Because <code>clockwise</code> comes solely from <code>arcPoints[0]</code> and <code>arcPoints[1]</code>, reversing points at <code>[0, 0.5, 0.25, 0.75, 0.5, 1.0, 0.75, 1.25]</code> degrees still pass for the first 6 points (<code>skip = 5</code>; <code>len = 7</code> stops because <code>idx2 = 3</code> and <code>idx3 = 6</code> share angle <code>0.75 deg</code>).</li>
+<li><strong>Default callers and settings:</strong> Defaults live at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L270-L272" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:270-272</code></a> (<code>fdmArcTolerance: 0.005</code>, <code>fdmArcResolution: 1</code>) and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L440-L442" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:440-442</code></a> (<code>camArcTolerance: 0.005</code>, <code>camArcResolution: 1</code>). CAM invokes <code>detectArcs</code> via <code>polyEmit</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L890-L896" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:890-896</code></a>, with <code>minPoints: 5</code> at line 893), and FDM invokes it via <code>outputPoly</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js#L196-L200" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js:196-200</code></a>, default <code>minPoints: 4</code>, also <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1021-L1023" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1021-1023</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1284" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1284</code></a>). See also <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/arcs.js#L122-L127" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/arcs.js:122-127</code></a>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>waveArc</code>: <code>{ &quot;radius&quot;: 11596.3, &quot;centerY&quot;: -11596.3, &quot;skip&quot;: 10 }</code></li>
+<li><code>zigArc</code>: <code>{ &quot;radius&quot;: 50, &quot;clockwise&quot;: false, &quot;skip&quot;: 5 }</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report diagnoses <code>detectArcs()</code>'s missing collinearity or monotonicity checks, though related discussion exists:</p>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/459" target="_blank" rel="noopener noreferrer">#459</a> (Open, 2026-02-16, related) -- G2/G3 arc feature requests:</strong> Item 3/3 requests converting very large radius arcs to <code>G1</code> moves because GRBL chokes on huge <code>I</code>/<code>J</code> values from arc fitting; does not diagnose Kiri:Moto's <code>detectArcs()</code> collinear or reversing-point checks.</li>
+<li><strong>Forum thread <a href="https://forum.grid.space/t/g2-g3-arc-feature-requests/2940" target="_blank" rel="noopener noreferrer">G2/g3 arc feature requests</a> (Topic, 2026-02-12, related):</strong> Companion forum thread for GitHub #459 where users hit GRBL soft limits on giant-radius <code>G2</code>/<code>G3</code> arcs (seen in FreeCAD CAM / other arc fitters) and ask for a maximum arc radius limit.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Overlapping PRs on <code>prepare.js</code>/<code>print.js</code> (#513, #516, #520, #538, #544, #548) change travel moves, <code>ForceZMax</code>, stock sizing, or threading metadata; none touch <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/arcs.js" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/arcs.js</code></a>, <code>polyEmit()</code>, or <code>outputPoly()</code>.</p>
+<p>In <code>validateArc()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/poly/arcs.js#L226-L289" target="_blank" rel="noopener noreferrer"><code>src/geo/poly/arcs.js:226-289</code></a>):</p>
+<ol>
+<li>Reject candidate arcs whose radius exceeds a configurable <code>maxRadius</code> (or whose total sweep angle is below a minimum threshold, rejecting nearly straight lines).</li>
+<li>Check the signed cross product (or unwrapped angular delta relative to <code>center</code>) for every consecutive pair <code>(arcPoints[i], arcPoints[i + 1])</code> and return <code>null</code> if direction reverses or stays zero.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>detectArcs</code> on the 11-point sine-wobble straight line and verify it stays linear moves (no giant-radius arc annotation).</li>
+<li>Run <code>detectArcs</code> on the oscillating <code>[0, 0.5, 0.25, 0.75, 0.5, 1.0, 0.75, 1.25]</code> degree points and verify no arc spans the reversal.</li>
+<li>Confirm normal monotonic arcs on circles within <code>maxRadius</code> still emit cleanly.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="geo-11-polygons-xor-fails-xor.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">geo-11-polygons-xor-fails-xor</span></a>
+  <a class="pager-card right" href="geo-15-isequivalent-crashes-inner-undefin.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-15-isequivalent-crashes-inner-undefin</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-24-ctrl-w-toggle-edges - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Ctrl+W toggle-edges shortcut is unreachable in keypress handler</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-24-ctrl-w-toggle-edges</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-12">Plan: PR-UI-12</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-inputs-position-comma-and-shortcuts.html"><code>mass-fix-ui-inputs-position-comma-and-shortcuts</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-inputs-position-comma-and-shortcuts" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/0fddf5238db035ae59d816353c6300e12de499e9" target="_blank" rel="noopener noreferrer"><code>0fddf523</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-inputs-position-comma-and-shortcuts.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-inputs-position-comma-and-shortcuts" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-inputs-position-comma-and-shortcuts">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-24-ctrl-w-toggle-edges.kmz" download>Download ui-24-ctrl-w-toggle-edges.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The Hotkeys dialog lists <code>Ctrl+W</code> as the shortcut for toggling model edges, but its handler lives in <code>#handleKeyPress</code> (listening to the deprecated <code>keypress</code> event) and returns early without calling <code>evt.preventDefault()</code>. Modern browsers do not fire <code>keypress</code> for <code>Ctrl</code> combinations, so the shortcut never runs and pressing <code>Ctrl+W</code> closes the browser tab instead. Kiri:Moto should move the handler into <code>#handleKeyDown</code> with <code>preventDefault()</code> -- or remap it to a shortcut browsers do not reserve for closing tabs -- and update the Hotkeys dialog to match.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-24-ctrl-w-toggle-edges.png" alt="Side-by-side comparison showing Ctrl+W failing to toggle edges or call preventDefault()" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Actual vs. expected hotkey handling: edge rendering state stays <code>false</code> before and after <code>Ctrl+W</code>, and <code>defaultPrevented</code> stays <code>false</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-24-ctrl-w-toggle-edges.kmz">ui-24-ctrl-w-toggle-edges.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Press <code>Shift+H</code> to confirm the Hotkeys dialog lists <code>Ctrl+W</code> for toggling model edges.</li>
+<li>Close the dialog and press <code>Ctrl+W</code> (even in fullscreen or PWA mode).</li>
+<li><code>#handleKeyPress</code> never receives <code>Ctrl+W</code>; even with a synthetic <code>keypress</code> event, the early <code>return</code> skips <code>evt.preventDefault()</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/keyboard.js#L91-L97" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/keyboard.js:91-97</code></a>, line 95 attaches <code>#handleKeyPress</code> to the deprecated <code>'keypress'</code> event. Inside <code>#handleKeyPress</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/keyboard.js#L256-L263" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/keyboard.js:256-263</code></a>), <code>case 'w'</code> runs the click handler and returns immediately:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="c1">// Handle widget grouping (disabled: broken, conflicts with hash settings)</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">evt</span><span class="p">.</span><span class="nx">ctrlKey</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="nx">evt</span><span class="p">.</span><span class="nx">key</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// case 'g': return this.#api.group.merge();</span>
+<span class="w">                </span><span class="c1">// case 'u': return this.#api.group.split();</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s1">'w'</span><span class="o">:</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nx">$</span><span class="p">(</span><span class="s1">'render-edges'</span><span class="p">).</span><span class="nx">onclick</span><span class="p">();</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li>Returning early at line 261 bypasses <code>evt.preventDefault()</code> and <code>evt.stopPropagation()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/keyboard.js#L426-L430" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/keyboard.js:426-430</code></a>.</li>
+<li><code>#handleKeyDown</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/keyboard.js#L143-L225" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/keyboard.js:143-225</code></a>) has no <code>case 87</code> (<code>'W'</code>) handler.</li>
+<li><code>showHotKeys()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/keyboard.js#L467" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/keyboard.js:467</code></a> still advertises <code>[&quot;Ctrl+W&quot;, &quot;toggle model edges&quot;]</code>.</li>
+<li>Outside fullscreen or PWA windows, browsers also reserve <code>Ctrl+W</code> to close the current tab, so moving it to <code>keydown</code> alone will not stop normal browser tabs from closing.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>before</code>: <code>false</code></li>
+<li><code>after</code>: <code>false</code></li>
+<li><code>defaultPrevented</code>: <code>false</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/keyboard.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/keyboard.js</code></a>.</p>
+<p>Minimal fix: move the edge-toggle shortcut out of <code>#handleKeyPress</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/keyboard.js#L256-L263" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/keyboard.js:256-263</code></a>) into <code>#handleKeyDown</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/keyboard.js#L143-L225" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/keyboard.js:143-225</code></a>) and call <code>evt.preventDefault()</code> and <code>evt.stopPropagation()</code>. Because browsers reserve <code>Ctrl+W</code> outside fullscreen/PWA, consider remapping it to a non-reserved shortcut and updating <code>showHotKeys()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/keyboard.js#L467" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/keyboard.js:467</code></a> to match.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Trigger the toggle-edges shortcut and verify model edge rendering toggles on and off.</li>
+<li>Confirm <code>evt.defaultPrevented</code> is <code>true</code> for the handled key event.</li>
+<li>Open <code>Shift+H</code> and verify the displayed hotkey matches the working binding.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-13-utils-avgc-uses-wrong.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-13-utils-avgc-uses-wrong</span></a>
+  <a class="pager-card right" href="ui-44-invalid-calc-50-1.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-44-invalid-calc-50-1</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

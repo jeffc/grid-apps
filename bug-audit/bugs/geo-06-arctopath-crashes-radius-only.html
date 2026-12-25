@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geo-06-arctopath-crashes-radius-only - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">arcToPath() crashes in radius-only mode and checks end.x twice</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>geo-06-arctopath-crashes-radius-only</code></span>
+    <span class="badge badge-neutral">Geometry</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM, FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-GEO-06">Plan: PR-GEO-06</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-geo-arctopath-and-arc-helpers.html"><code>mass-fix-geo-arctopath-and-arc-helpers</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-arctopath-and-arc-helpers" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/898df26f6f16315b968000abb904ddf40d034e2f" target="_blank" rel="noopener noreferrer"><code>898df26f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-geo-arctopath-and-arc-helpers.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-arctopath-and-arc-helpers" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-geo-arctopath-and-arc-helpers">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/geo-06-arctopath-crashes-radius-only.kmz" download>Download geo-06-arctopath-crashes-radius-only.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Calling <code>arcToPath()</code> with <code>opts.radius</code> and no <code>opts.center</code> crashes immediately with a <code>TypeError</code> because the code writes <code>center.x</code>, <code>center.y</code>, and <code>center.r</code> without initializing <code>center</code> first. In the same function, the empty-arc guard checks <code>end.x === undefined</code> twice and never checks <code>end.y</code>. Kiri:Moto should initialize <code>center = {}</code> before populating it in the radius branch and check <code>end.y === undefined</code> in the guard.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/geo-06-arctopath-crashes-radius-only.png" alt="Screenshot showing arcToPath throwing TypeError when called with radius only or missing end.y" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Omitting <code>opts.center</code> while passing <code>opts.radius</code> throws before any arc points are built, and a missing <code>end.y</code> slips past the duplicated <code>end.x</code> guard.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/geo-06-arctopath-crashes-radius-only.kmz">geo-06-arctopath-crashes-radius-only.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node, import <code>arcToPath</code> from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js</code></a> and <code>newPoint</code> from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js</code></a>.</li>
+<li>Call <code>arcToPath(newPoint(10,0,0), newPoint(0,10,0), 16, { clockwise: false, radius: 10 })</code>.</li>
+<li>Observe <code>TypeError: Cannot set properties of undefined (setting 'x')</code>.</li>
+<li>Passing an <code>end</code> object missing <code>y</code> bypasses the duplicated <code>end.x</code> guard and fails with <code>TypeError: Cannot read properties of undefined (reading 'y')</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js#L657-L689" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js:657-689</code></a>:</p>
+<ul>
+<li>Line 660 checks <code>end.x === undefined &amp;&amp; end.x === undefined &amp;&amp; center === undefined</code>--duplicating <code>end.x</code> and never checking <code>end.y</code>.</li>
+<li>When <code>center</code> is falsy and <code>radius !== undefined</code>, the <code>else if</code> branch writes directly to <code>center.x</code>, <code>center.y</code>, and <code>center.r</code> without first creating <code>center = {}</code>:</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">radius</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">pd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">end</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">start</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">end</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">start</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="p">};</span><span class="w"> </span><span class="c1">//position delta</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">dst</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">sqrt</span><span class="p">(</span><span class="nx">pd</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">pd</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">pd</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">pd</span><span class="p">.</span><span class="nx">y</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">;</span><span class="w"> </span><span class="c1">// distance</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">pr2</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">dst</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">radius</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0.001</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// center point radius</span>
+<span class="w">            </span><span class="nx">pr2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">end</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">start</span><span class="p">.</span><span class="nx">x</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">end</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">start</span><span class="p">.</span><span class="nx">y</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="p">};</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// triangulate</span>
+<span class="w">            </span><span class="nx">pr2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">base</span><span class="p">.</span><span class="nx">util</span><span class="p">.</span><span class="nx">center2pr</span><span class="p">(</span><span class="nx">start</span><span class="p">,</span><span class="w"> </span><span class="nx">end</span><span class="p">,</span><span class="w"> </span><span class="nx">radius</span><span class="p">,</span><span class="w"> </span><span class="nx">clockwise</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">pr2</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">pr2</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">center</span><span class="p">.</span><span class="nx">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">radius</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Current in-repo callers (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js#L582" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js:582</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L122" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:122</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L152" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:152</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L184" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:184</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-helical.js#L218" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-helical.js:218</code></a>) always pass <code>opts.center</code>, so only direct callers using the radius-only API hit this crash. Note that line 682 calls <code>base.util.center2pr</code> (covered separately by <code>geo-25-center2pr-inverts-clockwise-sign</code>), and lines 687-689 log <code>malfomed_arc</code> without returning when neither <code>center</code> nor <code>radius</code> is provided, crashing at line 697.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>radiusErr</code>: <code>&quot;TypeError: Cannot set properties of undefined (setting 'x')&quot;</code></li>
+<li><code>missingYErr</code>: <code>&quot;TypeError: Cannot read properties of undefined (reading 'y')&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js</code></a>.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/paths.js#L657-L689" target="_blank" rel="noopener noreferrer"><code>src/geo/paths.js:657-689</code></a>:</p>
+<ol>
+<li>Change the duplicated <code>end.x === undefined &amp;&amp; end.x === undefined</code> guard on line 660 to <code>end.x === undefined &amp;&amp; end.y === undefined</code>.</li>
+<li>Initialize <code>center = { x: pr2.x, y: pr2.y, r: radius };</code> inside the <code>else if (radius !== undefined)</code> branch instead of mutating <code>undefined</code>.</li>
+<li>Return early when neither <code>center</code> nor <code>radius</code> is provided.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Call <code>arcToPath(newPoint(10,0,0), newPoint(0,10,0), 16, { clockwise: false, radius: 10 })</code> and verify it returns interpolated arc points without throwing.</li>
+<li>Call <code>arcToPath</code> with <code>end.y === undefined</code> and verify the guard handles it cleanly.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-04-isolate-bodies-layout.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-04-isolate-bodies-layout</span></a>
+  <a class="pager-card right" href="geo-07-cleanclippertree-never-cleans-hole.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">geo-07-cleanclippertree-never-cleans-hole</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-cam-tab-deletion-and-mirror - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-CAM-30</code></span>
+    <span class="badge prio-P1">P1 High</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">CAM</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/13e4cbe841e1d34f92b50a8346397a515765cb7d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>13e4cbe8</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-cam-tab-deletion-and-mirror</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(cam): fix tab deletion index bug and CAM widget.mirror payload handling</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-cam-tab-deletion-and-mirror &amp;&amp; git checkout -b mass-fix-cam-tab-deletion-and-mirror FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-tab-deletion-and-mirror" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-cam-tab-deletion-and-mirror" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-cam-tab-deletion-and-mirror &amp;&amp; git checkout -b mass-fix-cam-tab-deletion-and-mirror FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-CAM-30">PR-CAM-30 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/cam-tab-mirror.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (4)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/13e4cbe841e1d34f92b50a8346397a515765cb7d/src/kiri/core/widget.js" target="_blank" rel="noopener noreferrer">src/kiri/core/widget.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/13e4cbe841e1d34f92b50a8346397a515765cb7d/src/kiri/mode/cam/app/init-ui.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/app/init-ui.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/13e4cbe841e1d34f92b50a8346397a515765cb7d/src/kiri/app/widgets.js" target="_blank" rel="noopener noreferrer">src/kiri/app/widgets.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/13e4cbe841e1d34f92b50a8346397a515765cb7d/src/kiri/mode/cam/app/cl-tab.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/app/cl-tab.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Both bugs corrupt CAM tabs in cl-tab.js and widget mirror handlers; keeping them together covers tab persistence across mirror, rotate, and repeated delete clicks.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Load cam-64 and cam-65 .kmz files, mirror a widget with tabs/holes/traces, delete multiple tabs in sequence, and reload/rotate Z.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (2)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="cam-64-cam-widget-mirror-handler"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/cam-64-cam-widget-mirror-handler.html">cam-64-cam-widget-mirror-handler</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: CAM</span><a class="badge badge-plan" href="../bugs/cam-64-cam-widget-mirror-handler.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">CAM widget.mirror handler ignores payload wrapper, failing to mirror tabs or clear holes/traces</h3><p class="ba-bug-summary">When mirroring a part in CAM mode, Widget.mirror() emits &#x27;widget.mirror&#x27; with a wrapper object { widget: this }, but the CAM listener accepts widget directly without destructuring.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/cam-64-cam-widget-mirror-handler.kmz" download>Download cam-64-cam-widget-mirror-handler.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">GIF</span></div><img class="zoomable" src="../screenshots/cam-64-cam-widget-mirror-handler.gif" alt="Before (b5858e7e) visual for cam-64-cam-widget-mirror-handler" loading="lazy"><div class="ba-caption">widget.mirror event destructure mismatch left tab.pos.x stuck at +14 mm after mirroring.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-cam-tab-deletion-and-mirror</code>)</span><span class="badge badge-impl">GIF</span></div><img class="zoomable" src="../screenshots/after/cam-64-cam-widget-mirror-handler.gif" alt="After (mass-fix-cam-tab-deletion-and-mirror) visual for cam-64-cam-widget-mirror-handler" loading="lazy"><div class="ba-caption">Fixed { widget } destructuring mirrors tab.pos.x from 14 to -14 mm (box.x=-14, rotIsArray=true, errs=0).</div></div></div></article><article class="ba-bug-card" id="cam-65-tab-deletion-deletes-unrelated"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/cam-65-tab-deletion-deletes-unrelated.html">cam-65-tab-deletion-deletes-unrelated</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: CAM</span><a class="badge badge-plan" href="../bugs/cam-65-tab-deletion-deletes-unrelated.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Tab deletion deletes unrelated tab 0 on repeat click and Z-rotate crashes after reload</h3><p class="ba-bug-summary">Two bugs live in CAM&#x27;s tab handling in cl-tab.js.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/cam-65-tab-deletion-deletes-unrelated.kmz" download>Download cam-65-tab-deletion-deletes-unrelated.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">GIF</span></div><img class="zoomable" src="../screenshots/cam-65-tab-deletion-deletes-unrelated.gif" alt="Before (b5858e7e) visual for cam-65-tab-deletion-deletes-unrelated" loading="lazy"><div class="ba-caption">cl-tab.js did not clear hovered tab after splice (deleting unrelated tab A on 2nd click) and crashed calling rot.toArray() on deserialized quaternions.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-cam-tab-deletion-and-mirror</code>)</span><span class="badge badge-impl">GIF</span></div><img class="zoomable" src="../screenshots/after/cam-65-tab-deletion-deletes-unrelated.gif" alt="After (mass-fix-cam-tab-deletion-and-mirror) visual for cam-65-tab-deletion-deletes-unrelated" loading="lazy"><div class="ba-caption">Fixed toQuaternion() rotates plain {_x,_y,_z,_w} tabs with err=null; tabHoverUp clears lastTab (true) and guards findIndex &gt;= 0 (true).</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">3 files &middot; 7 chunks &middot; 81 lines</span></summary><div class="rg-body"><p class="rg-intro">Unwrap { widget } in the CAM widget.mirror listener, convert deserialized tab quaternions cleanly across mirror/rotate, rotate visible tab boxes when mirroring, and clear stale hover state so repeat clicks cannot delete unrelated tabs. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-tab-deletion-and-mirror" target="_blank" rel="noopener noreferrer"><code>mass-fix-cam-tab-deletion-and-mirror</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/13e4cbe841e1d34f92b50a8346397a515765cb7d" target="_blank" rel="noopener noreferrer"><code>13e4cbe8</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/cam-tab-mirror.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8102 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/mode/cam/app/cl-tab.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Add toQuaternion(), rotate visible tab geometry on mirror, and fix tab deletion index/state.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/13e4cbe841e1d34f92b50a8346397a515765cb7d/src/kiri/mode/cam/app/cl-tab.js#L10-L25" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/app/cl-tab.js#L10-L25</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/13e4cbe841e1d34f92b50a8346397a515765cb7d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 13e4cbe8</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25</pre><pre class="rg-pre highlight"><code><span class="kd">let</span><span class="w"> </span><span class="nx">showTab</span><span class="p">,</span><span class="w"> </span><span class="nx">lastTab</span><span class="p">,</span><span class="w"> </span><span class="nx">tab</span><span class="p">,</span><span class="w"> </span><span class="nx">iw</span><span class="p">,</span><span class="w"> </span><span class="nx">ic</span><span class="p">;</span>
+
+<span class="c1">// Convert Quaternion instances, arrays, or deserialized plain {_x,_y,_z,_w} objects to THREE.Quaternion</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">toQuaternion</span><span class="p">(</span><span class="nx">rot</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">Array</span><span class="p">.</span><span class="nx">isArray</span><span class="p">(</span><span class="nx">rot</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Quaternion</span><span class="p">(</span><span class="nx">rot</span><span class="p">[</span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="nx">rot</span><span class="p">[</span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="nx">rot</span><span class="p">[</span><span class="mf">2</span><span class="p">],</span><span class="w"> </span><span class="nx">rot</span><span class="p">[</span><span class="mf">3</span><span class="p">]);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">rot</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="ow">typeof</span><span class="w"> </span><span class="nx">rot</span><span class="p">.</span><span class="nx">toArray</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'function'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="p">[</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">w</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">rot</span><span class="p">.</span><span class="nx">toArray</span><span class="p">();</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Quaternion</span><span class="p">(</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="nx">w</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Quaternion</span><span class="p">(</span><span class="nx">rot</span><span class="p">.</span><span class="nx">_x</span><span class="p">,</span><span class="w"> </span><span class="nx">rot</span><span class="p">.</span><span class="nx">_y</span><span class="p">,</span><span class="w"> </span><span class="nx">rot</span><span class="p">.</span><span class="nx">_z</span><span class="p">,</span><span class="w"> </span><span class="nx">rot</span><span class="p">.</span><span class="nx">_w</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">mirrorTabs</span><span class="p">(</span><span class="nx">widget</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">tabs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">widgets</span><span class="p">.</span><span class="nx">annotate</span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">id</span><span class="p">).</span><span class="nx">tab</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">[];</span></code></pre></div></td><td class="rg-why-cell">Saved workspaces deserialize quaternions as plain {_x,_y,_z,_w} objects or arrays without .toArray(), so mirrorTabs and rotateTabs crashed or misread them.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/13e4cbe841e1d34f92b50a8346397a515765cb7d/src/kiri/mode/cam/app/cl-tab.js#L27-L43" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/app/cl-tab.js#L27-L43</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/13e4cbe841e1d34f92b50a8346397a515765cb7d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 13e4cbe8</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">27
+28
+29
+30
+31
+32
+33
+34
+35
+36
+37
+38
+39
+40
+41
+42
+43</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">id</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="p">,</span><span class="w"> </span><span class="nx">rot</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">rec</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">tab</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">tabs</span><span class="p">[</span><span class="nx">id</span><span class="p">];</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">or</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">toQuaternion</span><span class="p">(</span><span class="nx">rot</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Euler</span><span class="p">().</span><span class="nx">setFromQuaternion</span><span class="p">(</span><span class="nx">or</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">e</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">PI</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">e</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">nr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Quaternion</span><span class="p">().</span><span class="nx">setFromEuler</span><span class="p">(</span><span class="nx">e</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">rec</span><span class="p">.</span><span class="nx">rot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">nr</span><span class="p">.</span><span class="nx">toArray</span><span class="p">();</span>
+<span class="w">        </span><span class="nx">pos</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="nx">pos</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">tab</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">tab</span><span class="p">.</span><span class="nx">box</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// Apply the delta rotation so the visible tab box matches the mirrored orientation</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">dq</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">nr</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">multiply</span><span class="p">(</span><span class="nx">or</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">invert</span><span class="p">());</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">m4</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Matrix4</span><span class="p">().</span><span class="nx">makeRotationFromQuaternion</span><span class="p">(</span><span class="nx">dq</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">tab</span><span class="p">.</span><span class="nx">box</span><span class="p">.</span><span class="nx">geometry</span><span class="p">.</span><span class="nx">applyMatrix4</span><span class="p">(</span><span class="nx">m4</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">tab</span><span class="p">.</span><span class="nx">box</span><span class="p">.</span><span class="nx">position</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="nx">SPACE</span><span class="p">.</span><span class="nx">update</span><span class="p">();</span></code></pre></div></td><td class="rg-why-cell">Stores mirrored rot as an array and applies the delta quaternion to tab.box.geometry so the displayed box matches the mirrored cut tab.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/13e4cbe841e1d34f92b50a8346397a515765cb7d/src/kiri/mode/cam/app/cl-tab.js#L48-L60" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/app/cl-tab.js#L48-L60</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/13e4cbe841e1d34f92b50a8346397a515765cb7d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 13e4cbe8</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">48
+49
+50
+51
+52
+53
+54
+55
+56
+57
+58
+59
+60</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="nx">tabs</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">rec</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">id</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="p">,</span><span class="w"> </span><span class="nx">rot</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">rec</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">q</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">toQuaternion</span><span class="p">(</span><span class="nx">rot</span><span class="p">);</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">coff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">track</span><span class="p">.</span><span class="nx">center</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">tab</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">tabs</span><span class="p">[</span><span class="nx">id</span><span class="p">];</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">m4</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Matrix4</span><span class="p">().</span><span class="nx">makeRotationFromEuler</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Euler</span><span class="p">(</span><span class="nx">x</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="p">));</span>
+<span class="w">        </span><span class="c1">// update position vector</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">vc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Vector3</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">z</span><span class="p">).</span><span class="nx">applyMatrix4</span><span class="p">(</span><span class="nx">m4</span><span class="p">);</span>
+<span class="w">        </span><span class="c1">// update rotation quaternion</span>
+<span class="w">        </span><span class="nx">rec</span><span class="p">.</span><span class="nx">rot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Quaternion</span><span class="p">().</span><span class="nx">multiplyQuaternions</span><span class="p">(</span>
+<span class="w">            </span><span class="nx">q</span><span class="p">,</span>
+<span class="w">            </span><span class="ow">new</span><span class="w"> </span><span class="nx">THREE</span><span class="p">.</span><span class="nx">Quaternion</span><span class="p">().</span><span class="nx">setFromRotationMatrix</span><span class="p">(</span><span class="nx">m4</span><span class="p">)</span>
+<span class="w">        </span><span class="p">).</span><span class="nx">toArray</span><span class="p">();</span></code></pre></div></td><td class="rg-why-cell">Reuses toQuaternion() inside rotateTabs() instead of assuming array or THREE.Quaternion methods exist.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/13e4cbe841e1d34f92b50a8346397a515765cb7d/src/kiri/mode/cam/app/cl-tab.js#L181-L194" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/app/cl-tab.js#L181-L194</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/13e4cbe841e1d34f92b50a8346397a515765cb7d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 13e4cbe8</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">181
+182
+183
+184
+185
+186
+187
+188
+189
+190
+191
+192
+193
+194</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">lastTab</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">widget</span><span class="p">,</span><span class="w"> </span><span class="nx">box</span><span class="p">,</span><span class="w"> </span><span class="nx">id</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lastTab</span><span class="p">;</span>
+<span class="w">        </span><span class="c1">// Clear lastTab so a repeat click without hover cannot delete unrelated tabs</span>
+<span class="w">        </span><span class="nx">lastTab</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">        </span><span class="nx">widget</span><span class="p">.</span><span class="nx">adds</span><span class="p">.</span><span class="nx">remove</span><span class="p">(</span><span class="nx">box</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">widget</span><span class="p">.</span><span class="nx">mesh</span><span class="p">.</span><span class="nx">remove</span><span class="p">(</span><span class="nx">box</span><span class="p">);</span>
+<span class="w">        </span><span class="ow">delete</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">tabs</span><span class="p">[</span><span class="nx">id</span><span class="p">];</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">ta</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">widgets</span><span class="p">.</span><span class="nx">annotate</span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">id</span><span class="p">).</span><span class="nx">tab</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">ix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ta</span><span class="p">.</span><span class="nx">findIndex</span><span class="p">(</span><span class="nx">rec</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">rec</span><span class="p">.</span><span class="nx">id</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">id</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ix</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">ta</span><span class="p">.</span><span class="nx">splice</span><span class="p">(</span><span class="nx">ix</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">save</span><span class="p">();</span>
+<span class="w">        </span><span class="nx">widget</span><span class="p">.</span><span class="nx">saveState</span><span class="p">();</span></code></pre></div></td><td class="rg-why-cell">Leaving lastTab set meant a second click without hovering deleted index 0 because ix defaulted to 0 when no matching id was found. Clearing lastTab and using findIndex() fixes both.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/mode/cam/app/init-ui.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Destructure { widget } in the widget.mirror event handler.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/13e4cbe841e1d34f92b50a8346397a515765cb7d/src/kiri/mode/cam/app/init-ui.js#L964-L969" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/app/init-ui.js#L964-L969</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/13e4cbe841e1d34f92b50a8346397a515765cb7d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 13e4cbe8</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">964
+965
+966
+967
+968
+969</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="p">});</span>
+
+<span class="w">    </span><span class="c1">// Widget.mirror emits { widget: this }</span>
+<span class="w">    </span><span class="nx">api</span><span class="p">.</span><span class="nx">event</span><span class="p">.</span><span class="nx">on</span><span class="p">(</span><span class="s2">"widget.mirror"</span><span class="p">,</span><span class="w"> </span><span class="p">({</span><span class="w"> </span><span class="nx">widget</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">env</span><span class="p">.</span><span class="nx">isCamMode</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="p">;</span></code></pre></div></td><td class="rg-why-cell">Widget.mirror emits { widget: this }, so receiving the raw payload passed an object with undefined id into mirrorTabs().</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/cam-tab-mirror.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node VM test for deserialized quaternions, tab mirroring/rotation, and repeat tabHoverUp clicks.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/13e4cbe841e1d34f92b50a8346397a515765cb7d/test/cam-tab-mirror.mjs#L68-L77" target="_blank" rel="noopener noreferrer">test/cam-tab-mirror.mjs#L68-L77</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/13e4cbe841e1d34f92b50a8346397a515765cb7d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 13e4cbe8</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">68
+69
+70
+71
+72
+73
+74
+75
+76
+77</pre><pre class="rg-pre highlight"><code><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">annoStore</span><span class="p">.</span><span class="nx">w1</span><span class="p">.</span><span class="nx">tab</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">pos</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mf">14</span><span class="p">,</span><span class="w"> </span><span class="s1">'tab 1 X position must mirror'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">boxA</span><span class="p">.</span><span class="nx">position</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mf">14</span><span class="p">,</span><span class="w"> </span><span class="s1">'tab 1 box X position must mirror'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Array</span><span class="p">.</span><span class="nx">isArray</span><span class="p">(</span><span class="nx">annoStore</span><span class="p">.</span><span class="nx">w1</span><span class="p">.</span><span class="nx">tab</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">rot</span><span class="p">),</span><span class="w"> </span><span class="s1">'mirrored rot stored as array'</span><span class="p">);</span>
+
+<span class="c1">// --- cam-65: rotateTabs handles plain deserialized quaternion objects without throwing ---</span>
+<span class="nx">rotateTabs</span><span class="p">(</span><span class="nx">widget</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">PI</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">);</span>
+<span class="nx">annoStore</span><span class="p">.</span><span class="nx">w1</span><span class="p">.</span><span class="nx">tab</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">rot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">isQuaternion</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">_x</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">_y</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">_z</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">_w</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="p">};</span>
+<span class="nx">rotateTabs</span><span class="p">(</span><span class="nx">widget</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">PI</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Array</span><span class="p">.</span><span class="nx">isArray</span><span class="p">(</span><span class="nx">annoStore</span><span class="p">.</span><span class="nx">w1</span><span class="p">.</span><span class="nx">tab</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">rot</span><span class="p">),</span><span class="w"> </span><span class="s1">'rotateTabs converts plain quaternion without throwing'</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Verifies mirrored X position/box, array quaternion output, and rotateTabs() handling plain {_x,_y,_z,_w} records.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/13e4cbe841e1d34f92b50a8346397a515765cb7d/test/cam-tab-mirror.mjs#L80-L84" target="_blank" rel="noopener noreferrer">test/cam-tab-mirror.mjs#L80-L84</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/13e4cbe841e1d34f92b50a8346397a515765cb7d" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 13e4cbe8</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">80
+81
+82
+83
+84</pre><pre class="rg-pre highlight"><code><span class="nx">tabHoverUp</span><span class="p">();</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">annoStore</span><span class="p">.</span><span class="nx">w1</span><span class="p">.</span><span class="nx">tab</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">t</span><span class="p">.</span><span class="nx">id</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="s1">'first click deletes hovered tab B'</span><span class="p">);</span>
+<span class="nx">tabHoverUp</span><span class="p">();</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">annoStore</span><span class="p">.</span><span class="nx">w1</span><span class="p">.</span><span class="nx">tab</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">t</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">t</span><span class="p">.</span><span class="nx">id</span><span class="p">),</span><span class="w"> </span><span class="p">[</span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="s1">'second click without hover must leave tab A intact'</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Deletes tab B via tabHoverUp and verifies a second click without hover leaves tab A untouched.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-cam-anim-2d-and-ui-controls.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-cam-anim-2d-and-ui-controls</span></a>
+  <a class="pager-card right" href="mass-fix-cam-hole-and-origin-selection.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-cam-hole-and-origin-selection</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

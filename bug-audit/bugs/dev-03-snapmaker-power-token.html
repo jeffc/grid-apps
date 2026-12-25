@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dev-03-snapmaker-power-token - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">exportGCode leaves literal {power} token unexpanded in gcodePre</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>dev-03-snapmaker-power-token</code></span>
+    <span class="badge badge-neutral">Device Profiles</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: LASER</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-DEV-01">Plan: PR-DEV-01</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-dev-wjet-drag-snapmaker-macros.html"><code>mass-fix-dev-wjet-drag-snapmaker-macros</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-dev-wjet-drag-snapmaker-macros" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/f781b7c0db186522b9da76b0dd28757fb0e9f6bf" target="_blank" rel="noopener noreferrer"><code>f781b7c0</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-dev-wjet-drag-snapmaker-macros.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-dev-wjet-drag-snapmaker-macros" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-dev-wjet-drag-snapmaker-macros">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/dev-03-snapmaker-power-token.kmz" download>Download dev-03-snapmaker-power-token.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When exporting laser G-code for stock Snapmaker A250T or A350T profiles, line 4 of the header comes out as literal <code>M3 P{power} S255   ; set default laser power</code>. <code>exportGCode</code> copies <code>dev.gcodePre</code> lines straight into the output without substituting <code>{power}</code>, even though it has already calculated the numeric laser power two lines earlier.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/dev-03-snapmaker-power-token.png" alt="Kiri:Moto LASER mode preview for dev03-snapmaker-power with banner highlighting literal M3 P{power} S255" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The red &quot;ACTUAL&quot; panel highlights the unexpanded <code>M3 P{power} S255   ; set default laser power</code> line emitted in the G-code header. With <code>Power</code> set to <code>80</code> in the left panel, Kiri:Moto correctly expands <code>{power}</code> to <code>204.000</code> later on the cut line, just not in <code>gcodePre</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/dev-03-snapmaker-power-token.kmz">dev-03-snapmaker-power-token.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch Kiri:Moto to <strong>LASER</strong> mode.</li>
+<li>Select stock device <code>Snapmaker.A250T</code> or <code>Snapmaker.A350T</code>.</li>
+<li>Slice and preview any model (for example, the square in the workspace with <code>Power: 80</code>, <code>Speed: 1000</code>).</li>
+<li>Export G-code and look at line 4 of the file: it reads <code>M3 P{power} S255   ; set default laser power</code> instead of a numeric power value.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L614-L626" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:614-626</code></a>, <code>exportGCode</code> computes <code>power</code> on line 621, then appends every entry in <code>dev.gcodePre</code> verbatim on lines 623-625:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="nx">dx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">dy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">feedrate</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`</span><span class="si">${</span><span class="nx">space</span><span class="si">}</span><span class="sb">F</span><span class="si">${</span><span class="nx">speed</span><span class="si">}</span><span class="sb">`</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">power</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">max_power</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="nx">pct</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">100</span><span class="p">)).</span><span class="nx">toFixed</span><span class="p">(</span><span class="mf">3</span><span class="p">);</span>
+
+<span class="w">            </span><span class="p">(</span><span class="nx">dev</span><span class="p">.</span><span class="nx">gcodePre</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">[]).</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">line</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">lines</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">line</span><span class="p">);</span>
+<span class="w">            </span><span class="p">});</span>
+</code></pre></div>
+<p>By contrast, when emitting <code>cut_on</code> on lines 644-650, <code>exportGCode</code> runs token substitution:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                        </span><span class="nx">cut_on</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">line</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="nx">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">line</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="s1">'{power}'</span><span class="p">,</span><span class="w"> </span><span class="nx">power</span><span class="p">);</span>
+<span class="w">                            </span><span class="nx">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">line</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="s1">'{color}'</span><span class="p">,</span><span class="w"> </span><span class="nx">color</span><span class="p">);</span>
+<span class="w">                            </span><span class="nx">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">line</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="s1">'{thick}'</span><span class="p">,</span><span class="w"> </span><span class="nx">thick</span><span class="p">);</span>
+<span class="w">                            </span><span class="nx">line</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">line</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="s1">'{z}'</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="p">);</span>
+<span class="w">                            </span><span class="nx">lines</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">line</span><span class="p">);</span>
+<span class="w">                        </span><span class="p">});</span>
+</code></pre></div>
+<p>Both stock Snapmaker laser profiles put <code>{power}</code> on line 8 of their <code>pre</code> header:</p>
+<ul>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/laser/Snapmaker.A250T.json#L4-L12" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/laser/Snapmaker.A250T.json:4-12</code></a> (line 8)</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/dev/laser/Snapmaker.A350T.json#L4-L12" target="_blank" rel="noopener noreferrer"><code>src/kiri/dev/laser/Snapmaker.A350T.json:4-12</code></a> (line 8)</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-json"><span class="w">        </span><span class="s2">"M106 P0 S255   ; fan on"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"M3 P{power} S255   ; set default laser power"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"M5             ; laser off"</span><span class="p">,</span>
+</code></pre></div>
+<p>Because <code>dev.gcodePre</code> skips <code>.replace('{power}', power)</code>, the placeholder reaches the exported file unchanged.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li>Bad header line:</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-gcode">M3 P{power} S255   ; set default laser power
+</code></pre></div>
+<ul>
+<li>First 10 lines of exported G-code:</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-gcode">G90            ; absolute positioning
+G21            ; metric units
+M106 P0 S255   ; fan on
+M3 P{power} S255   ; set default laser power
+M5             ; laser off
+G0 F3000       ; default feed rates
+G1 F800        ; default feed rates
+G0 X125.100 Y107.400
+M3 P204.000
+G1 X125.100 Y127.600 F1000
+</code></pre></div>
+<p>Notice that line 9 (<code>M3 P204.000</code>) expanded <code>{power}</code> to <code>204.000</code> (80% of 255), while line 4 still has the literal <code>{power}</code> text.</p>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/211" target="_blank" rel="noopener noreferrer">#211</a> (Closed, 2022-06-25) -- Kiri Moto Laser always at S255 despite 5 % setting:</strong> Reporter hit laser power always exporting as S255 regardless of the 5% setting; adjacent laser {power} handling in exportGCode, not literal unexpanded {power} in gcodePre.</li>
+<li><strong>Forum thread <a href="https://forum.grid.space/t/set-laser-power/2263" target="_blank" rel="noopener noreferrer">Set Laser Power</a> (2024-12-03, forum.grid.space):</strong> User reports S{power} always outputs S255 and Stewart confirms laser mode ignores the output profile power setting; adjacent {power} bug in exportGCode, not literal unexpanded {power} in gcodePre.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>There is no open PR for this issue. Substitute <code>{power}</code> when emitting <code>dev.gcodePre</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L623-L625" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:623-625</code></a> (right after <code>power</code> is computed on line 621):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="p">(</span><span class="nx">dev</span><span class="p">.</span><span class="nx">gcodePre</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="p">[]).</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">line</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">lines</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">line</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="s1">'{power}'</span><span class="p">,</span><span class="w"> </span><span class="nx">power</span><span class="p">));</span>
+<span class="w">            </span><span class="p">});</span>
+</code></pre></div>
+<p>Note that <code>color</code> and <code>thick</code> are only passed into the per-polygon callback at line 627 (and <code>z</code> is still <code>0</code> before any point is read at line 670), so only <code>{power}</code> is ready at line 623. (Using <code>replaceAll</code> or a global regex <code>/\{power\}/g</code> also handles a line that references <code>{power}</code> more than once.)</p>
+<p><strong>Tests / edge cases to verify:</strong></p>
+<ul>
+<li>Exporting with <code>Snapmaker.A250T</code> and <code>Snapmaker.A350T</code> at <code>Power: 80</code> emits <code>M3 P204.000 S255   ; set default laser power</code> instead of <code>M3 P{power} S255</code>.</li>
+<li>Exporting at <code>Power: 100</code> (with default <code>laserMaxPower</code> of <code>255</code>) emits <code>M3 P255.000 S255</code>.</li>
+<li>Profiles without <code>{power}</code> in <code>gcodePre</code> produce byte-for-byte identical headers.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="dev-01-makera-z1-g4-dwell.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">dev-01-makera-z1-g4-dwell</span></a>
+  <a class="pager-card right" href="dev-05-setmode-skips-setdevicecode-cached.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">dev-05-setmode-skips-setdevicecode-cached</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

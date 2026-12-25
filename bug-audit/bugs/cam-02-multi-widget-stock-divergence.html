@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-02-multi-widget-stock-divergence - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Per-widget stock recomputation diverges from settings.stock on multi-widget jobs</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-02-multi-widget-stock-divergence</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Critical">Critical</span>
+    <span class="badge badge-neutral">Effort: Medium</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-pr-Fixed">Fixed PR #544</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#OPEN-01">Plan: OPEN-01 (Open PR #544)</a>
+  </div>
+  
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-02-multi-widget-stock-divergence.kmz" download>Download cam-02-multi-widget-stock-divergence.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>slice.js</code> and <code>prepare.js</code> ignore <code>settings.stock</code> (which spans all widgets on the platform) and recompute <code>stock</code> from each individual widget's bounding box. On multi-widget CAM jobs where parts have different heights, shorter widgets get truncated Z tops and dangerously low <code>zSafe</code> rapid retract heights that pass inside the stock and neighboring parts. In non-offset mode with a zero stock dimension, the platform preview also falls back to offset mode while <code>slice.js</code> errors out. Both files should use the shared <code>settings.stock</code> dimensions and match <code>platform.js</code>'s zero-dimension fallback.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-02-multi-widget-stock-divergence.png" alt="Two widgets of different heights showing low G0 Z rapid moves relative to the taller stock" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The shorter widget (10 mm tall) gets sliced and retracted using its own local stock height instead of the shared 35 mm workspace stock.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-02-multi-widget-stock-divergence.kmz">cam-02-multi-widget-stock-divergence.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, load two boxes side by side: Widget A (20x20x10 mm) and Widget B (20x20x30 mm).</li>
+<li>Keep <code>camStockOffset: true</code> and set <code>camStockX: 5</code>, <code>camStockY: 5</code>, <code>camStockZ: 5</code>, <code>camZAnchor: &quot;middle&quot;</code>, and <code>camZClearance: 1</code>.</li>
+<li>Confirm <code>settings.stock.z</code> is <code>35</code> and Widget A's <code>track.top</code> is <code>22.5</code> (from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L224" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:224</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L258" target="_blank" rel="noopener noreferrer"><code>258</code></a>).</li>
+<li>Add a <code>rough</code> or <code>pocket</code> operation, slice, prepare, and export G-code.</li>
+<li>Inspect the exported <code>G0 Z</code> heights and Widget A's workarea: Widget A uses a local <code>stock.z</code> of <code>15</code> instead of <code>35</code>. Switching <code>camZAnchor</code> to <code>&quot;top&quot;</code> triggers <code>&quot;Z Bottom cannot be above or equal to Z Top&quot;</code> on Widget A, and setting <code>camStockOffset: false</code> with <code>camStockX: 0</code>, <code>camStockY: 50</code>, <code>camStockZ: 20</code> previews fine but fails in <code>slice.js</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>On the main thread, <code>platformUpdateStock()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L244-L259" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:244-259</code></a>) calculates <code>settings.stock</code> from the combined bounds of all widgets and falls back to offset mode if <code>stock.x * stock.y * stock.z === 0</code>. Both <code>update_top_z()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L208-L235" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:208-235</code></a>) and <code>cam_export</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/export.js#L53-L54" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/export.js:53-54</code></a>) read that shared <code>settings.stock.z</code>.</p>
+<p>However, <code>var_compute</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L71-L81" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:71-81</code></a> ignores <code>settings.stock</code> and builds <code>stock</code> strictly from one widget's <code>bounds.dim</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">stock</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">camStockOffset</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">dim</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">camStockX</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">dim</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">camStockY</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">dim</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">camStockZ</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">center</span><span class="o">:</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">z</span><span class="p">)</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">camStockX</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">camStockY</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="nx">camStockZ</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">center</span><span class="o">:</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">pos</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">pos</span><span class="p">.</span><span class="nx">z</span><span class="p">)</span>
+<span class="w">        </span><span class="p">};</span>
+</code></pre></div>
+<p>And <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L152-L154" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:152-154</code></a> rejects zero stock dimensions without applying <code>platform.js</code>'s offset fallback:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">stock</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">stock</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">stock</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">error</span><span class="p">(</span><span class="s2">"one or more stock dimensions is zero&lt;br&gt;offset stock or set to non zero value"</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p><code>prepare_one</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L96-L104" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:96-104</code></a> makes the same per-widget calculation even though it already destructured <code>stock: set_stock</code> on line 86:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="nx">stock</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">camStockOffset</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">dim</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">camStockX</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">dim</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">camStockY</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">dim</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">camStockZ</span><span class="p">,</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">camStockX</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">camStockY</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="nx">camStockZ</span>
+<span class="w">        </span><span class="p">},</span>
+</code></pre></div>
+<p>For a 10 mm widget next to a 30 mm widget with <code>camStockZ = 5</code> and <code>camZAnchor = &quot;middle&quot;</code>, <code>settings.stock.z</code> is <code>35</code> and <code>track.top</code> is <code>22.5</code>, while the per-widget <code>stock.z</code> is <code>15</code>. That makes <code>slice.js</code> compute <code>ztOff = -7.5</code> and <code>zTop = 2.5</code> (dropping the top 7.5 mm of the part), and makes <code>prepare.js</code> retract at a <code>zSafe</code> well below the 30 mm neighbor and 35 mm stock top.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>workspaceStockZ</code>: <code>35</code></li>
+<li>Widgets in the workspace:
+<ul>
+<li><code>my16ecri0</code>: height <code>h = 10</code>, <code>z = 0</code>, <code>top = 22.5</code></li>
+<li><code>my16ed4s1</code>: height <code>h = 30</code>, <code>z = 0</code>, <code>top = 32.5</code></li>
+</ul>
+</li>
+<li><code>uniqueG0Z</code>: <code>[18, 38]</code> (instead of retracting all moves above the 35 mm shared stock)</li>
+<li><code>lowG0Count</code>: <code>2</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/72" target="_blank" rel="noopener noreferrer">#72</a> (Closed, 2020-03-23) -- Update Broke CNC Cutout Tab Pathing with multiple Objects:</strong> Reports retracts dropping too low on multi-object CNC layouts while single-object layouts worked, though it describes an older 2020 tab-pathing regression rather than per-widget stock divergence.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/pull/544" target="_blank" rel="noopener noreferrer">PR #544</a> (<em>Unify stock dimension calculations</em>) fixes the multi-widget offset-stock divergence in both <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js</code></a>:</p>
+<ul>
+<li>Both files now check <code>camStockOffset &amp;&amp; workspaceStock.x &gt; 0 &amp;&amp; workspaceStock.y &gt; 0 &amp;&amp; workspaceStock.z &gt; 0</code> (named <code>set_stock</code> in <code>prepare.js</code>) and reuse <code>settings.stock</code> dimensions instead of the single widget's <code>bounds.dim</code>.</li>
+<li><code>prepare.js</code> guards <code>set_stock = {}</code> and defaults <code>center</code> to <code>{ x: 0, y: 0, z: 0 }</code>.</li>
+<li><code>slice.js</code> converts <code>workspaceStock.center</code> into widget-local XY (<code>workspaceStock.center.x - pos.x</code>, <code>workspaceStock.center.y - pos.y</code>, <code>pos.z</code>) on a fresh object so it does not mutate <code>settings.stock</code>.</li>
+</ul>
+<p><strong>Remaining gaps in PR #544:</strong></p>
+<ol>
+<li>It does not add <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L255" target="_blank" rel="noopener noreferrer"><code>platform.js:255</code></a>'s zero-dimension fallback (<code>stock.x * stock.y * stock.z === 0</code>) when <code>camStockOffset</code> is <code>false</code>, so non-offset zero dimensions still preview in offset mode and error in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L152-L154" target="_blank" rel="noopener noreferrer"><code>slice.js:152-154</code></a>.</li>
+<li>In <code>slice.js</code>, PR #544 expands the indexed rotation condition to <code>(useWorkspaceStock || !camStockOffset) &amp;&amp; axisIndex &amp;&amp; isIndexed</code>. Until <code>cam-01-indexed-stock-z-nan</code> is fixed, that also exposes the <code>THREE.Vector2</code> <code>.z</code> bug when <code>camStockOffset</code> is enabled on non-90 deg indexed jobs.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-01-indexed-stock-z-nan.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-01-indexed-stock-z-nan</span></a>
+  <a class="pager-card right" href="cam-03-opindex-negated-angle.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-03-opindex-negated-angle</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

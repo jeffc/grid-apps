@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-22-loop-op-expansion-compares - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Loop op expansion compares array remain &lt; count, crashing and crossing | dividers</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-22-loop-op-expansion-compares</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-21">Plan: PR-CAM-21</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-loop-op-expansion-and-stale-state.html"><code>mass-fix-cam-loop-op-expansion-and-stale-state</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-loop-op-expansion-and-stale-state" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/ee3d23cfab9da119c8f97089e18f3d938f198b10" target="_blank" rel="noopener noreferrer"><code>ee3d23cf</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-loop-op-expansion-and-stale-state.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-loop-op-expansion-and-stale-state" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-loop-op-expansion-and-stale-state">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-22-loop-op-expansion-compares.kmz" download>Download cam-22-loop-op-expansion-compares.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Loop operation expansion in <code>cam_slice</code> checks <code>if (remain &lt; count)</code> instead of <code>if (remain.length &lt; count)</code>, comparing an array to a number. When at least one operation follows a <code>loop</code> op but fewer than <code>count</code> exist, the check evaluates <code>false</code> and crashes with a <code>TypeError</code> on <code>undefined.type</code>; when no operations follow, the error message prints a negative count. It also strips <code>|</code> stop dividers with <code>.filter(...)</code> instead of stopping at the first <code>|</code>, pulling operations from past the divider into the loop.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-22-loop-op-expansion-compares.png" alt="Loop op expansion comparing an array to count and reading past pipe dividers" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Comparing <code>remain &lt; count</code> instead of <code>remain.length &lt; count</code> lets under-filled loops fall through to <code>dup.type</code> and crash, while empty <code>remain</code> reports <code>-1</code> available.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-22-loop-op-expansion-compares.kmz">cam-22-loop-op-expansion-compares.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li><strong>Crash on short tail:</strong> In CAM mode, add a <code>loop</code> op (<code>count: 3, repeat: 2</code>) followed by one <code>rough</code> op and run slice. <code>[rough] &lt; 3</code> coerces to <code>NaN &lt; 3</code> (<code>false</code>), and line 358 throws <code>TypeError: Cannot read properties of undefined (reading 'type')</code>.</li>
+<li><strong>Negative available count:</strong> Place the <code>loop</code> op (<code>count: 3, repeat: 2</code>) last with no following ops and run slice. <code>[] &lt; 3</code> evaluates to <code>0 &lt; 3</code> (<code>true</code>), returning <code>&quot;Loop operation requires 3 following operation(s), but only -1 available&quot;</code>.</li>
+<li><strong>Crossing <code>|</code> divider:</strong> Add <code>loop(count: 2, repeat: 2)</code>, <code>rough</code>, <code>|</code>, <code>outline</code>: <code>.filter(op =&gt; op.type !== '|')</code> pulls <code>outline</code> from past the <code>|</code> stop divider into the loop before line 364 breaks at <code>|</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>All three bugs sit in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L347-L368" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:347-368</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">op</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'loop'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">count</span><span class="p">,</span><span class="w"> </span><span class="nx">repeat</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">op</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">remain</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">activeOps</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="nx">i</span><span class="o">+</span><span class="mf">1</span><span class="p">).</span><span class="nx">filter</span><span class="p">(</span><span class="nx">op</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="s1">'|'</span><span class="p">);</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">remain</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">count</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="nx">error</span><span class="p">(</span><span class="sb">`Loop operation requires </span><span class="si">${</span><span class="nx">count</span><span class="si">}</span><span class="sb"> following operation(s), but only </span><span class="si">${</span><span class="nx">remain</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="si">}</span><span class="sb"> available`</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">r</span><span class="o">=</span><span class="mf">1</span><span class="p">;</span><span class="w"> </span><span class="nx">r</span><span class="o">&lt;</span><span class="nx">repeat</span><span class="p">;</span><span class="w"> </span><span class="nx">r</span><span class="o">++</span><span class="p">)</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">c</span><span class="o">=</span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">c</span><span class="o">&lt;</span><span class="nx">count</span><span class="p">;</span><span class="w"> </span><span class="nx">c</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">dup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">remain</span><span class="p">[</span><span class="nx">c</span><span class="p">];</span>
+<span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">dup</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'loop'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="k">return</span><span class="w"> </span><span class="nx">error</span><span class="p">(</span><span class="s2">"Nested loops are not supported"</span><span class="p">);</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                    </span><span class="nx">expandedOps</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">dup</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">op</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'|'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">break</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li>Line 352 compares the array <code>remain</code> against <code>count</code> instead of <code>remain.length &lt; count</code>. Non-empty arrays stringify to <code>&quot;[object Object]&quot;</code> and coerce to <code>NaN</code>, so <code>NaN &lt; 3</code> is <code>false</code> and <code>remain[c]</code> becomes <code>undefined</code> at line 356, throwing at line 358 (<code>dup.type</code>).</li>
+<li>Line 353 subtracts <code>i + 1</code> a second time (<code>remain.length - i - 1</code>) even though <code>activeOps.slice(i + 1)</code> already removed those elements, reporting <code>-1</code> (at <code>i = 0</code>) or <code>-i - 1</code> when <code>remain</code> is empty.</li>
+<li>Line 351 uses <code>.filter(op =&gt; op.type !== '|')</code> instead of slicing up to the first <code>|</code> marker, so ops after a <code>|</code> divider get copied into <code>expandedOps</code> before the outer loop hits line 364 and breaks.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>c1</code> (short tail): <code>{ &quot;threw&quot;: &quot;TypeError: Cannot read properties of undefined (reading 'type')&quot; }</code></li>
+<li><code>c2</code> (empty tail): <code>{ &quot;err&quot;: &quot;Loop operation requires 3 following operation(s), but only -1 available&quot; }</code></li>
+<li><code>c3</code> (<code>|</code> divider case): <code>{ &quot;threw&quot;: &quot;TypeError: Cannot read properties of undefined (reading 'ops')&quot; }</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Stop <code>remain</code> at the first <code>|</code> marker, check <code>remain.length &lt; count</code>, and print <code>remain.length</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L351-L354" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:351-354</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">after</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">activeOps</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="nx">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">stop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">after</span><span class="p">.</span><span class="nx">findIndex</span><span class="p">(</span><span class="nx">o</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">o</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'|'</span><span class="p">);</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">remain</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">stop</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">after</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">stop</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">after</span><span class="p">;</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">remain</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">count</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">error</span><span class="p">(</span><span class="sb">`Loop operation requires </span><span class="si">${</span><span class="nx">count</span><span class="si">}</span><span class="sb"> following operation(s), but only </span><span class="si">${</span><span class="nx">remain</span><span class="p">.</span><span class="nx">length</span><span class="si">}</span><span class="sb"> available`</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Overlapping open PRs do not touch loop op expansion in <code>slice.js</code>.</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>loop(count: 3, repeat: 2)</code> followed by 1 <code>rough</code> op; confirm slicing returns a clean error saying <code>only 1 available</code> instead of throwing.</li>
+<li>Run <code>loop(count: 3, repeat: 2)</code> at the end of the op list; confirm the error says <code>only 0 available</code>.</li>
+<li>Run <code>loop(count: 2, repeat: 2)</code>, <code>rough</code>, <code>|</code>, <code>outline</code>; confirm the error reports <code>only 1 available</code> and does not duplicate <code>outline</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-21-indexed-mode-shifts-camztop.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-21-indexed-mode-shifts-camztop</span></a>
+  <a class="pager-card right" href="cam-23-between-op-end-widget.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-23-between-op-end-widget</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-load-obj-negative-indices-and-triangulation - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-LOAD-10</code></span>
+    <span class="badge prio-P1">P1 High</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">Loaders</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/3e33234fa714132e33f3fa0ff0e643e87ee6b014" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>3e33234f</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-load-obj-negative-indices-and-triangulation</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(load-obj): support negative indices, tab delimiters, and quad/ngon winding</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-load-obj-negative-indices-and-triangulation &amp;&amp; git checkout -b mass-fix-load-obj-negative-indices-and-triangulation FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-obj-negative-indices-and-triangulation" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-load-obj-negative-indices-and-triangulation" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-load-obj-negative-indices-and-triangulation &amp;&amp; git checkout -b mass-fix-load-obj-negative-indices-and-triangulation FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-LOAD-10">PR-LOAD-10 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/load-obj.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (4)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/3e33234fa714132e33f3fa0ff0e643e87ee6b014/src/load/obj.js" target="_blank" rel="noopener noreferrer">src/load/obj.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/3e33234fa714132e33f3fa0ff0e643e87ee6b014/src/add/array.js" target="_blank" rel="noopener noreferrer">src/add/array.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/3e33234fa714132e33f3fa0ff0e643e87ee6b014/src/geo/base.js" target="_blank" rel="noopener noreferrer">src/geo/base.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/3e33234fa714132e33f3fa0ff0e643e87ee6b014/src/geo/point.js" target="_blank" rel="noopener noreferrer">src/geo/point.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Both defects live in src/load/obj.js; fixing index parsing and ear/fan triangulation together guarantees valid OBJ meshes.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Import raw .obj fixtures from load-04 and load-18 and inspect outward normals and vertex indices.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (2)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="load-04-obj-negative-indices"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/load-04-obj-negative-indices.html">load-04-obj-negative-indices</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span><a class="badge badge-plan" href="../bugs/load-04-obj-negative-indices.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">OBJ parser breaks on negative vertex indices and tab-delimited lines</h3><p class="ba-bug-summary">The Wavefront OBJ parser fails in two common real-world cases: it never converts negative relative vertex indices (which are valid in the OBJ spec), and it only collapses ASCII spaces...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/load-04-negative-index.obj" download>Download load-04-negative-index.obj</a><a class="dl-btn" href="../workspaces/load-04-obj-negative-indices.kmz" download>Download load-04-obj-negative-indices.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/load-04-obj-negative-indices.png" alt="Before (b5858e7e) visual for load-04-obj-negative-indices" loading="lazy"><div class="ba-caption">OBJ parse threw RangeError on negative indices (f -4 -3 -2 -1) and emitted 0 floats for tab-delimited lines.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-load-obj-negative-indices-and-triangulation</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/load-04-obj-negative-indices.png" alt="After (mass-fix-load-obj-negative-indices-and-triangulation) visual for load-04-obj-negative-indices" loading="lazy"><div class="ba-caption">Emits 18 floats (NaN=false) for negative indices and 9 floats for tab-delimited OBJ.</div></div></div></article><article class="ba-bug-card" id="load-18-obj-quad-ngon-triangulation"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/load-18-obj-quad-ngon-triangulation.html">load-18-obj-quad-ngon-triangulation</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span><a class="badge badge-plan" href="../bugs/load-18-obj-quad-ngon-triangulation.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">OBJ quad/ngon triangulation inverts face winding and produces inside-out normals</h3><p class="ba-bug-summary">When importing OBJ files containing quads or n-gons, Kiri:Moto&#x27;s triangulation can flip face winding inside-out.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/load-18-obj-quad-ngon-triangulation.kmz" download>Download load-18-obj-quad-ngon-triangulation.kmz</a><a class="dl-btn" href="../workspaces/load-18-quads-winding.obj" download>Download load-18-quads-winding.obj</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/load-18-obj-quad-ngon-triangulation.png" alt="Before (b5858e7e) visual for load-18-obj-quad-ngon-triangulation" loading="lazy"><div class="ba-caption">OBJ quad triangulation inverted winding: tall CCW gave nz=-2 and wide CW gave nz=+2.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-load-obj-negative-indices-and-triangulation</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/load-18-obj-quad-ngon-triangulation.png" alt="After (mass-fix-load-obj-negative-indices-and-triangulation) visual for load-18-obj-quad-ngon-triangulation" loading="lazy"><div class="ba-caption">Preserves outward normals: tall CCW nz=2, wide CW nz=-2.</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 5 chunks &middot; 83 lines</span></summary><div class="rg-body"><p class="rg-intro">Normalize tabs and CRLF line endings per line in the OBJ parser, resolve negative relative vertex indices with bounds checking, and flip triangulated quad/n-gon triangles whose winding disagrees with the original polygon&#x27;s Newell normal. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-obj-negative-indices-and-triangulation" target="_blank" rel="noopener noreferrer"><code>mass-fix-load-obj-negative-indices-and-triangulation</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/3e33234fa714132e33f3fa0ff0e643e87ee6b014" target="_blank" rel="noopener noreferrer"><code>3e33234f</code></a>)</span></p><ul class="rg-checks"><li><code>node test/load-obj.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8104 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/load/obj.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Parse tabs/negative indices cleanly and preserve face normal winding on triangulated quads and n-gons.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/3e33234fa714132e33f3fa0ff0e643e87ee6b014/src/load/obj.js#L39-L69" target="_blank" rel="noopener noreferrer">src/load/obj.js#L39-L69</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/3e33234fa714132e33f3fa0ff0e643e87ee6b014" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 3e33234f</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">39
+40
+41
+42
+43
+44
+45
+46
+47
+48
+49
+50
+51
+52
+53
+54
+55
+56
+57
+58
+59
+60
+61
+62
+63
+64
+65
+66
+67
+68
+69</pre><pre class="rg-pre highlight"><code><span class="cm">/**</span>
+<span class="cm"> * Compute the Newell normal for a 3D polygon represented as [[x,y,z], ...].</span>
+<span class="cm"> * Used to preserve the input face winding after 2D-projected triangulation.</span>
+<span class="cm"> */</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">newellNormal</span><span class="p">(</span><span class="nx">points</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">nx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">ny</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">nz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">points</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">a</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">points</span><span class="p">[</span><span class="nx">i</span><span class="p">];</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">b</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">points</span><span class="p">[(</span><span class="nx">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="nx">points</span><span class="p">.</span><span class="nx">length</span><span class="p">];</span>
+<span class="w">        </span><span class="nx">nx</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="nx">a</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">b</span><span class="p">[</span><span class="mf">1</span><span class="p">])</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="nx">a</span><span class="p">[</span><span class="mf">2</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">b</span><span class="p">[</span><span class="mf">2</span><span class="p">]);</span>
+<span class="w">        </span><span class="nx">ny</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="nx">a</span><span class="p">[</span><span class="mf">2</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">b</span><span class="p">[</span><span class="mf">2</span><span class="p">])</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="nx">a</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">b</span><span class="p">[</span><span class="mf">0</span><span class="p">]);</span>
+<span class="w">        </span><span class="nx">nz</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="p">(</span><span class="nx">a</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">b</span><span class="p">[</span><span class="mf">0</span><span class="p">])</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="nx">a</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">b</span><span class="p">[</span><span class="mf">1</span><span class="p">]);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">[</span><span class="nx">nx</span><span class="p">,</span><span class="w"> </span><span class="nx">ny</span><span class="p">,</span><span class="w"> </span><span class="nx">nz</span><span class="p">];</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Return the dot product between a triangle's cross-product normal and refNormal.</span>
+<span class="cm"> */</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">triangleNormalDot</span><span class="p">(</span><span class="nx">p0</span><span class="p">,</span><span class="w"> </span><span class="nx">p1</span><span class="p">,</span><span class="w"> </span><span class="nx">p2</span><span class="p">,</span><span class="w"> </span><span class="nx">refNormal</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">ux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p1</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p0</span><span class="p">[</span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="nx">uy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p1</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p0</span><span class="p">[</span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="nx">uz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p1</span><span class="p">[</span><span class="mf">2</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p0</span><span class="p">[</span><span class="mf">2</span><span class="p">];</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">vx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p2</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p0</span><span class="p">[</span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="nx">vy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p2</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p0</span><span class="p">[</span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="nx">vz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p2</span><span class="p">[</span><span class="mf">2</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">p0</span><span class="p">[</span><span class="mf">2</span><span class="p">];</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">nx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">uy</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">vz</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">uz</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">vy</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">ny</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">uz</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">vx</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">ux</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">vz</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">nz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ux</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">vy</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">uy</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">vx</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">nx</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">refNormal</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">ny</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">refNormal</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">nz</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">refNormal</span><span class="p">[</span><span class="mf">2</span><span class="p">];</span>
+<span class="p">}</span>
+
+<span class="k">export</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="nx">parse</span><span class="p">(</span><span class="nx">text</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// Split lines first so tabs/spaces normalize per line without flattening newlines</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">lines</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">text</span><span class="p">.</span><span class="nx">split</span><span class="p">(</span><span class="sr">/\r?\n/</span><span class="p">).</span><span class="nx">map</span><span class="p">(</span><span class="nx">l</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">l</span><span class="p">.</span><span class="nx">trim</span><span class="p">().</span><span class="nx">replace</span><span class="p">(</span><span class="sr">/\s+/g</span><span class="p">,</span><span class="w"> </span><span class="s1">' '</span><span class="p">));</span></code></pre></div></td><td class="rg-why-cell">2D earcut triangulation projects polygons onto a best-fit plane, which can flip output winding relative to the 3D face (for instance on tall XZ/YZ quads or CW faces). Computing the 3D Newell normal once gives a stable reference direction to compare each emitted triangle against.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/3e33234fa714132e33f3fa0ff0e643e87ee6b014/src/load/obj.js#L85-L86" target="_blank" rel="noopener noreferrer">src/load/obj.js#L85-L86</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/3e33234fa714132e33f3fa0ff0e643e87ee6b014" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 3e33234f</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">85
+86</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">line</span><span class="p">)</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">toks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">line</span><span class="p">.</span><span class="nx">split</span><span class="p">(</span><span class="s1">' '</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Split on CR/LF before collapsing whitespace so tabs turn into single spaces without merging separate OBJ lines together, and skip blank lines.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/3e33234fa714132e33f3fa0ff0e643e87ee6b014/src/load/obj.js#L96-L127" target="_blank" rel="noopener noreferrer">src/load/obj.js#L96-L127</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/3e33234fa714132e33f3fa0ff0e643e87ee6b014" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 3e33234f</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">96
+97
+98
+99
+100
+101
+102
+103
+104
+105
+106
+107
+108
+109
+110
+111
+112
+113
+114
+115
+116
+117
+118
+119
+120
+121
+122
+123
+124
+125
+126
+127</pre><pre class="rg-pre highlight"><code><span class="w">                </span><span class="c1">// Resolve both 1-based positive and relative negative OBJ vertex indices</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">tok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">toks</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">f</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">idx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">parseInt</span><span class="p">(</span><span class="nx">f</span><span class="p">.</span><span class="nx">split</span><span class="p">(</span><span class="s1">'/'</span><span class="p">)[</span><span class="mf">0</span><span class="p">]);</span>
+<span class="w">                    </span><span class="k">return</span><span class="w"> </span><span class="nx">idx</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">verts</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">idx</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">idx</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1</span><span class="p">;</span>
+<span class="w">                </span><span class="p">});</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">tok</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">3</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">tok</span><span class="p">.</span><span class="nx">some</span><span class="p">(</span><span class="nx">idx</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="o">!</span><span class="nb">Number</span><span class="p">.</span><span class="nx">isInteger</span><span class="p">(</span><span class="nx">idx</span><span class="p">)</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">idx</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">idx</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="nx">verts</span><span class="p">.</span><span class="nx">length</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="k">break</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">tok</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">pts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tok</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">idx</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">verts</span><span class="p">[</span><span class="nx">idx</span><span class="p">]);</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">refNormal</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newellNormal</span><span class="p">(</span><span class="nx">pts</span><span class="p">);</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">flat</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">pts</span><span class="p">.</span><span class="nx">flat</span><span class="p">();</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="nx">tris</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">util</span><span class="p">.</span><span class="nx">triangulate</span><span class="p">(</span><span class="nx">flat</span><span class="p">,</span><span class="w"> </span><span class="p">[],</span><span class="w"> </span><span class="mf">3</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">                    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">tris</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="kd">let</span><span class="w"> </span><span class="nx">i0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tris</span><span class="p">[</span><span class="nx">i</span><span class="p">],</span><span class="w"> </span><span class="nx">i1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tris</span><span class="p">[</span><span class="nx">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="nx">i2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tris</span><span class="p">[</span><span class="nx">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">2</span><span class="p">];</span>
+<span class="w">                        </span><span class="kd">let</span><span class="w"> </span><span class="nx">p0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">pts</span><span class="p">[</span><span class="nx">i0</span><span class="p">],</span><span class="w"> </span><span class="nx">p1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">pts</span><span class="p">[</span><span class="nx">i1</span><span class="p">],</span><span class="w"> </span><span class="nx">p2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">pts</span><span class="p">[</span><span class="nx">i2</span><span class="p">];</span>
+<span class="w">                        </span><span class="c1">// Flip triangle winding if projected triangulation reversed the face normal</span>
+<span class="w">                        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">triangleNormalDot</span><span class="p">(</span><span class="nx">p0</span><span class="p">,</span><span class="w"> </span><span class="nx">p1</span><span class="p">,</span><span class="w"> </span><span class="nx">p2</span><span class="p">,</span><span class="w"> </span><span class="nx">refNormal</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="nx">faces</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">p0</span><span class="p">);</span>
+<span class="w">                            </span><span class="nx">faces</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">p2</span><span class="p">);</span>
+<span class="w">                            </span><span class="nx">faces</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">p1</span><span class="p">);</span>
+<span class="w">                        </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="nx">faces</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">p0</span><span class="p">);</span>
+<span class="w">                            </span><span class="nx">faces</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">p1</span><span class="p">);</span>
+<span class="w">                            </span><span class="nx">faces</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">p2</span><span class="p">);</span>
+<span class="w">                        </span><span class="p">}</span>
+<span class="w">                    </span><span class="p">}</span>
+<span class="w">                </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">faces</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">verts</span><span class="p">[</span><span class="nx">tok</span><span class="p">[</span><span class="mf">0</span><span class="p">]]);</span>
+<span class="w">                    </span><span class="nx">faces</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">verts</span><span class="p">[</span><span class="nx">tok</span><span class="p">[</span><span class="mf">1</span><span class="p">]]);</span>
+<span class="w">                    </span><span class="nx">faces</span><span class="p">.</span><span class="nx">appendAll</span><span class="p">(</span><span class="nx">verts</span><span class="p">[</span><span class="nx">tok</span><span class="p">[</span><span class="mf">2</span><span class="p">]]);</span>
+<span class="w">                </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">OBJ face indices are 1-based when positive and relative to the end of verts when negative (e.g. -1 is the latest vertex). Convert both to 0-based indices upfront, reject out-of-range faces instead of reading undefined, and flip (p0, p2, p1) whenever a triangulated face points opposite the Newell normal.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/load-obj.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node test covering negative indices, tab/CRLF formatting, and quad winding on all three axes.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/3e33234fa714132e33f3fa0ff0e643e87ee6b014/test/load-obj.mjs#L20-L30" target="_blank" rel="noopener noreferrer">test/load-obj.mjs#L20-L30</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/3e33234fa714132e33f3fa0ff0e643e87ee6b014" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 3e33234f</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30</pre><pre class="rg-pre highlight"><code><span class="c1">// 1. Negative indices on quad and triangle (load-04)</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">negQuad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">OBJ</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="s1">'v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf -4 -3 -2 -1'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">negQuad</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">18</span><span class="p">);</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">negTri</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">OBJ</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="s1">'v 0 0 0\nv 1 0 0\nv 0 1 0\nf -3 -2 -1'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">negTri</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">9</span><span class="p">);</span>
+
+<span class="c1">// 2. Tab-delimited lines and CRLF endings (load-04)</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">tabTri</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">OBJ</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="s1">'v\t0\t0\t0\r\nv\t1\t0\t0\r\nv\t0\t1\t0\r\nf\t1\t2\t3\r\n'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">tabTri</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">9</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Checks negative-index quads (18 floats = 2 tris), negative-index triangles (9 floats), and tab/CRLF-delimited face rows.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/3e33234fa714132e33f3fa0ff0e643e87ee6b014/test/load-obj.mjs#L72-L78" target="_blank" rel="noopener noreferrer">test/load-obj.mjs#L72-L78</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/3e33234fa714132e33f3fa0ff0e643e87ee6b014" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 3e33234f</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">72
+73
+74
+75
+76
+77
+78</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">faces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">OBJ</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">tc</span><span class="p">.</span><span class="nx">obj</span><span class="p">)[</span><span class="mf">0</span><span class="p">];</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">faces</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">18</span><span class="p">,</span><span class="w"> </span><span class="nx">tc</span><span class="p">.</span><span class="nx">name</span><span class="p">);</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">off</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">off</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">faces</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">off</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="mf">9</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">triNormal</span><span class="p">(</span><span class="nx">faces</span><span class="p">,</span><span class="w"> </span><span class="nx">off</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">n</span><span class="p">[</span><span class="nx">tc</span><span class="p">.</span><span class="nx">axis</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">tc</span><span class="p">.</span><span class="nx">sign</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="sb">`</span><span class="si">${</span><span class="nx">tc</span><span class="p">.</span><span class="nx">name</span><span class="si">}</span><span class="sb"> tri@</span><span class="si">${</span><span class="nx">off</span><span class="si">}</span><span class="sb"> normal=</span><span class="si">${</span><span class="nx">n</span><span class="si">}</span><span class="sb"> expected sign=</span><span class="si">${</span><span class="nx">tc</span><span class="p">.</span><span class="nx">sign</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Verifies both triangles of tall/wide XY, XZ, and YZ quads keep the expected outward normal sign for CCW and CW inputs.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-load-svg-viewbox-units-and-open-paths.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-load-svg-viewbox-units-and-open-paths</span></a>
+  <a class="pager-card right" href="mass-fix-load-png-array-resolve-and-errors.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-load-png-array-resolve-and-errors</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

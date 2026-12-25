@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>laser-03-widget-pos-ignored - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">2D modes ignore widget.track.pos, stacking multiple widgets at (0, 0)</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>laser-03-widget-pos-ignored</code></span>
+    <span class="badge badge-neutral">Laser/2D</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: LASER, DRAG, WJET, WEDM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-pr-Fixed">Fixed PR #494</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#OPEN-06">Plan: OPEN-06 (Open PR #494)</a>
+  </div>
+  
+  <div class="download-row"><a class="dl-btn" href="../workspaces/laser-03-widget-pos-ignored.kmz" download>Download laser-03-widget-pos-ignored.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>laser_slice</code> and <code>laser_prepare</code> never apply <code>widget.track.pos</code> when slicing or preparing 2D parts. In the default single-slice mode (<code>ctSliceSingle: true</code>), placing two parts at different positions on the bed still stacks both cut paths right on top of each other at <code>(0, 0)</code>, and bed-origin mode always outputs a single part at the center of the bed no matter where you dragged it. All four 2D modes should respect each widget's <code>track.pos</code> offset.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/laser-03-widget-pos-ignored.gif" alt="Animated two-step LASER mode comparison showing two 20 mm squares 60 mm apart in Arrange view and stacked into one overlapping square in Preview" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>In Arrange view, <code>laser03-part-a.stl</code> and <code>laser03-part-b.stl</code> sit <code>60 mm</code> apart (<code>X = -30</code> and <code>X = +30</code>); after slicing, Preview and G-code stack both parts on top of each other (<code>X</code> span <code>20.2 mm</code>, <code>[139.9, 160.1]</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/laser-03-widget-pos-ignored.kmz">laser-03-widget-pos-ignored.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In <strong>LASER</strong> (or DRAG, WJET, or WEDM) mode with default <code>ctSliceSingle: true</code>, add two 20 x 20 x 5 mm boxes.</li>
+<li>Move them apart in Arrange view (for example, <code>x = -30</code> and <code>x = +30</code>).</li>
+<li>Slice, open Preview, and export G-code. Both cut paths overlap at <code>(0, 0)</code> instead of sitting 60 mm apart.</li>
+<li>You can also test a single box moved to <code>x = +60, y = +40</code> with <code>ctOriginCenter: false</code> and <code>ctOriginBounds: false</code> on a 300 x 200 bed: exported G-code still centers on <code>(150, 100)</code> instead of <code>(210, 140)</code>, even though <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L293-L298" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:293-298</code></a> shifts the origin marker using <code>widget.track.pos</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>Widget.getPoints()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L647-L655" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:647-655</code></a>) returns cached vertex points in mesh-local coordinates centered around <code>(0, 0)</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/core/widget.js:647-655</span>
+<span class="w">    </span><span class="nx">getPoints</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="k">this</span><span class="p">.</span><span class="nx">points</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// convert and cache points from geometry vertices</span>
+<span class="w">            </span><span class="k">this</span><span class="p">.</span><span class="nx">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">verticesToPoints</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">getGeoVertices</span><span class="p">(),</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">maxpass</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="c1">// disable decimation</span>
+<span class="w">            </span><span class="p">});</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">points</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p><code>laser_slice</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L120-L124" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:120-124</code></a>) feeds those unshifted points directly to <code>slicer.slice()</code> without adding <code>widget.track.pos</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/laser/init-work.js:120-124</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ctSliceSingle</span><span class="p">,</span><span class="w"> </span><span class="nx">ctSliceHeight</span><span class="p">,</span><span class="w"> </span><span class="nx">ctSliceHeightMin</span><span class="p">,</span><span class="w"> </span><span class="nx">ctOmitInner</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">proc</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">bounds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">getBoundingBox</span><span class="p">();</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">getPoints</span><span class="p">();</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">indices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+
+<span class="w">    </span><span class="nx">slicer</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="nx">points</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<p>Then <code>laser_prepare</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L360-L374" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:360-374</code></a>) skips tile packing whenever <code>ctOutStack || ctSliceSingle</code> is true--and <code>ctSliceSingle</code> defaults to <code>true</code> in all four 2D modes (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L676" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:676</code></a>, <code>723</code>, <code>768</code>, <code>808</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/laser/init-work.js:360-374</span>
+<span class="w">    </span><span class="c1">// reposition tiles into their packed locations (unless 3d stack)</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="p">(</span><span class="nx">ctOutStack</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">ctSliceSingle</span><span class="p">))</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">tile</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">tiles</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">fit</span><span class="p">,</span><span class="w"> </span><span class="nx">bounds</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tile</span><span class="p">;</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">poly</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">tile</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">poly</span><span class="p">.</span><span class="nx">setZ</span><span class="p">(</span><span class="mf">0</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">poly</span><span class="p">.</span><span class="nx">move</span><span class="p">({</span>
+<span class="w">                </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="nx">fit</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="p">(</span><span class="nx">tp</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">w</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">minx</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="nx">fit</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="p">(</span><span class="nx">tp</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">h</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">miny</span><span class="p">,</span>
+<span class="w">                </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">},</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="nx">tile</span><span class="p">.</span><span class="nx">bounds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newBounds</span><span class="p">();</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">poly</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">tile</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">tile</span><span class="p">.</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">merge</span><span class="p">(</span><span class="nx">poly</span><span class="p">.</span><span class="nx">bounds</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Because neither <code>laser_slice</code> nor <code>laser_prepare</code> adds <code>widget.track.pos</code>, every widget stays at <code>(0, 0)</code> in <code>ctSliceSingle</code> and <code>ctOutStack</code> modes, and manual bed placement is lost in bed-origin output.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>placedCentersX</code>: <code>[-30, 30]</code></li>
+<li><code>expectedSpanX</code>: <code>80</code></li>
+<li><code>actualMinX</code>: <code>139.9</code></li>
+<li><code>actualMaxX</code>: <code>160.1</code></li>
+<li><code>actualSpanX</code>: <code>20.2</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/90" target="_blank" rel="noopener noreferrer">#90</a> (Closed, 2020-10-27) -- free layout options does not work in laser mode:</strong> Reports that free layout is ignored in laser mode with single-slice enabled, discarding manual placement of multiple objects (it auto-packed them instead of stacking at (0,0)).</li>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/77" target="_blank" rel="noopener noreferrer">#77</a> (Open, 2020-05-11) -- Laser Mode, origin shows bottom left but sliced layers always arrange in center.:</strong> Reports that laser mode always arranges sliced layers at the center and ignores the bottom-left origin and manual bed placement.</li>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/311" target="_blank" rel="noopener noreferrer">#311</a> (Open, 2024-10-05) -- [FR] drag knife should keep the original layout:</strong> Requests keeping the original arranged layout positions in drag knife mode instead of repacking shapes during output.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Open <a href="https://github.com/GridSpace/grid-apps/pull/494" target="_blank" rel="noopener noreferrer">PR #494</a> (<em>&quot;fix: laser arrange-view translation not reflected in gcode&quot;</em>, targeting <code>master</code>) addresses this in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js</code></a> by:</p>
+<ul>
+<li>Reading <code>let wpos = widget.track.pos;</code> before emitting slices and moving each polygon in <code>slice.offset</code> by <code>{ x: wpos.x, y: wpos.y }</code> (<code>poly.move</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L450-L455" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:450-455</code></a> moves <code>inner</code> holes too when <code>skipinner</code> is omitted).</li>
+<li>Computing <code>let hasManualPositions = widgets.some(w =&gt; w.track.pos.x || w.track.pos.y);</code> and skipping tile packing when <code>ctOutStack || ctSliceSingle || hasManualPositions</code> is true.</li>
+</ul>
+<p>Gaps remaining in PR #494:</p>
+<ol>
+<li><strong>In-place mutation of <code>slice.offset</code>:</strong> calling <code>poly.move({ x: wpos.x, y: wpos.y })</code> mutates the cached slice polygons. Running Prepare a second time without re-slicing shifts every part by <code>wpos</code> again. Clone each polygon before moving (or shift only the print copy).</li>
+<li><strong>Only covers the default <code>else</code> branch:</strong> the <code>ctOutStack</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L255-L272" target="_blank" rel="noopener noreferrer"><code>init-work.js:255-272</code></a> on <code>rel-next</code>) and <code>ctOutMerged</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L273-L309" target="_blank" rel="noopener noreferrer"><code>init-work.js:273-309</code></a>) branches still ignore <code>widget.track.pos</code>.</li>
+<li><strong>Branch target and bundled changes:</strong> PR #494 targets <code>master</code> rather than <code>rel-next</code> and mixes unrelated additions into the same diff (concentric fill <code>ctFillEnable</code> / <code>ctFillSpacing</code>, OctoPrint/Moonraker remote upload, <code>tools/cncjs-bridge</code>, and a <code>navigator.serviceWorker?.controller</code> guard).</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="laser-02-export-svg-viewbox-clip.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">laser-02-export-svg-viewbox-clip</span></a>
+  <a class="pager-card right" href="laser-04-outer-before-inner.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">laser-04-outer-before-inner</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-13-opdrill-fromtop-workspace - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">holes() with camDrillFromStockTop mixes work-space track.top with widget-space h.z</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-13-opdrill-fromtop-workspace</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-pr-Fixed">Fixed PR #517</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#OPEN-03">Plan: OPEN-03 (Open PR #517)</a>
+  </div>
+  
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-13-opdrill-fromtop-workspace.kmz" download>Download cam-13-opdrill-fromtop-workspace.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When <code>fromTop</code> (&quot;From Stock Top&quot;, <code>camDrillFromStockTop</code>) is enabled in hole detection, <code>holes()</code> assigns <code>widget.track.top</code> (a work-space coordinate) straight onto <code>h.z</code> (a widget-space coordinate). Later, <code>prepare_one</code> adds <code>wmz</code> again in <code>toWorkCoords</code>. Under <code>camZAnchor: &quot;top&quot;</code> that shifts the drill start into mid-air above the stock; under <code>camZAnchor: &quot;bottom&quot;</code> it starts at the top of the part instead of the top of the stock. <code>holes()</code> should offset <code>h.z</code> in widget space using <code>bounds.max.z + ztOff</code> so the final work Z always equals <code>stock.z</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-13-opdrill-fromtop-workspace.gif" alt="Animated two-step CAM drill comparison showing 20 mm stock rising above a 10 mm part and the drill plunge starting at Z=10 mm instead of Z=20 mm" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>With <code>stockZ = 20</code>, <code>partTopZ = 10</code>, and <code>fromTop = true</code>, the drill plunge starts at <code>Z = 10</code> mm right at the part top instead of the <code>Z = 20</code> mm stock top.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-13-opdrill-fromtop-workspace.kmz">cam-13-opdrill-fromtop-workspace.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, load a 40x40x20 mm block with a 10 mm deep vertical hole at the top (Z = 10..20).</li>
+<li>Set <code>camStockOffset: true</code>, <code>camStockZ: 10</code> (<code>stock.z = 30</code>), and <code>camZAnchor: &quot;top&quot;</code>.</li>
+<li>Add a <code>drill</code> operation, enable <code>fromTop</code> (&quot;From Stock Top&quot;), and detect holes.</li>
+<li>Check the detected hole's <code>h.z</code> and <code>h.depth</code>, then export G-code:
+<ul>
+<li>With <code>camZAnchor: &quot;top&quot;</code>, <code>wztop</code> is <code>30</code> and <code>wmz</code> is <code>10</code>, so <code>h.z = 30</code> shifts to work <code>Z = 40</code> (10 mm in the air above stock) and <code>h.depth</code> expands to <code>20</code>.</li>
+<li>With <code>camZAnchor: &quot;bottom&quot;</code>, <code>wztop</code> is <code>20</code> and <code>wmz</code> is <code>0</code>, so drilling starts at <code>Z = 20</code> instead of <code>Z = 30</code>.</li>
+</ul>
+</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>At the top of <code>holes()</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L704-L712" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:704-712</code></a>, <code>ztOff</code> is calculated and then never used:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">        </span><span class="c1">// widget top z as defined by setTopz()</span>
+<span class="w">        </span><span class="nx">wztop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">track</span><span class="p">.</span><span class="nx">top</span><span class="p">,</span>
+<span class="w">        </span><span class="c1">// distance between top of part and top of stock</span>
+<span class="w">        </span><span class="nx">ztOff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">isIndexed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">stock</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">wztop</span><span class="p">),</span>
+<span class="w">        </span><span class="c1">// distance between bottom of part and bottom of stock</span>
+<span class="w">        </span><span class="nx">zbOff</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">isIndexed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">wztop</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">track</span><span class="p">.</span><span class="nx">box</span><span class="p">.</span><span class="nx">d</span><span class="p">),</span>
+<span class="w">        </span><span class="c1">// defined z bottom offset by distance to stock bottom</span>
+<span class="w">        </span><span class="c1">// keeps the z bottom relative to the part when z align changes</span>
+<span class="w">        </span><span class="nx">zBottom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">isIndexed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">camZBottom</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">camZBottom</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">zbOff</span><span class="p">;</span>
+</code></pre></div>
+<p>Later in the same function (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L805-L810" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:805-810</code></a>), <code>rec.fromTop</code> replaces the widget-space <code>h.z</code> with work-space <code>wztop</code> (<code>widget.track.top</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">drills</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">h</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">rec</span><span class="p">.</span><span class="nx">fromTop</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// set z top if selected</span>
+<span class="w">            </span><span class="nx">h</span><span class="p">.</span><span class="nx">depth</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">wztop</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">h</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+<span class="w">            </span><span class="nx">h</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">wztop</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<p>Because <code>slicer.slice</code> produces <code>h.z</code> in untranslated widget coordinates (<code>0..bounds.max.z</code>), and <code>toWorkCoords</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L377" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js:377</code></a>) later adds <code>wmz</code> to <code>p.z</code>, writing <code>wztop</code> into <code>h.z</code> mixes two coordinate spaces.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>stockZ</code>: <code>20</code></li>
+<li><code>partTopZ</code>: <code>10</code></li>
+<li><code>g1Z</code>: <code>[10, 7, 4]</code></li>
+<li><code>maxG1Z</code>: <code>10</code> (drilling began at part top <code>10</code> rather than stock top <code>20</code>)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/pull/517" target="_blank" rel="noopener noreferrer">PR #517</a> (<em>Fix drill operation to respect 'from stock top' setting</em>) removes the <code>if (rec.fromTop)</code> block from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L806-L810" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:806-810</code></a> and moves the <code>fromTop</code> calculation into <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-drill.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-drill.js</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">stockZ</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">settings</span><span class="p">.</span><span class="nx">stock</span><span class="o">?</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">partTop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">widget</span><span class="o">?</span><span class="p">.</span><span class="nx">track</span><span class="o">?</span><span class="p">.</span><span class="nx">top</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">zTop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">drill</span><span class="p">.</span><span class="nx">z</span><span class="p">;</span>
+
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">op</span><span class="p">.</span><span class="nx">fromTop</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">stockZ</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">stockZ</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">drill</span><span class="p">.</span><span class="nx">z</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// Start from stock top when fromTop is selected</span>
+<span class="w">                </span><span class="nx">zTop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">stockZ</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">op</span><span class="p">.</span><span class="nx">fromTop</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">partTop</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">partTop</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">drill</span><span class="p">.</span><span class="nx">z</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// Start from part top when fromTop is deselected</span>
+<span class="w">                </span><span class="nx">zTop</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">partTop</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p><strong>Remaining gaps spotted in PR #517:</strong></p>
+<ol>
+<li><code>op-drill.js</code> still mixes coordinate spaces: <code>settings.stock?.z</code> and <code>widget?.track?.top</code> are work-space heights, while <code>drill.z</code> is in widget coordinates and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L377" target="_blank" rel="noopener noreferrer"><code>prepare.js:377</code></a> still adds <code>wmz</code> later. Under <code>camZAnchor: &quot;top&quot;</code> (where <code>wmz &gt; 0</code>), <code>zTop = stockZ</code> or <code>zTop = partTop</code> will still be shifted up by <code>wmz</code> again.</li>
+<li>When <code>op.mark</code> is enabled alongside <code>op.fromTop</code>, PR #517 sets <code>depth = op.down</code> and <code>drill.zBottom = zTop - depth</code>, so the mark peck happens at the top of the stock instead of the hole surface if there is stock above the part.</li>
+<li>Also note that <code>PR #517</code> overlaps with PR #518 if both are merged.</li>
+</ol>
+<p>To keep everything in widget space inside <code>slice.js</code> or <code>op-drill.js</code>, compute the stock top as <code>bounds.max.z + ztOff</code> (where <code>ztOff</code> matches <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L102" target="_blank" rel="noopener noreferrer"><code>slice.js:102</code></a> for indexed vs non-indexed stock) and test all three <code>camZAnchor</code> values (<code>&quot;top&quot;</code>, <code>&quot;middle&quot;</code>, <code>&quot;bottom&quot;</code>).</p>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-11-oprough-inverts-omitthru.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-11-oprough-inverts-omitthru</span></a>
+  <a class="pager-card right" href="cam-18-cameasedown-permanently-wipes-trav.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-18-cameasedown-permanently-wipes-trav</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

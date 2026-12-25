@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-03-dxf-svg-dedup-bug - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">DXF and SVG deduplication filter returns on iteration 0 and deletes shapes</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-03-dxf-svg-dedup-bug</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-prior">Prior: Related</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-05">Plan: PR-LOAD-05</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-dxf-svg-dedup-early-return.html"><code>mass-fix-load-dxf-svg-dedup-early-return</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-dxf-svg-dedup-early-return" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/a91e3be5fda73854c7bc936491e0d8b45096b1b8" target="_blank" rel="noopener noreferrer"><code>a91e3be5</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-dxf-svg-dedup-early-return.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-dxf-svg-dedup-early-return" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-dxf-svg-dedup-early-return">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-03-duplicate-squares.dxf" download>Download load-03-duplicate-squares.dxf</a><a class="dl-btn" href="../workspaces/load-03-duplicate-rects.svg" download>Download load-03-duplicate-rects.svg</a><a class="dl-btn" href="../workspaces/load-03-dxf-svg-dedup-bug.kmz" download>Download load-03-dxf-svg-dedup-bug.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Both <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/svg.js" target="_blank" rel="noopener noreferrer"><code>src/load/svg.js</code></a> try to remove duplicate polygons after nesting, but their <code>.filter()</code> callback returns inside the very first iteration of a <code>for</code> loop. When two identical shapes are present, the filter compares the kept copy against the other copy at <code>polys[0]</code> and rejects it, deleting both shapes.</p>
+<p>Instead of returning on the first loop iteration, the filter should finish scanning all polygons before deciding to keep <code>p</code> (or deduplicate directly into a kept list).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-03-dxf-svg-dedup-bug.png" alt="Laser mode view showing placeholder geometry with DXF and SVG deduplication counts" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Placeholder block in Laser mode; the bottom banner summarizes the measured output counts (<code>0</code> kept from 2 identical DXF squares, <code>1</code> kept from 3 SVG rectangles).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-03-duplicate-squares.dxf">load-03-duplicate-squares.dxf</a>, <a href="../workspaces/load-03-duplicate-rects.svg">load-03-duplicate-rects.svg</a>, <a href="../workspaces/load-03-dxf-svg-dedup-bug.kmz">load-03-dxf-svg-dedup-bug.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In Node (with <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/add/array.js" target="_blank" rel="noopener noreferrer"><code>src/add/array.js</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/add/three.js" target="_blank" rel="noopener noreferrer"><code>src/add/three.js</code></a> loaded), pass <code>load-03-duplicate-squares.dxf</code> -- containing two identical closed <code>LWPOLYLINE</code> squares -- to <code>parse(dxf, { flat: true })</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js</code></a>.</li>
+<li>Notice the returned array has length <code>0</code> instead of <code>1</code>.</li>
+<li>Pass <code>load-03-duplicate-rects.svg</code> (3 <code>&lt;rect&gt;</code> elements, 2 identical) to <code>parse(svg, { flat: true })</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/svg.js" target="_blank" rel="noopener noreferrer"><code>src/load/svg.js</code></a>, and notice only <code>1</code> shape is returned.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>The exact same loop appears in both <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L181-L190" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:181-190</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/svg.js#L58-L67" target="_blank" rel="noopener noreferrer"><code>src/load/svg.js:58-67</code></a>.</p>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L181-L190" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:181-190</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">sub</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fromSoup</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">polygons</span><span class="p">.</span><span class="nx">nest</span><span class="p">(</span><span class="nx">polys</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">polys</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">nest</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">sub</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">pc</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">polys</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">pc</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">p</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="o">!</span><span class="nx">pc</span><span class="p">.</span><span class="nx">isEquivalent</span><span class="p">(</span><span class="nx">p</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">});</span>
+</code></pre></div>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/svg.js#L58-L67" target="_blank" rel="noopener noreferrer"><code>src/load/svg.js:58-67</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">sub</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fromSoup</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">polygons</span><span class="p">.</span><span class="nx">nest</span><span class="p">(</span><span class="nx">polys</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">polys</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">nest</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">sub</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">pc</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">polys</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">pc</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">p</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="o">!</span><span class="nx">pc</span><span class="p">.</span><span class="nx">isEquivalent</span><span class="p">(</span><span class="nx">p</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">});</span>
+</code></pre></div>
+<p>Both branches of the <code>if / else</code> return immediately, so the loop only ever checks <code>polys[0]</code>:</p>
+<ul>
+<li>After <code>polygons.nest(polys)</code> sorts <code>polys</code> ascending by area, two identical shapes can nest one inside the other because <code>Bounds.isNested</code> allows equal bounds.</li>
+<li><code>sub</code> keeps the outer copy (<code>polys[1]</code>).</li>
+<li>When <code>sub.filter()</code> runs on <code>polys[1]</code>, <code>pc</code> on iteration 0 is <code>polys[0]</code>. Since <code>pc !== p</code>, it enters the <code>else</code> branch and returns <code>!polys[0].isEquivalent(polys[1])</code>, which is <code>false</code>. Both copies are deleted.</li>
+<li>Conversely, if any later polygon (not <code>polys[0]</code>) is duplicated, iteration 0 returns <code>true</code> for the first non-matching polygon (or <code>true</code> when <code>pc === p</code>) without ever comparing the two duplicates against each other.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>dxfInputShapes</code>: <code>2</code></li>
+<li><code>dxfOutputCount</code>: <code>0</code></li>
+<li><code>svgInputShapes</code>: <code>3</code> (2 identical rects, per the screenshot summary)</li>
+<li><code>svgOutputCount</code>: <code>1</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No direct bug report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code>, though related discussion exists:</p>
+<ul>
+<li><strong>GitHub Issue <a href="https://github.com/GridSpace/grid-apps/issues/327" target="_blank" rel="noopener noreferrer">#327</a> (Closed, 2025-01-26) -- SVG import arc settings only applied with nested shapes:</strong> Hits the same SVG import 'Nest Shapes' path, noting arc settings require nesting and that nesting messes up 2D designs with overlapping segments, though it does not report duplicate outer shapes getting deleted.</li>
+</ul>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>Remove the premature <code>return true</code> on <code>pc === p</code> and only return <code>false</code> when a different polygon matches. Because you want to keep one copy when two polygons are equivalent, track a <code>kept</code> list (or only check earlier indices in <code>polys</code> / <code>sub</code>):</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">nest</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">sub</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">nest</span><span class="p">.</span><span class="nx">some</span><span class="p">(</span><span class="nx">pc</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">pc</span><span class="p">.</span><span class="nx">isEquivalent</span><span class="p">(</span><span class="nx">p</span><span class="p">)))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">nest</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">p</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+</code></pre></div>
+<p>Apply the same change in both <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/dxf.js#L182-L190" target="_blank" rel="noopener noreferrer"><code>src/load/dxf.js:182-190</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/svg.js#L59-L67" target="_blank" rel="noopener noreferrer"><code>src/load/svg.js:59-67</code></a> (and check whether nested identical shapes should also be cleared from <code>p.inner</code> inside <code>polygons.nest</code>).</p>
+<p>Tests to verify:</p>
+<ol>
+<li>Two identical 10 x 10 DXF squares return <code>1</code> polygon, not <code>0</code>.</li>
+<li>Three SVG rectangles where two are identical return <code>2</code> distinct polygons.</li>
+<li>Duplicate copies of a second (non-smallest) polygon are also collapsed to one copy.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-01-3mf-unit-scale-inverted.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-01-3mf-unit-scale-inverted</span></a>
+  <a class="pager-card right" href="load-04-obj-negative-indices.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-04-obj-negative-indices</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

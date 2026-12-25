@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-12-engine-mutates-global-conf - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Engine mutates global conf.defaults, setMode wipes prior settings, and slice() races slicePost()</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>run-12-engine-mutates-global-conf</code></span>
+    <span class="badge badge-neutral">Runtime/API</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-RUN-05">Plan: PR-RUN-05</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-engine-defaults-mode-and-slicepost-race.html"><code>mass-fix-engine-defaults-mode-and-slicepost-race</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-engine-defaults-mode-and-slicepost-race" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/9069775e2c9d45cec8b974d59846f04a792afa69" target="_blank" rel="noopener noreferrer"><code>9069775e</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-engine-defaults-mode-and-slicepost-race.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-engine-defaults-mode-and-slicepost-race" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-engine-defaults-mode-and-slicepost-race">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/run-12-engine-mutates-global-conf.kmz" download>Download run-12-engine-mutates-global-conf.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>Engine</code> assigns <code>conf.defaults[lmode].d</code> and <code>.p</code> by reference instead of cloning them, so <code>setDevice()</code> and <code>setProcess()</code> mutate global defaults shared across every <code>Engine</code> instance. Calling <code>setMode()</code> after configuration resets <code>controller</code>, <code>render</code>, <code>filter</code>, <code>device</code>, and <code>process</code> back to <code>conf.defaults</code> (leaving mutated defaults behind while wiping <code>render</code> and <code>controller</code>). Finally, <code>Engine.slice()</code> resolves <code>accept(this)</code> before calling <code>client.slicePost()</code>, racing <code>slicePost()</code> against a chained <code>prepare()</code>, and still calls <code>slicePost()</code> after a slice error.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/run-12-engine-mutates-global-conf.png" alt="Diagnostic table for run-12 showing bedWidth 999 leaking to another Engine instance and setMode wiping render and controller settings" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Setting <code>bedWidth: 999</code> on Engine <code>a</code> leaks <code>999</code> into Engine <code>b</code> (expected <code>300</code>); after <code>setDevice(777)</code>, <code>setRender(true)</code>, and <code>setController(...)</code>, calling <code>setMode(&quot;FDM&quot;)</code> reassigns the mutated default <code>777</code> while wiping <code>render</code> to <code>false</code> and <code>controller</code> keys to <code>[]</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/run-12-engine-mutates-global-conf.kmz">run-12-engine-mutates-global-conf.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Create Engine A, call <code>setDevice({ bedWidth: 999 })</code>, then create Engine B. Engine B starts with <code>bedWidth: 999</code> instead of <code>300</code> because <code>conf.defaults.fdm.d</code> was mutated in place.</li>
+<li>Call <code>engine.setDevice({ bedWidth: 777 }).setRender(true).setController({ threaded: false }).setMode('FDM')</code> (mirroring <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/cli.js#L208-L211" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/cli.js:208-211</code></a>). <code>setMode()</code> resets <code>controller</code> to <code>{}</code> (<code>keys=[]</code>), <code>render</code> to <code>false</code>, and reassigns <code>device</code>/<code>process</code> from <code>conf.defaults</code>.</li>
+<li>Call <code>engine.slice().then(eng =&gt; eng.prepare())</code> in FDM mode. <code>accept(this)</code> fires before <code>client.slicePost()</code> finishes, and on a slice error <code>worker.js</code> still emits <code>{ done: true }</code>, triggering <code>slicePost()</code> even after <code>reject(msg.error)</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Three separate bugs sit in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/engine.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/engine.js</code></a>:</p>
+<ol>
+<li><strong>Global mutation (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/engine.js#L20-L21" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/engine.js:20-21</code></a>, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/engine.js#L92-L113" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/engine.js:92-113</code></a>):</strong> <code>constructor</code> and <code>setMode</code> assign <code>conf.defaults[lmode].d</code> and <code>.p</code> without cloning, and <code>setDevice</code>/<code>setProcess</code> mutate them via <code>Object.assign</code>.</li>
+<li><strong><code>setMode</code> resets prior state (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/engine.js#L92-L113" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/engine.js:92-113</code></a>):</strong> <code>setMode</code> unconditionally overwrites <code>controller</code>, <code>render</code>, <code>filter</code>, <code>device</code>, and <code>process</code>, wiping settings configured earlier (as in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/cli.js#L208-L211" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/cli.js:208-211</code></a>).</li>
+<li><strong><code>slice()</code> races <code>slicePost()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/engine.js#L179-L196" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/engine.js:179-196</code></a>):</strong> <code>accept(this)</code> runs before <code>client.slicePost(this.settings, () =&gt; {})</code>, and because <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L645-L660" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:645-660</code></a> sends <code>{ error }</code> followed by <code>{ done: true }</code>, <code>client.slicePost</code> also fires after <code>reject(msg.error)</code>:</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="nx">client</span><span class="p">.</span><span class="nx">slice</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">settings</span><span class="p">,</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">widget</span><span class="p">,</span><span class="w"> </span><span class="nx">msg</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">this</span><span class="p">.</span><span class="nx">listener</span><span class="p">({</span><span class="w"> </span><span class="nx">slice</span><span class="o">:</span><span class="w"> </span><span class="nx">msg</span><span class="w"> </span><span class="p">});</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">msg</span><span class="p">.</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">reject</span><span class="p">(</span><span class="nx">msg</span><span class="p">.</span><span class="nx">error</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">msg</span><span class="p">.</span><span class="nx">done</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">accept</span><span class="p">(</span><span class="k">this</span><span class="p">);</span>
+<span class="w">                    </span><span class="nx">client</span><span class="p">.</span><span class="nx">slicePost</span><span class="p">(</span><span class="k">this</span><span class="p">.</span><span class="nx">settings</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{});</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">});</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>origConf</code>: <code>300</code></li>
+<li><code>leakedBedWidth</code>: <code>999</code></li>
+<li><code>afterSetModeBedWidth</code>: <code>777</code> (re-assigned from the mutated global default)</li>
+<li><code>afterSetModeRender</code>: <code>false</code></li>
+<li><code>afterSetModeCtrlKeys</code>: <code>[]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/engine.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/engine.js</code></a>.</p>
+<ol>
+<li>Deep-clone <code>conf.defaults[lmode].d</code> and <code>.p</code> (for example with <code>structuredClone</code> or <code>Object.clone</code>) in both <code>constructor</code> and <code>setMode</code> so each <code>Engine</code> owns isolated settings.</li>
+<li>In <code>setMode</code>, only apply mode defaults without wiping caller-configured <code>controller</code>, <code>render</code>, or <code>filter</code> state (or update callers such as <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/cli.js#L208-L211" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/cli.js:208-211</code></a> to call <code>setMode</code> first and document the contract).</li>
+<li>In <code>slice()</code>, track whether an error occurred, skip <code>client.slicePost()</code> on error, and call <code>accept(this)</code> inside the <code>client.slicePost()</code> completion callback instead of before it.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Call <code>a.setDevice({ bedWidth: 999 })</code> and verify a new Engine <code>b</code> still sees <code>bedWidth: 300</code>.</li>
+<li>Call <code>setDevice</code>, <code>setRender(true)</code>, <code>setController({ threaded: false })</code>, then <code>setMode('FDM')</code> and confirm the configured values stay intact.</li>
+<li>Confirm <code>engine.slice()</code> resolves only after <code>slicePost</code> completes, and does not invoke <code>slicePost</code> when <code>msg.error</code> is received.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="run-11-print-constreplace-bypasses-quickj.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">run-11-print-constreplace-bypasses-quickj</span></a>
+  <a class="pager-card right" href="run-13-minwork-broadcast-skips-busy.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-13-minwork-broadcast-skips-busy</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

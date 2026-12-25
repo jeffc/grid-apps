@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-12-widget-groups-merge-split - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Widget.Groups.merge/split leave stale track.box, causing auto-arrange overlaps</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-12-widget-groups-merge-split</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser/2D</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-06">Plan: PR-UI-06</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-ui-widgets-replace-and-groups.html"><code>mass-fix-ui-widgets-replace-and-groups</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-widgets-replace-and-groups" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/ead1ba1c8a5bfae9e99bc48dc7846d4f530a175c" target="_blank" rel="noopener noreferrer"><code>ead1ba1c</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-ui-widgets-replace-and-groups.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-ui-widgets-replace-and-groups" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-ui-widgets-replace-and-groups">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/ui-12-widget-groups-merge-split.kmz" download>Download ui-12-widget-groups-merge-split.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>Widget.Groups.merge</code> moves each widget into the target group's frame before pushing it into <code>root</code>, so <code>group[0].track.box</code> stays stuck at widget 0's original unmerged dimensions. Because <code>Widget.Groups.blocks()</code> reads only <code>group[0].track.box</code>, platform auto-arrange packs the merged group as too small and overlaps other parts. <code>Widget.Groups.split</code> also skips recomputing <code>track.box</code>, leaving split widgets with stale group dimensions. Kiri:Moto should recompute <code>track.box</code> after pushing widgets into the merged group and after splitting widgets back into single-widget groups.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-12-widget-groups-merge-split.gif" alt="Animated capture showing a merged 80mm-wide group keeping a 20mm track.box width during layout" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>After merging two 20x20x20 mm cubes spanning 80 mm total, <code>group[0].track.box.w</code> stays <code>20</code> instead of <code>80</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/ui-12-widget-groups-merge-split.kmz">ui-12-widget-groups-merge-split.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load two 20x20x20 mm cubes at <code>x = -30</code> and <code>x = +30</code> (combined width <code>80</code> mm).</li>
+<li>Select both cubes and merge them (<code>Widget.Groups.merge</code>).</li>
+<li>Load a third cube and run Auto Arrange (<code>platform.layout()</code> -&gt; <code>Widget.Groups.blocks()</code>): <code>group[0].track.box.w</code> is still <code>20</code> instead of <code>80</code>, so the packer places the third cube overlapping the merged group.</li>
+<li>Split the merged group (<code>Widget.Groups.split</code>): each widget retains a stale <code>track.box</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <code>Widget.Groups.merge</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L910-L937" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:910-937</code></a>), <code>w.moveMesh(...)</code> runs at line 919 before <code>root.push(w)</code> at line 921. Inside <code>Widget.moveMesh</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L362-L368" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:362-368</code></a>), <code>this.groupBounds()</code> calls <code>Group.bounds(this.group)</code> -- which excludes <code>w</code> because <code>w</code> is not in <code>root</code> yet -- and updates only <code>w.track.box</code>, never <code>root[0].track.box</code>.</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/core/widget.js:915-922,928-937</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">grp</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">grps</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">w</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">grp</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">wpos</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">w</span><span class="p">.</span><span class="nx">track</span><span class="p">.</span><span class="nx">pos</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">w</span><span class="p">.</span><span class="nx">group</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">root</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">w</span><span class="p">.</span><span class="nx">moveMesh</span><span class="p">(</span><span class="nx">rpos</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">wpos</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">rpos</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">wpos</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">rpos</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">wpos</span><span class="p">.</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">                    </span><span class="nx">w</span><span class="p">.</span><span class="nx">_move</span><span class="p">(</span><span class="nx">rpos</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">rpos</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">rpos</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="w">                    </span><span class="nx">root</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">w</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">                </span><span class="nx">groups</span><span class="p">.</span><span class="nx">splice</span><span class="p">(</span><span class="nx">groups</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="nx">grp</span><span class="p">),</span><span class="mf">1</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">    </span><span class="nx">split</span><span class="p">(</span><span class="nx">widgets</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">group</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">widgets</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">w</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">w</span><span class="p">.</span><span class="nx">group</span><span class="p">).</span><span class="nx">uniq</span><span class="p">())</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">groups</span><span class="p">.</span><span class="nx">splice</span><span class="p">(</span><span class="nx">groups</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="nx">group</span><span class="p">),</span><span class="mf">1</span><span class="p">);</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">widget</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">group</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="kd">let</span><span class="w"> </span><span class="nx">nugroup</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">Group</span><span class="p">.</span><span class="nx">forid</span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">id</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">nugroup</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">widget</span><span class="p">);</span>
+<span class="w">                </span><span class="nx">widget</span><span class="p">.</span><span class="nx">group</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">nugroup</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">},</span>
+</code></pre></div>
+<p><code>Widget.Groups.blocks()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L962-L975" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:962-975</code></a>) reads only <code>group[0].track.box.w</code> and <code>.h</code>, which <code>platform.layout()</code> passes directly to <code>Packer</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js#L927-L928" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js:927-928</code></a>. In <code>Widget.Groups.split</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L928-L937" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:928-937</code></a>), each widget moves into a new single-widget group without updating <code>widget.track.box</code>, leaving stale group dimensions behind.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>boxWAfterMerge</code>: <code>20</code></li>
+<li><code>expectedCombinedW</code>: <code>80</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <code>Widget.Groups.merge</code>/<code>split</code> or <code>platform.layout()</code>. PRs #521 and #538 touch <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/platform.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/platform.js</code></a> only for DXF preview/layers and cylindrical stock, and PR #543 only changes <code>isolateBodies()</code> in <code>selected.js</code>.</p>
+<ol>
+<li>In <code>Widget.Groups.merge</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L910-L937" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:910-937</code></a>), push <code>w</code> into <code>root</code> before updating bounds, and recompute <code>track.box</code> on <code>root</code> (or all members via <code>root[0].groupBounds()</code>) after the loop completes.</li>
+<li>In <code>Widget.Groups.split</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/widget.js#L928-L937" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/widget.js:928-937</code></a>), update each split widget's <code>track.box</code> from its own single-widget bounds after assigning <code>widget.group = nugroup</code>.</li>
+</ol>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Merge two 20x20x20 mm cubes at <code>x = -30</code> and <code>x = +30</code> and confirm <code>group[0].track.box.w === 80</code>.</li>
+<li>Add a third cube, run Auto Arrange, and confirm no overlap occurs.</li>
+<li>Split the merged group and confirm each cube's <code>track.box.w</code> returns to <code>20</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-10-parsegcode-corrupts-layer-comments.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-10-parsegcode-corrupts-layer-comments</span></a>
+  <a class="pager-card right" href="ui-17-catalog-rename-drops-real.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">ui-17-catalog-rename-drops-real</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

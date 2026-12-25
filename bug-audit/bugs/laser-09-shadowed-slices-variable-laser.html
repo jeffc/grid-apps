@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>laser-09-shadowed-slices-variable-laser - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Shadowed slices variable in laser_prepare emits NaN progress updates</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>laser-09-shadowed-slices-variable-laser</code></span>
+    <span class="badge badge-neutral">Laser/2D</span>
+    <span class="badge sev-Low">Low</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: LASER, DRAG, WJET, WEDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LASER-04">Plan: PR-LASER-04</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-laser-slice-clean-filter-and-cut-order.html"><code>mass-fix-laser-slice-clean-filter-and-cut-order</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-laser-slice-clean-filter-and-cut-order" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/b5f0047f10eb4fdce5981affd5884185f7be1b3d" target="_blank" rel="noopener noreferrer"><code>b5f0047f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-laser-slice-clean-filter-and-cut-order.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-laser-slice-clean-filter-and-cut-order" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-laser-slice-clean-filter-and-cut-order">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/laser-09-shadowed-slices-variable-laser.kmz" download>Download laser-09-shadowed-slices-variable-laser.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>Inside <code>laser_prepare()</code>, a block-scoped <code>let slices = ...</code> array shadows the outer <code>slices = 0</code> progress counter. Incrementing <code>slices++</code> coerces the array to <code>NaN</code> on every iteration, and <code>workers.js</code> silently ignores falsy <code>NaN</code> progress updates -- so the <code>0</code> to <code>0.5</code> <code>&quot;prepare&quot;</code> phase never updates the progress bar. No geometry or output is corrupted, so severity is Low. Kiri:Moto should rename the local slice list variable so the numeric counter keeps incrementing cleanly.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/laser-09-shadowed-slices-variable-laser.png" alt="Side-by-side comparison showing shadowed slices array producing NaN progress values and zero prepare-phase callbacks" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Left: <code>(slices++ / 3) * 0.5</code> evaluates to <code>[NaN, NaN, NaN]</code>, so live prepare receives only <code>4</code> callbacks (<code>render</code> <code>0.5..0.833</code> and <code>transfer</code> <code>1</code>) with no <code>&quot;prepare&quot;</code> phase updates. Right: using a separate loop variable restores <code>0..0.5</code> progress updates.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/laser-09-shadowed-slices-variable-laser.kmz">laser-09-shadowed-slices-variable-laser.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In <code>LASER</code>, <code>DRAG</code>, <code>WJET</code>, or <code>WEDM</code> mode with <code>ctOutStack: false</code> and <code>ctOutMerged: false</code>, slice and prepare a multi-slice model.</li>
+<li>Observe the progress updates sent to <code>update()</code>.</li>
+<li>No <code>&quot;prepare&quot;</code> progress callbacks (<code>0</code> to <code>0.5</code>) arrive; the first callback received is <code>&quot;render&quot;</code> at <code>0.5</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>laser_prepare()</code> declares the numeric progress counter <code>slices = 0</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L216" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:216</code></a>. Later, in the <code>else</code> branch entered when <code>!ctOutStack &amp;&amp; !ctOutMerged</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L225" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:225</code></a> forces <code>ctOutStack = false</code> for DRAG/WJET/WEDM), <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L325-L330" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:325-330</code></a> re-declares <code>let slices</code> as the slice array:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">lastEmit</span><span class="p">;</span>
+<span class="w">            </span><span class="kd">let</span><span class="w"> </span><span class="nx">slices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">ctOutStack</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">slices</span><span class="p">.</span><span class="nx">reverse</span><span class="p">()</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">slices</span><span class="p">;</span>
+<span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">slice</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">slices</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">lastEmit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">sliceEmitObjects</span><span class="p">(</span><span class="nx">print</span><span class="p">,</span><span class="w"> </span><span class="nx">slice</span><span class="p">,</span><span class="w"> </span><span class="nx">layers</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="nx">simple</span><span class="o">:</span><span class="w"> </span><span class="nx">isKnife</span><span class="p">,</span><span class="w"> </span><span class="nx">lastEmit</span><span class="p">});</span>
+<span class="w">                </span><span class="nx">update</span><span class="p">((</span><span class="nx">slices</span><span class="o">++</span><span class="w"> </span><span class="err">/ totalSlices) * 0.5, "prepare");</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li>Evaluating <code>slices++</code> coerces the Array to <code>NaN</code> even on a 1-element slice array (<code>[NaN, NaN, NaN]</code> for 3 slices), while the <code>for..of</code> iterator continues walking the original array without throwing.</li>
+<li>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/workers.js#L260-L263" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/workers.js:260-263</code></a>, <code>if (reply.progress)</code> treats <code>NaN</code> as falsy and drops every update during the <code>0..0.5</code> prepare phase (<code>render.path</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L427" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:427</code></a> and <code>worker.js:702</code> still emit <code>0.5..1.0</code>).</li>
+<li>The <code>ctOutMerged</code> branch at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L296" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:296</code></a> is not affected. Also note the <code>ctOutStack ? ... : ...</code> ternary on line 326 is dead in this branch because <code>ctOutStack</code> is always <code>false</code> here.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>arrIncValues</code>: <code>[&quot;NaN&quot;, &quot;NaN&quot;, &quot;NaN&quot;]</code></li>
+<li><code>totalCallbacks</code>: <code>4</code></li>
+<li><code>hasPreparePhase</code>: <code>false</code></li>
+<li><code>capturedProgress</code>:
+<ul>
+<li><code>{ &quot;p&quot;: 0.5, &quot;msg&quot;: &quot;render&quot; }</code></li>
+<li><code>{ &quot;p&quot;: 0.667, &quot;msg&quot;: &quot;render&quot; }</code></li>
+<li><code>{ &quot;p&quot;: 0.833, &quot;msg&quot;: &quot;render&quot; }</code></li>
+<li><code>{ &quot;p&quot;: 1, &quot;msg&quot;: &quot;transfer&quot; }</code></li>
+</ul>
+</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>PR #494 edits the same loop in <code>laser_prepare</code> for widget translation, but leaves the shadowed <code>slices</code> variable and <code>slices++</code> <code>NaN</code> progress update intact; PR #493 does not touch this loop.</p>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L326-L329" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:326-329</code></a>, rename the local array (for example, <code>const list = widget.slices;</code> since <code>ctOutStack</code> is always <code>false</code> in this branch) and iterate <code>for (let slice of list)</code> so <code>slices++</code> increments the numeric counter declared at line 216.</p>
+<p>Verification checks:</p>
+<ol>
+<li>Preparing a 3-slice job with <code>ctOutStack: false</code> and <code>ctOutMerged: false</code> emits <code>&quot;prepare&quot;</code> progress updates <code>[0, 0.167, 0.333]</code> (scaling across <code>0..0.5</code> for multi-widget jobs).</li>
+<li><code>hasPreparePhase</code> becomes <code>true</code>, followed by the existing <code>&quot;render&quot;</code> (<code>0.5..1.0</code>) and <code>&quot;transfer&quot;</code> (<code>1</code>) callbacks.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="laser-13-generatedragknifepath-omits-corner.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">laser-13-generatedragknifepath-omits-corner</span></a>
+  <a class="pager-card right" href="laser-14-exportsvg-ctoutzcolor-renders-fina.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">laser-14-exportsvg-ctoutzcolor-renders-fina</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

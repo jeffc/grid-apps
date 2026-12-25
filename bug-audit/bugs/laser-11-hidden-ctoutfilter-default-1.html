@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>laser-11-hidden-ctoutfilter-default-1 - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Hidden ctOutFilter (default 1 mm^2) silently deletes small shapes in 2D LASER mode</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>laser-11-hidden-ctoutfilter-default-1</code></span>
+    <span class="badge badge-neutral">Laser/2D</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: LASER</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LASER-04">Plan: PR-LASER-04</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-laser-slice-clean-filter-and-cut-order.html"><code>mass-fix-laser-slice-clean-filter-and-cut-order</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-laser-slice-clean-filter-and-cut-order" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/b5f0047f10eb4fdce5981affd5884185f7be1b3d" target="_blank" rel="noopener noreferrer"><code>b5f0047f</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-laser-slice-clean-filter-and-cut-order.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-laser-slice-clean-filter-and-cut-order" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-laser-slice-clean-filter-and-cut-order">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/laser-11-hidden-ctoutfilter-default-1.kmz" download>Download laser-11-hidden-ctoutfilter-default-1.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>With default 2D LASER settings, <code>ctOutFilter</code> defaults to <code>1</code> mm^2 while the UI hides its <code>filter</code> input whenever <code>3d stack</code> (<code>ctOutStack</code>) is turned off. Because <code>laser_slice</code> runs the filter unconditionally, any outer shape or island with area <code>&lt;= 1</code> mm^2 (such as a <code>0.8x0.8</code> mm square, alignment mark, or small letter dot) vanishes silently from the slice output. Users have no visible control to change or disable this filter unless they know to toggle <code>3d stack</code> on first. Kiri:Moto should either gate the filter on <code>ctOutStack</code> or keep the <code>filter</code> control visible whenever the filter runs.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/laser-11-hidden-ctoutfilter-default-1.png" alt="Comparison showing a small shape dropped with default ctOutFilter=1 versus kept when ctOutFilter=0" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>With default settings (<code>ctOutStack: false</code>, <code>ctOutFilter: 1</code>), only <code>1</code> shape survives slicing; setting <code>ctOutFilter: 0</code> brings back both shapes (<code>2</code> total).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/laser-11-hidden-ctoutfilter-default-1.kmz">laser-11-hidden-ctoutfilter-default-1.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch to LASER mode with default process settings (<code>ctOutStack: false</code>, <code>ctOutFilter: 1</code>).</li>
+<li>Confirm the <code>filter</code> input is hidden in the output menu.</li>
+<li>Load and slice a part containing a normal outer shape plus a <code>0.8x0.8</code> mm square (<code>0.64</code> mm^2) or other small outer contour/island with area <code>&lt;= 1</code> mm^2.</li>
+<li>Inspect the slice output: the small shape is gone with no warning and no visible option to turn off filtering.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>The defaults for LASER mode in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L680" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:680</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/conf/defaults.js#L688" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/conf/defaults.js:688</code></a> set <code>ctOutFilter: 1</code> and <code>ctOutStack: false</code>. In the UI menu (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-menu.js#L73" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-menu.js:73</code></a>), the <code>filter</code> input is gated behind <code>show: () =&gt; ui.ctOutStack.checked</code>.</p>
+<p>However, <code>laser_slice</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L179-L181" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:179-181</code></a> applies the area check unconditionally without checking <code>ctOutStack</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ctOutFilter</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="nx">tops</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tops</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">top</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">top</span><span class="p">.</span><span class="nx">area</span><span class="p">()</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">ctOutFilter</span><span class="p">);</span>
+<span class="w">            </span><span class="p">}</span>
+</code></pre></div>
+<p>Because <code>POLY.nest(groups)</code> without <code>deep</code> puts all even-depth polygons--both outer shapes and islands inside holes--into <code>tops</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygons.js#L296-L297" target="_blank" rel="noopener noreferrer"><code>src/geo/polygons.js:296-297</code></a>), the strict <code>&gt;</code> check silently removes every outer shape and island with area <code>&lt;= 1</code> mm^2. Odd-depth holes stored in <code>top.inner</code> are not filtered by this line. DRAG, WJET, and WEDM defaults do not define <code>ctOutFilter</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>defaults.ctOutFilter</code>: <code>1</code></li>
+<li><code>defaults.defaultInTemplate</code>: <code>1</code></li>
+<li><code>defaults.ctOutStack</code>: <code>false</code></li>
+<li><code>defaults.filterHidden</code>: <code>true</code></li>
+<li><code>defaultCount</code> (shapes kept with default <code>ctOutFilter: 1</code>): <code>1</code></li>
+<li><code>zeroCount</code> (shapes kept with <code>ctOutFilter: 0</code>): <code>2</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this bug (overlapping PRs only edit shared files for other features; PRs #493 and #494 leave <code>ctOutFilter</code> unchanged).</p>
+<p>Pick one clean contract between UI visibility and slicing behavior--either gate filtering on <code>ctOutStack</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-work.js#L179-L181" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-work.js:179-181</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">ctOutStack</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">ctOutFilter</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">tops</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">tops</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">top</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">top</span><span class="p">.</span><span class="nx">area</span><span class="p">()</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">ctOutFilter</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>or remove <code>show: () =&gt; ui.ctOutStack.checked</code> from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/laser/init-menu.js#L73" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/laser/init-menu.js:73</code></a> (and consider defaulting <code>ctOutFilter</code> to <code>0</code> so 2D LASER never drops geometry by surprise).</p>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>With default 2D LASER settings (<code>ctOutStack: false</code>), slice a part containing a <code>0.8x0.8</code> mm square and confirm both shapes remain (<code>count === 2</code>).</li>
+<li>If <code>ctOutFilter</code> remains active with <code>ctOutStack: true</code>, confirm small shapes <code>&lt;= 1</code> mm^2 are filtered only when the <code>filter</code> control is visible to the user.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="laser-10-ctoutclean-no-op-because.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">laser-10-ctoutclean-no-op-because</span></a>
+  <a class="pager-card right" href="laser-12-drag-laser-prepare-mutates.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">laser-12-drag-laser-prepare-mutates</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

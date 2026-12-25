@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ui-34-remove-dead-do-js - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Remove unreachable dead undo/redo module (src/kiri/app/do.js)</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>ui-34-remove-dead-do-js</code></span>
+    <span class="badge badge-neutral">UI/Workspace</span>
+    <span class="badge sev-Trivial">Trivial</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: All</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-UI-19">Plan: PR-UI-19</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-remove-dead-do-js.html"><code>mass-fix-remove-dead-do-js</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-remove-dead-do-js" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/abd736e5af59f79d473409cc3c4de11e090229f0" target="_blank" rel="noopener noreferrer"><code>abd736e5</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-remove-dead-do-js.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-remove-dead-do-js" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-remove-dead-do-js">Copy branch</button></span></div>
+  
+  <h2 id="summary">Summary</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/do.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/do.js</code></a> implements a legacy undo/redo stack for arrange-view transforms, but nothing in <code>src/</code> or <code>web/</code> imports it and its required <code>#doit</code>, <code>#undo</code>, and <code>#redo</code> DOM elements do not exist in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/index.html" target="_blank" rel="noopener noreferrer"><code>web/kiri/index.html</code></a>. Meanwhile, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/api.js#L160-L163" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/api.js:160-163</code></a> binds <code>api.doit.undo</code> and <code>api.doit.redo</code> to <code>noop</code>, and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/index.css#L791-L815" target="_blank" rel="noopener noreferrer"><code>web/kiri/index.css:791-815</code></a> retains unused CSS rules for <code>#doit</code>, <code>#undo</code>, and <code>#redo</code>. Removing the unused module, stubs, and styles clears dead code and avoids reviving latent drag-accounting bugs inside <code>do.js:172-197</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/ui-34-remove-dead-do-js.png" alt="Comparison card showing src/kiri/app/do.js has zero importers, zero matching DOM elements in index.html, noop stubs in api.js, and unused CSS rules in index.css" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em><code>src/kiri/app/do.js</code> is completely unreferenced on <code>rel-next</code>, while <code>api.js</code> keeps <code>noop</code> stubs and <code>index.css</code> keeps styles for missing <code>#doit</code>/<code>#undo</code>/<code>#redo</code> elements.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> None (codebase cleanup todo).</li>
+</ul>
+<h3 id="how-to-reproduce-verify">How to reproduce / verify</h3>
+<ol>
+<li>Run <code>git grep -n -E &quot;(do\.js|api\.doit|#doit|#undo|#redo)&quot;</code> against <code>rel-next @ b5858e7e</code>.</li>
+<li>Confirm <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/do.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/do.js</code></a> has zero importers anywhere in <code>src/</code> or <code>web/</code>.</li>
+<li>Confirm <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/index.html" target="_blank" rel="noopener noreferrer"><code>web/kiri/index.html</code></a> contains no <code>#doit</code>, <code>#undo</code>, or <code>#redo</code> elements.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/api.js#L160-L163" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/api.js:160-163</code></a> leaves comment-only placeholders referencing <code>do.js</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="nx">doit</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">undo</span><span class="o">:</span><span class="w"> </span><span class="nx">noop</span><span class="p">,</span><span class="w"> </span><span class="c1">// do.js</span>
+<span class="w">        </span><span class="nx">redo</span><span class="o">:</span><span class="w"> </span><span class="nx">noop</span><span class="w">  </span><span class="c1">// do.js</span>
+<span class="w">    </span><span class="p">},</span>
+</code></pre></div>
+<p>Inside <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/do.js#L23-L59" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/do.js:23-59</code></a>, the module attaches click handlers and toggles visibility on <code>$('undo')</code>, <code>$('redo')</code>, and <code>$('doit')</code>, which do not exist in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/index.html" target="_blank" rel="noopener noreferrer"><code>web/kiri/index.html</code></a>. Only unused CSS rules remain in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/index.css#L791-L815" target="_blank" rel="noopener noreferrer"><code>web/kiri/index.css:791-815</code></a>.</p>
+<p>If undo/redo were ever re-wired without changes, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/do.js#L172-L197" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/do.js:172-197</code></a> also contains two latent logic bugs:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="nx">event</span><span class="p">.</span><span class="nx">on</span><span class="p">(</span><span class="s1">'mouse.drag.done'</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">widgets</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">selection</span><span class="p">.</span><span class="nx">widgets</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">widgets</span><span class="p">.</span><span class="nx">length</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"move"</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">pushActions</span><span class="p">({</span>
+<span class="w">        </span><span class="nx">redo</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">type</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">widgets</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">dist</span><span class="o">:</span><span class="w"> </span><span class="nx">moved</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nx">undo</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">type</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">widgets</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">dist</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">moved</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="o">-</span><span class="nx">moved</span><span class="p">.</span><span class="nx">y</span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="nx">moved</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="nx">x</span><span class="o">:</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="mf">0</span><span class="p">};</span>
+<span class="p">});</span>
+</code></pre></div>
+<ul>
+<li>Zero-distance clicks or drags blocked by the bed boundary still push <code>{ dist: { x: 0, y: 0 } }</code> onto the undo stack, wiping redo history.</li>
+<li>Returning early when <code>!widgets.length</code> skips resetting <code>moved = { x: 0, y: 0 }</code>, leaking stale deltas into the next drag.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li>Importers of <code>src/kiri/app/do.js</code> across <code>src/</code> and <code>web/</code>: <code>0</code></li>
+<li>Matching <code>#doit</code>, <code>#undo</code>, or <code>#redo</code> elements in <code>web/kiri/index.html</code>: <code>0</code></li>
+<li>Remaining references: comment-only <code>api.doit</code> stubs in <code>src/kiri/app/api.js:160-163</code> and unused CSS rules in <code>web/kiri/index.css:791-815</code>.</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR touches <code>src/kiri/app/do.js</code>.</p>
+<ol>
+<li>Delete <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/do.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/do.js</code></a>.</li>
+<li>Remove the unused <code>#doit</code>, <code>#undo</code>, and <code>#redo</code> CSS block at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/web/kiri/index.css#L791-L815" target="_blank" rel="noopener noreferrer"><code>web/kiri/index.css:791-815</code></a>.</li>
+<li>Remove <code>api.doit</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/api.js#L160-L163" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/api.js:160-163</code></a> (or keep deprecated <code>noop</code> stubs if external callers rely on the property existing).</li>
+<li>If undo/redo is intentionally revived later, guard <code>if (!(moved.x || moved.y)) return;</code> and always reset <code>moved = { x: 0, y: 0 }</code> in <code>mouse.drag.done</code>.</li>
+</ol>
+<p>Quick checks to run after cleanup:</p>
+<ol>
+<li>Build Kiri:Moto and verify zero missing-module or CSS warnings.</li>
+<li>Confirm <code>git grep -n -E &quot;(do\.js|api\.doit|#doit|#undo|#redo)&quot;</code> returns no stale references.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="ui-44-invalid-calc-50-1.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">ui-44-invalid-calc-50-1</span></a>
+  <a class="pager-card right" href="run-04-idb-fallback-inf-loop.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">run-04-idb-fallback-inf-loop</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

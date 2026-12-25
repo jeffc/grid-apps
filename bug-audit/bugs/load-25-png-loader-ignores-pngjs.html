@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>load-25-png-loader-ignores-pngjs - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">PNG loader ignores pngjs errors, crashes on null output, and hangs Promises/UI</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>load-25-png-loader-ignores-pngjs</code></span>
+    <span class="badge badge-neutral">Loaders</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM, CAM, SLA, Laser, Mesh</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-LOAD-12">Plan: PR-LOAD-12</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-load-png-array-resolve-and-errors.html"><code>mass-fix-load-png-array-resolve-and-errors</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-png-array-resolve-and-errors" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/aee4b9065a6d03ec0dc06c8977b98078da60e7ea" target="_blank" rel="noopener noreferrer"><code>aee4b906</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-load-png-array-resolve-and-errors.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-png-array-resolve-and-errors" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-load-png-array-resolve-and-errors">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/load-25-png-loader-ignores-pngjs.kmz" download>Download load-25-png-loader-ignores-pngjs.kmz</a><a class="dl-btn" href="../workspaces/load-25-invalid.png" download>Download load-25-invalid.png</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The PNG heightmap loader never checks the <code>err</code> argument passed by <code>pngjs</code> and never calls <code>opt.error</code>. When given a corrupt or non-PNG file, <code>pngjs</code> invokes the callback with <code>(err, null)</code>, so destructuring <code>output</code> throws an uncaught <code>TypeError</code>. Neither <code>parseAsync()</code>, <code>file.js</code>'s <code>types.png</code>, nor the <code>image2mesh</code> worker ever receives an error signal, leaving Promises and the busy spinner hung indefinitely. Kiri:Moto should check <code>if (err || !output)</code> and forward the error to <code>opt.error</code>, <code>reject</code>, and the worker caller.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/load-25-png-loader-ignores-pngjs.png" alt="Comparison card showing opt.error not called and TypeError destructuring width of null on invalid PNG bytes on rel-next" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>On <code>rel-next</code>, passing invalid bytes (<code>&quot;not a png&quot;</code>) leaves <code>opt.error called = false</code> and throws <code>TypeError: Cannot destructure property 'width' of 'output' as it is null.</code></em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/load-25-png-loader-ignores-pngjs.kmz">load-25-png-loader-ignores-pngjs.kmz</a>, <a href="../workspaces/load-25-invalid.png">load-25-invalid.png</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Call <code>PNG.parse(Buffer.from('not a png'), { error: console.error, done: console.log })</code> (or drop <a href="../workspaces/load-25-invalid.png">load-25-invalid.png</a> into Kiri:Moto).</li>
+<li>Observe <code>opt.error</code> is never called.</li>
+<li>Observe an uncaught <code>TypeError: Cannot destructure property 'width' of 'output' as it is null.</code> is thrown, and <code>parseAsync</code> / the UI busy indicator never settles.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/png.js#L12-L19" target="_blank" rel="noopener noreferrer"><code>src/load/png.js:12-19</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/png.js#L34-L35" target="_blank" rel="noopener noreferrer"><code>src/load/png.js:34-35</code></a>, errors are neither passed nor handled:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">parseAsync</span><span class="p">(</span><span class="nx">bin</span><span class="p">,</span><span class="w"> </span><span class="nx">opt</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Promise</span><span class="p">((</span><span class="nx">resolve</span><span class="p">,</span><span class="w"> </span><span class="nx">reject</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">parse</span><span class="p">(</span><span class="nx">bin</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="p">...</span><span class="nx">opt</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">done</span><span class="p">(</span><span class="nx">vertices</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">resolve</span><span class="p">(</span><span class="nx">vertices</span><span class="p">)</span><span class="w"> </span><span class="p">}</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="p">}</span>
+<span class="c1">// src/load/png.js:34-35:</span>
+<span class="w">    </span><span class="nx">img</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">bin</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="nx">err</span><span class="p">,</span><span class="w"> </span><span class="nx">output</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">width</span><span class="p">,</span><span class="w"> </span><span class="nx">height</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">output</span><span class="p">;</span>
+</code></pre></div>
+<p>When <code>pngjs</code> encounters invalid bytes, it calls back with <code>(Error('Invalid file signature'), null)</code>. Because <code>parse()</code> ignores <code>err</code>, <code>let { width, height, data } = output;</code> throws immediately. Upstream callers hang:</p>
+<ul>
+<li><code>parseAsync()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/png.js#L12-L19" target="_blank" rel="noopener noreferrer"><code>src/load/png.js:12-19</code></a>) never passes an <code>error(err)</code> callback to forward to <code>reject(err)</code>.</li>
+<li><code>file.js</code>'s <code>types.png</code> passes <code>error(err) { reject(err) }</code>, which is never called, leaving its Promise pending forever.</li>
+<li>Worker <code>image2mesh</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/run/worker.js#L832-L845" target="_blank" rel="noopener noreferrer"><code>src/kiri/run/worker.js:832-845</code></a>) passes no error handler and never calls <code>send.done</code> on failure, leaving <code>api.show.busy('converting')</code> stuck on screen.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>errCalled</code>: <code>false</code></li>
+<li><code>thrown</code>: <code>TypeError: Cannot destructure property 'width' of 'output' as it is null.</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/load/png.js" target="_blank" rel="noopener noreferrer"><code>src/load/png.js</code></a>.</p>
+<p>Check <code>err || !output</code> inside <code>parse()</code>, forward <code>error: reject</code> in <code>parseAsync()</code>, and handle errors in <code>worker.js</code>'s <code>image2mesh</code> handler:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">parseAsync</span><span class="p">(</span><span class="nx">bin</span><span class="p">,</span><span class="w"> </span><span class="nx">opt</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Promise</span><span class="p">((</span><span class="nx">resolve</span><span class="p">,</span><span class="w"> </span><span class="nx">reject</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">parse</span><span class="p">(</span><span class="nx">bin</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="p">...</span><span class="nx">opt</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">error</span><span class="p">(</span><span class="nx">err</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">reject</span><span class="p">(</span><span class="nx">err</span><span class="p">);</span><span class="w"> </span><span class="p">},</span>
+<span class="w">            </span><span class="nx">done</span><span class="p">(</span><span class="nx">vertices</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">resolve</span><span class="p">(</span><span class="nx">vertices</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="p">}</span>
+<span class="c1">// inside img.parse callback:</span>
+<span class="nx">img</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">bin</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="nx">err</span><span class="p">,</span><span class="w"> </span><span class="nx">output</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">err</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">!</span><span class="nx">output</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">opt</span><span class="o">?</span><span class="p">.</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="nx">opt</span><span class="p">.</span><span class="nx">error</span><span class="p">(</span><span class="nx">err</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="s1">'Invalid PNG output'</span><span class="p">));</span>
+<span class="w">        </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">width</span><span class="p">,</span><span class="w"> </span><span class="nx">height</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">output</span><span class="p">;</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Call <code>PNG.parse(Buffer.from('not a png'), { error, done })</code> and verify <code>error</code> is called once and nothing throws.</li>
+<li>Call <code>PNG.parseAsync(Buffer.from('not a png'), {})</code> and verify the Promise rejects cleanly.</li>
+<li>Drop <a href="../workspaces/load-25-invalid.png">load-25-invalid.png</a> into the UI and confirm the busy overlay clears instead of hanging.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="load-24-step-meshtostepwithfaces-emits-inv.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">load-24-step-meshtostepwithfaces-emits-inv</span></a>
+  <a class="pager-card right" href="load-27-url-js-hangs-network.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">load-27-url-js-hangs-network</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-04-spiral-start-divzero - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">sliceLayerStart: &quot;spiral&quot; divides by print.zmax = 0, producing NaN start points and crashing fill</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-04-spiral-start-divzero</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-10">Plan: PR-FDM-10</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-prepare-travel-and-routing.html"><code>mass-fix-fdm-prepare-travel-and-routing</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-prepare-travel-and-routing" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/f0bfe0a1c1f0f434619a262a14dc9a734cd0d326" target="_blank" rel="noopener noreferrer"><code>f0bfe0a1</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-prepare-travel-and-routing.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-prepare-travel-and-routing" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-prepare-travel-and-routing">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-04-spiral-start-divzero.kmz" download>Download fdm-04-spiral-start-divzero.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>With <code>sliceLayerStart: &quot;spiral&quot;</code>, FDM path planning computes <code>slice.z / print.zmax</code>, but <code>zmax</code> is initialized to <code>0</code> and never updated. Every layer gets <code>angle = Infinity</code> (or <code>NaN</code> at <code>z === 0</code>), producing <code>startPoint = (NaN, NaN, z)</code>. That breaks spiral seam placement, suppresses retraction distance checks on the first shell, and throws a <code>TypeError</code> in <code>outputFills()</code> when <code>sliceShells === 0</code> with solid layers. Kiri:Moto should populate <code>zmax</code> from the maximum widget/slice height (and guard against <code>print.zmax === 0</code>).</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-04-spiral-start-divzero.png" alt="Diagnostic output showing Infinity angle and NaN cosine/sine values with sliceLayerStart spiral" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Dividing by <code>print.zmax = 0</code> yields <code>ang: &quot;Infinity&quot;</code>, <code>cos: &quot;NaN&quot;</code>, and <code>sin: &quot;NaN&quot;</code>, breaking start-point selection and triggering a prepare timeout in the live run (<code>liveErrors: &quot;Error: prepare timeout&quot;</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-04-spiral-start-divzero.kmz">fdm-04-spiral-start-divzero.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In FDM mode, place a 20x20x20 mm cylinder or cube on the bed.</li>
+<li>Set <code>sliceLayerStart: &quot;spiral&quot;</code> (available in the Start Point dropdown defined in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/consts.js#L16-L22" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/consts.js:16-22</code></a>).</li>
+<li>Run <code>fdm_prepare</code>: every layer evaluates <code>angle</code> to <code>Infinity</code> (or <code>NaN</code> when <code>slice.z === 0</code>), producing <code>startPoint = (NaN, NaN, z)</code>.</li>
+<li>With <code>sliceShells: 0</code> and solid bottom/top layers, <code>outputFills()</code> leaves <code>p1</code> and <code>p2</code> <code>undefined</code> and throws <code>TypeError</code> (with default <code>near = true</code>).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L45" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:45</code></a>, <code>zmax</code> is initialized to <code>0</code>, is never updated anywhere in the file, and is copied to <code>print.zmax = zmax</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L584" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:584</code></a>. Later, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1682-L1688" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1682-1688</code></a> divides by it:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">            </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">sliceLayerStart</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">case</span><span class="w"> </span><span class="s2">"spiral"</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">center</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">top</span><span class="p">.</span><span class="nx">poly</span><span class="p">.</span><span class="nx">bounds</span><span class="p">.</span><span class="nx">center</span><span class="p">();</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">angle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">PI</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">2</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">print</span><span class="p">.</span><span class="nx">zmax</span><span class="p">);</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">cos</span><span class="p">(</span><span class="nx">angle</span><span class="p">)</span><span class="o">*</span><span class="mf">10000</span><span class="p">;</span>
+<span class="w">                    </span><span class="kd">let</span><span class="w"> </span><span class="nx">y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">sin</span><span class="p">(</span><span class="nx">angle</span><span class="p">)</span><span class="o">*</span><span class="mf">10000</span><span class="p">;</span>
+<span class="w">                    </span><span class="nx">startPoint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">x</span><span class="p">,</span><span class="nx">y</span><span class="p">,</span><span class="nx">startPoint</span><span class="p">.</span><span class="nx">z</span><span class="p">);</span>
+<span class="w">                    </span><span class="p">}</span><span class="w"> </span><span class="k">break</span><span class="p">;</span>
+</code></pre></div>
+<p>Downstream effects:</p>
+<ul>
+<li><code>Polygon.findClosestPointTo(startPoint)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L1390-L1419" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:1390-1419</code></a>) returns <code>{ distance: Infinity, point: undefined, index: undefined, poly: this }</code>, so <code>polyPrintPath</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/core/print.js#L130-L148" target="_blank" rel="noopener noreferrer"><code>src/kiri/core/print.js:130-148</code></a>) falls back to vertex 0 (recovering <code>startPoint</code> only if a shell runs and returns <code>output.last().point</code>).</li>
+<li><code>outputTraces</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1289-L1297" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1289-1297</code></a>) checks <code>NaN &gt; retractDist</code>, which is <code>false</code>, suppressing retraction on the first shell.</li>
+<li>In <code>outputOrderClosest</code>, multiple tops all receive distance <code>Infinity</code>.</li>
+<li>When <code>sliceShells === 0</code> and <code>near</code> is <code>true</code> (default), <code>outputFills()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1470-L1492" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1470-1492</code></a>) leaves <code>p1</code> and <code>p2</code> <code>undefined</code>, throwing <code>TypeError: Cannot read properties of undefined (reading 'x')</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1540-L1557" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1540-1557</code></a> (line 1540, inside <code>Point.distToSq2D</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js#L784-L788" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js:784-788</code></a>). When <code>near</code> is <code>false</code> (<code>antiBacklash</code> truthy), line 1515 produces <code>NaN</code> so line 1528 logs <code>'infinite loop'</code> and breaks without throwing.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>mathRes</code>: <code>{ &quot;ang&quot;: &quot;Infinity&quot;, &quot;cos&quot;: &quot;NaN&quot;, &quot;sin&quot;: &quot;NaN&quot; }</code></li>
+<li><code>liveErrors</code>: <code>&quot;Error: prepare timeout&quot;</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js</code></a>.</p>
+<p>Minimal fix in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js</code></a>:</p>
+<ol>
+<li>Update <code>zmax = Math.max(zmax, widget.track.box.max.z)</code> (or max <code>slice.z</code> across enabled widgets' slices) before assigning <code>print.zmax = zmax</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L584" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:584</code></a>.</li>
+<li>Guard <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1682-L1688" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1682-1688</code></a> with <code>const angle = print.zmax ? (Math.PI * 2) * (slice.z / print.zmax) : 0;</code>.</li>
+</ol>
+<p>Quick checks after fixing:</p>
+<ol>
+<li>Slice a 20 mm cube or cylinder with <code>sliceLayerStart: &quot;spiral&quot;</code> and confirm seam start angles rotate smoothly from <code>0</code> to <code>2pi</code> without <code>NaN</code> coordinates.</li>
+<li>Confirm <code>fdm_prepare</code> finishes cleanly with <code>sliceShells: 0</code> and solid layers enabled under <code>sliceLayerStart: &quot;spiral&quot;</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-03-belt-purge-tower-divzero.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-03-belt-purge-tower-divzero</span></a>
+  <a class="pager-card right" href="fdm-05-vase-mode-inner-holes.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-05-vase-mode-inner-holes</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

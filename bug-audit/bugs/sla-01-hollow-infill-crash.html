@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-01-hollow-infill-crash - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">SLA hollow infill crashes when settings.bounds is missing (and loops infinitely at slaFillLine = 0)</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-01-hollow-infill-crash</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-Critical">Critical</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-02">Plan: PR-SLA-02</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-hollow-infill-bounds-and-zero-line.html"><code>mass-fix-sla-hollow-infill-bounds-and-zero-line</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-hollow-infill-bounds-and-zero-line" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/34024655f6a72847b41a013016f6757df93b120a" target="_blank" rel="noopener noreferrer"><code>34024655</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-hollow-infill-bounds-and-zero-line.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-hollow-infill-bounds-and-zero-line" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-hollow-infill-bounds-and-zero-line">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-01-hollow-infill-crash.kmz" download>Download sla-01-hollow-infill-crash.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>In the browser UI, Kiri:Moto populates <code>settings.bounds</code> via <code>platform.update_bounds()</code>, so hollow parts with infill slice normally. When <code>settings.bounds</code> is omitted--such as in headless <code>Engine.slice()</code> runs or direct worker calls--<code>fillPolys()</code> crashes with a <code>TypeError</code> as soon as both hollowing (<code>slaShell &gt; 0</code>) and infill (<code>slaFillDensity &gt; 0</code>) are turned on. Separately, the SLA menu lets you set <code>slaFillLine</code> all the way down to <code>0</code>, which causes division by zero and an infinite loop in <code>fillPolys()</code>.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-01-hollow-infill-crash.png" alt="Kiri:Moto SLA mode showing a hollow block with internal grid infill and a banner comparing the headless settings.bounds crash with expected behavior" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>The UI slices the hollow block with grid infill because it populates <code>settings.bounds</code>; the banner shows the <code>TypeError</code> thrown when <code>settings.bounds</code> is missing (as in headless <code>Engine.slice()</code>).</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-01-hollow-infill-crash.kmz">sla-01-hollow-infill-crash.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load any closed STL (such as a 20 mm cube) in SLA mode with the default <code>slaSlice = 0.05</code> and <code>slaFillLine = 0.5</code>.</li>
+<li>Enable hollowing and infill (<code>slaShell = 1.0</code>, <code>slaFillDensity = 0.2</code>).</li>
+<li>Run SLA slicing without <code>settings.bounds</code> populated (for example via headless <code>Engine.slice()</code> or a worker call calling <code>sla_slice</code>). <code>onSliceDone()</code> calls <code>fillPolys(slice, settings)</code> and throws a <code>TypeError</code> reading <code>max</code> of <code>undefined</code>.</li>
+<li>With <code>settings.bounds</code> provided, set <code>slaFillLine = 0</code> (allowed by the menu bound) and slice again to hit an infinite loop in the infill grid loop.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>settings.bounds</code> is only computed as a fallback inside FDM prepare (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L54-L66" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:54-66</code></a>, specifically <code>settings.bounds = bounds;</code> at line 65). SLA slicing already computes <code>let bounds = widget.getBoundingBox();</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L192" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:192</code></a>, yet <code>onSliceDone()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L177-L183" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:177-183</code></a>) calls <code>fillPolys(slice, settings)</code> without passing <code>bounds</code> or storing it on <code>settings</code>.</p>
+<p>Inside <code>fillPolys()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L1480-L1537" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:1480-1537</code></a>), the code assumes <code>settings.bounds</code> always exists and reads <code>bounds.max.x</code> immediately:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">function</span><span class="w"> </span><span class="nx">fillPolys</span><span class="p">(</span><span class="nx">slice</span><span class="p">,</span><span class="w"> </span><span class="nx">settings</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">process</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">settings</span><span class="p">.</span><span class="nx">process</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">device</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">settings</span><span class="p">.</span><span class="nx">device</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">polys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">unioned</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">bounds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">settings</span><span class="p">.</span><span class="nx">bounds</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">width</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">depth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">max</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">bounds</span><span class="p">.</span><span class="nx">min</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">max</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">width</span><span class="p">,</span><span class="nx">depth</span><span class="p">),</span>
+<span class="w">        </span><span class="nx">seq</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">round</span><span class="p">(</span><span class="nx">process</span><span class="p">.</span><span class="nx">slaFillLine</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaSlice</span><span class="p">),</span>
+<span class="w">        </span><span class="nx">linew</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaFillLine</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">units_w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">width</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">linew</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaFillDensity</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">units_d</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">depth</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">linew</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">process</span><span class="p">.</span><span class="nx">slaFillDensity</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">step_x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">width</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">units_w</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">step_y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">depth</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">units_d</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">start_x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="p">(</span><span class="nx">width</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">),</span>
+<span class="w">        </span><span class="nx">start_y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="p">(</span><span class="nx">depth</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">),</span>
+<span class="w">        </span><span class="nx">end_x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">width</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">end_y</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">depth</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">fill</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">seq_i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">floor</span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">index</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">seq</span><span class="p">),</span>
+<span class="w">        </span><span class="nx">seq_c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">seq_i</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mf">4</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">cached</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">fill_cache</span><span class="p">[</span><span class="nx">seq_c</span><span class="p">];</span>
+
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">cached</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">seq_c</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="mf">1</span><span class="p">)</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">x</span><span class="o">=</span><span class="nx">start_x</span><span class="p">;</span><span class="w"> </span><span class="nx">x</span><span class="o">&lt;</span><span class="nx">end_x</span><span class="p">;</span><span class="w"> </span><span class="nx">x</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="nx">step_x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</code></pre></div>
+<p>Three related bugs sit in that same function and its menu definition:</p>
+<ul>
+<li><code>settings.bounds</code> is read without falling back to <code>widget.getBoundingBox()</code>.</li>
+<li><a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/app/init-menu.js#L44" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/app/init-menu.js:44</code></a> defines <code>slaFillLine</code> with <code>bound:bound(0,5)</code>. When <code>slaFillLine</code> is <code>0</code>, <code>units_w</code> and <code>units_d</code> become <code>Infinity</code>, <code>step_x</code> and <code>step_y</code> become <code>0</code>, and <code>for (let x=start_x; x&lt;end_x; x += step_x)</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L1505" target="_blank" rel="noopener noreferrer"><code>slice.js:1505</code></a> never terminates. Even for small positive values where <code>slaFillLine &lt; slaSlice / 2</code>, <code>seq</code> rounds to <code>0</code>, making <code>slice.index / seq</code> <code>Infinity</code> (or <code>NaN</code> at slice 0) and <code>seq_c</code> <code>NaN</code>.</li>
+<li><code>start_x</code>/<code>end_x</code> and <code>start_y</code>/<code>end_y</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L1494-L1497" target="_blank" rel="noopener noreferrer"><code>slice.js:1494-1497</code></a>) are always centered around <code>(0, 0)</code> instead of the bounds center, which can miss an off-center part before <code>POLY.trimTo(...)</code> clips the grid.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li>Repro path: <code>sla_slice with mock worker ctx (no settings.bounds)</code></li>
+<li><code>workerReplies</code>: <code>[]</code></li>
+<li>Error thrown:</li>
+</ul>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-text">TypeError: Cannot read properties of undefined (reading 'max')
+    at fillPolys (http://127.0.0.1:8766/lib/kiri/mode/sla/work/slice.js:1485:24)
+    at http://127.0.0.1:8766/lib/kiri/mode/sla/work/slice.js:181:17
+    at http://127.0.0.1:8766/lib/kiri/mode/sla/work/slice.js:41:13
+    at Array.forEach (&lt;anonymous&gt;)
+    at forSlices (http://127.0.0.1:8766/lib/kiri/mode/sla/work/slice.js:40:16)
+    at onSliceDone (http://127.0.0.1:8766/lib/kiri/mode/sla/work/slice.js:179:13)
+    at http://127.0.0.1:8766/lib/kiri/mode/sla/work/slice.js:216:9
+</code></pre></div>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR addresses this.</p>
+<p>Minimal fix:</p>
+<ol>
+<li>Pass <code>bounds</code> (already computed via <code>widget.getBoundingBox()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/slice.js#L192" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/slice.js:192</code></a>) into <code>fillPolys(slice, settings, bounds)</code>, or fall back to <code>bounds = settings.bounds || widget.getBoundingBox()</code>.</li>
+<li>Guard <code>fillPolys()</code> against invalid inputs: return early if <code>!bounds || !(linew &gt; 0) || !(process.slaFillDensity &gt; 0) || !(width &gt; 0) || !(depth &gt; 0)</code>, and clamp <code>seq = Math.max(1, Math.round(linew / process.slaSlice))</code> so <code>seq_c</code> is never <code>NaN</code>.</li>
+<li>Raise the lower bound on <code>slaFillLine</code> in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/app/init-menu.js#L44" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/app/init-menu.js:44</code></a> above <code>0</code> (for example <code>bound(0.05, 5)</code> or <code>bound(0.1, 5)</code>).</li>
+<li>Center the generated grid rectangles on <code>((bounds.min.x + bounds.max.x) / 2, (bounds.min.y + bounds.max.y) / 2)</code> instead of <code>(0, 0)</code>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ul>
+<li>Slice a hollow cube with <code>slaShell = 1.0</code>, <code>slaFillDensity = 0.2</code>, and no <code>settings.bounds</code> via <code>Engine.slice()</code>; confirm infill polygons are produced without throwing.</li>
+<li>Slice with <code>slaFillLine = 0</code> and with <code>slaFillLine = 0.01</code> (<code>&lt; slaSlice / 2</code>); confirm slicing finishes cleanly without hanging or producing <code>NaN</code>.</li>
+<li>Slice an off-center part with <code>settings.bounds</code> omitted; confirm infill sits inside the part's actual XY footprint.</li>
+</ul>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-41-slice-toprouteflat-throws-typeerro.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-41-slice-toprouteflat-throws-typeerro</span></a>
+  <a class="pager-card right" href="sla-02-photons-rle-aa-corrupt.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-02-photons-rle-aa-corrupt</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mass-fix-cam-topo4-lathe-closing-and-step - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link" href="../index.html">All 302 Issues</a>
+      <a class="nav-link active" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container">
+    
+<article class="article-card">
+  <div class="detail-meta" style="margin-top:0;margin-bottom:8px;">
+    <span class="badge badge-impl">Implemented</span>
+    <span class="badge badge-plan"><code>PR-CAM-04</code></span>
+    <span class="badge prio-P0">P0 Critical</span>
+    <span class="badge badge-neutral">Size: S</span>
+    <span class="badge badge-neutral">CAM</span>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/65770ca309fd05646eefb2152ca09489e8bd4e35" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>65770ca3</code></a>
+  </div>
+  <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-cam-topo4-lathe-closing-and-step</code></h1>
+  <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(cam): drop extra 360 deg lathe closing cut and guard zero step/tip loops</p>
+
+  <div class="pr-branch-row">
+    <span><strong>Checkout:</strong> <code>git fetch https://github.com/jeffc/grid-apps.git mass-fix-cam-topo4-lathe-closing-and-step &amp;&amp; git checkout -b mass-fix-cam-topo4-lathe-closing-and-step FETCH_HEAD</code></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="branch-btn" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-topo4-lathe-closing-and-step" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+      <a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/compare/b5858e7e...mass-fix-cam-topo4-lathe-closing-and-step" target="_blank" rel="noopener noreferrer">Compare vs rel-next</a>
+      <button class="branch-copy-btn" type="button" data-copy="git fetch https://github.com/jeffc/grid-apps.git mass-fix-cam-topo4-lathe-closing-and-step &amp;&amp; git checkout -b mass-fix-cam-topo4-lathe-closing-and-step FETCH_HEAD">Copy checkout</button>
+      <a class="branch-btn branch-btn-secondary" href="../pr-plan.html#PR-CAM-04">PR-CAM-04 in PR Plan</a>
+      <a class="branch-btn branch-btn-secondary" href="mass-fix-integration.html">Integration Branch</a>
+    </span>
+  </div>
+
+  
+
+  <div class="branch-meta-grid">
+    <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
+    <div class="branch-meta-item"><div class="label">Open PR Coordination</div>None</div>
+    <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/cam-topo4-lathe.mjs: PASS</code></div>
+  </div>
+
+  <div class="pr-section-label">Modified Files (4)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/65770ca309fd05646eefb2152ca09489e8bd4e35/src/kiri/mode/cam/work/topo4.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/topo4.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/65770ca309fd05646eefb2152ca09489e8bd4e35/src/kiri/app/conf/defaults.js" target="_blank" rel="noopener noreferrer">src/kiri/app/conf/defaults.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/65770ca309fd05646eefb2152ca09489e8bd4e35/src/kiri/mode/cam/work/op-lathe.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/op-lathe.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/65770ca309fd05646eefb2152ca09489e8bd4e35/src/kiri/mode/cam/core/tool.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/core/tool.js</a></div>
+
+  <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Both defects live in topo4.js CPU lathe generation and can destroy a workpiece or freeze the worker tab, so grouping them keeps safety testing focused on one file.</p>
+  <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Run the lathe .kmz fixtures with linear axial passes and taperball (taper_tip=0, step=0) and verify no unwanted closing cut or infinite loop occurs.</p>
+
+  <h2 id="before-and-after">Included Bugs &amp; Before / After (2)</h2>
+  <p style="margin-top:-6px;color:var(--text-muted);font-size:13px;">Click any screenshot or GIF to zoom.</p>
+  <article class="ba-bug-card" id="cam-14-topo4-lathe-closing-cut"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/cam-14-topo4-lathe-closing-cut.html">cam-14-topo4-lathe-closing-cut</a><span class="badge sev-Critical">Critical</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: CAM</span><a class="badge badge-plan" href="../bugs/cam-14-topo4-lathe-closing-cut.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Topo.latheWorker appends a 360 deg closing cut on linear axial passes</h3><p class="ba-bug-summary">On the single-worker CPU lathe path (Topo.latheWorker), every axial pass ends by appending a copy of its first point rotated -360 deg, even when linear: true (the default...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/cam-14-topo4-lathe-closing-cut.kmz" download>Download cam-14-topo4-lathe-closing-cut.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/cam-14-topo4-lathe-closing-cut.png" alt="Before (b5858e7e) visual for cam-14-topo4-lathe-closing-cut" loading="lazy"><div class="ba-caption">On rel-next, Topo4 latheWorker always pushed a closing A-360 point even when linear=true (323 lines, 24 G1 A-moves).</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-cam-topo4-lathe-closing-and-step</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/cam-14-topo4-lathe-closing-cut.png" alt="After (mass-fix-cam-topo4-lathe-closing-and-step) visual for cam-14-topo4-lathe-closing-cut" loading="lazy"><div class="ba-caption">On mass-fix-cam-topo4-lathe-closing-and-step, linear=true emits 2 points with end A=0 and 0 &gt;180 deg jumps in live G-code (322 lines, 24 G1 A-moves), while linear=false keeps closing A-360.</div></div></div></article><article class="ba-bug-card" id="cam-51-topo4-cpu-lathe-infinite"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/cam-51-topo4-cpu-lathe-infinite.html">cam-51-topo4-cpu-lathe-infinite</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: CAM</span><a class="badge badge-plan" href="../bugs/cam-51-topo4-cpu-lathe-infinite.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Topo4 CPU lathe loops forever when taperball has taper_tip=0 or step&lt;=0</h3><p class="ba-bug-summary">CPU lathe path generation enters an infinite loop whenever a taperball tool has taper_tip === 0 (the default for new tools) or whenever step evaluates to 0.</p><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span><span class="badge sev-Critical">PNG</span></div><img class="zoomable" src="../screenshots/cam-51-topo4-cpu-lathe-infinite.png" alt="Before (b5858e7e) visual for cam-51-topo4-cpu-lathe-infinite" loading="lazy"><div class="ba-caption">On rel-next, taperball(taper_tip:0) returned traceOffset=0 and isTaperMill=false, causing lathePath(step=0) to hang (watchdog killed=true).</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-cam-topo4-lathe-closing-and-step</code>)</span><span class="badge badge-impl">PNG</span></div><img class="zoomable" src="../screenshots/after/cam-51-topo4-cpu-lathe-infinite.png" alt="After (mass-fix-cam-topo4-lathe-closing-and-step) visual for cam-51-topo4-cpu-lathe-infinite" loading="lazy"><div class="ba-caption">On mass-fix-cam-topo4-lathe-closing-and-step, lathePath returns [] cleanly for step=0 and step=-0.5, and Topo.generate falls back to op.step=0.5 mm for zero-tip taperball tools.</div></div></div></article>
+
+  <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 5 chunks &middot; 64 lines</span></summary><div class="rg-body"><p class="rg-intro">Skip the extra 360 deg closing move on linear axial lathe passes in topo4.js, handle zero-tip taperball tools with hasTaper(), and reject non-positive step values before entering the slice loop. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-topo4-lathe-closing-and-step" target="_blank" rel="noopener noreferrer"><code>mass-fix-cam-topo4-lathe-closing-and-step</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/65770ca309fd05646eefb2152ca09489e8bd4e35" target="_blank" rel="noopener noreferrer"><code>65770ca3</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/cam-topo4-lathe.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8101 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/mode/cam/work/topo4.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Guard zero-tip taper tools, non-positive lathe step, and linear pass closing cut.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/65770ca309fd05646eefb2152ca09489e8bd4e35/src/kiri/mode/cam/work/topo4.js#L48-L53" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/topo4.js#L48-L53</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/65770ca309fd05646eefb2152ca09489e8bd4e35" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 65770ca3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">48
+49
+50
+51
+52
+53</pre><pre class="rg-pre highlight"><code><span class="w">            </span><span class="nx">expand</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">expand</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">expand</span><span class="p">;</span>
+
+<span class="w">        </span><span class="c1">// Guard all zero-tip taper tools (including taperball) when traceOffset() is 0.</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">tool</span><span class="p">.</span><span class="nx">hasTaper</span><span class="p">()</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">step</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">step</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">step</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">op</span><span class="p">.</span><span class="nx">step</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="nx">tool</span><span class="p">.</span><span class="nx">unitScale</span><span class="p">();</span>
+<span class="w">        </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">A taperball with taper_tip=0 reports traceOffset() === 0 just like a sharp tapermill, leaving step at 0. Checking tool.hasTaper() instead of only isTaperMill() falls back to op.step * tool.unitScale() for both taper shapes.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/65770ca309fd05646eefb2152ca09489e8bd4e35/src/kiri/mode/cam/work/topo4.js#L380-L386" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/topo4.js#L380-L386</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/65770ca309fd05646eefb2152ca09489e8bd4e35" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 65770ca3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">380
+381
+382
+383
+384
+385
+386</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">heights</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+
+<span class="w">        </span><span class="c1">// Reject zero, negative, or NaN step sizes before entering the unbounded slice loop.</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="p">(</span><span class="nx">step</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nx">heights</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div></td><td class="rg-why-cell">If step is 0, negative, or NaN, the slice position loop never advances and freezes the worker. Returning empty heights immediately prevents the hang.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/65770ca309fd05646eefb2152ca09489e8bd4e35/src/kiri/mode/cam/work/topo4.js#L521-L529" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/topo4.js#L521-L529</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/65770ca309fd05646eefb2152ca09489e8bd4e35" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 65770ca3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">521
+522
+523
+524
+525
+526
+527
+528
+529</pre><pre class="rg-pre highlight"><code><span class="w">                </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">linear</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="c1">// repeat first point 360 degrees progressed</span>
+<span class="w">                </span><span class="kd">const</span><span class="w"> </span><span class="nx">repeat</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">poly</span><span class="p">.</span><span class="nx">points</span><span class="p">[</span><span class="mf">0</span><span class="p">];</span>
+<span class="w">                </span><span class="nx">slice</span><span class="p">.</span><span class="nx">camLines</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">push</span><span class="p">(</span><span class="nx">repeat</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">setA</span><span class="p">(</span><span class="nx">repeat</span><span class="p">.</span><span class="nx">a</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">360</span><span class="p">));</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">slice</span><span class="p">.</span><span class="nx">output</span><span class="p">()</span>
+<span class="w">                </span><span class="p">.</span><span class="nx">setLayer</span><span class="p">(</span><span class="s2">"lathe"</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">line</span><span class="o">:</span><span class="w"> </span><span class="k">this</span><span class="p">.</span><span class="nx">lineColor</span><span class="w"> </span><span class="p">})</span></code></pre></div></td><td class="rg-why-cell">Rotary passes need a repeated first point at A - 360 to close the revolution. Linear axial passes run straight along X at fixed A, so appending A - 360 gouged a full unwanted spin across the part.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/cam-topo4-lathe.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node regression test for linear vs rotary lathe closing moves and zero-step guards.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/65770ca309fd05646eefb2152ca09489e8bd4e35/test/cam-topo4-lathe.mjs#L104-L113" target="_blank" rel="noopener noreferrer">test/cam-topo4-lathe.mjs#L104-L113</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/65770ca309fd05646eefb2152ca09489e8bd4e35" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 65770ca3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">104
+105
+106
+107
+108
+109
+110
+111
+112
+113</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">paths</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">pts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">paths</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">camLines</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">points</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">linear</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">pts</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="s1">'linear pass should not append closing point'</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">pts</span><span class="p">[</span><span class="mf">1</span><span class="p">].</span><span class="nx">a</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="s1">'linear pass should keep pass A angle'</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">pts</span><span class="p">[</span><span class="mf">1</span><span class="p">].</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="s1">'linear pass should end at scanline end'</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">pts</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">5</span><span class="p">,</span><span class="w"> </span><span class="s1">'rotary pass should append closing point'</span><span class="p">);</span>
+<span class="w">        </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">pts</span><span class="p">.</span><span class="nx">at</span><span class="p">(</span><span class="o">-</span><span class="mf">1</span><span class="p">).</span><span class="nx">a</span><span class="p">,</span><span class="w"> </span><span class="nx">pts</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">a</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">360</span><span class="p">,</span><span class="w"> </span><span class="s1">'rotary pass should close at A - 360'</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Confirms linear passes end at the scanline end with no A - 360 move while rotary passes keep their closing point.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/65770ca309fd05646eefb2152ca09489e8bd4e35/test/cam-topo4-lathe.mjs#L123-L154" target="_blank" rel="noopener noreferrer">test/cam-topo4-lathe.mjs#L123-L154</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/65770ca309fd05646eefb2152ca09489e8bd4e35" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 65770ca3</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">123
+124
+125
+126
+127
+128
+129
+130
+131
+132
+133
+134
+135
+136
+137
+138
+139
+140
+141
+142
+143
+144
+145
+146
+147
+148
+149
+150
+151
+152
+153
+154</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">heights</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">topo</span><span class="p">.</span><span class="nx">lathePath</span><span class="p">([{</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">lines</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">5</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">5</span><span class="p">]</span><span class="w"> </span><span class="p">}],</span><span class="w"> </span><span class="p">[</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">]);</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">heights</span><span class="p">,</span><span class="w"> </span><span class="p">[],</span><span class="w"> </span><span class="sb">`step=</span><span class="si">${</span><span class="nx">badStep</span><span class="si">}</span><span class="sb"> should exit immediately`</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="c1">// cam-51: verify Topo.generate falls back to positive step for taperball with taper_tip=0</span>
+<span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">topo</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">Topo</span><span class="p">();</span>
+<span class="w">    </span><span class="c1">// Intercept right after profile setup to avoid spinning up full slicer/worker pipeline</span>
+<span class="w">    </span><span class="nx">topo</span><span class="p">.</span><span class="nx">slice</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">    </span><span class="nx">topo</span><span class="p">.</span><span class="nx">lathe</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">async</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">widget</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">id</span><span class="o">:</span><span class="w"> </span><span class="s1">'w1'</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">getBoundingBox</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">({</span>
+<span class="w">            </span><span class="nx">clone</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">min</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">max</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">10</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">};</span><span class="w"> </span><span class="p">},</span>
+<span class="w">        </span><span class="p">}),</span>
+<span class="w">        </span><span class="nx">getGeoVertices</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Float32Array</span><span class="p">(),</span>
+<span class="w">        </span><span class="nx">getTabVertices</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">    </span><span class="p">};</span>
+<span class="w">    </span><span class="k">await</span><span class="w"> </span><span class="nx">topo</span><span class="p">.</span><span class="nx">generate</span><span class="p">({</span>
+<span class="w">        </span><span class="nx">state</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">widget</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">settings</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">controller</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">animesh</span><span class="o">:</span><span class="w"> </span><span class="mf">100</span><span class="p">,</span><span class="w"> </span><span class="nx">webGPU</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">process</span><span class="o">:</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">},</span>
+<span class="w">            </span><span class="nx">tabs</span><span class="o">:</span><span class="w"> </span><span class="p">[],</span>
+<span class="w">            </span><span class="nx">color</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">            </span><span class="nx">zBottom</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">        </span><span class="nx">op</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">axis</span><span class="o">:</span><span class="w"> </span><span class="s1">'x'</span><span class="p">,</span><span class="w"> </span><span class="nx">tool</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">tolerance</span><span class="o">:</span><span class="w"> </span><span class="mf">0.5</span><span class="p">,</span><span class="w"> </span><span class="nx">step</span><span class="o">:</span><span class="w"> </span><span class="mf">0.5</span><span class="p">,</span><span class="w"> </span><span class="nx">angle</span><span class="o">:</span><span class="w"> </span><span class="mf">90</span><span class="p">,</span><span class="w"> </span><span class="nx">down</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">expand</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">type</span><span class="o">:</span><span class="w"> </span><span class="s1">'lathe'</span><span class="w"> </span><span class="p">},</span>
+<span class="w">        </span><span class="nx">onupdate</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{},</span>
+<span class="w">        </span><span class="nx">ondone</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{},</span>
+<span class="w">    </span><span class="p">}).</span><span class="k">catch</span><span class="p">(()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{});</span>
+<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">topo</span><span class="p">.</span><span class="nx">step</span><span class="p">,</span><span class="w"> </span><span class="mf">0.5</span><span class="p">,</span><span class="w"> </span><span class="s1">'taperball with zero traceOffset should fall back to op.step * unitScale()'</span><span class="p">);</span>
+<span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Checks step &lt;= 0 exits immediately and taperball with taper_tip=0 falls back to a positive step.</td></tr></tbody></table></div></div></div></details>
+</article>
+<nav class="pager" aria-label="Adjacent fix branches">
+  <a class="pager-card" href="mass-fix-cam-ophelical-pitch-and-geometry.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-cam-ophelical-pitch-and-geometry</span></a>
+  <a class="pager-card right" href="mass-fix-cam-helical-selection-state.html"><span class="pager-dir">Next Branch -&gt;</span><span class="pager-title">mass-fix-cam-helical-selection-state</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

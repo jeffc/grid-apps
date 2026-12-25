@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>fdm-31-pretract-wipe-compares-world - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">pretract wipe compares world-space endpoint against widget-local lastPoly using wrong slice offset</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>fdm-31-pretract-wipe-compares-world</code></span>
+    <span class="badge badge-neutral">FDM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: FDM</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-FDM-10">Plan: PR-FDM-10</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-fdm-prepare-travel-and-routing.html"><code>mass-fix-fdm-prepare-travel-and-routing</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-prepare-travel-and-routing" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/f0bfe0a1c1f0f434619a262a14dc9a734cd0d326" target="_blank" rel="noopener noreferrer"><code>f0bfe0a1</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-fdm-prepare-travel-and-routing.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-fdm-prepare-travel-and-routing" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-fdm-prepare-travel-and-routing">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/fdm-31-pretract-wipe-compares-world.kmz" download>Download fdm-31-pretract-wipe-compares-world.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>The <code>pretract</code> retract-wipe callback mixes three incompatible pieces of state: <code>lastOut.point</code> (shifted into world coordinates using the previous slice's offset), the <em>new</em> slice's <code>offset</code>, and the un-offset widget-local <code>lastPoly</code>. On single widgets moved away from <code>(0, 0)</code>, the <code>endpoint.inPolygon(lastPoly)</code> test rejects valid wipes; on multi-widget prints, <code>center</code> is pulled toward the next widget and can emit a stray wipe if <code>endpoint</code> happens to land inside local bounds. Kiri:Moto should save <code>lastOffset</code> alongside <code>lastPoly</code> and run the <code>inPolygon</code> test in matching coordinates.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/fdm-31-pretract-wipe-compares-world.png" alt="Coordinate-frame mismatch in pretract wipe comparing world-space X range 15..35 against local-space X range -10..10" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>A moved cube's world-space X range (<code>[15, 35]</code>) never overlaps its local-space <code>lastPoly</code> bounds (<code>[-10, 10]</code>), so <code>worldInLocal</code> evaluates to <code>false</code> and the wipe is dropped.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/fdm-31-pretract-wipe-compares-world.kmz">fdm-31-pretract-wipe-compares-world.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Switch to FDM mode and enable <code>outputRetractWipe: 2</code>.</li>
+<li>Either move a single <code>20 mm</code> cube to <code>x = 25</code>, or place two <code>20 mm</code> cubes at <code>x = -25</code> and <code>x = +25</code>.</li>
+<li>Slice and prepare so <code>slicePrintPath()</code> invokes <code>opt.pretract(wipeDist)</code> before emitting the first point on the next slice or widget.</li>
+<li>For the single offset cube, <code>endpoint</code> sits in world X <code>[15, 35]</code> while <code>lastPoly</code> bounds sit in local X <code>[-10, 10]</code>, so <code>endpoint.inPolygon(lastPoly)</code> fails and skips the wipe. For the two-cube print, <code>center</code> adds the next widget's <code>+25</code> offset instead of <code>-25</code>, aiming the wipe toward the wrong widget.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p><code>slicePrintPath()</code> stores widget-local <code>lastPoly = slice.lastPoly = poly</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1303" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1303</code></a>, copied at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L748" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:748</code></a>), and only shifts <code>preout[i].point</code> by <code>offset</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L1813-L1815" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:1813-1815</code></a> right before appending to <code>output</code> (<code>lastLayer</code>).</p>
+<p>When the next slice or widget runs, <code>opt.pretract</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L718-L733" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:718-733</code></a>) closes over the <em>current</em> slice's <code>offset</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/fdm/work/prepare.js#L629" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/fdm/work/prepare.js:629</code></a>), not the previous widget's offset:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">                    </span><span class="nx">pretract</span><span class="o">:</span><span class="w"> </span><span class="p">(</span><span class="nx">wipeDist</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                        </span><span class="c1">// Optional wipe move before retraction</span>
+<span class="w">                        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="p">(</span><span class="nx">lastLayer</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">lastLayer</span><span class="p">.</span><span class="nx">length</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="k">return</span><span class="p">;</span>
+<span class="w">                        </span><span class="p">}</span>
+<span class="w">                        </span><span class="kd">let</span><span class="w"> </span><span class="nx">lastOut</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lastLayer</span><span class="p">.</span><span class="nx">last</span><span class="p">().</span><span class="nx">set_retract</span><span class="p">();</span>
+<span class="w">                        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">wipeDist</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">lastPoly</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">lastOut</span><span class="p">.</span><span class="nx">point</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                            </span><span class="kd">let</span><span class="w"> </span><span class="nx">center</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lastPoly</span><span class="p">.</span><span class="nx">center</span><span class="p">(</span><span class="kc">true</span><span class="p">).</span><span class="nx">add</span><span class="p">(</span><span class="nx">offset</span><span class="p">);</span>
+<span class="w">                            </span><span class="kd">let</span><span class="w"> </span><span class="nx">maxDist</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lastOut</span><span class="p">.</span><span class="nx">point</span><span class="p">.</span><span class="nx">distTo2D</span><span class="p">(</span><span class="nx">center</span><span class="p">);</span>
+<span class="w">                            </span><span class="kd">let</span><span class="w"> </span><span class="nx">useDist</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">wipeDist</span><span class="p">,</span><span class="w"> </span><span class="nx">maxDist</span><span class="p">);</span>
+<span class="w">                            </span><span class="kd">let</span><span class="w"> </span><span class="nx">endpoint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lastOut</span><span class="p">.</span><span class="nx">point</span><span class="p">.</span><span class="nx">followTo</span><span class="p">(</span><span class="nx">center</span><span class="p">,</span><span class="w"> </span><span class="nx">useDist</span><span class="p">);</span>
+<span class="w">                            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">endpoint</span><span class="p">.</span><span class="nx">inPolygon</span><span class="p">(</span><span class="nx">lastPoly</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                                </span><span class="nx">print</span><span class="p">.</span><span class="nx">addOutput</span><span class="p">(</span><span class="nx">lastLayer</span><span class="p">,</span><span class="w"> </span><span class="nx">endpoint</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="nx">lastOut</span><span class="p">.</span><span class="nx">tool</span><span class="p">);</span>
+<span class="w">                            </span><span class="p">}</span>
+<span class="w">                        </span><span class="p">}</span>
+<span class="w">                    </span><span class="p">},</span>
+</code></pre></div>
+<p><code>Polygon.center()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/polygon.js#L326-L328" target="_blank" rel="noopener noreferrer"><code>src/geo/polygon.js:326-328</code></a>) returns widget-local <code>this.bounds.center(this.getZ())</code>, so <code>center</code> gets shifted by the wrong slice's <code>offset</code>. Then <code>endpoint.inPolygon(lastPoly)</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/geo/point.js#L508-L509" target="_blank" rel="noopener noreferrer"><code>src/geo/point.js:508-509</code></a>) checks <code>poly.bounds.containsXY(this.x, this.y)</code> against the un-offset local-space <code>lastPoly</code>, rejecting valid world-space endpoints on offset widgets and letting stray points slip through when they happen to fall inside local bounds.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>worldInLocal</code>: <code>false</code></li>
+<li><code>localX</code>: <code>[-10, 10]</code></li>
+<li><code>worldX</code>: <code>[15, 35]</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Record <code>lastOffset</code> alongside <code>lastPoly</code> when updating <code>lastPoly</code> after each slice (cloning <code>offset</code> so mutations don't leak). Inside <code>opt.pretract</code>, compute <code>localCenter = lastPoly.center(true)</code> and shift the start point into widget-local space (or shift <code>lastPoly</code> by <code>lastOffset</code>) before running <code>inPolygon</code>, then add <code>lastOffset</code> back when calling <code>print.addOutput</code>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="kd">let</span><span class="w"> </span><span class="nx">lastCenter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lastPoly</span><span class="p">.</span><span class="nx">center</span><span class="p">(</span><span class="kc">true</span><span class="p">);</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">localLast</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lastOut</span><span class="p">.</span><span class="nx">point</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">sub</span><span class="p">(</span><span class="nx">lastOffset</span><span class="p">);</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">maxDist</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">localLast</span><span class="p">.</span><span class="nx">distTo2D</span><span class="p">(</span><span class="nx">lastCenter</span><span class="p">);</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">useDist</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">min</span><span class="p">(</span><span class="nx">wipeDist</span><span class="p">,</span><span class="w"> </span><span class="nx">maxDist</span><span class="p">);</span>
+<span class="kd">let</span><span class="w"> </span><span class="nx">localEnd</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">localLast</span><span class="p">.</span><span class="nx">followTo</span><span class="p">(</span><span class="nx">lastCenter</span><span class="p">,</span><span class="w"> </span><span class="nx">useDist</span><span class="p">);</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">localEnd</span><span class="p">.</span><span class="nx">inPolygon</span><span class="p">(</span><span class="nx">lastPoly</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">print</span><span class="p">.</span><span class="nx">addOutput</span><span class="p">(</span><span class="nx">lastLayer</span><span class="p">,</span><span class="w"> </span><span class="nx">localEnd</span><span class="p">.</span><span class="nx">add</span><span class="p">(</span><span class="nx">lastOffset</span><span class="p">),</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span><span class="w"> </span><span class="nx">lastOut</span><span class="p">.</span><span class="nx">tool</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Slice a single <code>20 mm</code> cube at <code>x = 25</code> with <code>outputRetractWipe: 2</code> and confirm retract wipes are emitted inside <code>[15, 35]</code>.</li>
+<li>Slice two <code>20 mm</code> cubes at <code>x = -25</code> and <code>x = +25</code> with <code>outputRetractWipe: 2</code> and confirm each wipe moves toward its own widget's center instead of the other cube.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="fdm-30-routearound-never-resets-poly.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">fdm-30-routearound-never-resets-poly</span></a>
+  <a class="pager-card right" href="fdm-32-outputadaptivewalls-omits-extruder.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">fdm-32-outputadaptivewalls-omits-extruder</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

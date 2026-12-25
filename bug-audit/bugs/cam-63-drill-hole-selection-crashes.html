@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-63-drill-hole-selection-crashes - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Drill hole selection crashes on missing widget entry and stays stuck when no holes are found</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-63-drill-hole-selection-crashes</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Medium">Medium</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-gif">Animated GIF</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-31">Plan: PR-CAM-31</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-hole-and-origin-selection.html"><code>mass-fix-cam-hole-and-origin-selection</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-hole-and-origin-selection" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/1d8164317c4624c5dca979d39f2006cf7afeaba0" target="_blank" rel="noopener noreferrer"><code>1d816431</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-hole-and-origin-selection.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-hole-and-origin-selection" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-hole-and-origin-selection">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-63-drill-hole-selection-crashes.kmz" download>Download cam-63-drill-hole-selection-crashes.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>selectHoles()</code> in CAM's drill-hole picker contains three unguarded code paths: it destructures <code>{ holes }</code> from <code>centers.find(...)</code> without checking for <code>undefined</code>, it returns without calling <code>selectHolesDone()</code> when <code>!found || found.length === 0</code> (leaving editing and hover states stuck on), and <code>createHoleMesh</code> disposes <code>widget.holeMesh</code> without removing the old mesh from <code>widget.mesh</code> or <code>widget.adds</code>. Both missing-entry and empty-result paths require edge conditions on <code>rel-next</code> (zero widgets, worker cache desync, or a falsy worker reply) rather than occurring on a normal plain cube. Kiri:Moto should guard the <code>find()</code> result, exit via <code>selectHolesDone()</code> on empty results, and detach disposed hole meshes.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-63-drill-hole-selection-crashes.gif" alt="Animated reproduction showing drill hole selection error handling flaws in cl-hole.js" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>When <code>selectHoles()</code> hits an empty <code>found</code> response, it displays <code>&quot;no drill holes found&quot;</code> and returns without calling <code>selectHolesDone()</code>, leaving selection state stuck on.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-63-drill-hole-selection-crashes.kmz">cam-63-drill-hole-selection-crashes.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In CAM mode, inspect <code>selectHoles()</code> under the empty-response condition (no widgets loaded so <code>found</code> is <code>[]</code>, or a falsy worker reply): the alert <code>&quot;no drill holes found&quot;</code> appears, and <code>holeSelOn</code>, <code>.editing</code>, <code>api.feature.hover</code>, <code>api.feature.hoverAdds</code>, and <code>env.hover</code>/<code>env.hoverUp</code> stay stuck on because <code>selectHolesDone()</code> is never called.</li>
+<li>Under a cache desync or missing entry in <code>centers</code> for any loaded widget, <code>centers.find(center =&gt; center.id == widget.id)</code> returns <code>undefined</code> and destructuring <code>{ holes }</code> throws <code>TypeError: Cannot destructure property 'holes' of 'undefined'</code>.</li>
+<li>Note on <code>rel-next</code>: a plain solid cube does not trigger either branch by itself--<code>holes()</code> returns <code>[]</code> (truthy), so <code>dispatch.cam_holes</code> returns <code>[{ id, holes: [], shadowed: false }]</code> (<code>found.length === 1</code>), and <code>api.client.sync()</code> syncs synthetic tab widgets too.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>All three code flaws appear verbatim in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-hole.js" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-hole.js</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// src/kiri/mode/cam/app/cl-hole.js:101-116</span>
+<span class="w">                </span><span class="nx">api</span><span class="p">.</span><span class="nx">widgets</span><span class="p">.</span><span class="k">for</span><span class="p">(</span><span class="nx">widget</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="kd">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">holes</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">centers</span><span class="p">.</span><span class="nx">find</span><span class="p">(</span><span class="nx">center</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">id</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">id</span><span class="p">);</span>
+<span class="w">                    </span><span class="c1">// console.log(holes)</span>
+<span class="w">                    </span><span class="nx">createHoleMesh</span><span class="p">(</span><span class="nx">widget</span><span class="p">,</span><span class="w"> </span><span class="nx">holes</span><span class="p">);</span>
+<span class="w">                    </span><span class="c1">//add hole data to record</span>
+<span class="w">                    </span><span class="nx">env</span><span class="p">.</span><span class="nx">poppedRec</span><span class="p">.</span><span class="nx">drills</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">env</span><span class="p">.</span><span class="nx">poppedRec</span><span class="p">.</span><span class="nx">drills</span><span class="w"> </span><span class="o">??</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">                    </span><span class="nx">env</span><span class="p">.</span><span class="nx">poppedRec</span><span class="p">.</span><span class="nx">drills</span><span class="p">[</span><span class="nx">widget</span><span class="p">.</span><span class="nx">id</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w">  </span><span class="nx">holes</span><span class="p">;</span>
+<span class="w">                </span><span class="p">})</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">found</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">found</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">api</span><span class="p">.</span><span class="nx">hide</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="nx">alert</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">api</span><span class="p">.</span><span class="nx">hide</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="nx">alert2</span><span class="p">);</span>
+<span class="w">            </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="s2">"no drill holes found"</span><span class="p">);</span>
+<span class="w">            </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+</code></pre></div>
+<ul>
+<li>At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-hole.js#L101-L116" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-hole.js:101-116</code></a>, <code>centers.find(...)</code> is destructured with no null check before reading <code>holes</code>, and the <code>!found || found.length === 0</code> branch hides the progress alerts, shows <code>&quot;no drill holes found&quot;</code>, and returns without calling <code>selectHolesDone()</code> (leaving <code>holeSelOn</code>, <code>.editing</code>, <code>api.feature.hover</code>, and <code>api.feature.hoverAdds</code> set from <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-hole.js#L21-L34" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-hole.js:21-34</code></a>).</li>
+<li>At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-hole.js#L42-L45" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-hole.js:42-45</code></a>, <code>widget.holeMesh.dispose()</code> runs without removing the old mesh from <code>widget.mesh</code> or <code>widget.adds</code>.</li>
+<li>Why normal single-cube runs bypass the empty check: <code>holes()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/slice.js#L819-L822" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/slice.js:819-822</code></a>) returns <code>[]</code> (truthy), so <code>dispatch.cam_holes</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/init-work.js#L80-L100" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/init-work.js:80-100</code></a>) pushes the cube into <code>fresh</code> with <code>holes: []</code> (<code>found.length === 1</code>). Similarly, <code>api.client.sync()</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/app/workers.js#L193-L213" target="_blank" rel="noopener noreferrer"><code>src/kiri/app/workers.js:193-213</code></a>) syncs all widgets including synthetic tab widgets without a <code>synth</code> filter, so <code>centers</code> normally includes them unless a widget is missing from <code>worker.cache</code>.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>centers.find(...)</code> destructured without null check at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-hole.js#L102" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-hole.js:102</code></a></li>
+<li><code>returnsWithoutDone</code>: <code>true</code></li>
+<li><code>disposeWithoutRemove</code>: <code>true</code></li>
+</ul>
+<p>Both the crash and stuck-mode branches require edge conditions (zero widgets, worker cache desync, or a falsy worker reply) on <code>rel-next</code>.</p>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR modifies <code>cl-hole.js</code>.</p>
+<ol>
+<li>Guard the lookup in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-hole.js#L102" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-hole.js:102</code></a>: <code>const match = centers.find(center =&gt; center.id == widget.id); if (!match) return; const { holes } = match;</code>.</li>
+<li>Call <code>selectHolesDone()</code> inside the <code>if (!found || found.length === 0)</code> branch at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-hole.js#L111-L116" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-hole.js:111-116</code></a> (and consider checking whether every entry has <code>holes.length === 0</code> so a holeless cube also shows <code>&quot;no drill holes found&quot;</code> and exits cleanly).</li>
+<li>Remove <code>widget.holeMesh</code> from <code>widget.mesh</code> and <code>widget.adds</code> before calling <code>dispose()</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/app/cl-hole.js#L42-L45" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/app/cl-hole.js:42-45</code></a>.</li>
+</ol>
+<p>Quick verification checks:</p>
+<ol>
+<li>Trigger <code>selectHoles()</code> with <code>centers</code> omitting a widget and verify no <code>TypeError</code> is thrown.</li>
+<li>Trigger <code>selectHoles()</code> with zero widgets loaded (or empty <code>found</code>) and verify <code>holeSelOn</code>, <code>.editing</code>, and <code>api.feature.hover</code>/<code>hoverAdds</code> all reset cleanly.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-58-3d-animation-skips-boolean.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-58-3d-animation-skips-boolean</span></a>
+  <a class="pager-card right" href="cam-66-trace-operation-wires-revbone.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-66-trace-operation-wires-revbone</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>

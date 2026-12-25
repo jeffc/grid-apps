@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sla-10-multi-widget-photon-photons - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">Multi-widget .photon/.photons/.cxdlp exports truncate taller widgets to the last widget&#x27;s layer count</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>sla-10-multi-widget-photon-photons</code></span>
+    <span class="badge badge-neutral">SLA</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Trivial</span>
+    <span class="badge badge-neutral">Mode: SLA</span>
+    <span class="badge badge-png">Annotated PNG</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-SLA-07">Plan: PR-SLA-07</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-sla-rasterizers-in-place-mutation-and-multi-widget.html"><code>mass-fix-sla-rasterizers-in-place-mutation-and-multi-widget</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-rasterizers-in-place-mutation-and-multi-widget" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/a1244c22899679b41e85936246c3324c0fb93e87" target="_blank" rel="noopener noreferrer"><code>a1244c22</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-sla-rasterizers-in-place-mutation-and-multi-widget.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-sla-rasterizers-in-place-mutation-and-multi-widget" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-sla-rasterizers-in-place-mutation-and-multi-widget">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/sla-10-multi-widget-photon-photons.kmz" download>Download sla-10-multi-widget-photon-photons.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When exporting multiple widgets to <code>.photon</code>, <code>.photons</code>, or <code>.cxdlp</code>, <code>layermax</code> is overwritten with each widget's slice count instead of keeping the maximum across all widgets. If a taller part appears before a shorter part in the widget list, the exported file stops at the shorter part's height and silently drops the upper layers of the taller part.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/sla-10-multi-widget-photon-photons.png" alt="Diagram comparing exported SLA layer counts for two widgets in order A-then-B (200 layers, truncated) versus B-then-A (800 layers, full height)" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Putting the 40 mm widget (<code>800</code> layers) before the 10 mm widget (<code>200</code> layers) cuts the export to <code>200</code> layers; reversing their order keeps all <code>800</code> layers.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/sla-10-multi-widget-photon-photons.kmz">sla-10-multi-widget-photon-photons.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>In SLA mode, select <code>Anycubic.Photon</code>, <code>Anycubic.Photon.S</code>, or <code>Creality.Halot.One</code>.</li>
+<li>Load widget A (40 mm tall, <code>800</code> layers at 0.05 mm) first, then widget B (10 mm tall, <code>200</code> layers) second.</li>
+<li>Slice and export the print file.</li>
+<li>Inspect the exported layer count: it contains only <code>200</code> layers, losing the top 30 mm of widget A. Reversing the widget order (B then A) produces <code>800</code> layers.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/export.js#L38-L40" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/export.js:38-40</code></a>, <code>Math.max</code> is called with only one argument, so it returns <code>widget.slices.length</code> and overwrites <code>layermax</code> on every iteration:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="w">    </span><span class="c1">// find max layer count</span>
+<span class="w">    </span><span class="nx">widgets</span><span class="p">.</span><span class="nx">forEach</span><span class="p">(</span><span class="nx">widget</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">layermax</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">widget</span><span class="p">.</span><span class="nx">slices</span><span class="p">.</span><span class="nx">length</span><span class="p">);</span>
+<span class="w">    </span><span class="p">});</span>
+</code></pre></div>
+<p>Every format handled after line <code>87</code> -- <code>photon</code>, <code>photons</code>, and <code>cxdlp</code> (<a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/export.js#L89-L200" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/export.js:89-200</code></a>) -- loops up to <code>index &lt; layermax</code>, so the last non-ignored, non-disabled widget dictates the layer count. By contrast, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/raster.js#L11-L13" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/raster.js:11-13</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/x_vsla.js#L15-L17" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/x_vsla.js:15-17</code></a> both pass both arguments: <code>Math.max(layermax, widget.slices.length)</code>.</p>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>layersAB</code> (tall 800-layer widget first, short 200-layer widget second): <code>200</code></li>
+<li><code>layersBA</code> (short 200-layer widget first, tall 800-layer widget second): <code>800</code></li>
+<li><code>matchedSource</code>: <code>true</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>Pass <code>layermax</code> as the first argument to <code>Math.max</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/sla/work/export.js#L39" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/sla/work/export.js:39</code></a>:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="nx">layermax</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">max</span><span class="p">(</span><span class="nx">layermax</span><span class="p">,</span><span class="w"> </span><span class="nx">widget</span><span class="p">.</span><span class="nx">slices</span><span class="p">.</span><span class="nx">length</span><span class="p">);</span>
+</code></pre></div>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Export widgets <code>[A (800 layers), B (200 layers)]</code> and <code>[B (200 layers), A (800 layers)]</code> to <code>.photon</code>, <code>.photons</code>, and <code>.cxdlp</code>.</li>
+<li>Confirm both widget orders emit <code>800</code> layers.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="sla-06-pw-extra-table-length.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">sla-06-pw-extra-table-length</span></a>
+  <a class="pager-card right" href="sla-11-samplebridgepolygon-emits-phantom.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">sla-11-samplebridgepolygon-emits-phantom</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>
