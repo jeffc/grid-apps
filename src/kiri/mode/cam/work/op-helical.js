@@ -14,7 +14,6 @@ export class OpHelical extends CamOp {
     async slice(progress) {
         let { op, state } = this;
         let { addSlices, color, settings, updateToolDiams, widget } = state;
-        let { stock } = settings
         let {
             cylinders,
             forceStartAng,
@@ -35,7 +34,13 @@ export class OpHelical extends CamOp {
         let tool = new Tool(settings, op.tool),
             toolDiam = tool.fluteDiameter(),
             sliceOut = (this.sliceOut = []),
-            startAngle = forceStartAng ? startAng : 0;
+            // UI stores startAng in degrees CCW from +X; trig/rotate expect radians.
+            startAngle = forceStartAng ? ((startAng || 0) * Math.PI / 180) : 0;
+
+        // Tooltip documents down === 0 as disabled; reject non-positive/NaN pitch before looping.
+        if (!(down > 0)) {
+            return;
+        }
 
         updateToolDiams(toolDiam);
         // console.log({cylinders});
@@ -60,7 +65,8 @@ export class OpHelical extends CamOp {
             let { zmin, zmax, diam, center, interior, faces } = res;
             // console.log({ zmin, zmax, diam, center, interior });
             let radius = diam / 2;
-            zmax = fromTop ? stock.z : zmax;
+            // Use widget-local state.zTop so prepare.js does not double-add wmz.
+            zmax = fromTop ? state.zTop : zmax;
 
             let radAdd,
                 zBottom = zmin - thru,
@@ -91,6 +97,12 @@ export class OpHelical extends CamOp {
             if (radius <= 0) {
                 //if negative radius, skip this cylinder
                 console.log('negative radius', radius);
+                continue
+            }
+
+            if (zmax <= zBottom) {
+                // Skip cylinders whose top is at or below target bottom to avoid empty paths.
+                console.log('helical zmax <= zBottom', zmax, zBottom);
                 continue
             }
 
@@ -155,11 +167,18 @@ export class OpHelical extends CamOp {
                                 center,
                             })
                         );
+                        // Explicitly append finalEnd so the helix reaches zBottom even
+                        // when finish is disabled or reverse is enabled.
+                        poly.append(finalEnd.clone());
                     }
 
                     //if starting at the bottom, reverse poly
                     if (reverse) {
                         poly.reverse();
+                    }
+
+                    if (!poly.length) {
+                        break;
                     }
 
                     if (entryMode === "center") {
@@ -232,7 +251,9 @@ export class OpHelical extends CamOp {
             }
 
             progress(i / faces.length, "Helical interpolation");
-            polys.push(poly);
+            if (poly.length) {
+                polys.push(poly);
+            }
         }
 
         let slice = newSlice(0);
@@ -256,6 +277,9 @@ export class OpHelical extends CamOp {
         clearTravelBounds();
 
         let [ polys ] = this.sliceOut.map((s) => s.camLines);
+        if (!polys?.length) {
+            return;
+        }
         polys = polys.slice();
 
         for (;;) {
@@ -266,7 +290,7 @@ export class OpHelical extends CamOp {
                 poly;
 
             for (let i = 0; i < polys.length; i++) {
-                if (!polys[i]) continue;
+                if (!polys[i] || !polys[i].length) continue;
                 if ((dist = polys[i].first().distTo2D(printPoint)) < closestDist) {
                     closestDist = dist;
                     closest = polys[i];
@@ -299,7 +323,9 @@ function prependHelicalEntry(poly, center, entry, distance) {
 
     if (len <= 0) return;
 
-    let scale = (entry === "inside" ? -distance : entry === "outside" ? distance : 0) / len;
+    // Clamp inside lead distance to the helix radius so the lead move cannot overshoot past center.
+    let clampedDistance = entry === "inside" ? Math.min(distance, len) : distance;
+    let scale = (entry === "inside" ? -clampedDistance : entry === "outside" ? clampedDistance : 0) / len;
     if (!scale) return;
 
     let lead = newPoint(
@@ -321,7 +347,9 @@ function appendHelicalExit(poly, center, exit, distance) {
 
     if (len <= 0) return;
 
-    let scale = (exit === "inside" ? -distance : exit === "outside" ? distance : 0) / len;
+    // Clamp inside exit distance to the helix radius so the exit move stops at hole center.
+    let clampedDistance = exit === "inside" ? Math.min(distance, len) : distance;
+    let scale = (exit === "inside" ? -clampedDistance : exit === "outside" ? clampedDistance : 0) / len;
     if (!scale) return;
 
     poly.append(newPoint(
