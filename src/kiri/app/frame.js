@@ -44,15 +44,19 @@ window.addEventListener('message', msg => {
 
     const { origin, source, target, data } = msg;
 
-    if (source.window === target.window) return;
+    // Avoid reading source.window (throws on null or cross-origin frames) and ignore invalid payloads
+    if (!source || source === target || !data || typeof data !== 'object') return;
+    if (kiriMotoTargetOrigin && kiriMotoTargetOrigin !== '*' && origin !== kiriMotoTargetOrigin) return;
 
     const send = (message) => {
-      source.window.postMessage(message, kiriMotoTargetOrigin);
-    }
+        if (kiriMotoTargetOrigin) {
+            source.postMessage(message, kiriMotoTargetOrigin);
+        }
+    };
 
-    if (data.connect) {
-      kiriMotoTargetOrigin = data.connect
-      send({event: 'connected', data: 'OK'});
+    if (data.connect && typeof data.connect === 'string') {
+        kiriMotoTargetOrigin = data.connect;
+        send({event: 'connected', data: 'OK'});
     }
 
     if (data.mode) {
