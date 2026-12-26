@@ -366,10 +366,18 @@ function select(widget, shift, recurse = true) {
         return;
     }
 
-    // apply select to entire group
+    // apply select to entire group while preserving shift replace/toggle semantics
     if (recurse && widget && widget.group.length > 1) {
+        if (!shift) {
+            platform.deselect(undefined, false);
+        }
+        const allSelected = shift && widget.group.every(w => selection.contains(w));
         for (let w of widget.group) {
-            select(w, true, false);
+            if (allSelected) {
+                platform.deselect(w, false);
+            } else if (!selection.contains(w)) {
+                select(w, true, false);
+            }
         }
         return;
     }
@@ -428,7 +436,7 @@ function deselect(widget, recurse = true) {
 
     if (!widget) {
         api.widgets.each(function(widget) {
-            platform.deselect(widget);
+            platform.deselect(widget, recurse);
         });
         return;
     }
