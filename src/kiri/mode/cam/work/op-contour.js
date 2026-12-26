@@ -132,7 +132,8 @@ class OpContour extends CamOp {
         let { process } = settings;
 
         let { polyEmit, setContouring, setTolerance, setTool } = ops;
-        let { widget, newLayer, zmax } = ops;
+        // prepare_one provides zSafe on ops (not zmax).
+        let { widget, newLayer, zSafe } = ops;
 
         let bounds = widget.getBoundingBox();
         let depthData = [];
@@ -141,7 +142,7 @@ class OpContour extends CamOp {
         setContouring(true, toolStep * 1.5, topo.coastline);
         setTolerance(this.tolerance);
 
-        let printPoint = newPoint(bounds.min.x, bounds.min.y, zmax);
+        let printPoint = newPoint(bounds.min.x, bounds.min.y, zSafe);
 
         for (let slice of sliceOut) {
             // ignore debug slices

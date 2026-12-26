@@ -8,10 +8,11 @@ export class OpLaserOff extends CamOp {
     }
 
     prepare(ops, progress) {
-        const { printPoint, zmax, camOut } = ops;
+        // prepare_one exposes zSafe (not zmax); reading zmax produced ZNaN retracts.
+        const { printPoint, zSafe, camOut } = ops;
         this.op.silent = true;
         ops.addGCode(this.op.disable);
         ops.setLasering(false);
-        camOut(printPoint.clone().setZ(zmax), 0);
+        camOut(printPoint.clone().setZ(zSafe), 0);
     }
 }
