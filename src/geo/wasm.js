@@ -2,6 +2,7 @@
 
 import { base } from '../geo/base.js';
 import { newPolygon } from './polygon.js';
+import { nest } from './polygons.js';
 
 const { config } = base;
 const factor = config.clipper;
@@ -112,28 +113,11 @@ export function polyDiff(polysA, polysB, z, AB, BA) {
 
 // nest closed polygons without existing parent / child relationships
 function polyNest(polys) {
-    polys.sort((a,b) => {
-        return b.bounds.minx - a.bounds.minx;
-    });
-    // from smallest to largest, check for enclosing bounds and nest
-    for (let i=0, il=polys.length; i<il; i++) {
-        let smaller = polys[i];
-        // prevent parent poly from being consumed
-        if (smaller.inner) continue;
-        for (let j=i+1; j<il; j++) {
-            let larger = polys[j];
-            if (larger.bounds.contains(smaller.bounds)) {
-                larger.addInner(smaller);
-                break;
-            }
-        }
-    }
-    let tops = [];
-    for (let i=0, il=polys.length; i<il; i++) {
-        let poly = polys[i];
-        if (!poly.parent) {
-            tops.push(poly);
-        }
+    // Use area-sorted point-in-polygon nesting with even/odd depth parity so
+    // inner islands become top-level solids and concave notches never swallow disjoint parts
+    const tops = nest(polys);
+    for (let poly of tops) {
+        poly.parent = null;
     }
     return tops;
 }
