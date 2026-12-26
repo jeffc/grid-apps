@@ -668,24 +668,13 @@ export function fdm_export(print, online, ondone, ondebug) {
             if (outputInvertX) x = -x;
             if (outputInvertY) y = -y;
 
-            // G2,G3 arcs
-            if (center) {
-                if (outputInvertX) center.x = -center.x;
-                if (outputInvertY) center.y = -center.y;
-                emitMM = extrudeMM(out.distance, emitPerMM, emit);
-                moveTo({ x, y, e: emitMM }, speedMMM, 'arc', {
-                    clockwise: out.clockwise,
-                    center
-                });
-                emitted += emitMM;
-                continue;
-            } else if (emit === -1) {
+            if (!center && emit === -1) {
                 // drop display only
                 continue;
             }
 
             // distance to last point for accumulation and emit calc
-            dist = lastp ? lastp.distTo2D(point) : 0;
+            dist = center ? (out.distance || 0) : (lastp ? lastp.distTo2D(point) : 0);
 
             // re-engage post-retraction before new extrusion
             if (emit && retracted) {
@@ -703,7 +692,23 @@ export function fdm_export(print, online, ondone, ondebug) {
                 lastFanSpeed = fanSpeed;
             }
 
-            if (lastp && emit) {
+            // G2,G3 arcs
+            if (center) {
+                // Clone center so repeated exports do not mutate out.center in place.
+                const arcCenter = {
+                    x: outputInvertX ? -center.x : center.x,
+                    y: outputInvertY ? -center.y : center.y
+                };
+                // Single-axis mirroring reverses arc handedness (G2 <-> G3).
+                const flipDir = Boolean(outputInvertX) !== Boolean(outputInvertY);
+                const clockwise = flipDir ? !out.clockwise : out.clockwise;
+                emitMM = extrudeMM(out.distance, emitPerMM, emit);
+                moveTo({ x, y, e: emitMM }, speedMMM, 'arc', {
+                    clockwise,
+                    center: arcCenter
+                });
+                emitted += emitMM;
+            } else if (lastp && emit) {
                 // emitMM = emitPerMM * emit * dist;
                 emitMM = extrudeMM(dist, emitPerMM, emit);
                 if (scarfZ) {
