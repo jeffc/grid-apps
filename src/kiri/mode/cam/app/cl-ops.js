@@ -494,7 +494,7 @@ export function createPopOps() {
         offover: 'camTraceOffOver',
         offz: 'camTraceOffZ',
         dogbone: 'camTraceDogbone',
-        revbone: 'camTraceDogbone',
+        revbone: 'camTraceRevbone',
         ignore: 'camTraceIgnore',
         merge: 'camTraceMerge',
         ov_topz: 0,

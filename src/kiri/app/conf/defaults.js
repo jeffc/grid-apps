@@ -623,6 +623,7 @@ export const conf = {
                 camTolerance: 0,
                 camToolInit: true,
                 camTraceDogbone: false,
+                camTraceRevbone: false,
                 camTraceDown: 0,
                 camTraceIgnore: false,
                 camTraceLines: false,
