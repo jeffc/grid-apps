@@ -494,10 +494,10 @@ function center2pr(p1, p2, r, clockwise) {
         centerx2 = x3 - basex, //center x of circle 2
         centery2 = y3 - basey, //center y of circle 2
         dir = new THREE.Vector2(x2 - x1, y2 - y1),
-        vec1 = new THREE.Vector2(centerx1 - x1, centery1 - y1),
-        vec2 = new THREE.Vector2(centerx2 - x1, centery2 - x1);
+        vec1 = new THREE.Vector2(centerx1 - x1, centery1 - y1);
+    // In right-handed XY, CW minor arc center lies to the right of chord dir (cross < 0)
     if (clockwise) {
-        return dir.cross(vec1) > 0 ? {
+        return dir.cross(vec1) < 0 ? {
             x: centerx1,
             y: centery1
         } : {
@@ -505,7 +505,7 @@ function center2pr(p1, p2, r, clockwise) {
             y: centery2
         };
     } else {
-        return dir.cross(vec1) < 0 ? {
+        return dir.cross(vec1) > 0 ? {
             x: centerx1,
             y: centery1
         } : {
