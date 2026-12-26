@@ -142,15 +142,18 @@ export function fdm_export(print, online, ondone, ondebug) {
     }
 
     function setTempFanSpeed(tempSpeed) {
-        if (tempSpeed > 0) {
+        // Treat 0 as an explicit temporary fan speed (e.g. belt base segments).
+        if (tempSpeed >= 0) {
             fanSpeedSave = fanSpeedSave >= 0 ? fanSpeedSave : fanSpeed;
             fanSpeed = tempSpeed;
             subst.fan_speed = fanSpeed;
+            subst.speed = fanSpeed;
             subst.fan_speed_base = tempSpeed;
         } else {
-            fanSpeed = fanSpeedSave >= 0 ? fanSpeedSave : fanSpeed
+            fanSpeed = fanSpeedSave >= 0 ? fanSpeedSave : fanSpeed;
             fanSpeedSave = undefined;
             subst.fan_speed = fanSpeed;
+            subst.speed = fanSpeed;
             subst.fan_speed_base = fanSpeedBase;
         }
     }
@@ -172,6 +175,7 @@ export function fdm_export(print, online, ondone, ondebug) {
         fanSpeed = layer >= (params.outputFanLayer ?? 1) ?
             params.outputFanSpeed || 0 : fanSpeedBase;
         Object.assign(subst, {
+            temp: nozzleTemp,
             temp_bed: bedTemp,
             bed_temp: bedTemp,
             fan_speed: fanSpeed,
@@ -179,9 +183,6 @@ export function fdm_export(print, online, ondone, ondebug) {
             speed: fanSpeed, // legacy
             retract_speed: retSpeed,
             retract_distance: retDist,
-            temp: params.outputTemp, // range
-            temp_bed: params.outputBedTemp, // range
-            bed_temp: params.outputBedTemp, // range
         });
     }
 
@@ -250,9 +251,10 @@ export function fdm_export(print, online, ondone, ondebug) {
             subon = evil;
             ifhit = subon;
         } else if (line.indexOf(';; ELIF ') === 0) {
-            line = line.substring(6).trim();
+            // Strip full 8-char ";; ELIF " prefix and gate on prior !ifhit match.
+            line = line.substring(8).trim();
             let evil = print.constReplace(line, subst, 0, 666);
-            subon = !subon && evil;
+            subon = !ifhit && evil;
             ifhit = ifhit || subon;
         } else if (line.indexOf(';; ELSE') === 0) {
             subon = !ifhit && !subon;
@@ -481,7 +483,8 @@ export function fdm_export(print, online, ondone, ondebug) {
             }
         }
         if (zMoveMax && emit.z) {
-            rate = Math.min(zMoveMax, rate) * 60;
+            // deviceZMax is in mm/s while rate is already in mm/min.
+            rate = Math.min(zMoveMax * 60, rate);
         }
         if (rate && rate != pos.f) {
             o.append(" F").append(Math.round(rate));
@@ -607,8 +610,10 @@ export function fdm_export(print, online, ondone, ondebug) {
             let { center, emit, point, speed, type, widget } = out;
 
             speedMMM = (speed || process.outputFeedrate) * 60; // range
-            if (!isBelt) {
-                fanSpeed = out.fan ?? fanSpeed;
+            if (!isBelt && out.fan !== undefined) {
+                fanSpeed = out.fan;
+                subst.fan_speed = fanSpeed;
+                subst.speed = fanSpeed;
             }
 
             // hint to controller that we're working on a specific object
