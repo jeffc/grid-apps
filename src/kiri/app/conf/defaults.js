@@ -762,7 +762,7 @@ export const conf = {
                 ctOutKnifeDepth: 1,
                 ctOutKnifePasses: 1,
                 ctOutKnifeTip: 2,
-                ctOutStack: true,
+                ctOutStack: false,
             },
         },
         wjet: {
