@@ -152,6 +152,8 @@ function laser_slice(settings, widget, onupdate, ondone) {
                     });
                 }
             }
+            // Round indices to 3 decimals to match slicer.slice() (v.round(3)) so indexOf(z) succeeds
+            indices = indices.map(v => typeof v === 'number' ? v.round(3) : v);
             return indices;
         },
         onupdate(v) {
@@ -186,6 +188,16 @@ function laser_slice(settings, widget, onupdate, ondone) {
             }
             let slice = newSlice(z).addTops(tops);
             slice.index = indices.indexOf(z);
+            // Populate layer thickness so {thick} macros and SVG h attributes receive finite numbers
+            if (ctSliceHeight) {
+                slice.thick = ctSliceHeight;
+            } else if (slice.index > 0) {
+                slice.thick = (z - indices[slice.index - 1]).round(3);
+            } else if (indices.length > 1) {
+                slice.thick = (indices[1] - z).round(3);
+            } else {
+                slice.thick = bounds.max.z - bounds.min.z;
+            }
             // create top offsets (even if 0)
             let offsets = slice.offset = offset ?
                 POLY.offset(tops, offset, {z: slice.z, miter: 2 / offset}) : tops;
@@ -443,6 +455,15 @@ function laser_export(print, online, ondone) {
  *
  */
 function exportElements(settings, output, onpre, onpoly, onpost, onpoint, onlayer) {
+    // Clone points so repeated exports never double-shift or toggle inversions
+    output = output.map(layer => {
+        let copy = layer.map(out => ({
+            ...out,
+            point: out.point.clone ? out.point.clone() : { ...out.point }
+        }));
+        copy.thick = layer.thick;
+        return copy;
+    });
     let { process, device } = settings,
         { bedWidth, bedDepth } = device,
         { ctOriginCenter, ctOriginBounds } = process,
@@ -453,8 +474,9 @@ function exportElements(settings, output, onpre, onpoly, onpost, onpoint, onlaye
         point,
         poly = [],
         off = ctOriginBounds ? {x:ctOriginOffX||0, y:ctOriginOffY||0} : {x:0, y:0},
-        min = {x:0, y:0},
-        max = {x:0, y:0},
+        // Seed bounds at +/-Infinity so all-positive and all-negative geometry are not pulled to (0,0)
+        min = {x: Infinity, y: Infinity},
+        max = {x: -Infinity, y: -Infinity},
         size = {w:0, h:0};
 
     // compute bounds for entire output
@@ -469,6 +491,9 @@ function exportElements(settings, output, onpre, onpoly, onpost, onpoint, onlaye
             max.y = Math.max(max.y, point.y);
         });
     });
+    if (!isFinite(min.x)) {
+        min.x = min.y = max.x = max.y = 0;
+    }
     size.w = max.x - min.x;
     size.h = max.y - min.y;
 
@@ -525,13 +550,14 @@ function exportElements(settings, output, onpre, onpoly, onpost, onpoint, onlaye
 
     // output each layer with moves between them
     output.forEach((layer, index) => {
-        let thick = 0;
+        // Seed from layer.thick because sliceEmitObjects stores thickness on the layer array
+        let thick = layer.thick ?? 0;
         let color = 0;
         layer.forEach((out, li) => {
-            thick = out.thick;
+            thick = out.thick ?? thick;
             point = out.point;
             if (onlayer) {
-                onlayer(index, point.z, out.thick, output.length);
+                onlayer(index, point.z, thick, output.length);
             }
             if (out.emit) {
                 color = out.emit;
@@ -670,7 +696,7 @@ function exportGCode(settings, data) {
                         cut_on.forEach(line => {
                             line = line.replace('{power}', power);
                             line = line.replace('{color}', color);
-                            line = line.replace('{thick}', thick);
+                            line = line.replace('{thick}', thick ?? 0);
                             line = line.replace('{z}', z);
                             lines.push(line);
                         });
