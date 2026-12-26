@@ -714,6 +714,7 @@ class Widget {
     clearShadows() {
         delete this.cache.shadow;
         delete this.cache.shadows;
+        delete this.cache.shadow_stack;
         return this;
     }
 
@@ -771,7 +772,8 @@ class Widget {
         for (let i = Math.floor(bounds.min.z); i <= Math.ceil(bounds.max.z); i++) {
             stack[i] = [];
         }
-        for (let i = 0, ip = 0; i < length; i += 3) {
+        // Advance by one triangle (9 floats) per iteration instead of i += 3.
+        for (let ip = 0; ip < length; ) {
             const a = new THREE.Vector3(geo[ip++], geo[ip++], geo[ip++]);
             const b = new THREE.Vector3(geo[ip++], geo[ip++], geo[ip++]);
             const c = new THREE.Vector3(geo[ip++], geo[ip++], geo[ip++]);
@@ -853,16 +855,25 @@ class Widget {
         const found = [];
         const stack = cached ?? this.#ensureShadowCache(pocket);
         let minZ = Math.floor(z);
-        let maxZ = Math.ceil(z);
+        // When no finite upper bound is given, scan every bucket above z so overhangs
+        // more than 1 mm above the query plane are included.
+        let maxZ = ztop && Number.isFinite(ztop)
+            ? Math.ceil(ztop)
+            : Math.max(Math.ceil(z), ...Object.keys(stack).map(Number));
         let slices = [];
         for (let sz = minZ; sz <= maxZ; sz++) {
             slices.push(stack[sz] ?? []);
         }
+        const seen = new Set();
         for (let faces of slices)
         for (let i = 0; i < faces.length; ) {
             const a = faces[i++];
             const b = faces[i++];
             const c = faces[i++];
+            if (seen.has(a)) {
+                continue;
+            }
+            seen.add(a);
             if (ztop && a.z > ztop && b.z > ztop && c.z > ztop) {
                 // skip faces over top threshold
                 continue;
@@ -890,6 +901,14 @@ class Widget {
                         } else {
                             found.push([where.over[0], line[0], line[1]]);
                         }
+                    } else {
+                        console.log({ msg: "invalid ips", line: line, where: where });
+                    }
+                } else if (where.on.length === 1 && where.over.length === 1 && where.under.length === 1) {
+                    // Triangle with one vertex on z and opposite edge crossing z.
+                    let line = intersectPoints(where.over, where.under, z);
+                    if (line.length === 1) {
+                        found.push([where.on[0], where.over[0], line[0]]);
                     } else {
                         console.log({ msg: "invalid ips", line: line, where: where });
                     }
