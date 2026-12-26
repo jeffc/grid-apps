@@ -1019,6 +1019,10 @@ export function sliceOne(settings, widget, onupdate, ondone) {
         const last = slices.peek();
         const top = newSlice(last.z + (last.height || sliceHeight));
         top.index = last.index + 1;
+        // Preserve xray skip semantics on the synthetic sentinel slice so layerDiff skips it.
+        if (last.xray !== undefined) {
+            top.xray = -1;
+        }
         slices.push(top);
 
         // attach slices to widget since the

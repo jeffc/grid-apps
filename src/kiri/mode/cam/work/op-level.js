@@ -105,8 +105,11 @@ class OpLevel extends CamOp {
 
         let pattern = op.sr_type || 'linear';
         let isRingPattern = pattern === 'offset' || pattern === 'spiral';
-        // Compute widget-space safe retract height without touching prepare.js
-        let safeZWidget = Math.max(state.workarea.top_stock, state.workarea.top_z) + state.settings.process.camZClearance;
+        // Compute widget-space safe retract height only for offset/spiral leveling so linear
+        // leveling does not dereference state.workarea when callers omit it.
+        let safeZWidget = isRingPattern
+            ? Math.max(state.workarea.top_stock, state.workarea.top_z) + state.settings.process.camZClearance
+            : 0;
 
         for (let layerIndex = 0; layerIndex < layers.length; layerIndex++) {
             let lines = layers[layerIndex].map(p => { return { first: p.first(), last: p.last(), poly: p } });

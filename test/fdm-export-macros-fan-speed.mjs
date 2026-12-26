@@ -108,8 +108,9 @@ assert.match(gcode, /^;; L=1 temp=200 bed=60 bed2=60$/m);
 // fdm-28: bridge fan override updates subst.fan_speed to 85 then back to 255.
 assert.match(gcode, /^M106 S85$/m);
 assert.match(gcode, /^M106 S255$/m);
-// fdm-33: deviceZMax=20 mm/s (1200 mm/min) must NOT speed up 10 mm/s (F600) scarf Z move.
-assert.match(gcode, /Z0\.3000 F600/, `expected F600 on slow Z move, got:\n${gcode}`);
+// fdm-33: deviceZMax=20 mm/s (1200 mm/min) must NOT speed up 10 mm/s (F600) scarf Z cut move;
+// PR-FDM-09 keeps the emit=0 travel move at seek speed (1200 mm/min).
+assert.match(gcode, /Z0\.3500 E1\.0000 F600/, `expected F600 on slow Z cut move, got:\n${gcode}`);
 // fdm-36: layer 0 emits only branch A; layer 1 emits only branch B.
 const [sec0, sec1] = gcode.split(';; L=1');
 assert.match(sec0, /; branch A/);

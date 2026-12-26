@@ -31,7 +31,7 @@ const editableFieldNames = [
     'gcodeTrack', 'gcodeLayer', 'extFilament', 'extNozzle',
     'spindleMax', 'gcodeSpindle', 'gcodeDwell', 'gcodeChange',
     'gcodeFExt', 'gcodeSpace', 'gcodeStrip', 'gcodeLaserOn',
-    'gcodeLaserOff', 'laserMaxPower', 'extPrev', 'extNext',
+    'gcodeLaserOff', 'gcodeWaterOn', 'gcodeWaterOff', 'gcodeKnifeDn', 'gcodeKnifeUp', 'laserMaxPower', 'extPrev', 'extNext',
     'extAdd', 'extDel', 'extOffsetX', 'extOffsetY',
 ];
 const uiFields = {

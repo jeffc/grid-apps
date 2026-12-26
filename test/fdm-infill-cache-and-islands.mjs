@@ -303,6 +303,7 @@ const workerMocks = {
     '../mode/sla/work/init-work.js': { SLA: { init() {} } },
     '../mode/wedm/init-work.js': { WEDM: { init() {} } },
     '../mode/wjet/init-work.js': { WJET: { init() {} } },
+    '../../ext/pngjs.esm.js': { PNG: class {} },
 };
 await workerMod.link(specifier => {
     const values = workerMocks[specifier];

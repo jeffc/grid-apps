@@ -270,6 +270,7 @@ function mkCoreWidget(id, group) {
         id,
         group,
         track: { pos: { x: 0, y: 0, z: 0 } },
+        groupBounds: () => new MockBox3(),
         moveMesh() {},
         _move() {},
     };
@@ -337,7 +338,7 @@ await platMod.link(makeLinker(platCtx, {
     './pack.js': { Packer: class {} },
     '../../moto/space.js': { space: { update() {}, platform: { update() {} } } },
     '../../ext/three.js': { THREE: { Vector3: class { constructor(x, y, z) { this.x = x; this.y = y; this.z = z; } } } },
-    './widget.js': { Widget: class {}, newWidget() {} },
+    './widget.js': { Widget: class {}, newWidget() {}, clearPendingSaveTimer: () => {} },
 }));
 await platMod.evaluate();
 const { platform } = platMod.namespace;

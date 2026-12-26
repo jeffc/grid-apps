@@ -109,6 +109,7 @@ try {
                     slice() { return []; }
                 },
             },
+            './contour-radial.js': { generateRadialCPU: () => [], generateRadialGPU: async () => ({ slices: [], coastline: [] }) },
             '../../../../geo/base.js': { util: { round: n => n } },
         };
         const exportsByName = mocks[specifier];

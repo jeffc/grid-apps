@@ -185,12 +185,13 @@ try {
     assert.equal(capturedTerrain.triangles[8], 0);
     assert.equal(metricTopo.gpu_slices[0].camLines[0].points[0].x, -10);
 
-    // cam-53: inch mode (units = 25.4) scales workspace-unit offStart/offEnd to mm consistently with slice()
-    const inchTopo = createLatheTopo({ units: 25.4, offStart: 0.5, offEnd: 0.25 });
+    // PR-CAM-36 marks camLatheOffStart/camLatheOffEnd with units: true so values arrive in mm;
+    // inch mode (units = 25.4) must not scale offStart/offEnd a second time.
+    const inchTopo = createLatheTopo({ units: 25.4, offStart: 12.7, offEnd: 6.35 });
     await inchTopo.sliceGPU(() => {});
     const inchBoundsOverride = capturedTerrain.boundsOverride;
-    assert.ok(Math.abs(inchBoundsOverride.min.x - (-20 + 0.5 * 25.4)) < 1e-9, 'inch offStart=0.5 must trim by 12.7 mm');
-    assert.ok(Math.abs(inchBoundsOverride.max.x - (20 - 0.25 * 25.4)) < 1e-9, 'inch offEnd=0.25 must trim by 6.35 mm');
+    assert.ok(Math.abs(inchBoundsOverride.min.x - (-20 + 12.7)) < 1e-9, 'mm offStart=12.7 must trim by 12.7 mm without double-scaling');
+    assert.ok(Math.abs(inchBoundsOverride.max.x - (20 - 6.35)) < 1e-9, 'mm offEnd=6.35 must trim by 6.35 mm without double-scaling');
     assert.ok(Math.abs(inchTopo.gpu_slices[0].camLines[0].points[0].x - (-7.3)) < 1e-9);
 } finally {
     if (previousThree === undefined) delete globalThis.THREE; else globalThis.THREE = previousThree;

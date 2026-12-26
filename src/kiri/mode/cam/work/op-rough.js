@@ -24,11 +24,10 @@ class OpRough extends CamOp {
         }
 
         if (op.all) {
-            const wpos = widget.track.pos;
-            // Convert world-space stock.center into widget-local XY before prepare.js adds wmx/wmy.
+            // slice.js already converts state.stock.center into widget-local XY coordinates.
             const localCenter = {
-                x: (stock.center?.x ?? 0) - wpos.x,
-                y: (stock.center?.y ?? 0) - wpos.y,
+                x: stock.center?.x ?? 0,
+                y: stock.center?.y ?? 0,
                 z: stock.center?.z ?? 0
             };
             shadowBase = [ newPolygon().centerRectangle(localCenter, stock.x, stock.y) ];

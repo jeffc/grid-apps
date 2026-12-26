@@ -194,6 +194,7 @@ function makeWidget() {
             '../mode/sla/work/init-work.js': { SLA: mockDriver },
             '../mode/wedm/init-work.js': { WEDM: mockDriver },
             '../mode/wjet/init-work.js': { WJET: mockDriver },
+            '../../ext/pngjs.esm.js': { PNG: class {} },
         };
         const workerSource = await readFile(new URL('../src/kiri/run/worker.js', import.meta.url), 'utf8');
         const workerMod = new vm.SourceTextModule(workerSource);

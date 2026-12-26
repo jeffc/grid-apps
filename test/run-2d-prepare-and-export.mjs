@@ -129,6 +129,7 @@ await workerModule.link(makeLinker(workerContext, {
     '../../geo/base.js': { base: {}, util: { time: () => Date.now() } },
     '../core/codec.js': { codec: {} },
     '../../ext/jszip-esm.js': { JSZip: class {} },
+    '../../ext/pngjs.esm.js': { PNG: class {} },
     '../../load/png.js': { load: {} },
     '../../geo/point.js': { newPoint: () => ({}) },
     '../core/print.js': { newPrint: () => ({}) },
@@ -201,6 +202,10 @@ try {
 const engineSource = await readFile(new URL('../src/kiri/run/engine.js', import.meta.url), 'utf8');
 const laserSource = await readFile(new URL('../src/kiri/mode/laser/init-work.js', import.meta.url), 'utf8');
 
+// Ensure Array.prototype.appendAll exists inside the VM context used by laser/init-work.js.
+if (!Array.prototype.appendAll) {
+    await import('../src/add/array.js');
+}
 const sharedContext = vm.createContext({
     self: {},
     console,
@@ -211,6 +216,7 @@ const sharedContext = vm.createContext({
     Promise,
     structuredClone,
 });
+vm.runInContext(`if (![].appendAll) { Object.defineProperty(Object.getPrototypeOf([]), 'appendAll', { value(arr) { for (const v of arr) this.push(v); return this; } }); }`, sharedContext);
 
 // Load real laser/init-work.js so Engine.export executes real exportGCode formatting
 const laserModule = new vm.SourceTextModule(laserSource, { context: sharedContext });
@@ -271,11 +277,17 @@ for (const mode of ['LASER', 'DRAG', 'WJET', 'WEDM']) {
         gcodePre: ['G21', 'G90'],
         gcodeLaserOn: ['M3 S{power}'],
         gcodeLaserOff: ['M5'],
+        gcodeWaterOn: ['M8'],
+        gcodeWaterOff: ['M9'],
+        gcodeKnifeDn: ['G1 Z-1'],
+        gcodeKnifeUp: ['G0 Z2'],
         gcodePost: ['M2'],
     };
     engine.settings.process = {
         ctOutPower: 50,
         ctOutSpeed: 600,
+        ctOutKnifePasses: 1,
+        ctOutKnifeDepth: 1,
         ctOriginBounds: true,
     };
     // Fresh layer points per mode because exportElements shifts coordinates in place
@@ -286,20 +298,46 @@ for (const mode of ['LASER', 'DRAG', 'WJET', 'WEDM']) {
     ]];
     mockClientExport = (_settings, _online, ondone) => ondone(layerOutput);
     const gcode = await engine.export();
-    assert.equal(
-        gcode,
-        [
+    // PR-DEV-01 selects mode-specific macros and PR-LASER-01 derives isKnife from mode === 'DRAG'.
+    const expected = mode === 'DRAG'
+        ? [
             'G21',
             'G90',
+            '; start new poly id=0 len=3',
+            '; drag-knife lift',
+            'G0 Z5',
             'G0 X0.000 Y0.000',
-            'M3 S127.500',
+            '; drag-knife down',
+            'G0 Z-1',
+            'G1 Z-1',
             'G1 X10.000 Y0.000 F600',
             'G1 X10.000 Y5.000',
-            'M5',
+            'G0 Z2',
+            'G0 Z5',
             'M2',
-        ].join('\n'),
-        `Engine.export formats real G-code for ${mode}`
-    );
+        ].join('\n')
+        : mode === 'WJET'
+            ? [
+                'G21',
+                'G90',
+                'G0 X0.000 Y0.000',
+                'M8',
+                'G1 X10.000 Y0.000 F600',
+                'G1 X10.000 Y5.000',
+                'M9',
+                'M2',
+            ].join('\n')
+            : [
+                'G21',
+                'G90',
+                'G0 X0.000 Y0.000',
+                'M3 S127.500',
+                'G1 X10.000 Y0.000 F600',
+                'G1 X10.000 Y5.000',
+                'M5',
+                'M2',
+            ].join('\n');
+    assert.equal(gcode, expected, `Engine.export formats real G-code for ${mode}`);
 }
 
 // Streaming mode (e.g. FDM) joins streamed lines with CRLF

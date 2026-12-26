@@ -45,10 +45,27 @@ const mocks = {
         },
     },
     '../../../geo/bounds.js': {
-        newBounds: () => ({
-            minx: 0, maxx: 10, miny: 0, maxy: 10,
-            merge() {}, update() {}, width() { return 10; }, height() { return 10; },
-        }),
+        newBounds: () => {
+            const b = {
+                minx: Infinity, maxx: -Infinity, miny: Infinity, maxy: -Infinity,
+                merge(o) {
+                    if (!o) return;
+                    if (o.minx < b.minx) b.minx = o.minx;
+                    if (o.maxx > b.maxx) b.maxx = o.maxx;
+                    if (o.miny < b.miny) b.miny = o.miny;
+                    if (o.maxy > b.maxy) b.maxy = o.maxy;
+                },
+                update(pt) {
+                    if (pt.x < b.minx) b.minx = pt.x;
+                    if (pt.x > b.maxx) b.maxx = pt.x;
+                    if (pt.y < b.miny) b.miny = pt.y;
+                    if (pt.y > b.maxy) b.maxy = pt.y;
+                },
+                width() { return isFinite(b.minx) ? b.maxx - b.minx : 0; },
+                height() { return isFinite(b.miny) ? b.maxy - b.miny : 0; },
+            };
+            return b;
+        },
     },
     '../../../geo/point.js': { newPoint: makePoint },
     '../../core/print.js': {

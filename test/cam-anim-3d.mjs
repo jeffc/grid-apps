@@ -290,8 +290,9 @@ const mockApi = {
     const: { SETUP: {} },
     local: {
         get: () => undefined,
+        getBoolean: (_key, def = false) => def,
         set() {},
-        toggle: (key, bool) => bool ?? false,
+        toggle: (key, bool, def = false) => bool ?? !def,
     },
     event: { emit() {} },
     uc: { setVisible() {} },

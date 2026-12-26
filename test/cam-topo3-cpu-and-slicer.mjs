@@ -83,6 +83,7 @@ const topo3Mod = await loadModule('../src/kiri/mode/cam/work/topo3.js', {
     '../../../core/slice.js': { newSlice: (z) => ({ z }) },
     '../core/tool.js': { Tool: class {} },
     './slicer-topo.js': { Slicer: class {} },
+    './contour-radial.js': { generateRadialCPU: () => [], generateRadialGPU: async () => ({ slices: [], coastline: [] }) },
     '../../../../geo/base.js': { util: { round: n => n } },
 });
 

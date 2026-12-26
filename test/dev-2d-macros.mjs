@@ -235,6 +235,7 @@ const devMod = await loadWithMocks('../src/kiri/app/devices.js', {
         },
     },
     './conf/defaults.js': { conf },
+    '../core/utils.js': { js2o: s => JSON.parse(s) },
     '../mode/sla/core/formats.js': { canEditSLAMachine: () => true },
     '../../moto/space.js': { space: { platform: { setBelt() {} }, view: { setHome() {} } } },
     '../../pack/kiri-devs.js': {

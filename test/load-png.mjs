@@ -107,6 +107,7 @@ const { context: workerCtx } = await loadModule('../src/kiri/run/worker.js', {
     '../../geo/base.js': { base: {}, util: { time: () => Date.now() } },
     '../core/codec.js': { codec: {} },
     '../../ext/jszip-esm.js': { JSZip: class {} },
+    '../../ext/pngjs.esm.js': { PNG: class {} },
     '../../load/png.js': { load: { PNG: { parse: (bin, opt) => mockPngParseImpl(bin, opt) } } },
     '../../geo/point.js': { newPoint: () => ({}) },
     '../core/print.js': { newPrint: () => ({}) },

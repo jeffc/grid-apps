@@ -69,20 +69,20 @@ for (const omitthru of [true, false]) {
     assert.equal(cutout.op.outline, omitthru, `omitthru=${omitthru} should pass outline=${omitthru}`);
 }
 
-// cam-33: OpRough(all=true) subtracts widget.track.pos from stock.center
+// PR #544: slice.js already converts state.stock.center to widget-local XY before OpRough runs
 {
     lastRectCenter = null;
     const rough = new OpRough({
         newSlicer: () => ({ zFlat: {} }),
         shadow: { base: [mockPoly()] },
-        stock: { center: { x: 50, y: 30, z: 5 }, x: 30, y: 30 },
+        stock: { center: { x: 0, y: 0, z: 5 }, x: 30, y: 30 },
         tool: { fluteDiameter: () => 3 },
         widget: { id: 'w1', track: { pos: { x: 50, y: 30, z: 0 } } },
     }, {
         down: 1, inside: false, all: true, omitthru: false, direction: 'climb', step: 0.5, tool: 1,
     });
     await rough.slice(() => {});
-    assert.deepEqual(lastRectCenter, { x: 0, y: 0, z: 5 }, 'OpRough(all=true) must use widget-local center');
+    assert.deepEqual(lastRectCenter, { x: 0, y: 0, z: 5 }, 'OpRough(all=true) must use widget-local center directly');
 }
 
 // cam-33: OpShadow(skipTerrain/unsafe) subtracts widget.track.pos from settings.stock.center
@@ -175,6 +175,7 @@ for (const omitthru of [true, false]) {
     const { OpArea } = await loadModule('../src/kiri/mode/cam/work/op-area.js', {
         '../core/op.js': { CamOp: class { constructor(state, op) { this.state = state; this.op = op; } } },
         '../core/tool.js': { Tool: class { fluteDiameter() { return 3; } getStepSize() { return 1.5; } } },
+        './spiral.js': { spiralizeLoops: loops => loops },
         '../../../core/slice.js': {
             newSlice: (z) => ({ z, output() { return { setLayer() { return this; }, addPolys() { return this; } }; } }),
         },

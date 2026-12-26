@@ -230,21 +230,26 @@ await runSliceOne();
 assert.equal(sharedProcess.sliceSupportFill, 0, 'sliceOne must not mutate process.sliceSupportFill (call 2)');
 assert.deepEqual(sharedProcess.xray, [0, 1], 'sliceOne must not drain process.xray (call 2)');
 
-// Run with top/bottom layers disabled so slice.isSolidLayer stays falsy and layerFillSolids
-// is reached directly on the xray === 0 slice.
+// Run with top/bottom layers disabled so slice.isSolidLayer stays falsy and verify
+// the trailing sentinel slice (xray=-1) and xray slices (0, 1) are all skipped by layerFillSolids,
+// then call layerFillSolids directly on a non-xray slice (z=2) to prove the spy stays live.
 const nonSolidSettings = {
     ...settings,
     process: { ...sharedProcess, sliceTopLayers: 0, sliceBottomLayers: 0 },
 };
 const nonSolidSlices = await runSliceOne(nonSolidSettings);
 assert.equal(nonSolidSlices[0].xray, 0, 'non-solid pass first slice must carry xray=0');
-assert.ok(
-    fillSolidsUnionCalls.includes(2),
-    'expected layerFillSolids spy to observe trailing non-xray slice (z=2)'
-);
+assert.equal(nonSolidSlices.at(-1).xray, -1, 'synthetic sentinel slice must carry xray=-1 so layerDiff/layerFillSolids skip it');
 assert.ok(
     !fillSolidsUnionCalls.includes(0) && !fillSolidsUnionCalls.includes(1),
     `layerFillSolids must skip xray slices (saw z=${JSON.stringify(fillSolidsUnionCalls)})`
+);
+assert.equal(fillSolidsUnionCalls.length, 0, 'layerFillSolids must skip synthetic xray sentinel slice');
+// Re-run with xray unset so we prove the layerFillSolids spy observes non-xray slices.
+await runSliceOne({ ...nonSolidSettings, process: { ...nonSolidSettings.process, xray: undefined } });
+assert.ok(
+    fillSolidsUnionCalls.length > 0,
+    `expected layerFillSolids spy to observe non-xray slices (saw z=${JSON.stringify(fillSolidsUnionCalls)})`
 );
 assert.equal(sparseFillCalls.length, 0, 'layerSparseFill must skip xray === 0 slice in non-solid pass');
 

@@ -6,14 +6,15 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
-const { createRasterContext, imageToRowMajor, round } = await import('../src/kiri/mode/sla/work/raster.js');
+const { createRasterContext, imageToRowMajor, normalizePixel, round } = await import('../src/kiri/mode/sla/work/raster.js');
 const pwSrc = await readFile(new URL('../src/kiri/mode/sla/work/x_pw.js', import.meta.url), 'utf8');
 const pwMod = new vm.SourceTextModule(pwSrc);
 await pwMod.link(() => new vm.SyntheticModule(
-    ['createRasterContext', 'imageToRowMajor', 'renderRasterLayers', 'round'],
+    ['createRasterContext', 'imageToRowMajor', 'normalizePixel', 'renderRasterLayers', 'round'],
     function () {
         this.setExport('createRasterContext', createRasterContext);
         this.setExport('imageToRowMajor', imageToRowMajor);
+        this.setExport('normalizePixel', normalizePixel);
         this.setExport('round', round);
         this.setExport('renderRasterLayers', (print, _renderer, onlayer) => {
             const ctx = createRasterContext(print);

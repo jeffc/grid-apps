@@ -70,7 +70,8 @@ async function loadWorker(hardwareConcurrency, { polygonPointsCount = 0 } = {}) 
         '../mode/laser/init-work.js': { LASER: { init() {} } },
         '../mode/sla/work/init-work.js': { SLA: { init() {} } },
         '../mode/wedm/init-work.js': { WEDM: { init() {} } },
-        '../mode/wjet/init-work.js': { WJET: { init() {} } }
+        '../mode/wjet/init-work.js': { WJET: { init() {} } },
+        '../../ext/pngjs.esm.js': { PNG: class {} }
     };
     await workerModule.link(specifier => {
         const exportsMap = mocks[specifier];

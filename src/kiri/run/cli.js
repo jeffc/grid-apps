@@ -92,7 +92,12 @@ let mockEl = () => ({
 
 globalThis.self = globalThis;
 globalThis.window = globalThis;
-globalThis.navigator = { userAgent: 'node', hardwareConcurrency: 0, language: 'en-US' };
+// Node 22+ defines globalThis.navigator as a getter-only property; redefine it explicitly.
+Object.defineProperty(globalThis, 'navigator', {
+    value: { userAgent: 'node', hardwareConcurrency: 0, language: 'en-US' },
+    configurable: true,
+    writable: true
+});
 globalThis.location = { hostname: 'localhost', port: 0, protocol: 'file:', search: '', hash: '', host: 'localhost', href: 'http://localhost/' };
 globalThis.document = {
     createElement: mockEl, createElementNS: () => mockEl(),

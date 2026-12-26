@@ -99,7 +99,8 @@ const links = {
     '../../../../geo/polygons.js': polygonsMod,
     '../../../core/slice.js': coreSliceMod,
     '../../fdm/work/slice.js': fdmSliceMod,
-    '../../../../ext/pngjs.esm.js': { PNG: class { parse() {} } },
+    '../../../../ext/pngjs.esm.js': { PNG: class { parse(_bin, cb) { cb?.(null, null); } } },
+    '../core/formats.js': { getSLAFormat: () => '' },
     './init-work.js': { SLA: { legacy: false } }
 };
 await mod.link(specifier => {

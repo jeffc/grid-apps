@@ -30,6 +30,7 @@ class FakeTween {
     to() { return this; }
     onUpdate() { return this; }
     onComplete(fn) { this._complete = fn; return this; }
+    stop() { return this; }
     start() { if (this._complete) this._complete(); return this; }
 }
 const modalCtx = vm.createContext({

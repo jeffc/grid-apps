@@ -984,6 +984,8 @@ export const conf = {
             CAM: null,
             LASER: null,
             DRAG: null,
+            WJET: null,
+            WEDM: null,
         },
         // custom devices by name (all modes)
         devices:{},

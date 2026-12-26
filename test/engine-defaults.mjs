@@ -45,7 +45,8 @@ const mocks = {
     '../app/conf/defaults.js': { conf },
     '../app/workers.js': { client: mockClient },
     '../../load/file.js': { load: {} },
-    '../app/widget.js': { newWidget: () => ({ id: 'w1' }) }
+    '../app/widget.js': { newWidget: () => ({ id: 'w1' }) },
+    '../mode/laser/init-work.js': { LASER: {} },
 };
 await engineMod.link(specifier => {
     const vals = mocks[specifier];
@@ -133,10 +134,19 @@ const virtualFiles = {
     'src/cli/kiri-cam-tools.json': JSON.stringify(cliTools),
     'src/cli/kiri-fdm-device.json': JSON.stringify(cliDevice),
     'src/cli/kiri-fdm-process.json': JSON.stringify(cliProcess),
+    'src/cli/kiri-controller.json': JSON.stringify({}),
     'src/stub.js': 'self.kiri = globalThis.__cliKiriStub;',
     'web/obj/cube.stl': Buffer.from([1, 2, 3])
 };
 const cliErrors = [];
+const cliProcessObj = {
+    argv: ['node', 'cli.js', '--dir=/virtual'],
+    cwd: () => '/virtual',
+    on() {},
+    exit() {},
+    stdout: { write() {} },
+    stderr: { write(msg) { cliErrors.push(String(msg)); rejectCliDone(new Error(String(msg))); } },
+};
 const cliCtx = vm.createContext({
     Buffer,
     Uint8Array,
@@ -147,7 +157,10 @@ const cliCtx = vm.createContext({
     Date,
     parseFloat,
     setImmediate,
-    __cliKiriStub: { version: 'test', newEngine: () => cliEngine },
+    setTimeout,
+    process: cliProcessObj,
+    URL,
+    Proxy,
     console: {
         log(entry) {
             if (entry && entry.error) {
@@ -158,29 +171,53 @@ const cliCtx = vm.createContext({
         trace() {}
     }
 });
-const cliRunner = vm.runInContext(
-    `(function(exports, require, module, process) { ${cliSrc}\n})`,
-    cliCtx,
-    { filename: 'src/kiri/run/cli.js' }
-);
-cliRunner.call(
-    cliCtx,
-    {},
-    modName => {
-        assert.equal(modName, 'fs');
-        return {
-            readFileSync(filePath) {
-                const match = Object.entries(virtualFiles).find(([suffix]) => filePath.endsWith(suffix));
-                assert.ok(match, `unexpected cli readFileSync path: ${filePath}`);
-                const content = match[1];
-                return Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8');
-            },
-            writeFileSync() {}
-        };
+const cliFs = {
+    readFileSync(filePath) {
+        const match = Object.entries(virtualFiles).find(([suffix]) => filePath.endsWith(suffix));
+        assert.ok(match, `unexpected cli readFileSync path: ${filePath}`);
+        const content = match[1];
+        return Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8');
     },
-    { exports: {} },
-    { argv: ['node', 'cli.js', '--dir=/virtual'], cwd: () => '/virtual' }
-);
+    existsSync(filePath) {
+        return Object.keys(virtualFiles).some(suffix => filePath.endsWith(suffix));
+    },
+    writeFileSync() {}
+};
+const cliPath = await import('node:path');
+const cliMod = new vm.SourceTextModule(cliSrc, {
+    context: cliCtx,
+    identifier: 'src/kiri/run/cli.js',
+    initializeImportMeta(meta) {
+        meta.dirname = '/virtual/src/kiri/run';
+    },
+    async importModuleDynamically(specifier) {
+        if (specifier.endsWith('/kiri-work.js')) {
+            const mod = new vm.SyntheticModule([], function () {}, { context: cliCtx });
+            await mod.link(() => {});
+            await mod.evaluate();
+            return mod;
+        }
+        if (specifier.endsWith('/kiri-eng.js')) {
+            const mod = new vm.SyntheticModule(['newEngine'], function () {
+                this.setExport('newEngine', () => cliEngine);
+            }, { context: cliCtx });
+            await mod.link(() => {});
+            await mod.evaluate();
+            return mod;
+        }
+        throw new Error(`unexpected dynamic import in cli.js: ${specifier}`);
+    }
+});
+await cliMod.link(specifier => {
+    if (specifier === 'fs') {
+        return new vm.SyntheticModule(['default'], function () { this.setExport('default', cliFs); }, { context: cliCtx });
+    }
+    if (specifier === 'path') {
+        return new vm.SyntheticModule(['default'], function () { this.setExport('default', cliPath.default); }, { context: cliCtx });
+    }
+    throw new Error(`unexpected import in cli.js: ${specifier}`);
+});
+await cliMod.evaluate();
 await cliDone;
 assert.deepEqual(cliErrors, []);
 assert.deepEqual(

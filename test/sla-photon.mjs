@@ -102,6 +102,7 @@ function makeSquareWidget() {
     const poly = {
         inner: null,
         areaDeep: () => 4,
+        clone() { return this; },
         move() { return this; },
         setClockwise() { return this; },
         setCounterClockwise() { return this; },

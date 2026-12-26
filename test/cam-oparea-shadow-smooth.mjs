@@ -134,6 +134,7 @@ const mocks = {
         },
     },
     '../../../../geo/paths.js': { tip2tipJoin: polys => polys },
+    './spiral.js': { spiralizeLoops: loops => loops },
     './init-work.js': { CAM: { surface_find: () => [] } },
 };
 await mod.link(specifier => {

@@ -207,6 +207,7 @@ function makeLinker(context, mocks) {
             },
         },
         './conf/defaults.js': { conf: {} },
+        '../core/utils.js': { js2o: s => JSON.parse(s) },
         '../mode/sla/core/formats.js': { canEditSLAMachine: () => false },
         '../../moto/space.js': { space: {} },
         '../../pack/kiri-devs.js': { devices: { fdm: { 'Stock Printer': {} } } },

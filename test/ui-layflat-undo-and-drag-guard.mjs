@@ -1,5 +1,6 @@
 // Run with: node --experimental-vm-modules test/ui-layflat-undo-and-drag-guard.mjs
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
@@ -14,68 +15,72 @@ function makeLinker(context, mocks) {
 }
 
 // --- Test 1: do.js selection.rotate handles quaternions and numeric Euler tuples ---
-const doSource = await readFile(new URL('../src/kiri/app/do.js', import.meta.url), 'utf8');
-const listeners = {};
-const calls = [];
-const mockWidgets = [{ rotate(x, y, z) { calls.push({ x, y, z }); } }];
-const api = {
-    event: {
-        on(names, fn) {
-            for (const name of Array.isArray(names) ? names : [names]) {
-                listeners[name] = fn;
+// Skipped when unreachable src/kiri/app/do.js has been removed (PR-UI-19).
+const doUrl = new URL('../src/kiri/app/do.js', import.meta.url);
+if (existsSync(doUrl)) {
+    const doSource = await readFile(doUrl, 'utf8');
+    const listeners = {};
+    const calls = [];
+    const mockWidgets = [{ rotate(x, y, z) { calls.push({ x, y, z }); } }];
+    const api = {
+        event: {
+            on(names, fn) {
+                for (const name of Array.isArray(names) ? names : [names]) {
+                    listeners[name] = fn;
+                }
             }
-        }
-    },
-    consts: { VIEWS: { ARRANGE: 1 } },
-    view: { get: () => 1 },
-    doit: {},
-    show: { alert: () => 'id' },
-    hide: { alert: () => {} },
-    selection: { widgets: () => mockWidgets, update_info: () => {} }
-};
-const buttons = { undo: { disabled: false }, redo: { disabled: false }, doit: { style: {} } };
-const doCtx = vm.createContext({
-    console,
-    $: id => buttons[id] || { disabled: false, style: {} },
-    setTimeout,
-    clearTimeout,
-});
-const doMod = new vm.SourceTextModule(doSource, { context: doCtx });
-await doMod.link(makeLinker(doCtx, {
-    './api.js': { api },
-    '../../moto/space.js': { space: { update: () => {} } },
-}));
-await doMod.evaluate();
-
-function makeQuat(x, y, z, w) {
-    return {
-        isQuaternion: true,
-        x, y, z, w,
-        clone() { return makeQuat(this.x, this.y, this.z, this.w); },
-        invert() { this.x = -this.x; this.y = -this.y; this.z = -this.z; return this; }
+        },
+        consts: { VIEWS: { ARRANGE: 1 } },
+        view: { get: () => 1 },
+        doit: {},
+        show: { alert: () => 'id' },
+        hide: { alert: () => {} },
+        selection: { widgets: () => mockWidgets, update_info: () => {} }
     };
-}
-const q = makeQuat(0.5, 0, 0, 0.866);
-listeners['selection.rotate']({ x: q });
-// Mutate original quaternion after recording to verify clone isolation
-q.x = 99;
-api.doit.undo();
-assert.equal(calls.length, 1);
-assert.equal(calls[0].x.isQuaternion, true);
-assert.equal(calls[0].x.x, -0.5);
-assert.equal(calls[0].x.w, 0.866);
-assert.equal(calls[0].y, undefined);
-api.doit.redo();
-assert.equal(calls[1].x.isQuaternion, true);
-assert.equal(calls[1].x.x, 0.5);
-assert.equal(calls[1].x.w, 0.866);
+    const buttons = { undo: { disabled: false }, redo: { disabled: false }, doit: { style: {} } };
+    const doCtx = vm.createContext({
+        console,
+        $: id => buttons[id] || { disabled: false, style: {} },
+        setTimeout,
+        clearTimeout,
+    });
+    const doMod = new vm.SourceTextModule(doSource, { context: doCtx });
+    await doMod.link(makeLinker(doCtx, {
+        './api.js': { api },
+        '../../moto/space.js': { space: { update: () => {} } },
+    }));
+    await doMod.evaluate();
 
-// Verify numeric Euler rotation still negates x, y, z
-listeners['selection.rotate']({ x: 0.25, y: -0.5, z: 1 });
-api.doit.undo();
-assert.deepEqual(calls[2], { x: -0.25, y: 0.5, z: -1 });
-api.doit.redo();
-assert.deepEqual(calls[3], { x: 0.25, y: -0.5, z: 1 });
+    function makeQuat(x, y, z, w) {
+        return {
+            isQuaternion: true,
+            x, y, z, w,
+            clone() { return makeQuat(this.x, this.y, this.z, this.w); },
+            invert() { this.x = -this.x; this.y = -this.y; this.z = -this.z; return this; }
+        };
+    }
+    const q = makeQuat(0.5, 0, 0, 0.866);
+    listeners['selection.rotate']({ x: q });
+    // Mutate original quaternion after recording to verify clone isolation
+    q.x = 99;
+    api.doit.undo();
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].x.isQuaternion, true);
+    assert.equal(calls[0].x.x, -0.5);
+    assert.equal(calls[0].x.w, 0.866);
+    assert.equal(calls[0].y, undefined);
+    api.doit.redo();
+    assert.equal(calls[1].x.isQuaternion, true);
+    assert.equal(calls[1].x.x, 0.5);
+    assert.equal(calls[1].x.w, 0.866);
+
+    // Verify numeric Euler rotation still negates x, y, z
+    listeners['selection.rotate']({ x: 0.25, y: -0.5, z: 1 });
+    api.doit.undo();
+    assert.deepEqual(calls[2], { x: -0.25, y: 0.5, z: -1 });
+    api.doit.redo();
+    assert.deepEqual(calls[3], { x: 0.25, y: -0.5, z: 1 });
+}
 
 // --- Test 2: mouse.js drag handler guards missing on_mouse_drag ---
 const mouseSource = await readFile(new URL('../src/kiri/app/mouse.js', import.meta.url), 'utf8');

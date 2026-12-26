@@ -123,6 +123,7 @@ let mockCutTabsFn = (_tabs, outs) => outs;
 const { OpArea } = await loadModule('../src/kiri/mode/cam/work/op-area.js', {
     '../core/op.js': { CamOp: class { constructor(state, op) { this.state = state; this.op = op; } } },
     '../core/tool.js': { Tool: class { fluteDiameter() { return 3; } getStepSize() { return 1.5; } } },
+    './spiral.js': { spiralizeLoops: loops => loops },
     '../../../core/slice.js': {
         newSlice: (z) => ({ z, output() { return { setLayer() { return this; }, addPolys() { return this; } }; } }),
     },

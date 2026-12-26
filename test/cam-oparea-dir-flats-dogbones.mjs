@@ -168,6 +168,7 @@ async function loadModule(relPath, mocks) {
     const { OpArea } = await loadModule('../src/kiri/mode/cam/work/op-area.js', {
         '../core/op.js': { CamOp: class { constructor(state, op) { this.state = state; this.op = op; } } },
         '../core/tool.js': { Tool: class { fluteDiameter() { return 3; } getStepSize() { return 1.5; } generateProfile() { return { profile: [] }; } } },
+        './spiral.js': { spiralizeLoops: loops => loops },
         '../../../core/slice.js': { newSlice: (z) => ({ z, output() { return { setLayer() { return this; }, addPolys() { return this; } }; } }) },
         '../../../../geo/point.js': { newPoint: (x, y, z) => ({ x, y, z }) },
         '../../../../geo/polygon.js': { newPolygon: () => new Poly() },

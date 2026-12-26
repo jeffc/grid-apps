@@ -241,7 +241,8 @@ await slaSliceMod.link(specifier => {
         },
         '../../../core/slice.js': { newSlice: makeSliceObj, newTop: poly => ({ poly }) },
         '../../fdm/work/slice.js': { layerProcessTops() {}, layerDiff() {} },
-        '../../../../ext/pngjs.esm.js': { PNG: class { parse() {} } },
+        '../../../../ext/pngjs.esm.js': { PNG: class { parse(_bin, cb) { cb?.(null, null); } } },
+        '../core/formats.js': { getSLAFormat: () => '' },
         './init-work.js': { SLA: { legacy: false } },
     };
     const values = mocks[specifier];

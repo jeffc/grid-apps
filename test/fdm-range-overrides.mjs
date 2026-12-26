@@ -350,9 +350,11 @@ const wA = await runSlice(
         { lo: 4, hi: 4, fields: { sliceTopLayers: 0 } },
     ]
 );
+// PR-FDM-03 excludes the trailing empty sentinel slice (realCount = 5), so global sliceTopLayers=3
+// covers layers 2..4 (with layer 4 overridden to 0) -> [false, false, true, true, false].
 assert.deepEqual(
     [0, 1, 2, 3, 4].map(i => Boolean(wA.slices[i].isSolidLayer)),
-    [false, false, false, true, false],
+    [false, false, true, true, false],
     'expected bottom/top layer range overrides to control solid layers'
 );
 const call0 = sparseCalls.find(c => c.index === 0);

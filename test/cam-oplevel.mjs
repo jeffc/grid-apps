@@ -13,6 +13,7 @@ const mocks = {
     '../../../../geo/polygons.js': { polygons: {} },
     '../../../core/slice.js': { newSlice: () => ({}) },
     '../../../../geo/base.js': { util: {} },
+    './spiral.js': { spiralizeLoops: loops => loops },
 };
 await mod.link(specifier => {
     const values = mocks[specifier];

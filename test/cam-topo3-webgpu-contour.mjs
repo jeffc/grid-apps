@@ -87,7 +87,7 @@ await mod.link(specifier => {
         '../../../core/codec.js': { codec: {} },
         '../../../../geo/point.js': { newPoint: (x, y, z) => new Point(x, y, z) },
         '../../../../geo/polygon.js': { newPolygon: () => new Poly() },
-        '../../../../geo/polygons.js': { polygons: { flatten: p => p, offset: p => p, expand: p => p } },
+        '../../../../geo/polygons.js': { polygons: { flatten: p => p, offset: p => p, expand: p => p, trimTo: (a, b) => [...a, ...b] } },
         '../../../../geo/slicer.js': { sliceConnect: () => {} },
         '../../../core/slice.js': {
             newSlice: (z) => ({
@@ -112,6 +112,7 @@ await mod.link(specifier => {
             },
         },
         './slicer-topo.js': { Slicer: class {} },
+        './contour-radial.js': { generateRadialCPU: () => [], generateRadialGPU: async () => ({ slices: [], coastline: [] }) },
         '../../../../geo/base.js': { util: { round: n => n } },
     };
     const values = mocks[specifier];
@@ -229,7 +230,7 @@ const makeState = (overrides = {}) => ({
         ondone() {},
     });
     const clipToPolys = capturedLayers['clip.to'];
-    assert.ok(clipToPolys && clipToPolys.length === 2, 'clip.to must include shadow base and stock rectangle');
+    assert.ok(clipToPolys && clipToPolys.length === 2, 'clip.to must include shadow base and stock rectangle passed to trimTo');
     const stockRect = clipToPolys[1];
     const xs = stockRect.points.map(p => p.x);
     const ys = stockRect.points.map(p => p.y);

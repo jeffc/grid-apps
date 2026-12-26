@@ -163,7 +163,8 @@ for (const degrees of angles) {
     for (const [key, val] of Object.entries(workarea)) {
         assert.ok(Number.isFinite(val), `workarea.${key} non-finite at ${degrees}: ${val}`);
     }
-    assert.deepEqual(stock.center, { x: 1, y: 2, z: 3 }, `stock.center shifted at ${degrees}`);
+    // PR #544 converts stock.center into widget-local XY coordinates while preserving Z
+    assert.deepEqual(stock.center, { x: 0, y: 0, z: 3 }, `stock.center shifted at ${degrees}`);
     stockByAngle.set(degrees, stock);
 }
 assert.ok(Math.abs(stockByAngle.get(45).y - (40 + 30) * Math.SQRT1_2) < 1e-9);

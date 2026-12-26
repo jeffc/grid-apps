@@ -333,7 +333,8 @@ const { namespace: platformNs } = await loadModule('../src/kiri/app/platform.js'
     },
     './widget.js': {
         Widget: MockWidget,
-        newWidget: createTrackedWidget
+        newWidget: createTrackedWidget,
+        clearPendingSaveTimer: () => {}
     }
 }, {
     FileReader: MockFileReader,

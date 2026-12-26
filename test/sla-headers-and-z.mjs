@@ -11,10 +11,11 @@ const ctbCrypto = await import('../src/kiri/mode/sla/work/x_ctb_crypto.js');
 
 function makeFakeRasterMod() {
     return new vm.SyntheticModule(
-        ['createRasterContext', 'imageToRowMajor', 'renderRasterLayers', 'round'],
+        ['createRasterContext', 'imageToRowMajor', 'normalizePixel', 'renderRasterLayers', 'round'],
         function () {
             this.setExport('createRasterContext', raster.createRasterContext);
             this.setExport('imageToRowMajor', raster.imageToRowMajor);
+            this.setExport('normalizePixel', raster.normalizePixel);
             this.setExport('round', raster.round);
             this.setExport('renderRasterLayers', (print, _renderer, onlayer) => {
                 const ctx = raster.createRasterContext(print);

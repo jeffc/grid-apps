@@ -120,7 +120,7 @@ await platformMod.link(specifier => {
                 },
             },
         },
-        './widget.js': { Widget: { Groups: { blocks: () => blocks.slice() } }, newWidget: () => ({}) },
+        './widget.js': { Widget: { Groups: { blocks: () => blocks.slice() } }, newWidget: () => ({}), clearPendingSaveTimer: () => {} },
     };
     const values = mocks[specifier];
     assert.ok(values, `unexpected platform import ${specifier}`);

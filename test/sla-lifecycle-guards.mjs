@@ -88,6 +88,7 @@ const sliceMocks = {
     '../../../../geo/polygon.js': { newPolygon },
     '../../../../geo/polygons.js': { polygons: POLY },
     '../../../core/slice.js': { newSlice: makeSlice, newTop: poly => ({ poly }) },
+    '../core/formats.js': { getSLAFormat: () => '' },
     '../../fdm/work/slice.js': {
         layerProcessTops: () => {},
         layerDiff(slice) {
@@ -238,7 +239,8 @@ assert.equal(baselineMeta.waitBeforeCure, 0.1);
 assert.equal(baselineMeta.bottomWaitBeforeCure, 0.1);
 assert.equal(baselineMeta.retractSpeed, 180);
 assert.equal(baselineMeta.bottomRetractSpeed, 180);
-assert.equal(baselineTime, 186);
+// PR-SLA-13 includes non-tilt Z-axis lift/retract travel (6s/layer * 10 layers = +60s over old 186s).
+assert.equal(baselineTime, 246);
 
 // Edit user-facing timing/retract settings and normalize again
 slaSettings.process.slaLayerOff = 2.0;
@@ -252,7 +254,8 @@ assert.equal(editedMeta.waitBeforeCure, 2);
 assert.equal(editedMeta.bottomWaitBeforeCure, 3);
 assert.equal(editedMeta.retractSpeed, 60);
 assert.equal(editedMeta.bottomRetractSpeed, 60);
-assert.equal(editedTime, 210);
+// PR-SLA-13 includes non-tilt Z-axis lift/retract travel (10s/layer * 10 layers = +100s over old 210s).
+assert.equal(editedTime, 310);
 assert.notEqual(editedTime, baselineTime);
 
 // Direct meta.js calls still honor explicitly passed overrides

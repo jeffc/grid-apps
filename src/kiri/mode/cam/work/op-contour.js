@@ -181,7 +181,7 @@ class OpContour extends CamOp {
         let bounds = widget.getBoundingBox();
         let depthData = [];
 
-        let isRadial = op.axis.toLowerCase() === 'radial';
+        let isRadial = (op.axis || '').toLowerCase() === 'radial';
         let normalizedShape = (op.shape || 'concentric').toLowerCase();
         let isSpiral = isRadial && normalizedShape === 'spiral';
 
@@ -203,7 +203,7 @@ class OpContour extends CamOp {
 
         const emitSegment = (el, point) => {
             let poly = el.poly;
-            if (poly.isClosed()) {
+            if (isRadial && poly.isClosed()) {
                 // Close concentric loops explicitly as open polylines so prepare.js needs no changes
                 poly.setCounterClockwise();
                 let closest = poly.findClosestPointTo(printPoint);

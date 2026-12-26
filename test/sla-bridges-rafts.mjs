@@ -72,7 +72,8 @@ const links = {
     '../../../../geo/polygons.js': { ...polygonsMod, polygons: trackedPolys },
     '../../../core/slice.js': coreSliceMod,
     '../../fdm/work/slice.js': trackedFdmSlice,
-    '../../../../ext/pngjs.esm.js': { PNG: class { parse() {} } },
+    '../../../../ext/pngjs.esm.js': { PNG: class { parse(_bin, cb) { cb?.(null, null); } } },
+    '../core/formats.js': { getSLAFormat: () => '' },
     './init-work.js': { SLA: { legacy: false } }
 };
 await sliceMod.link(specifier => {

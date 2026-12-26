@@ -200,6 +200,7 @@ const { Tool, calcTaperAngle, calcTaperBallExtent, calcTaperLength } = toolMod;
                     conf: { get: () => conf, save() {}, update_fields() {} },
                     mode: { get_id: () => 3 },
                     dialog: { show() {}, hide() {} },
+                    modal: { setGuard() {}, hide() {} },
                     event: { settings() {}, import() {} },
                     uc: { prompt: async () => '' },
                     util: {
@@ -230,16 +231,17 @@ const { Tool, calcTaperAngle, calcTaperBallExtent, calcTaperLength } = toolMod;
         await Promise.resolve();
         flushTimers();
 
-        // selectTool picks sorted index 0 ('a-drill') and must set taper angle to 90.
+        // selectTool picks sorted index 0 ('a-drill') and must set taper angle UI to 90
+        // without mutating the original settings().tools record prior to save (PR-UI-03).
         assert.equal(ui.toolSelect.selectedIndex, 0);
         assert.equal(ui.toolTaperAngle.value, 90, 'selectTool must set taper angle 90 for drill');
-        assert.equal(drillTool.taper_angle, 90);
+        assert.equal(drillTool.taper_angle, 0, 'original drillTool must remain unmutated before save');
 
-        // updateTool keeps taper angle at 90 for drill.
+        // updateTool keeps taper angle at 90 for drill without mutating original record.
         tools.updateTool();
         flushTimers();
         assert.equal(ui.toolTaperAngle.value, 90, 'updateTool must keep taper angle 90 for drill');
-        assert.equal(drillTool.taper_angle, 90);
+        assert.equal(drillTool.taper_angle, 0, 'original drillTool must remain unmutated before save');
 
         // Select taperball (index 1) and verify updateTool uses full flute_len in both branches.
         ui.toolSelect.children[1].onclick();
@@ -255,10 +257,13 @@ const { Tool, calcTaperAngle, calcTaperBallExtent, calcTaperLength } = toolMod;
         ui.toolTaperAngle.value = 15;
         tools.updateTool({ target: ui.toolTaperAngle });
         flushTimers();
+        // PR-UI-03 deep-clones settings().tools into editTools, so the UI reflects the new full flute_len
+        // while the original taperBall record remains unmutated prior to save.
         assert.ok(
-            Math.abs(taperBall.flute_len - expectedLen) < 1e-6,
-            `taperball angle edit must set full flute_len ${expectedLen}, got ${taperBall.flute_len}`,
+            Math.abs(ui.toolFluteLen.value - expectedLen) < 1e-4,
+            `taperball angle edit must set UI flute_len ${expectedLen}, got ${ui.toolFluteLen.value}`,
         );
+        assert.equal(taperBall.flute_len, 10, 'original taperBall must remain unmutated before save');
 
         // Copy imperial endmill (index 2) to create an unsaved tool absent from conf.tools.
         ui.toolSelect.children[2].onclick();
