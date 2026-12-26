@@ -55,16 +55,14 @@ export function parse(text, opt = { }) {
         }
     }
 
-    const sub = fromSoup ? polygons.nest(polys) : polys;
-    const nest = sub.filter(p => {
-        for (let pc of polys) {
-            if (pc === p) {
-                return true;
-            } else {
-                return !pc.isEquivalent(p);
-            }
+    // Deduplicate before nesting so duplicate outer frames do not invert enclosed holes.
+    const unique = [];
+    for (let p of polys) {
+        if (!unique.some(pc => pc.isEquivalent(p, true))) {
+            unique.push(p);
         }
-    });
+    }
+    const nest = fromSoup ? polygons.nest(unique) : unique;
 
     if (justPoly) {
         return nest;
