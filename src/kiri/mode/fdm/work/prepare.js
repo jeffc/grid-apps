@@ -227,8 +227,10 @@ export async function fdm_prepare(widgets, settings, update) {
             extcount++;
         }
     }
-    // add support tool, if not already used
-    if (!extruders[sliceSupportNozzle]) {
+    // add support tool only when supports are enabled, present, and defined on the device
+    let hasSupports = process.sliceSupportType !== 'disabled' &&
+        widgets.some(w => w.slices.some(s => s.supports && s.supports.length));
+    if (hasSupports && device.extruders[sliceSupportNozzle] && !extruders[sliceSupportNozzle]) {
         extruders[sliceSupportNozzle] = {};
         extcount++;
     }
@@ -293,20 +295,22 @@ export async function fdm_prepare(widgets, settings, update) {
      * and sparse fill patterns. Position is calculated based on the block index.
      *
      * @param {number} i - extruder index in device.extruders array (NOT sparse extruders index)
+     * @param {number} blockIndex - 0-based position index along the tower layout axis
      * @param {number} angle - fill pattern angle in degrees (default 45)
      * @param {number} thin - spacing multiplier for sparse fill (default 6)
      * @returns {Object} purge block record with:
      *   - extruder: extruder index
+     *   - blockIndex: tower slot index
      *   - diameter: nozzle diameter
      *   - rect: outer rectangle polygon
      *   - full: dense fill pattern for first layer or tool changes
      *   - sparse: sparse fill pattern for maintaining tower structure
      *   - pause: position for any pause commands
      */
-    function mkrec(i, angle = 45, thin = 6) {
+    function mkrec(i, blockIndex = 0, angle = 45, thin = 6) {
         let exi = device.extruders[i],
             noz = exi.extNozzle,
-            pos = {x:blokpos.x + walkpos.x * i, y:blokpos.y + walkpos.y * i, z:0},
+            pos = {x:blokpos.x + walkpos.x * blockIndex, y:blokpos.y + walkpos.y * blockIndex, z:0},
             rect = newPolygon().centerRectangle(pos, blok.x, blok.y),
             full = linesToPoly(fillArea([
                 newPolygon().centerRectangle(pos, blok.x - noz, blok.y - noz)
@@ -316,6 +320,7 @@ export async function fdm_prepare(widgets, settings, update) {
             ], angle + 90, noz * thin)) : newPolygon(),
             rec = {
                 extruder: i,
+                blockIndex,
                 diameter: exi.extNozzle,
                 rect,
                 full,
@@ -339,9 +344,10 @@ export async function fdm_prepare(widgets, settings, update) {
             usedExtruderIndices.push(i);
         }
     }
-    let towers = usedExtruderIndices.slice(1).map((extruderIndex, blockIndex) => {
-        return mkrec(extruderIndex, 45 + blockIndex * 90);
-    });
+    let towers = outputPurgeTower && extcount > 1 ?
+        usedExtruderIndices.slice(1).map((extruderIndex, blockIndex) => {
+            return mkrec(extruderIndex, blockIndex, 45 + blockIndex * 90);
+        }) : [];
 
     // console.log({
     //     extruders: extruders.slice(),
@@ -381,13 +387,13 @@ export async function fdm_prepare(widgets, settings, update) {
      * - Retract
      * - Optional wipe move (outline without extrusion)
      *
-     * @param {number} nozzle - The extruder index that needs purging/filling
+     * @param {number} extruderIndex - The extruder index that needs purging/filling
      * @param {Array} track - Array of available purge block records (mutated via shift())
      * @param {Array} layer - Output layer array to append print moves to
      * @param {Point} start - Current print head position
      * @param {number} z - Z height for this layer
      * @param {number} using - Optional override tool index:
-     *                         - undefined/negative: real purge (use nozzle param)
+     *                         - undefined/negative: real purge (use extruderIndex param)
      *                         - >= 0: fill-in mode (use this tool instead)
      * @param {Object} offset - Position offset for belt printers
      * @returns {Point} Updated print head position after purge block
@@ -396,7 +402,7 @@ export async function fdm_prepare(widgets, settings, update) {
      * - Dense fill (rec.full): Used for first layer or real tool changes
      * - Sparse fill (rec.sparse): Used for fill-ins or consecutive same-tool purges
      */
-    function purge(nozzle, track, layer, start, z, using, offset) {
+    function purge(extruderIndex, track, layer, start, z, using, offset) {
         if (!outputPurgeTower || extcount < 2) {
             return start;
         }
@@ -404,10 +410,10 @@ export async function fdm_prepare(widgets, settings, update) {
         let rec = track.shift();
 
         // Use sparse fill if: filling someone else's block OR same tool as last purge
-        let thin = using >= 0 || lastPurgeTool === nozzle;
+        let thin = using >= 0 || lastPurgeTool === extruderIndex;
 
-        // Actual tool to use: override tool for fill-ins, otherwise the nozzle being purged
-        let tool = using >= 0 ? using : nozzle;
+        // Actual tool to use: override tool for fill-ins, otherwise the extruder being purged
+        let tool = using >= 0 ? using : extruderIndex;
 
         // Detect first layer for special handling
         let first = isBelt ? !purgedFirst && layer.slice.index >= 0 : layer.slice.index === 0;
@@ -426,10 +432,19 @@ export async function fdm_prepare(widgets, settings, update) {
             let purgeOn = first || !thin;
 
             // Belt printer: scale tower size for negative Z (before belt contact)
-            if (isBelt && z < 0) {
-                let scale = 1 - ((z / zmin));
-                mkblok(blokw * scale, blokh);
-                rec = mkrec(rec.extruder, 0, 10);
+            if (isBelt && z < 0 && zmin < 0) {
+                let scale = Math.max(0, Math.min(1, 1 - (z / zmin)));
+                // Save shared layout state so anchor scaling never corrupts z >= 0 blocks
+                let savedBlokpos = blokpos;
+                let savedWalkpos = walkpos;
+                let savedBlok = blok;
+                // Clamp minimum width to the nozzle diameter rather than the extruder index
+                let minBlockWidth = process.sliceLineWidth || device.extruders[extruderIndex]?.extNozzle || nozzle;
+                mkblok(Math.max(minBlockWidth, blokw * scale), blokh);
+                rec = mkrec(rec.extruder, rec.blockIndex, 0, 10);
+                blokpos = savedBlokpos;
+                walkpos = savedWalkpos;
+                blok = savedBlok;
                 rate = (process.outputFeedrate - process.firstLayerRate) * scale + process.firstLayerRate;
                 wipe = false;
             }
@@ -488,7 +503,7 @@ export async function fdm_prepare(widgets, settings, update) {
             layer.last().overate = 0;
             return start;
         } else {
-            console.log({no_purge_tower_for: nozzle, using, track, layer});
+            console.log({no_purge_tower_for: extruderIndex, using, track, layer});
             return start;
         }
     }
@@ -564,6 +579,9 @@ export async function fdm_prepare(widgets, settings, update) {
     for (let widget of widgets) {
         for (let slice of widget.slices) {
             slice.widget = widget;
+            if (slice.z < zmin) {
+                zmin = slice.z;
+            }
             let z = (slice.z + widget.offset.z).round(2);
             let rec = zrec[z] = zrec[z] || {z, slices:[]};
             if (rec.slices.length === 0) {
@@ -693,10 +711,13 @@ export async function fdm_prepare(widgets, settings, update) {
             layerout.anchor = slice.belt && slice.belt.anchor; // Belt anchor flag
 
             // PURGE TOWER: Generate purge block on extruder change
-            // Only purge when switching to a different extruder
-            if (!lastOut || lastOut.extruder !== slice.extruder) {
-                if (slice.extruder >= 0)
-                printPoint = purge(slice.extruder, track, layerout, printPoint, slice.z, undefined, offset);
+            // Only purge when switching to a different extruder after the first slice
+            if (lastOut && lastOut.extruder !== slice.extruder) {
+                if (slice.extruder >= 0) {
+                    // Belt mode applies offset.z inside purge(), whereas non-belt needs layer.z (with raft zoff)
+                    let purgeZ = isBelt ? slice.z : layer.z;
+                    printPoint = purge(slice.extruder, track, layerout, printPoint, purgeZ, undefined, offset);
+                }
             }
             let wtb = slice.widget.track.box;
             let beltStart = slice.belt && slice.belt.touch;
@@ -794,7 +815,8 @@ export async function fdm_prepare(widgets, settings, update) {
         // infill using the current extruder. This keeps the tower solid for support.
         if (lastOut) track.slice().forEach(ext => {
             // using=lastExt means "fill with current tool" (sparse fill mode)
-            printPoint = purge(ext.extruder, track, layerout, printPoint, lastOut.z, lastExt, lastOffset);
+            let fillZ = isBelt ? lastOut.z : layer.z;
+            printPoint = purge(ext.extruder, track, layerout, printPoint, fillZ, lastExt, lastOffset);
         });
 
         // Append completed layer to output array
