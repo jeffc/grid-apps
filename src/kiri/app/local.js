@@ -13,6 +13,7 @@ function getAPI() {
 function localGet(key) {
     const api = getAPI();
     let sloc = api.conf.get().local;
+    // Use nullish coalescing so stored falsy values (false, 0, '') do not fall through to sdb
     return sloc[key] ?? api.sdb[key];
 }
 
@@ -26,6 +27,7 @@ function localSet(key, val) {
 function localRemove(key) {
     const api = getAPI();
     let sloc = api.conf.get().local;
+    api.sdb.removeItem(key);
     return delete sloc[key];
 }
 
