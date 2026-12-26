@@ -48,26 +48,41 @@ function replace(vertices, sel) {
     function onload(vertices) {
         for (let w of widgets) {
             let track = Object.clone(w.track);
-            let { scale, rot, pos } = track;
+            let { scale } = track;
             let roto = w.roto.slice();
-            w.loadVertices(vertices);
+            // Clone vertices per widget so matrix/scale transforms do not alias across widgets
+            w.loadVertices(vertices.slice());
             for (let m of roto) {
                 w.mesh.geometry.applyMatrix4(m.clone());
             }
+            // Reset scale before re-applying so existing scale is not squared (e.g. 2x -> 4x)
+            w.track.scale = { x: 1, y: 1, z: 1 };
             w._scale(scale.x, scale.y, scale.z);
+            w.center(false);
         }
         api.platform.update();
+        api.platform.update_bounds();
+        api.selection.update_info();
+        api.space.auto_save();
+        api.space.update();
     }
     if (vertices) {
         onload(vertices);
     } else {
-        // dialog
-        $('load-file').onchange = function(event) {
-            load(event.target.files[0])
+        // Use a dedicated one-shot input so global #load-file.onchange is never hijacked
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = $('load-file')?.accept || '';
+        input.onchange = function(event) {
+            const file = event.target.files?.[0];
+            if (!file) {
+                return;
+            }
+            load(file)
                 .then(data => onload(data[0].mesh))
                 .catch(error => console.log({error}));
         };
-        $('load-file').click();
+        input.click();
     }
 }
 
