@@ -8,6 +8,7 @@ import { base } from '../../geo/base.js';
 import { codec } from '../core/codec.js';
 import { JSZip } from '../../ext/jszip-esm.js';
 import { load } from "../../load/png.js";
+import { PNG } from '../../ext/pngjs.esm.js';
 import { newPoint } from '../../geo/point.js';
 import { newPrint } from '../core/print.js';
 import { polygons as POLY } from '../../geo/polygons.js';
@@ -61,7 +62,7 @@ function debug() {
 
 function setPrint(print) {
     if (current.print && current.print !== print) {
-        current.print.disposeSafeEval();
+        current.print.disposeSafeEval?.();
     }
     return current.print = print;
 }
@@ -466,9 +467,14 @@ const dispatch = {
             let sws = current.snap.url;
             let b64 = atob(sws.substring(sws.indexOf(',') + 1));
             let bin = Uint8Array.from(b64, c => c.charCodeAt(0));
-            let img = new png.PNG();
-            img.parse(bin, (err, data) => {
-                send.done({png: bin}, [ bin ]);
+            let img = new PNG();
+            img.parse(bin, (err, parsed) => {
+                if (err || !parsed) {
+                    send.done({ error: err?.message || "invalid png" });
+                    return;
+                }
+                // Transfer the underlying ArrayBuffer rather than the Uint8Array view
+                send.done({ png: bin }, [ bin.buffer ]);
             });
         } else {
             send.done({error: "missing snapshot"});
@@ -543,8 +549,9 @@ const dispatch = {
         }
 
         function mins(vert, last = {}) {
-            let miny = last.miny || Infinity,
-                maxy = last.maxy || -Infinity;
+            // Use nullish coalescing so exact 0 bounds are preserved
+            let miny = last.miny ?? Infinity,
+                maxy = last.maxy ?? -Infinity;
             for (let i=0, l=vert.length; i<l; ) {
                 let x = vert[i++];
                 let y = vert[i++];
@@ -621,8 +628,10 @@ const dispatch = {
         const driver = drivers[mode];
         const widget = wcache[data.id];
 
-        if (!(driver && driver.prepare)) {
-            return console.log({ invalid_print_driver: mode, driver });
+        if (!(driver && driver.slice)) {
+            console.log({ invalid_print_driver: mode, driver });
+            send.done({ error: `invalid print driver: ${mode}` });
+            return;
         }
 
         let last = time(), now;
@@ -686,7 +695,9 @@ const dispatch = {
         const driver = drivers[mode];
 
         if (!(driver && driver.prepare)) {
-            return console.log({ invalid_print_driver: mode, driver });
+            console.log({ invalid_print_driver: mode, driver });
+            send.done({ error: `invalid print driver: ${mode}` });
+            return;
         }
 
         driver.prepare(widgets, settings, (progress, message, layer) => {
@@ -695,9 +706,9 @@ const dispatch = {
             send.data(emit, state.zeros);
         }).then(() => {
             const unitScale = settings.controller.units === 'in' ? (1 / 25.4) : 1;
-            const print = setPrint(current.print || {});
-            const minSpeed = (print.minSpeed || 0) * unitScale;
-            const maxSpeed = (print.maxSpeed || 0) * unitScale;
+            const print = setPrint(current.print);
+            const minSpeed = (print?.minSpeed || 0) * unitScale;
+            const maxSpeed = (print?.maxSpeed || 0) * unitScale;
 
             send.data({ progress: 1, message: "transfer" });
             send.done({ done: true, minSpeed, maxSpeed });
@@ -848,7 +859,8 @@ const dispatch = {
         const vertices = gerberToMesh(data, { progress(pct) {
             send.data({ progress: pct/100 });
         } } );
-        send.data({ vertices }, [ vertices.buffer ]);
+        // Final reply must use send.done so client.isBusy() clears
+        send.done({ vertices }, [ vertices.buffer ]);
     },
 
     zip(data, send) {
