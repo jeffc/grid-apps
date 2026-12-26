@@ -172,18 +172,20 @@ function generatePhotons(print, conf, progress) {
         layerBytes = width * height,
         coded;
 
-    if (SLA.legacy) {
+    // Use legacy 1-byte-per-pixel encoding whenever pre-encoded WASM slices are absent (e.g. AA > 1)
+    if (SLA.legacy || !slices?.length || slices.some(slice => !slice?.length)) {
         let converted = conf.lines.map((line, index) => {
-            let count = line.length / 4;
-            let bits = new Uint8Array(line.length / 4);
+            let count = line.byteLength;
+            let bits = new Uint8Array(count);
             let bitsDV = new DataView(bits.buffer);
-            let lineDV = new DataView(line.buffer);
-            // reduce RGB to R = 0||1
+            // Respect byteOffset/byteLength so subarray views are read accurately
+            let lineDV = new DataView(line.buffer, line.byteOffset, line.byteLength);
+            // reduce 1-byte red intensity to 0||1
             for (let i = 0; i < count; i++) {
                 // defeat anti-aliasing for the moment
-                bitsDV.setUint8(i, lineDV.getUint8(i * 4) > 0 ? 1 : 0);
+                bitsDV.setUint8(i, lineDV.getUint8(i) > 0 ? 1 : 0);
             }
-            progress(index / conf.lines.length);
+            if (progress) progress(index / conf.lines.length);
             return { subs: [{
                 exposureTime: process.slaLayerOn,
                 data: bits
@@ -215,9 +217,9 @@ function generatePhotons(print, conf, progress) {
     filedat.setFloat64(30, process.slaLayerOff,   false);
     filedat.setFloat64(38, process.slaBaseOn,     false);
     filedat.setUint32 (46, process.slaBaseLayers, false);
-    filedat.setFloat64(50, process.slaPeelDist,   false);
-    filedat.setFloat64(58, process.slaPeelLift,   false);
-    filedat.setFloat64(66, process.slaPeelDrop,   false);
+    filedat.setFloat64(50, process.slaPeelDist,     false);
+    filedat.setFloat64(58, process.slaPeelLiftRate, false);
+    filedat.setFloat64(66, process.slaPeelDropRate, false);
     filedat.setFloat64(74, 69420,                 false);
     filedat.setUint32 (82, 224,                   false);
     filedat.setUint32 (86, 42,                    false);
@@ -242,7 +244,7 @@ function generatePhotons(print, conf, progress) {
             filedat.setUint8(filePos + j, sublayer[j], false);
         }
         filePos += numbytes;
-        progress((i / layerCount) / 2 + 0.5);
+        if (progress) progress((i / layerCount) / 2 + 0.5);
     }
 
     return filebuf;
@@ -385,6 +387,7 @@ function writePhotonImage(preview, writer) {
 // new WebAssembly rasterizer
 function renderLayerWasm(params) {
     let { width, height, index, widgets, scaleX, scaleY, masks } = params;
+    let rleType = params.rleType ?? (params.format === 'photons' ? 1 : 0);
     let width2 = width / 2, height2 = height / 2;
     let array = [];
     let count = 0;
@@ -468,7 +471,7 @@ function renderLayerWasm(params) {
     // one rle encoded bitstream for each mash (anti-alias sublayer)
     for (let l=0; l<masks.length; l++) {
         // while the image is still in wasm heap memory, rle encode it
-        let rlelen = wasm.rle_encode(0, 0, imagelen, masks[l], imagelen, 0);
+        let rlelen = wasm.rle_encode(0, 0, imagelen, masks[l], imagelen, rleType);
         layers.push(wasm.heap.slice(imagelen, imagelen + rlelen));
     }
 
