@@ -783,10 +783,13 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
                 polys.push(poly);
             });
 
-            // set cut direction on outer polys
-            POLY.setWinding(t, cutdir);
-            // set cut direction on inner polys
-            POLY.setWinding(c, !cutdir);
+            // Preserve slice-time winding when cutdir is undefined.
+            if (cutdir !== undefined) {
+                // set cut direction on outer polys
+                POLY.setWinding(t, cutdir);
+                // set cut direction on inner polys
+                POLY.setWinding(c, !cutdir);
+            }
 
             if (depthFirst) {
                 // re-nest layer polys and add to depth stack

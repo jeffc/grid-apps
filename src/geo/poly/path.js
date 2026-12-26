@@ -338,7 +338,9 @@ export function midpoints(poly, dist = 0.01) {
 export function addDogbones(poly, dist, reverse) {
     let open = poly.open;
     let isCW = poly.isClockwise();
-    if (reverse || poly.parent) isCW = !isCW;
+    // XOR reverse with poly.parent so inner holes flip opposite the outer contour by default
+    // and still reverse when the caller enables revbones.
+    if (Boolean(reverse) !== Boolean(poly.parent)) isCW = !isCW;
     let oldpts = poly.points.slice();
     let lastpt = oldpts[oldpts.length - 1];
     let lastsl = lastpt.slopeTo(oldpts[0]).toUnit();
@@ -367,8 +369,12 @@ export function addDogbones(poly, dist, reverse) {
         }
     }
     poly.points = newpts;
+    // Clear cached bounds/area/perimeter after replacing vertex list.
+    poly._bounds = undefined;
+    poly.area2 = undefined;
+    poly.perim = undefined;
     if (poly.inner) {
-        poly.inner.forEach(inner => addDogbones(inner, dist, true));
+        poly.inner.forEach(inner => addDogbones(inner, dist, reverse));
     }
     return poly;
 }
