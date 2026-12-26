@@ -9,22 +9,53 @@ import { space as SPACE } from '../../../../moto/space.js';
 
 let showTab, lastTab, tab, iw, ic;
 
+// Convert null/undefined (identity), Quaternion instances, arrays, or plain {_x,_y,_z,_w} / {x,y,z,w} objects to THREE.Quaternion
+function toQuaternion(rot) {
+    if (!rot) {
+        return new THREE.Quaternion();
+    }
+    if (Array.isArray(rot)) {
+        return new THREE.Quaternion(rot[0], rot[1], rot[2], rot[3]);
+    }
+    if (rot.isQuaternion) {
+        return new THREE.Quaternion(
+            rot._x ?? rot.x ?? 0,
+            rot._y ?? rot.y ?? 0,
+            rot._z ?? rot.z ?? 0,
+            rot._w ?? rot.w ?? 1
+        );
+    }
+    if (typeof rot.toArray === 'function') {
+        const [x, y, z, w] = rot.toArray();
+        return new THREE.Quaternion(x, y, z, w);
+    }
+    if ('_x' in rot || '_y' in rot || '_z' in rot || '_w' in rot) {
+        return new THREE.Quaternion(rot._x ?? 0, rot._y ?? 0, rot._z ?? 0, rot._w ?? 1);
+    }
+    if ('x' in rot || 'y' in rot || 'z' in rot || 'w' in rot) {
+        return new THREE.Quaternion(rot.x ?? 0, rot.y ?? 0, rot.z ?? 0, rot.w ?? 1);
+    }
+    return new THREE.Quaternion();
+}
+
 export function mirrorTabs(widget) {
     let tabs = api.widgets.annotate(widget.id).tab || [];
     tabs.forEach(rec => {
         let { id, pos, rot } = rec;
         let tab = widget.tabs[id];
-        let e = new THREE.Euler().setFromQuaternion(rot);
-        e._z = Math.PI - e._z;
-        let { _x, _y, _z, _w } = rec.rot;
-        let or = new THREE.Quaternion(_x, _y, _z, _w);
+        let or = toQuaternion(rot);
+        let e = new THREE.Euler().setFromQuaternion(or);
+        e.z = Math.PI - e.z;
         let nr = new THREE.Quaternion().setFromEuler(e);
-        let ra = or.angleTo(nr);
-        // console.log({or, nr, ra});
-        rec.rot = nr;
-        // let m4 = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0,0,e._z));
-        // tab.box.geometry.applyMatrix4(m4);
-        tab.box.position.x = pos.x = -pos.x;
+        rec.rot = nr.toArray();
+        pos.x = -pos.x;
+        if (tab && tab.box) {
+            // Apply the delta rotation so the visible tab box matches the mirrored orientation
+            let dq = nr.clone().multiply(or.clone().invert());
+            let m4 = new THREE.Matrix4().makeRotationFromQuaternion(dq);
+            tab.box.geometry.applyMatrix4(m4);
+            tab.box.position.x = pos.x;
+        }
     });
     SPACE.update();
 }
@@ -33,18 +64,15 @@ export function rotateTabs(widget, x, y, z) {
     let tabs = api.widgets.annotate(widget.id).tab || [];
     tabs.forEach(rec => {
         let { id, pos, rot } = rec;
-        if (!Array.isArray(rot)) {
-            rot = rot.toArray();
-        }
+        let q = toQuaternion(rot);
         let coff = widget.track.center;
         let tab = widget.tabs[id];
         let m4 = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x || 0, y || 0, z || 0));
         // update position vector
         let vc = new THREE.Vector3(pos.x, pos.y, pos.z).applyMatrix4(m4);
         // update rotation quaternion
-        let [rx, ry, rz, rw] = rot;
         rec.rot = new THREE.Quaternion().multiplyQuaternions(
-            new THREE.Quaternion(rx, ry, rz, rw),
+            q,
             new THREE.Quaternion().setFromRotationMatrix(m4)
         ).toArray();
         tab.box.geometry.applyMatrix4(m4);
@@ -98,16 +126,9 @@ export function restoreTabs(widgets) {
     widgets.forEach(widget => {
         const tabs = api.widgets.annotate(widget.id).tab || [];
         tabs.forEach(rec => {
-            // handle record format change
-            if (rec.rot.isQuaternion) {
-                let {_x, _y, _z, _w} = rec.rot;
-                rec = Object.clone(rec);
-                rec.rot = new THREE.Quaternion(_x, _y, _z, _w);
-            } else {
-                let [x, y, z, w] = rec.rot;
-                rec = Object.clone(rec);
-                rec.rot = new THREE.Quaternion(x, y, z, w);
-            }
+            // Normalize serialized quaternion shapes (arrays, plain objects, or missing rot)
+            rec = Object.clone(rec);
+            rec.rot = toQuaternion(rec.rot);
             addWidgetTab(widget, rec);
         });
     });
@@ -169,17 +190,16 @@ export function tabHoverUp(int) {
     delbox('tabb');
     if (lastTab) {
         const { widget, box, id } = lastTab;
+        // Clear lastTab so a repeat click without hover cannot delete unrelated tabs
+        lastTab = null;
         widget.adds.remove(box);
         widget.mesh.remove(box);
         delete widget.tabs[id];
-        let ta = api.widgets.annotate(widget.id).tab;
-        let ix = 0;
-        ta.forEach((rec, i) => {
-            if (rec.id === id) {
-                ix = i;
-            }
-        });
-        ta.splice(ix, 1);
+        let ta = api.widgets.annotate(widget.id).tab || [];
+        let ix = ta.findIndex(rec => rec.id === id);
+        if (ix >= 0) {
+            ta.splice(ix, 1);
+        }
         api.conf.save();
         widget.saveState();
         return;
