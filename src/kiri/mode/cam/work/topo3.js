@@ -86,7 +86,14 @@ export class Topo {
         if (contour.clipto) {
             let { stock } = settings;
             let { center, x, y } = stock;
-            let stockPoly = newPolygon().centerRectangle(center, x, y);
+            // Convert world-space stock.center into widget-local coordinates to match shadow.base.
+            let pos = widget.track?.pos || {};
+            let localCenter = {
+                x: center.x - (pos.x || 0),
+                y: center.y - (pos.y || 0),
+                z: center.z
+            };
+            let stockPoly = newPolygon().centerRectangle(localCenter, x, y);
             // Intersect clipTo with stock bounds instead of appending (which acted as a union)
             clipTo = POLY.trimTo(clipTo, [ stockPoly ]) ?? [];
         }
@@ -234,6 +241,7 @@ export class Topo {
                     poly.points.pop();
                 }
                 if (contourY) poly.points.forEach(point => point.swapXY());
+                if (leave) poly.points.forEach(point => point.z += leave);
                 return poly;
             });
             gpu.terminate();
@@ -283,7 +291,8 @@ export class Topo {
                             skip++;
                             continue;
                         }
-                        if (poly.length > 1) {
+                        // Flush single-point polylines too so off-part zFloor samples cannot slip in unclamped.
+                        if (poly.length >= 1) {
                             skip = 0;
                             p.z = zBottom;
                             poly.push(p);
@@ -310,11 +319,19 @@ export class Topo {
                         p.swapXY();
                     }
                 }
-                // enforce z-bottom on emitted GPU contour points
-                if (contour.bottom && zBottom !== 0)
+                // enforce z-bottom on emitted GPU contour points (including when zBottom === 0)
+                if (contour.bottom)
                 for (let poly of lines) {
                     for (let p of poly.points) {
                         p.z = Math.max(p.z, zBottom);
+                    }
+                }
+                // Apply stock-to-leave offset to match the CPU contour path.
+                if (leave) {
+                    for (let poly of lines) {
+                        for (let p of poly.points) {
+                            p.z += leave;
+                        }
                     }
                 }
                 // raise output points when inside tab boundaries
