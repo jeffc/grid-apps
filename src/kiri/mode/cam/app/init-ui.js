@@ -319,12 +319,16 @@ export function opRender() {
             label = `loop ${rec.repeat || 2}x`;
             clazz.push('loop');
             title = ` title="loop: repeat next ${rec.count || 1} operation(s) ${rec.repeat || 2} time(s)"`;
+            delete rec._numloop;
             inloop = rec.count;
             numloop = rec.repeat;
         } else if (inloop && !clock) {
             clazz.push('in-loop');
             rec._numloop = numloop;
             inloop--;
+        } else {
+            // Clear stale repeat multiplier once an op is no longer inside a loop.
+            delete rec._numloop;
         }
 
         let notable = rec.note ? rec.note.split(' ').filter(v => v.charAt(0) === '#') : undefined;
