@@ -22,6 +22,10 @@ function time() {
  * @returns {number[]} Array of interpolated values from 'from' to 'to'
  */
 function lerp(from, to, maxInc, incFrom) {
+    // Guard non-positive or NaN increments to prevent infinite loops (steps = Infinity).
+    if (!(maxInc > 0)) {
+        return incFrom ? [from] : [];
+    }
     let dir = Math.sign(to - from);
     let delta = Math.abs(to - from);
     let steps = Math.floor(delta / maxInc);
