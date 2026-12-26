@@ -43,6 +43,7 @@ export function fdm_export(print, online, ondone, ondebug) {
         distance = 0,
         emitted = 0,
         retracted = 0,
+        isRetracted = false,
         axis = { X:' X', Y:' Y', Z:' Z', E:' E'},
         pos = { x:0, y:0, z:0, f:0 },
         lout = { x:0, y:0, z:0 },
@@ -394,14 +395,16 @@ export function fdm_export(print, online, ondone, ondebug) {
     }
 
     function retract(zhop) {
-        if (retracted) {
+        if (isRetracted) {
             // console.log({double_retract: zhop});
             return;
         }
+        // Track retract state separately so zero retDist still pairs z-hop/G10 with z-hop end/G11.
+        isRetracted = true;
         retracted = retDist;
         if (fwRetract) {
             append('G10');
-        } else {
+        } else if (retracted) {
             moveTo({e:-retracted}, retSpeed, `e-retract ${retDist}`);
         }
         if (zhop) moveTo({z:zpos + zhop}, seekMMM, "z-hop start");
@@ -409,7 +412,7 @@ export function fdm_export(print, online, ondone, ondebug) {
     }
 
     function unretract() {
-        if (!retracted) {
+        if (!isRetracted) {
             return;
         }
         // console.log({engage:zhop});
@@ -418,10 +421,11 @@ export function fdm_export(print, online, ondone, ondebug) {
         // re-engage retracted filament
         if (fwRetract) {
             append('G11');
-        } else {
+        } else if (retracted) {
             moveTo({e:retracted}, retSpeed, `e-engage ${retracted}`);
         }
         retracted = 0;
+        isRetracted = false;
         // optional dwell after re-engaging filament to allow pressure to build
         if (retDwell) dwell(retDwell);
         time += (retDist / retSpeed) * 60 * 2; // retraction time
@@ -677,7 +681,7 @@ export function fdm_export(print, online, ondone, ondebug) {
             dist = center ? (out.distance || 0) : (lastp ? lastp.distTo2D(point) : 0);
 
             // re-engage post-retraction before new extrusion
-            if (emit && retracted) {
+            if (emit && isRetracted) {
                 unretract();
             }
 
@@ -718,8 +722,9 @@ export function fdm_export(print, online, ondone, ondebug) {
                 }
                 emitted += emitMM;
             } else {
-                if (scarfZ) {
-                    moveTo({x, y, z:z + path.height/2}, speedMMM);
+                // Hold Z-hop clearance while retracted and travel at seek speed even with scarf seams.
+                if (scarfZ && !(isRetracted && zhop)) {
+                    moveTo({x, y, z:z + path.height/2}, seekMMM);
                 } else {
                     moveTo({x, y}, seekMMM);
                 }
