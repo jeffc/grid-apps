@@ -168,6 +168,10 @@ async function path(levels, update, opts = {}) {
                 // let sp = newPoint(outPoint.x * 1.1, outPoint.y * 1.1, outPoint.z * 1.1);
                 // sparks.push(outPoint, sp);
             }
+            if (!outPoint) {
+                // in cam mode, these are drilling or dwell ops
+                return;
+            }
             if (out.tool !== lastTool) {
                 lastTool = out.tool;
                 changes.push(outPoint);
@@ -176,10 +180,6 @@ async function path(levels, update, opts = {}) {
                 retracts.push(outPoint);
                 retracted = true;
                 retractz++;
-            }
-            if (!outPoint) {
-                // in cam mode, these are drilling or dwell ops
-                return;
             }
 
             // if last outpoint is defined
@@ -207,7 +207,8 @@ async function path(levels, update, opts = {}) {
                 if (out.type === 'laser') {
                     current.isLaser = true;
                     if (out.emit) {
-                        if (!lastOut.emit || out.emit !== lastOut.emit) {
+                        // Start a new laser polygon on level boundaries so points never leak into the previous level
+                        if (!lastOut.emit || out.emit !== lastOut.emit || lastEnd || !currentLaser) {
                             // off to on or different power
                             currentLaser = newPolygon().setOpen();
                             currentLaser.push(lastOutPoint);
@@ -423,7 +424,7 @@ function color4light(rgb, inc, seg) {
     }
     rgb.r *= 0.8;
     rgb.g *= 0.8;
-    rgb.b = 0.4;
+    rgb.b *= 0.8;
 }
 
 function color4light2(rgb, inc, seg) {
