@@ -39,7 +39,8 @@ function safeExec(fn, name) {
 
 async function checkReady() {
     if (document.readyState === 'complete') {
-        let bootctrl = navigator.serviceWorker.controller;
+        // Guard serviceWorker for non-HTTPS origins and restricted browsing contexts
+        let bootctrl = navigator.serviceWorker?.controller;
         console.log(`kiri | boot ctrl | ` + (bootctrl ? true : false));
         kiri.api = api;
         self.$ = api.web.$;
@@ -55,7 +56,8 @@ async function checkReady() {
             safeExec(fn, name);
         }
         load = undefined;
-        api.event.emit('load-done', stats);
+        // Emit api.stats rather than bare `stats` (which resolves to <div id="stats">)
+        api.event.emit('load-done', api.stats);
         api.event.emit('resize');
         if (api.electron) {
             $('install').classList.add('hide');
