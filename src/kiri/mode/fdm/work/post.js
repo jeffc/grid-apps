@@ -182,7 +182,8 @@ function offset_default(params) {
                     if (p0 === p1 || p0.segment === p1.segment) continue;
                     let dist = p0.distTo2D(p1);
                     if (dist < offset1) {
-                        let diff = p0.segment.angle.angleDiff(p1.segment.angle,true);
+                        // Use unsigned angle diff so opposing walls near -180..-160 deg still merge.
+                        let diff = p0.segment.angle.angleDiff(p1.segment.angle, false);
                         if (diff < deltaBig) continue;
                         // merge points marking point offset and skip
                         let mid = p0.midPointTo(p1);
@@ -647,8 +648,8 @@ function trace_noodle(noodle, noodleWidth, minR, midR, maxR, opt = {}) {
                         traces.push(trace);
                         let nutrace = [ trace.pop() ];
                         nutrace.shell = trace.shell;
-                        // close last trace if endpoints near enough
-                        if (pointDist(ltpo, trace[0] <= maxR)) {
+                        // Close last trace if it still has points and endpoints are near enough.
+                        if (trace.length && pointDist(ltpo, trace[0]) <= maxR) {
                             trace.push(trace[0]);
                         }
                         trace = nutrace;
