@@ -123,8 +123,40 @@ export function toMesh(text, opt = {}) {
     return CSG.toPositionArray(meshOut);
 }
 
+function parseCoordinate(raw, format, fact, zeroSuppression) {
+    // Explicit decimal coordinates are already scaled in file units.
+    if (raw.includes('.')) {
+        return parseFloat(raw);
+    }
+    const sign = raw.startsWith('-') ? -1 : 1;
+    const unsigned = raw.replace(/^[+-]/, '');
+    const totalDigits = format[0] + format[1];
+    // Trailing-zero suppression omits trailing zeros, so pad on the right before parsing.
+    const padded = zeroSuppression === 'trailing'
+        ? unsigned.padEnd(totalDigits, '0')
+        : unsigned;
+    return (sign * parseInt(padded, 10)) / fact;
+}
+
+function scaleToolShape(shape, unitScale) {
+    if (!shape || unitScale === 1) {
+        return shape;
+    }
+    const scaled = { ...shape };
+    if (scaled.diameter !== undefined) scaled.diameter *= unitScale;
+    if (scaled.xSize !== undefined) scaled.xSize *= unitScale;
+    if (scaled.ySize !== undefined) scaled.ySize *= unitScale;
+    return scaled;
+}
+
 export function parse(text) {
+    let format = [4, 6];
     let fact = 1000000;
+    let zeroSuppression = 'leading';
+    let mode = 'absolute';
+    let unitScale = 1;
+    let modalX = 0;
+    let modalY = 0;
     let tools = {};
     let tool;
     let poly;
@@ -139,33 +171,58 @@ export function parse(text) {
     let c = r.children
         .filter(c => {
             switch (c.type) {
+                case 'coordinateFormat':
+                    if (Array.isArray(c.format) && c.format.length === 2) {
+                        format = c.format;
+                        fact = 10 ** format[1];
+                    }
+                    zeroSuppression = c.zeroSuppression || 'leading';
+                    mode = c.mode || 'absolute';
+                    break;
+                case 'units':
+                    unitScale = c.units === 'in' ? 25.4 : 1;
+                    break;
                 case 'toolDefinition':
                     tools[c.code] = c.shape;
                     break;
                 case 'toolChange':
-                    tool = { code: c.code, shape: tools[c.code] };
+                    tool = { code: c.code, shape: scaleToolShape(tools[c.code], unitScale) };
                     break;
                 case 'graphic':
-                    c.tool = tool;
+                    c.tool = tool ? { code: tool.code, shape: scaleToolShape(tools[tool.code], unitScale) } : tool;
+                    c.format = format;
+                    c.fact = fact;
+                    c.zeroSuppression = zeroSuppression;
+                    c.mode = mode;
+                    c.unitScale = unitScale;
                     return true;
             }
             return false;
         })
         .map(r => {
+            // Retain modal X/Y in millimeters when an axis is omitted from a command.
+            if (r.coordinates.x !== undefined) {
+                const parsedX = parseCoordinate(r.coordinates.x, r.format, r.fact, r.zeroSuppression) * r.unitScale;
+                modalX = r.mode === 'incremental' ? modalX + parsedX : parsedX;
+            }
+            if (r.coordinates.y !== undefined) {
+                const parsedY = parseCoordinate(r.coordinates.y, r.format, r.fact, r.zeroSuppression) * r.unitScale;
+                modalY = r.mode === 'incremental' ? modalY + parsedY : parsedY;
+            }
             return {
                 type: r.graphic,
                 tool: r.tool,
-                x: parseInt(r.coordinates.x),
-                y: parseInt(r.coordinates.y)
+                x: modalX,
+                y: modalY
             };
         })
         .map(r => {
             const { x, y, tool, type } = r;
-            const pos = { x:x/fact, y:y/fact, z: 0};
+            const pos = { x, y, z: 0 };
             bounds.update(pos);
             switch (type) {
                 case 'move':
-                    if (true && poly && last.x === x && last.y === y && last.tool === tool) {
+                    if (poly && last.x === x && last.y === y && last.tool?.code === tool?.code) {
                         // console.log('continuation');
                     } else {
                         poly = newPolygon().setOpen().add(pos.x, pos.y, 0);
@@ -174,6 +231,12 @@ export function parse(text) {
                     }
                     break;
                 case 'segment':
+                    // Anchor a new polyline at the prior modal position if D01 follows D03 or precedes D02.
+                    if (!poly) {
+                        poly = newPolygon().setOpen().add(last.x ?? x, last.y ?? y, 0);
+                        poly.tool = tool;
+                        polys.push(poly);
+                    }
                     poly.add(pos.x, pos.y, 0);
                     break;
                 case 'shape':
@@ -218,7 +281,10 @@ export function parse(text) {
         if (poly.appearsClosed()) {
             // clean up gnarly overlapping lines
             // make contiguous, simpler enclosed areas
-            closed.push(...poly.simplify());
+            const simplified = poly.simplify();
+            if (simplified) {
+                closed.push(...simplified);
+            }
         } else {
             open.push(poly);
         }
