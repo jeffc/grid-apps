@@ -45,7 +45,7 @@ const types = {
     png(data, file, resolve, reject, opt = {}) {
         pngLoad.PNG.parse(data, {
             ...opt,
-            done(vertices) { resolve({ mesh: vertices, file }) },
+            done(vertices) { resolve([{ mesh: vertices, file }]) },
             error(err) { reject(err) }
         });
     },

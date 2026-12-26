@@ -322,12 +322,14 @@ export const client = {
         });
     },
 
-    image2mesh(data, progress, output) {
+    image2mesh(data, progress, output, onerror) {
         send("image2mesh", data, reply => {
             if (reply.progress) {
                 progress(reply.progress);
             }
-            if (reply.vertices) {
+            if (reply.error) {
+                if (onerror) onerror(reply.error);
+            } else if (reply.vertices) {
                 output(reply.vertices);
             }
         }, [ data.png ]);

@@ -840,7 +840,8 @@ const dispatch = {
             blur: info.blur,
             base: info.base,
             progress(progress) { send.data({ progress }) },
-            done(vertices) { send.done({ vertices }, [ vertices.buffer ])}
+            done(vertices) { send.done({ vertices }, [ vertices.buffer ])},
+            error(err) { send.done({ error: err?.message || String(err) })}
         });
     },
 
