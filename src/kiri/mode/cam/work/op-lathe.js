@@ -66,7 +66,7 @@ class OpLathe extends CamOp {
         // start top center, X = 0, Y = 0 closest to 4th axis chuck
         camOut(newPoint(0, 0, zSafe).setA(0), 0);
         setContouring(true);
-        setNextIsMove();
+        let lastPoint = null;
 
         for (let slice of slices) {
             // ignore debug slices
@@ -74,18 +74,27 @@ class OpLathe extends CamOp {
                 continue;
             }
 
+            // Rapid before each path so filtered slice gaps and disconnected paths never bridge with G1
             for (let path of slice.camLines) {
+                setNextIsMove();
                 for (let point of path.points) {
                     camOut(point);
+                    lastPoint = point;
                 }
             }
 
             newLayer();
         }
 
-        // move to safe height and reset A axis
+        // Move to safe height through camOut so unit scaling, offsets, and RML transforms apply
         newLayer();
-        ops.addGCode([`G0 Z${zSafe.round(2)}`, gcodeResetA.join('\n') ?? "G92.4 A0 R0"]);
+        let retract = lastPoint ? lastPoint.clone().setZ(zSafe) : newPoint(0, 0, zSafe);
+        camOut(retract, 0);
+        // Emit gcodeResetA lines separately and fall back when missing or empty
+        let resetLines = gcodeResetA?.length ?
+            gcodeResetA.flatMap(line => String(line).split('\n')) :
+            ["G92.4 A0 R0"];
+        ops.addGCode(resetLines);
     }
 }
 
