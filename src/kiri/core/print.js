@@ -276,7 +276,18 @@ class Print {
 
     async createSafeEval() {
         this.safeEval = await createVM();
-        this.safeEval.eval("function range(a,b) { return (a + (layer / layers) * (b-a)) }");
+        // Match legacy .round() and range() rounding semantics inside the QuickJS guest VM
+        this.safeEval.eval(`
+            if (!Number.prototype.round) {
+                Number.prototype.round = function(digits = 0) {
+                    const f = Math.pow(10, digits);
+                    return Math.round(this * f) / f;
+                };
+            }
+            function range(a, b) {
+                return (a + (layer / layers) * (b - a)).round(4);
+            }
+        `);
     }
 
     disposeSafeEval() {
@@ -290,19 +301,17 @@ class Print {
         if (safeEval) {
             safeEval.setContext(consts);
         }
+        // Keep macro evaluation strictly inside QuickJS; never fall back to host eval()
         function doSafeEval(tok) {
-            try {
-                return safeEval ? safeEval.eval(tok) : undefined;
-            } catch (e) {
-                console.log({ macro_error: tok });
+            if (!safeEval) {
+                console.log({ macro_error: 'safeEval not initialized', tok });
+                return undefined;
             }
-        }
-        function tryeval(str) {
             try {
-                return eval(`{ ${str} }`)
+                return safeEval.eval(tok);
             } catch (e) {
-                console.log({ macro_error: e, str });
-                return str;
+                console.log({ macro_error: tok, error: e });
+                return undefined;
             }
         }
         let cs = str.indexOf("{", start || 0),
@@ -310,31 +319,14 @@ class Print {
             tok, nutok, nustr;
         if (cs >=0 && ce > cs) {
             tok = str.substring(cs+1,ce);
-            let eva = [];
-            for (let [k,v] of Object.entries(consts)) {
-                switch (typeof v) {
-                    case 'object':
-                        eva.push(`let ${k} = ${JSON.stringify(v)};`);
-                        break;
-                    case 'number':
-                    case 'boolean':
-                        eva.push(`let ${k} = ${v};`);
-                        break;
-                    default:
-                        if (v === undefined) v = '';
-                        eva.push(`let ${k} = "${v.replace(/\"/g,"\\\"")}";`);
-                        break;
-                }
-            }
-            eva.push(`function range(a,b) { return (a + (layer / layers) * (b-a)).round(4) }`);
-            eva.push(`try {( ${tok} )} catch (e) {console.log(e);0}`);
-            let evl = doSafeEval(tok) ?? tryeval(eva.join(''));
+            let evl = doSafeEval(tok);
             nutok = evl;
             if (pad === 666) {
                 return evl;
             }
             if (pad) {
-                nutok = nutok.toString();
+                // Guard null/undefined so padding cannot throw TypeError
+                nutok = nutok == null ? '' : nutok.toString();
                 let oldln = ce-cs+1;
                 let tokln = nutok.length;
                 if (tokln < oldln) {
