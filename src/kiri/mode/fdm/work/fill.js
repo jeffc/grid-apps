@@ -246,11 +246,12 @@ function fillCubic(target) {
             target.emit(bounds.max.x, ty);
         }
     } else {
-        step *- Math.sqrt(2);
+        // Scale diagonal spacing by sqrt(2) and match both loops to slope 1 (45 deg).
+        step *= Math.sqrt(2);
         for (let tx=bounds.min.x; tx<=bounds.max.x; tx += step) {
             target.newline();
             target.emit(tx, bounds.min.y);
-            target.emit(tx + 1000, bounds.max.y + 1000);
+            target.emit(tx + 1000, bounds.min.y + 1000);
         }
         for (let ty=bounds.min.y; ty<=bounds.max.y; ty += step) {
             target.newline();

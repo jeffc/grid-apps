@@ -212,7 +212,9 @@ function divide(plo, phi, pcts) {
 export function sliceOne(settings, widget, onupdate, ondone) {
     let render = settings.render !== false,
         { minions } = self.kiri_worker,
-        { process, device, controller } = settings,
+        // Shallow-copy process so local mutations (e.g. legacy support-fill offset) never leak to caller.
+        process = Object.assign({}, settings.process),
+        { device, controller } = settings,
         { devel, assembly, threaded } = controller,
         isBelt = device.bedBelt,
         isBrick = devel && process.sliceZInterleave,
@@ -448,6 +450,7 @@ export function sliceOne(settings, widget, onupdate, ondone) {
     // turn slicer raw output into Slice objects
     // z index order should be bottom up at this point
     async function decodeSlices(output) {
+        let xrayIndex = 0;
         // post process slices and re-incorporate missing meta-data
         slices = output.slices.map(data => {
             let { z, clip, lines, groups, changes } = data;
@@ -465,7 +468,8 @@ export function sliceOne(settings, widget, onupdate, ondone) {
                 }
             }
             if (process.xray) {
-                slice.index = process.xray.shift();
+                // Read by index instead of shift() so caller's process.xray array is never drained.
+                slice.index = process.xray[xrayIndex++];
                 slice.lines = lines;
                 slice.groups = groups;
                 slice.xray = slice.index;
@@ -1197,7 +1201,7 @@ function layerRender(slice, params, opt = {}) {
             .addLines(poly.fill, vopt({ offset, height }, ctx));
     });
 
-    if (slice.xray) {
+    if (slice.xray !== undefined) {
         const color = [ 0xff0000, 0x00aa00, 0x0000ff, 0xaaaa00, 0xff00ff, 0x0 ];
         if (slice.lines) {
             slice.lines.forEach((line, i) => {
@@ -1300,7 +1304,7 @@ export function layerProcessTops(slice, count, offset1, offsetN, fillOffset, opt
  * @param {number} args.angle - Fill angle in degrees
  */
 function layerMakeSolid({ slice, spacing, angle }) {
-    if (slice.xray) {
+    if (slice.xray !== undefined) {
         return;
     }
 
@@ -1323,7 +1327,7 @@ function layerMakeSolid({ slice, spacing, angle }) {
  * the bounds of the top polygons and their inner solid areas.
  */
 function layerSparseFill(slice, options = {}) {
-    if (slice.xray || options.type === 'none') {
+    if (slice.xray !== undefined || options.type === 'none') {
         return;
     }
 
@@ -1500,7 +1504,7 @@ function layerSparseFill(slice, options = {}) {
 export function layerDiff(slice, options = {}) {
     const { sla, grow, area, thick } = options;
 
-    if (slice.index < 0 || slice.xray) {
+    if (slice.index < 0 || slice.xray !== undefined) {
         return;
     }
 
@@ -1579,7 +1583,7 @@ function layerFillSolids({ slice, spacing, angle, minArea, promises: fillQ }) {
         return;
     }
 
-    if (slice.isSolidLayer || slice.xray) {
+    if (slice.isSolidLayer || slice.xray !== undefined) {
         return;
     }
 
