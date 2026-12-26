@@ -47,7 +47,8 @@ export class Topo {
             down = this.down = op.down,
             expand = this.expand = op.expand;
 
-        if (tool.isTaperMill() && step === 0) {
+        // Guard all zero-tip taper tools (including taperball) when traceOffset() is 0.
+        if (tool.hasTaper() && step === 0) {
             step = this.step = op.step * tool.unitScale();
         }
 
@@ -378,6 +379,11 @@ export class Topo {
         const slen = slices.length;
         const heights = [];
 
+        // Reject zero, negative, or NaN step sizes before entering the unbounded slice loop.
+        if (!(step > 0)) {
+            return heights;
+        }
+
         // console.log({ tlen, slen, sinc, slices: slices.map(s => s.z) });
         // cull slice lines to only the ones in range (~5x faster)
         const oslices = [];
@@ -514,9 +520,11 @@ export class Topo {
                 console.log('empty', slice);
                 continue;
             }
-            // repeat first point 360 degrees progressed
-            const repeat = poly.points[0];
-            slice.camLines[0].push(repeat.clone().setA(repeat.a - 360));
+            if (!linear) {
+                // repeat first point 360 degrees progressed
+                const repeat = poly.points[0];
+                slice.camLines[0].push(repeat.clone().setA(repeat.a - 360));
+            }
             slice.output()
                 .setLayer("lathe", { line: this.lineColor })
                 .addPoly(poly.clone().applyRotations().move({ z: -zoff, x: 0, y: 0 }));
