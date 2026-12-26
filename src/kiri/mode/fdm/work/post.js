@@ -696,16 +696,16 @@ export function layerProcessTop(z, top, count, offset1, offsetN, fillOffset, opt
         top = { poly: top };
     }
 
+    if (opt.vaseMode) {
+        // strip inner holes before caching top.simple or top_poly so every branch sees only the outer wall
+        top.poly = top.poly.clone(false);
+    }
+
     // add simple (low rez poly) where less accuracy is OK
     top.simple = top.poly.simple();
 
     let wasm = opt.useAssembly;
     let top_poly = [ top.poly ];
-
-    if (opt.vaseMode) {
-        // remove top poly inners in vase mode
-        top.poly = top.poly.clone(false);
-    }
 
     top.shells = [];        // strategies output shells here
     top.fill_off = [];      // offset from innermost shell for infill
