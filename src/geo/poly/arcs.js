@@ -133,7 +133,9 @@ export function detectArcs(poly, opts = {}) {
     const {
         tolerance = 0.1,
         arcRes = 1,
-        minPoints = 4
+        minPoints = 4,
+        maxRadius = 1000,
+        minSweep = 0.01
     } = opts;
 
     const points = poly.points;
@@ -154,7 +156,7 @@ export function detectArcs(poly, opts = {}) {
     // because we need at least minPoints to form an arc
     while (i < length - minPoints + 1) {
         // Try to detect arc starting at position i
-        const arcData = detectArcAt(poly, i, points, length, tolerance, arcResRadians, minPoints);
+        const arcData = detectArcAt(poly, i, points, length, tolerance, arcResRadians, minPoints, maxRadius, minSweep);
 
         if (arcData) {
             // Annotate the starting point
@@ -183,7 +185,7 @@ export function detectArcs(poly, opts = {}) {
  * @param {number} minPoints - minimum points for arc
  * @returns {Object|null} arc data or null if no arc detected
  */
-function detectArcAt(poly, startIdx, points, length, tolerance, arcRes, minPoints) {
+function detectArcAt(poly, startIdx, points, length, tolerance, arcRes, minPoints, maxRadius, minSweep) {
     // Greedy approach: collect as many points as possible that might form an arc
     let candidates = [];
 
@@ -208,7 +210,7 @@ function detectArcAt(poly, startIdx, points, length, tolerance, arcRes, minPoint
         // Stop if we've collected enough to test
         if (candidates.length >= minPoints) {
             // Try to validate the arc with current candidates
-            const arcData = validateArc(poly, candidates, tolerance, arcRes, minPoints);
+            const arcData = validateArc(poly, candidates, tolerance, arcRes, minPoints, maxRadius, minSweep);
 
             if (!arcData) {
                 // Current set doesn't form valid arc, back up one point
@@ -219,7 +221,7 @@ function detectArcAt(poly, startIdx, points, length, tolerance, arcRes, minPoint
     }
 
     // Final validation with all collected candidates
-    return validateArc(poly, candidates, tolerance, arcRes, minPoints);
+    return validateArc(poly, candidates, tolerance, arcRes, minPoints, maxRadius, minSweep);
 }
 
 /**
@@ -231,16 +233,18 @@ function detectArcAt(poly, startIdx, points, length, tolerance, arcRes, minPoint
  * @param {number} tolerance - detection tolerance
  * @param {number} arcRes - arc resolution
  * @param {number} minPoints - minimum points for arc
+ * @param {number} maxRadius - maximum allowed arc radius
+ * @param {number} minSweep - minimum total sweep angle in radians
  * @returns {Object|null} arc data or null if invalid
  */
-function validateArc(poly, arcPoints, tolerance, arcRes, minPoints) {
+function validateArc(poly, arcPoints, tolerance, arcRes, minPoints, maxRadius, minSweep) {
     if (arcPoints.length < minPoints) {
         return null;
     }
 
     // Calculate center using well-distributed points
     const center = findBestCenter(arcPoints, tolerance);
-    if (!center) {
+    if (!center || center.r <= 0 || center.r > maxRadius) {
         return null;
     }
 
@@ -268,7 +272,9 @@ function validateArc(poly, arcPoints, tolerance, arcRes, minPoints) {
         return null;
     }
 
-    // Check angular resolution (don't want points too far apart)
+    // Check angular resolution and monotonic sweep direction around the fitted center
+    let dir = 0;
+    let totalSweep = 0;
     for (let i = 0; i < arcPoints.length - 1; i++) {
         const curr = arcPoints[i];
         const next = arcPoints[i + 1];
@@ -281,15 +287,26 @@ function validateArc(poly, arcPoints, tolerance, arcRes, minPoints) {
                 return null;
             }
         }
+
+        const aCurr = Math.atan2(curr.y - center.y, curr.x - center.x);
+        const aNext = Math.atan2(next.y - center.y, next.x - center.x);
+        let delta = aNext - aCurr;
+        while (delta > Math.PI) delta -= Math.PI * 2;
+        while (delta < -Math.PI) delta += Math.PI * 2;
+        const stepDir = Math.sign(delta);
+        if (stepDir === 0 || (dir !== 0 && stepDir !== dir)) {
+            return null;
+        }
+        dir = stepDir;
+        totalSweep += Math.abs(delta);
     }
 
-    // Determine arc direction
+    if (totalSweep < minSweep) {
+        return null;
+    }
+
     const p0 = arcPoints[0];
-    const p1 = arcPoints[Math.min(1, arcPoints.length - 1)];
-    const vec1 = { x: p1.x - p0.x, y: p1.y - p0.y };
-    const vec2 = { x: center.x - p0.x, y: center.y - p0.y };
-    const cross = vec1.x * vec2.y - vec1.y * vec2.x;
-    const clockwise = cross < 0;
+    const clockwise = dir < 0;
 
     return {
         center: newPoint(center.x, center.y, p0.z),

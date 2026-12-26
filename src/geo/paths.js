@@ -662,7 +662,7 @@ export function shapeToPath(shape, points, closed) {
 export function arcToPath(start, end, arcdivs = 24, opts) {
     let { clockwise, center, radius } = opts;
 
-    if (end.x === undefined && end.x === undefined && center === undefined) {
+    if ((end.x === undefined || end.y === undefined) && center === undefined) {
         // bambu generates loop z or wipe loop arcs in place
         // console.log({ skip_empty_arc: rec });
         return;
@@ -686,11 +686,10 @@ export function arcToPath(start, end, arcdivs = 24, opts) {
             // triangulate
             pr2 = base.util.center2pr(start, end, radius, clockwise);
         }
-        center.x = pr2.x;
-        center.y = pr2.y;
-        center.r = radius;
+        center = { x: pr2.x, y: pr2.y, r: radius };
     } else {
         console.log({ malfomed_arc: { radius, center, clockwise, start, end } });
+        return;
     }
 
     //deltas
@@ -715,8 +714,8 @@ export function arcToPath(start, end, arcdivs = 24, opts) {
     let dd = Math.sqrt(dx * dx + dy * dy);
 
     let arr = [] // point accumulator
-    // Include i = steps - 1 so arcs do not drop their final intermediate vertex.
-    for (let i = 0; i <= steps - 1; i++) {
+    // Emit all `steps` points (0..steps-1) so one step remains to the caller-appended endpoint
+    for (let i = 0; i < steps; i++) {
         if (isNaN(center.r) || isNaN(center.x) || isNaN(center.y)) {
             console.log({ malfomed_arc: { radius, clockwise, start, end } });
         }
