@@ -13,7 +13,7 @@ class Text3D {
     /**
      * Create a 3D text renderer.
      * @param {object} options - Configuration options
-     * @param {string} options.chars - Characters to include in atlas (default: '0123456789-XY')
+     * @param {string} options.chars - Characters to include in atlas (default: '0123456789.-XYZ')
      * @param {number} options.charSize - Size of each character in atlas texture (default: 64)
      * @param {number} options.kerning - Character spacing multiplier (default: 0.5, lower = tighter)
      * @param {number} options.scaleX - Default horizontal scale (default: 1.0)
@@ -21,7 +21,7 @@ class Text3D {
      * @param {string} options.fontFamily - CSS font family string (default: 'sans-serif')
      */
     constructor(options = {}) {
-        this.chars = options.chars || '0123456789-XY';
+        this.chars = options.chars || '0123456789.-XYZ';
         this.charSize = options.charSize || 64;
         this.kerning = options.kerning !== undefined ? options.kerning : 0.5;
         this.scaleX = options.scaleX !== undefined ? options.scaleX : 1.0;

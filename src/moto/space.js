@@ -667,7 +667,7 @@ function showVolume(bool) {
  * Uses bitmap font atlas with shared geometries for memory efficiency.
  */
 let text3d = self.document ? new Text3D({
-    chars: '0123456789-XY',
+    chars: '0123456789.-XYZ',
     charSize: 64,
     kerning: 0.6,
     scaleX: 0.7,
@@ -890,6 +890,8 @@ function setOrigin(x, y, z, show) {
         let unchanged = x === or.x && y === or.y && z === or.z && show === or.show;
         if (!unchanged) {
             Space.scene.remove(grid.origin.group);
+            // Clear stale reference so zoom/projection updates do not scale a detached group
+            grid.origin = undefined;
         }
         if (unchanged) {
             updateDraws();
@@ -898,6 +900,7 @@ function setOrigin(x, y, z, show) {
     }
     origin = {x, y, z, show};
     if (!show) {
+        updateDraws();
         return;
     }
     let cmat = new THREE.MeshPhongMaterial({
@@ -1037,10 +1040,12 @@ function onResize() {
         camera.aspect = aspect();
     } else if (camera.isOrthographicCamera) {
         const asp = aspect();
-        camera.left = -100 * asp;
-        camera.right = 100 * asp;
-        camera.top = 100;
-        camera.bottom = -100;
+        // Preserve current vertical frustum half-height so resize does not jump zoom
+        const halfHeight = (camera.top - camera.bottom) / 2 || 100;
+        camera.left = -halfHeight * asp;
+        camera.right = halfHeight * asp;
+        camera.top = halfHeight;
+        camera.bottom = -halfHeight;
     }
     camera.updateProjectionMatrix();
     renderer.setSize(width(), height());
@@ -1200,8 +1205,8 @@ function onMouseUp(event) {
         viewControl.onMouseUp(event);
     }
     let mouseEnd = eventToNDC(event);
-    // only fire on mouse move between mouseStart (down) and up
-    if (mouseStart && mouseEnd.x - mouseStart.x + mouseEnd.y - mouseStart.y === 0) {
+    // Compare axes independently so diagonal drags (dx === -dy) are not treated as clicks
+    if (mouseStart && mouseEnd.x === mouseStart.x && mouseEnd.y === mouseStart.y) {
         event.preventDefault();
         let refresh = false,
             selection = null;
@@ -1547,7 +1552,7 @@ let Space = {
         setVisible: (b) => { showPlatform = b; platform.visible = b },
         setHiding:  (b) => { hidePlatformBelow = b },
         setZOff:    (z) => { platformZOff = z; updatePlatformPosition() },
-        setGridZOff:(z) => { gridZOff = z; updatePlatformPosition() },
+        setGridZOff:(z) => { gridZOff = z; updateDraws() },
         setBelt:    (b) => { platformBelt = b },
         isHidden:   ()  => { return !showPlatform },
         isVisible:  ()  => { return platform.visible },
