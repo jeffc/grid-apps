@@ -788,7 +788,7 @@ function newInput(label, opt = {}) {
                 key === 'Tab' ||
                 event.metaKey ||
                 event.ctrlKey ||
-                (key === ',' && options.comma)
+                (key === ',' && opt.comma)
             ) {
                 return;
             }
