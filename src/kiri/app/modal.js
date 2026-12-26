@@ -10,6 +10,7 @@ class ModalControl {
     #onShow;
     #onHide;
     #showing;
+    #guard;
     #initialized = false;
 
     /**
@@ -51,10 +52,21 @@ class ModalControl {
     }
 
     /**
+     * Register a guard callback checked before hiding the active modal.
+     * Returning false keeps the modal open (for async confirmation prompts).
+     * @param {Function} fn
+     */
+    setGuard(fn) {
+        modal.#guard = fn;
+    }
+
+    /**
      * Show a specific modal with animation
      * @param {string} which - Name of the modal to show
      */
     show(which) {
+        // Clear any guard left by a previously displayed modal
+        modal.#guard = undefined;
         let mod = modal.#ui.modal,
             style = mod.style,
             visible = modal.visible(),
@@ -91,12 +103,17 @@ class ModalControl {
 
     /**
      * Hide the modal with animation
+     * @param {boolean} [force] - Bypass any active close guard
      */
-    hide() {
+    hide(force) {
         if (!modal.visible()) {
             return;
         }
+        if (!force && modal.#guard && modal.#guard() === false) {
+            return;
+        }
 
+        modal.#guard = undefined;
         modal.#showing = undefined;
 
         let mod = modal.#ui.modal,

@@ -428,8 +428,8 @@ function setup_keybd_nav() {
     makePanelDraggable('panel-rotate', 'panel-rotate-head', 'win.roate');
     makePanelDraggable('panel-scale', 'panel-scale-head', 'win.scale');
 
-    // enable modal hiding
-    $('mod-x').onclick = api.modal.hide;
+    // enable modal hiding (wrap so click event is not passed as force flag)
+    $('mod-x').onclick = () => api.modal.hide();
 
     // dismiss gdpr alert
     $('gotit').onclick = () => {
