@@ -96,8 +96,9 @@ class Tool {
      * @return {number} length of the drill tip.
      */
     drillTipLength() {
-        const drillAngleRad = 140 * Math.PI / 180;
-        return 0.5 * this.fluteDiameter() * Math.sin(drillAngleRad);
+        // Compute cone height for the documented 118 deg included point angle (59 deg half-angle).
+        const halfAngleRad = (118 / 2) * (Math.PI / 180);
+        return (0.5 * this.fluteDiameter()) / Math.tan(halfAngleRad);
     }
 
     shaftDiameter() {
@@ -192,7 +193,9 @@ class Tool {
                         // if tapered and not in the flat tip radius
                         z_offset = ((dist_from_center - pix_tip_rad_float) / tip_max_rad_offset) * -flute_len;
                     } else if (drill) {
-                        z_offset = -dist_from_center / 45;
+                        // Scale by resolution and derive cone slope from a standard 118 deg drill point angle.
+                        const halfAngleRad = (118 / 2) * (Math.PI / 180);
+                        z_offset = -(dist_from_center * resolution) / Math.tan(halfAngleRad);
                     }
                     toolOffset.push(dx, dy, z_offset);
                 } else if (flute_len && larger_shaft && dist_from_center <= pix_sh_rad_float) {
