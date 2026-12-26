@@ -210,7 +210,10 @@ export function init() {
             return;
         }
         let { object } = on;
-        if (object && down.z < 0) {
+        if (!object || !down) {
+            return;
+        }
+        if (normalNeedsSupport(down.normal || { x: 0, y: 0, z: down.z }, api.conf.get())) {
             let { point } = object;
             let { widget } = object.object;
             supportUpdate(point, widget, removingSupports);
@@ -248,6 +251,18 @@ function rotateWidgetPaint(widget, angle) {
     }
 }
 
+function normalNeedsSupport(normal, settings) {
+    const supportAngle = settings.process.sliceSupportAngle || 45;
+    const supportThreshold = Math.cos((90 - supportAngle) * Math.PI / 180);
+    if (settings.device.bedBelt) {
+        // Belt mode: rotate normal by sliceAngle around X so nz' = ny*sin(a) + nz*cos(a).
+        const angle = (settings.process.sliceAngle || 45) * Math.PI / 180;
+        const rotatedZ = normal.y * Math.sin(angle) + normal.z * Math.cos(angle);
+        return rotatedZ < -supportThreshold;
+    }
+    return normal.z < -supportThreshold;
+}
+
 // start manual add supports
 function supportStart({ remove } = { remove: false }) {
     if (addingSupports) {
@@ -262,32 +277,20 @@ function supportStart({ remove } = { remove: false }) {
     api.feature.on_mouse_down = (int) => {
         if (int) {
             let { point } = int;
-            down = { point, widget: int.object.widget, z: int.face.normal.z };
+            down = { point, widget: int.object.widget, normal: int.face.normal, z: int.face.normal.z };
+        } else {
+            down = undefined;
         }
         return api.widgets.meshes();
     };
     api.feature.on_mouse_drag = ({ int }) => {
+        if (!down) {
+            return [];
+        }
         // Calculate if surface needs support based on belt mode or normal mode
         let needsSupport = false;
         if (int?.length) {
-            const settings = api.conf.get();
-            const normal = int[0].face.normal;
-
-            // Get support angle threshold (how steep before needing support)
-            const supportAngle = settings.process.sliceSupportAngle || 45;
-            const supportThreshold = Math.cos((90 - supportAngle) * Math.PI / 180);
-
-            if (settings.device.bedBelt) {
-                // Belt mode: check if surface will face downward after belt rotation
-                // After rotating by angle θ around X: nz' = ny*sin(θ) + nz*cos(θ)
-                // We want nz' < -threshold (within cone of support angle from down)
-                const angle = (settings.process.sliceAngle || 45) * Math.PI / 180;
-                const rotatedZ = normal.y * Math.sin(angle) + normal.z * Math.cos(angle);
-                needsSupport = rotatedZ < -supportThreshold;
-            } else {
-                // Normal mode: check if normal points downward within support angle cone
-                needsSupport = normal.z < -supportThreshold;
-            }
+            needsSupport = normalNeedsSupport(int[0].face.normal, api.conf.get());
         }
 
         if (needsSupport) {
@@ -346,11 +349,12 @@ function supportUpdate(point, widget, remove) {
         radius: 2
     };
     // return console.log({ on, widget, point });
+    // Compare in widget-local 3D space so moved widgets and stacked overhangs match accurately.
     let paint = widget.anno.paint;
-    let pt = newPoint(x, -z, y);
+    let pt = newPoint(rec.point.x, rec.point.y, rec.point.z);
     for (let r of paint) {
         let { point } = r;
-        let dist = newPoint(point.x, point.y, point.z).distTo2D(pt);
+        let dist = Math.hypot(point.x - pt.x, point.y - pt.y, point.z - pt.z);
         if (remove && dist < 2) {
             r.delete = true;
         } else if (dist < 1) {
@@ -373,6 +377,7 @@ function supportDone() {
         return;
     }
     api.feature.hover = addingSupports = false;
+    down = undefined;
     api.feature.on_mouse_down = undefined;
     api.feature.on_mouse_drag = undefined;
     api.hide.alert(alert);

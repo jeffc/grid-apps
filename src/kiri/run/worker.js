@@ -8,6 +8,7 @@ import { base } from '../../geo/base.js';
 import { codec } from '../core/codec.js';
 import { JSZip } from '../../ext/jszip-esm.js';
 import { load } from "../../load/png.js";
+import { PNG } from '../../ext/pngjs.esm.js';
 import { newPoint } from '../../geo/point.js';
 import { newPrint } from '../core/print.js';
 import { polygons as POLY } from '../../geo/polygons.js';
@@ -50,9 +51,12 @@ let drivers = {
     wcache = {},
     pcache = {},
     minions = [],
+    allMinions = [],
     minionq = [],
     minifns = {},
-    miniseq = 0;
+    miniseq = 0,
+    // Total spawned worker count (unlike minions.length, which drops to 0 while busy).
+    minionPoolSize = 0;
 
 function debug() {
     if (self.debug === true)
@@ -61,7 +65,7 @@ function debug() {
 
 function setPrint(print) {
     if (current.print && current.print !== print) {
-        current.print.disposeSafeEval();
+        current.print.disposeSafeEval?.();
     }
     return current.print = print;
 }
@@ -228,8 +232,12 @@ const minwork = {
         return minions.length;
     },
 
+    get poolSize() {
+        return minionPoolSize;
+    },
+
     start(poolpath) {
-        if (minions.length || !concurrent) {
+        if (allMinions.length || !concurrent) {
             return;
         }
         for (let i=0; i < concurrent; i++) {
@@ -244,26 +252,40 @@ const minwork = {
             };
             minion.onmessage = minhandler;
             minion.postMessage({ cmd: "label", name: `#${i}` });
+            allMinions.push(minion);
             minions.push(minion);
         }
+        minionPoolSize = minions.length;
         console.log(`kiri | init pool | ${version || "rogue"} | ${concurrent}`);
     },
 
     stop() {
-        for (let minion of minions) {
+        // Terminate every spawned worker (both idle and busy) and reject pending work
+        for (let minion of allMinions) {
             minion.terminate();
         }
+        allMinions.length = 0;
         minions.length = 0;
+        minionPoolSize = 0;
+        let queued = minionq.splice(0, minionq.length);
+        let inflight = Object.values(minifns);
+        minifns = {};
+        for (let qrec of queued) {
+            if (qrec.onerror) qrec.onerror("minion pool stopped");
+        }
+        for (let fn of inflight) {
+            fn({ error: "minion pool stopped" });
+        }
     },
 
-    queue(work, ondone, direct) {
-        minionq.push({work, ondone, direct});
+    queue(work, ondone, direct, onerror) {
+        minionq.push({ work, ondone, direct, onerror });
         minwork.kick();
     },
 
     queueAsync(work, direct) {
-        return new Promise(resolve => {
-            minwork.queue(work, resolve, direct);
+        return new Promise((resolve, reject) => {
+            minwork.queue(work, resolve, direct, reject);
         });
     },
 
@@ -274,8 +296,19 @@ const minwork = {
             let seq = miniseq++;
             qrec.work.seq = seq;
             minifns[seq] = (data) => {
-                qrec.ondone(data);
-                minions.push(minion);
+                // Return the worker even on error replies, unless stop() already removed it
+                if (allMinions.includes(minion)) {
+                    minions.push(minion);
+                }
+                if (data?.error !== undefined) {
+                    if (qrec.onerror) {
+                        qrec.onerror(data.error);
+                    } else {
+                        console.error({ minion_task_error: qrec.work.cmd, error: data.error });
+                    }
+                } else {
+                    qrec.ondone(data);
+                }
                 minwork.kick();
             };
             minion.postMessage(qrec.work, qrec.direct);
@@ -283,7 +316,8 @@ const minwork = {
     },
 
     broadcast(cmd, data, direct) {
-        for (let minion of minions) {
+        // Broadcast to all spawned workers so busy minions never miss state updates
+        for (let minion of allMinions) {
             minion.postMessage({
                 cmd, ...data
             }, direct);
@@ -331,7 +365,7 @@ const minwork = {
                 if (outA) outA.push(...codec.decode(result.outA));
                 if (outB) outB.push(...codec.decode(result.outB));
                 resolve();
-            });
+            }, undefined, reject);
         });
     },
 
@@ -358,7 +392,7 @@ const minwork = {
                     cmd: "union",
                     minarea,
                     polys: codec.encode(polys.slice(i, i + polyper), state)
-                }, receiver, state.zeros);
+                }, receiver, state.zeros, reject);
             }
         });
     },
@@ -366,7 +400,7 @@ const minwork = {
     fill(polys, angle, spacing, output, minLen, maxLen) {
         return new Promise((resolve, reject) => {
             if (concurrent < 2) {
-                resolve(POLY.fillArea(polys, angle, spacing, [], minLen, maxLen));
+                resolve(POLY.fillArea(polys, angle, spacing, output, minLen, maxLen));
                 return;
             }
             const state = { zeros: [] };
@@ -384,7 +418,7 @@ const minwork = {
                 }
                 output.appendAll(fill);
                 resolve(fill);
-            }, state.zeros);
+            }, state.zeros, reject);
         });
     },
 
@@ -392,6 +426,7 @@ const minwork = {
         return new Promise((resolve, reject) => {
             if (concurrent < 2) {
                 reject("concurrent clip unavailable");
+                return;
             }
             const state = { zeros: [] };
 
@@ -402,22 +437,37 @@ const minwork = {
                 z: slice.z
             }, data => {
                 let polys = codec.decode(data.clips);
-                for (let top of slice.tops) {
-                    for (let poly of polys) {
-                        if (poly.isInside(top.poly)) {
-                            top.fill_sparse.push(poly);
+                for (let poly of polys) {
+                    let targetTop = null;
+                    let smallestArea = Infinity;
+                    for (let top of slice.tops) {
+                        // Match layerSparseFill: exclude inner holes and assign each segment to one top.
+                        if (!poly.isInside(top.poly)) {
+                            continue;
                         }
+                        if (top.poly.inner && top.poly.inner.some(hole => poly.isInside(hole))) {
+                            continue;
+                        }
+                        let area = Math.abs(top.poly.area());
+                        if (area < smallestArea) {
+                            smallestArea = area;
+                            targetTop = top;
+                        }
+                    }
+                    if (targetTop) {
+                        targetTop.fill_sparse.push(poly);
                     }
                 }
                 resolve(polys);
-            }, state.zeros);
+            }, state.zeros, reject);
         });
     },
 
     sliceZ(z, points, options) {
         return new Promise((resolve, reject) => {
             if (concurrent < 2) {
-                reject("concurrent slice unavaiable");
+                reject("concurrent slice unavailable");
+                return;
             }
             let { each } = options;
             let floatP = points ? minwork.encodePoints(points) : undefined;
@@ -437,7 +487,7 @@ const minwork = {
                     }
                 }
                 resolve(recs);
-            }, floatP ? [ floatP.buffer ] : undefined);
+            }, floatP ? [ floatP.buffer ] : undefined, reject);
         });
     },
 };
@@ -470,9 +520,14 @@ const dispatch = {
             let sws = current.snap.url;
             let b64 = atob(sws.substring(sws.indexOf(',') + 1));
             let bin = Uint8Array.from(b64, c => c.charCodeAt(0));
-            let img = new png.PNG();
-            img.parse(bin, (err, data) => {
-                send.done({png: bin}, [ bin ]);
+            let img = new PNG();
+            img.parse(bin, (err, parsed) => {
+                if (err || !parsed) {
+                    send.done({ error: err?.message || "invalid png" });
+                    return;
+                }
+                // Transfer the underlying ArrayBuffer rather than the Uint8Array view
+                send.done({ png: bin }, [ bin.buffer ]);
             });
         } else {
             send.done({error: "missing snapshot"});
@@ -547,8 +602,9 @@ const dispatch = {
         }
 
         function mins(vert, last = {}) {
-            let miny = last.miny || Infinity,
-                maxy = last.maxy || -Infinity;
+            // Use nullish coalescing so exact 0 bounds are preserved
+            let miny = last.miny ?? Infinity,
+                maxy = last.maxy ?? -Infinity;
             for (let i=0, l=vert.length; i<l; ) {
                 let x = vert[i++];
                 let y = vert[i++];
@@ -625,8 +681,10 @@ const dispatch = {
         const driver = drivers[mode];
         const widget = wcache[data.id];
 
-        if (!(driver && driver.prepare)) {
-            return console.log({ invalid_print_driver: mode, driver });
+        if (!(driver && driver.slice)) {
+            console.log({ invalid_print_driver: mode, driver });
+            send.done({ error: `invalid print driver: ${mode}` });
+            return;
         }
 
         let last = time(), now;
@@ -690,7 +748,9 @@ const dispatch = {
         const driver = drivers[mode];
 
         if (!(driver && driver.prepare)) {
-            return console.log({ invalid_print_driver: mode, driver });
+            console.log({ invalid_print_driver: mode, driver });
+            send.done({ error: `invalid print driver: ${mode}` });
+            return;
         }
 
         driver.prepare(widgets, settings, (progress, message, layer) => {
@@ -699,12 +759,15 @@ const dispatch = {
             send.data(emit, state.zeros);
         }).then(() => {
             const unitScale = settings.controller.units === 'in' ? (1 / 25.4) : 1;
-            const print = setPrint(current.print || {});
-            const minSpeed = (print.minSpeed || 0) * unitScale;
-            const maxSpeed = (print.maxSpeed || 0) * unitScale;
+            const print = setPrint(current.print);
+            const minSpeed = (print?.minSpeed || 0) * unitScale;
+            const maxSpeed = (print?.maxSpeed || 0) * unitScale;
 
             send.data({ progress: 1, message: "transfer" });
             send.done({ done: true, minSpeed, maxSpeed });
+        }).catch(error => {
+            // Forward prepare rejections instead of dropping them as unhandled rejections
+            send.done({ error: String(error) });
         });
     },
 
@@ -824,12 +887,7 @@ const dispatch = {
         } else {
             console.log({invalid:data});
         }
-        for (let minion of minions) {
-            minion.postMessage({
-                cmd: "config",
-                base: data.base
-            });
-        }
+        minwork.broadcast("config", { base: data.base });
         send.done({config: update});
     },
 
@@ -844,7 +902,8 @@ const dispatch = {
             blur: info.blur,
             base: info.base,
             progress(progress) { send.data({ progress }) },
-            done(vertices) { send.done({ vertices }, [ vertices.buffer ])}
+            done(vertices) { send.done({ vertices }, [ vertices.buffer ])},
+            error(err) { send.done({ error: err?.message || String(err) })}
         });
     },
 
@@ -852,7 +911,8 @@ const dispatch = {
         const vertices = gerberToMesh(data, { progress(pct) {
             send.data({ progress: pct/100 });
         } } );
-        send.data({ vertices }, [ vertices.buffer ]);
+        // Final reply must use send.done so client.isBusy() clears
+        send.done({ vertices }, [ vertices.buffer ]);
     },
 
     zip(data, send) {

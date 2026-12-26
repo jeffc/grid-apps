@@ -12,6 +12,8 @@ let lastY;
 export function zPlaneStart(which, onselect) {
     plane = which;
     ondone = onselect;
+    // Clear stale lastY from any prior pick before attaching hover handlers
+    lastY = undefined;
     hoverStart(onHover, onHoverUp);
     alert = api.show.alert("[esc] cancels z plane selection", 1000);
 }
@@ -20,6 +22,7 @@ export function zPlaneDone() {
     api.hide.alert(alert);
     updateStock();
     alert = undefined;
+    lastY = undefined;
 }
 
 export function zPlaneSelecting() {
@@ -34,8 +37,10 @@ function onHover(data) {
 }
 
 function onHoverUp(int) {
-    if (int) {
-        ondone(lastY);
-        clearPops();
-    }
+    if (!int) return;
+    // Prefer the click intersection Y so clicks without prior hover never write NaN or stale lastY
+    const y = int.point?.y ?? lastY;
+    if (y === undefined) return;
+    ondone(y);
+    clearPops();
 }

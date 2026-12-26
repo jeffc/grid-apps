@@ -121,7 +121,7 @@ class Widget {
      * @returns {Widget}
      */
     loadVertices(data, options = { normalize: false }) {
-        if (options.normalize) {
+        if (options?.normalize) {
             console.time('mesh normalize')
             data = new mesh_tool({ precision: 0.001 }).normalizeVertices(data).toFloat32();
             console.timeEnd('mesh normalize');
@@ -143,12 +143,14 @@ class Widget {
                 vertices = newvert;
             }
         }
-        switch (typeof(autoscale)) {
+        switch (typeof(options)) {
             case 'boolean':
                 autoscale = options;
                 break;
             case 'object':
-                autoscale = options.autoscale;
+                if (options !== null) {
+                    autoscale = options.autoscale;
+                }
                 break;
         }
         if (!vertices) {
@@ -174,6 +176,9 @@ class Widget {
             // geo.computeVertexNormals();
             this.meta.vertices = vertices.length / 3;
             this.points = null;
+            this.bounds = null;
+            // Invalidate cached geometry, shadows, bounding box, and geomVersion
+            this.setModified('loadVertices');
             return this;
         } else {
             let geo = new THREE.BufferGeometry();
@@ -381,6 +386,7 @@ class Widget {
     setIndexed(z) {
         if (z !== this.track.indexed) {
             this.track.indexed = z;
+            this.tool = undefined;
             this.center(false);
             this._updateMeshPosition();
         }
@@ -391,6 +397,7 @@ class Widget {
         let rad = deg * (Math.PI / 180);
         if (rad !== this.track.indexRad) {
             this.track.indexRad = rad;
+            this.tool = undefined;
             this.setModified('axis');
             this._updateMeshPosition();
         }
@@ -714,6 +721,7 @@ class Widget {
     clearShadows() {
         delete this.cache.shadow;
         delete this.cache.shadows;
+        delete this.cache.shadow_stack;
         return this;
     }
 
@@ -771,7 +779,8 @@ class Widget {
         for (let i = Math.floor(bounds.min.z); i <= Math.ceil(bounds.max.z); i++) {
             stack[i] = [];
         }
-        for (let i = 0, ip = 0; i < length; i += 3) {
+        // Advance by one triangle (9 floats) per iteration instead of i += 3.
+        for (let ip = 0; ip < length; ) {
             const a = new THREE.Vector3(geo[ip++], geo[ip++], geo[ip++]);
             const b = new THREE.Vector3(geo[ip++], geo[ip++], geo[ip++]);
             const c = new THREE.Vector3(geo[ip++], geo[ip++], geo[ip++]);
@@ -791,32 +800,49 @@ class Widget {
     }
 
     async computeShadowStack(zlist, progress, pocket, up = 1) {
+        if (!zlist?.length) {
+            return;
+        }
         let shadow_stack = this.cache.shadow_stack;
         if (!shadow_stack) {
             shadow_stack = this.cache.shadow_stack = {};
         }
         let work = self.kiri_worker;
         let stack = this.#ensureShadowCache(pocket);
+        let minions = work?.minions;
+        // Use poolSize when available so temporarily busy workers do not trigger
+        // local fallback; fall back to running for lightweight minion stubs.
+        let hasPool = minions && (minions.poolSize !== undefined ? minions.poolSize > 0 : minions.running > 0);
+        if (!hasPool) {
+            let pinc = 1 / zlist.length;
+            let pval = 0;
+            for (let z of zlist) {
+                shadow_stack[z - 0.005] = this.#computeShadowAt(z - 0.005, z + up, stack, pocket);
+                pval += pinc;
+                progress?.(pval);
+            }
+            return;
+        }
         let plist = [];
         if (debug_shadow) console.time('seed minion buckets');
-        work.minions.broadcast('cam_shadow_stack', stack);
+        minions.broadcast('cam_shadow_stack', stack);
         if (debug_shadow) console.timeEnd('seed minion buckets');
         let pinc = 1 / zlist.length;
         let pval = 0;
         for (let z of zlist) {
-            let p = work.minions.queueAsync({
+            let p = minions.queueAsync({
                 cmd: 'cam_shadow_z',
                 z: z - 0.005,
                 t: z + up
             }).then(reply => {
                 shadow_stack[z - 0.005] = decode(reply.data);
                 pval += pinc;
-                progress(pval);
+                progress?.(pval);
             });
             plist.push(p);
         }
         await Promise.all(plist);
-        work.minions.broadcast('cam_shadow_stack', { clear: true });
+        minions.broadcast('cam_shadow_stack', { clear: true });
     }
 
     // called from minion
@@ -836,16 +862,25 @@ class Widget {
         const found = [];
         const stack = cached ?? this.#ensureShadowCache(pocket);
         let minZ = Math.floor(z);
-        let maxZ = Math.ceil(z);
+        // When no finite upper bound is given, scan every bucket above z so overhangs
+        // more than 1 mm above the query plane are included.
+        let maxZ = ztop && Number.isFinite(ztop)
+            ? Math.ceil(ztop)
+            : Math.max(Math.ceil(z), ...Object.keys(stack).map(Number));
         let slices = [];
         for (let sz = minZ; sz <= maxZ; sz++) {
             slices.push(stack[sz] ?? []);
         }
+        const seen = new Set();
         for (let faces of slices)
         for (let i = 0; i < faces.length; ) {
             const a = faces[i++];
             const b = faces[i++];
             const c = faces[i++];
+            if (seen.has(a)) {
+                continue;
+            }
+            seen.add(a);
             if (ztop && a.z > ztop && b.z > ztop && c.z > ztop) {
                 // skip faces over top threshold
                 continue;
@@ -873,6 +908,14 @@ class Widget {
                         } else {
                             found.push([where.over[0], line[0], line[1]]);
                         }
+                    } else {
+                        console.log({ msg: "invalid ips", line: line, where: where });
+                    }
+                } else if (where.on.length === 1 && where.over.length === 1 && where.under.length === 1) {
+                    // Triangle with one vertex on z and opposite edge crossing z.
+                    let line = intersectPoints(where.over, where.under, z);
+                    if (line.length === 1) {
+                        found.push([where.on[0], where.over[0], line[0]]);
                     } else {
                         console.log({ msg: "invalid ips", line: line, where: where });
                     }
@@ -908,7 +951,7 @@ const Group = Widget.Groups = {
     },
 
     merge(widgets) {
-        let grps = widgets.map(w => w.group).uniq();
+        let grps = [...new Set(widgets.map(w => w.group))];
         if (grps.length > 1) {
             let root = grps.shift();
             let rpos = root[0].track.pos;
@@ -916,22 +959,40 @@ const Group = Widget.Groups = {
                 for (let w of grp) {
                     let wpos = w.track.pos;
                     w.group = root;
+                    // Push before moveMesh so groupBounds includes w
+                    root.push(w);
                     w.moveMesh(rpos.x - wpos.x, rpos.y - wpos.y, rpos.z - wpos.z);
                     w._move(rpos.x, rpos.y, rpos.z, true);
-                    root.push(w);
                 }
                 groups.splice(groups.indexOf(grp),1);
+            }
+            // Recompute track.box across the finished merged group so packer gets full dimensions
+            const bb = root[0].groupBounds();
+            const box = {
+                w: bb.max.x - bb.min.x,
+                h: bb.max.y - bb.min.y,
+                d: bb.max.z - bb.min.z
+            };
+            for (let w of root) {
+                w.track.box = { ...box };
             }
         }
     },
 
     split(widgets) {
-        for (let group of widgets.map(w => w.group).uniq()) {
+        for (let group of new Set(widgets.map(w => w.group))) {
             groups.splice(groups.indexOf(group),1);
             for (let widget of group) {
                 let nugroup = Group.forid(widget.id);
                 nugroup.push(widget);
                 widget.group = nugroup;
+                // Refresh single-widget track.box after leaving the merged group
+                const bb = widget.groupBounds();
+                widget.track.box = {
+                    w: bb.max.x - bb.min.x,
+                    h: bb.max.y - bb.min.y,
+                    d: bb.max.z - bb.min.z
+                };
             }
         }
     },
@@ -955,6 +1016,9 @@ const Group = Widget.Groups = {
             if (group.length === 0) {
                 pos = groups.indexOf(group);
                 groups.splice(pos,1);
+            } else if (group.id === widget.id) {
+                // Reassign group.id when removing the root widget so layout loops still move the group.
+                group.id = group[0].id;
             }
         });
     },

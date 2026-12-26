@@ -146,8 +146,11 @@ function onKeyChange(evt) {
     }
 }
 
-window.addEventListener('keydown', onKeyChange);
-window.addEventListener('keyup', onKeyChange);
+// Guard global listeners so Node VM tests can import cl-trace.js without a window global.
+if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', onKeyChange);
+    window.addEventListener('keyup', onKeyChange);
+}
 
 export function traceDone() {
     if (!traceOn) {
@@ -299,6 +302,8 @@ function getSameZTraces(object) {
 export function traceHoverUp(int, ev) {
     if (!int) return;
     let { object } = int;
+    // Ignore non-trace meshes (e.g., tab boxes or hole meshes) before destructuring object.trace
+    if (!object?.trace) return;
     traceToggle(object);
     if (ev.shiftKey) {
         // Shift+click: toggle all connected trace edges at the same Z height

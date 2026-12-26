@@ -37,11 +37,12 @@ class Point {
         if (this._key) {
             return this._key;
         }
+        // Delimit quantized axes so distinct coordinates cannot collide across digit boundaries
         return this._key = [
             ((this.x * 100000) | 0),
             ((this.y * 100000) | 0),
             ((this.z * 100000) | 0)
-        ].join('');
+        ].join(',');
     }
 
     /**
@@ -50,10 +51,11 @@ class Point {
      */
     toClipper() {
         // Use Math.round rather than `| 0` so IEEE-754 float round-trips from
-        // Clipper integers don't truncate down by 1 unit and break shared-edge unions
+        // Clipper integers don't truncate down by 1 unit and break shared-edge unions.
+        // Adding 0 normalizes -0 (e.g., negated SVG Y=0) to +0 while preserving NaN.
         return {
-            X: Math.round(this.x * config.clipper),
-            Y: Math.round(this.y * config.clipper)
+            X: Math.round(this.x * config.clipper) + 0,
+            Y: Math.round(this.y * config.clipper) + 0
         };
     }
 
@@ -349,6 +351,9 @@ class Point {
         let p = this,
             d = util.distSq(p1, p2);
 
+        // Zero-length segment collapses to squared distance from p1 without dividing by zero
+        if (d === 0) return util.distSq(p, p1);
+
         let t = ((p.x - p1.x) * (p2.x - p1.x) + (p.y - p1.y) * (p2.y - p1.y)) / d;
 
         if (t < 0) return util.distSq(p, p1);
@@ -368,20 +373,10 @@ class Point {
     withinDist2(p1, p2, dist2) {
         let ll2 = p1.distToSq2D(p2),
             dp1 = this.distToSq2D(p1),
-            dp2 = this.distToSq2D(p2);
-        // if the line segment described is less than dist2
-        // then add dist2 to ll2. if this point is not closer
-        // than newll2 to either point, then it can't be closer
-        // to the described segment than dist2
-        if (ll2 < dist2) {
-            ll2 += dist2;
-            if (dp1 > ll2 && dp2 > ll2) return false;
-        }
-        // if point is farther from each point that the distance
-        // between the points and that distance is greater than dist2
-        // then it's not possible for the point to be closer than
-        // dist2 to the described line segment.
-        if (dp1 > ll2 && dp2 > ll2) return false;
+            dp2 = this.distToSq2D(p2),
+            // Always pad segment length squared by dist2 so midpoint points within range are not rejected early
+            limit = ll2 + dist2;
+        if (dp1 > limit && dp2 > limit) return false;
         return this.distToLineSq(p1, p2) < dist2;
     }
 

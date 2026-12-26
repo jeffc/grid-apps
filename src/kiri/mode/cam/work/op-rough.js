@@ -24,7 +24,13 @@ class OpRough extends CamOp {
         }
 
         if (op.all) {
-            shadowBase = [ newPolygon().centerRectangle(stock.center, stock.x, stock.y) ];
+            // slice.js already converts state.stock.center into widget-local XY coordinates.
+            const localCenter = {
+                x: stock.center?.x ?? 0,
+                y: stock.center?.y ?? 0,
+                z: stock.center?.z ?? 0
+            };
+            shadowBase = [ newPolygon().centerRectangle(localCenter, stock.x, stock.y) ];
         }
 
         let areas = POLY.flatten(shadowBase.map(p => p.clone(true)));
@@ -146,7 +152,8 @@ class OpRough extends CamOp {
                 down: op.down,
                 expand: 0,
                 smooth: 1,
-                outline: !op.omitthru,
+                // Pass omitthru directly so outline strips inner holes when omitthru is enabled.
+                outline: Boolean(op.omitthru),
                 ov_botz: op.ov_botz,
                 ov_topz: op.ov_topz,
                 rotated: true,

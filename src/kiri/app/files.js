@@ -121,17 +121,23 @@ class Files {
     rename(name, newname, callback) {
         if (!this.files[name]) return callback({error: 'no such file'});
         if (!newname || newname == name) return callback({error: 'invalid new name'});
+        if (this.files[newname]) return callback({error: 'file already exists'});
         let done = 0;
         let error = [];
         let store = this;
         function complete(ok, err) {
             if (err) error.push(err);
+            else if (!ok) error.push('rename failed');
             if (++done === 1) {
+                // Preserve original record and metadata whenever get/put fails
+                if (!ok || error.length) {
+                    return callback({error});
+                }
                 store.files[newname] = store.files[name];
                 delete store.files[name];
                 saveFileList(store);
                 store.db.remove(`file-${name}`);
-                callback(error.length ? {error} : {});
+                callback({});
             }
         }
         store.db.get(`file-${name}`, (vertices) => {

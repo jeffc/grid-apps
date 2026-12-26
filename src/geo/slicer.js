@@ -141,7 +141,8 @@ export async function slice(points, options = {}) {
     let bucketCount = options.bucket !== false ?
         Math.min(bucketMax, Math.max(bucketMin, Math.floor(zSpan / zSpanAvg))) : 1;
 
-    zScale = 1 / (zMax / bucketCount);
+    // Normalize bucket scaling across zMin..zMax so negative-Z and zMax <= 0 meshes slice properly
+    zScale = zSpan > 0 ? bucketCount / zSpan : 0;
 
     if (debug) {
         console.log({
@@ -152,8 +153,9 @@ export async function slice(points, options = {}) {
     }
 
     /** short-circuit for microscopic and invalid objects */
-    if (zSpan == 0 || zSum == 0 || points.length == 0) {
-        return {};
+    if (zSpan <= 0 || zSum == 0 || points.length == 0) {
+        // Match normal return shape so SLA/FDM/Laser callers can safely read output.slices
+        return { slices: [], points, zMin, zMax, zIndexes, zFlat };
     }
 
     // create empty buckets
@@ -168,12 +170,12 @@ export async function slice(points, options = {}) {
             p1 = points[i++];
             p2 = points[i++];
             p3 = points[i++];
-            let zm = Math.max(0, Math.min(p1.z, p2.z, p3.z)),
+            let zm = Math.min(p1.z, p2.z, p3.z),
                 zM = Math.max(p1.z, p2.z, p3.z),
-                bm = Math.floor(zm * zScale),
-                bM = Math.min(Math.ceil(zM * zScale), bucketCount);
-            // add point to all buckets in range
-            for (j = bm; j < bM; j++) {
+                bm = Math.max(0, Math.min(Math.floor((zm - zMin) * zScale), bucketCount - 1)),
+                bM = Math.max(0, Math.min(Math.floor((zM - zMin) * zScale), bucketCount - 1));
+            // Inclusive upper bound ensures triangles ending on a bucket boundary enter that bucket
+            for (j = bm; j <= bM; j++) {
                 bucket = buckets[j].points;
                 bucket.push(p1);
                 bucket.push(p2);
@@ -197,7 +199,7 @@ export async function slice(points, options = {}) {
     for (let i = 0, l = zIndexes.length; i < l; i++) {
         let z = zIndexes[i],
             index = bucketCount <= 1 ? 0 :
-            Math.min(Math.floor(z * zScale), bucketCount - 1),
+            Math.max(0, Math.min(Math.floor((z - zMin) * zScale), bucketCount - 1)),
             bucket = buckets[index];
         if (bucket) {
             bucket.slices.push(z);
@@ -890,15 +892,34 @@ export function removeDuplicateLines(lines) {
         else point.group.push(line);
     }
 
-    // mark duplicates for deletion preserving edges
-    lines.sort(function (l1, l2) {
-        if (l1.key === l2.key) {
-            l1.del = !l1.edge;
-            l2.del = !l2.edge;
-            return 0;
+    function compareLineKeys(l1, l2) {
+        return l1.key === l2.key ? 0 : (l1.key < l2.key ? -1 : 1);
+    }
+
+    // Pure sort plus linear run dedup: drop duplicate non-edges, keep one copy if any duplicate is an edge
+    function dedupeSortedLines(list) {
+        list.sort(compareLineKeys);
+        let i = 0;
+        while (i < list.length) {
+            let j = i + 1;
+            let keep = list[i].edge ? list[i] : null;
+            while (j < list.length && list[j].key === list[i].key) {
+                if (!keep && list[j].edge) {
+                    keep = list[j];
+                }
+                j++;
+            }
+            if (j - i > 1) {
+                for (let k = i; k < j; k++) {
+                    list[k].del = list[k] !== keep;
+                }
+            }
+            i = j;
         }
-        return l1.key < l2.key ? -1 : 1;
-    });
+    }
+
+    // deduplicate identical lines before merging so duplicate edge=true lines cannot form self-loops
+    dedupeSortedLines(lines);
 
     // associate points with their lines, cull deleted
     for (let line of lines) {
@@ -917,13 +938,20 @@ export function removeDuplicateLines(lines) {
         }
         let l1 = point.group[0],
             l2 = point.group[1];
+        if (l1.del || l2.del) {
+            continue;
+        }
         if (l1.isCollinear(l2)) {
-            l1.del = true;
-            l2.del = true;
             // find new endpoints that are not shared point
             let p1 = l1.p1 != point ? l1.p1 : l1.p2,
-                p2 = l2.p1 != point ? l2.p1 : l2.p2,
-                newline = newOrderedLine(p1,p2);
+                p2 = l2.p1 != point ? l2.p1 : l2.p2;
+            // Skip degenerate self-loops where both lines connect the same two endpoints
+            if (p1 === p2 || p1.key === p2.key) {
+                continue;
+            }
+            l1.del = true;
+            l2.del = true;
+            let newline = newOrderedLine(p1,p2);
             // remove deleted lines from associated points
             p1.group.remove(l1);
             p1.group.remove(l2);
@@ -938,16 +966,9 @@ export function removeDuplicateLines(lines) {
         }
     }
 
-    // mark duplicates for deletion
-    // but preserve one if it's an edge
-    tmplines.sort(function (l1, l2) {
-        if (l1.key === l2.key) {
-            l1.del = true;
-            l2.del = !l2.edge;
-            return 0;
-        }
-        return l1.key < l2.key ? -1 : 1;
-    });
+    // Deduplicate only surviving lines so previously deleted lines are never resurrected
+    tmplines = tmplines.filter(line => !line.del);
+    dedupeSortedLines(tmplines);
 
     // create new line array culling deleted
     for (let line of tmplines) {

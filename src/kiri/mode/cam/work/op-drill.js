@@ -13,7 +13,7 @@ class OpDrill extends CamOp {
 
     async slice(progress) {
         let { op, state } = this;
-        let { color, settings, addSlices, widget, updateToolDiams, zBottom } = state;
+        let { color, settings, addSlices, widget, updateToolDiams, workarea, zBottom, zTop } = state;
         let { drills } = op
 
         let drillTool = new Tool(settings, op.tool),
@@ -32,50 +32,33 @@ class OpDrill extends CamOp {
             }
 
             let slice = newSlice(0);
+            // Keep persisted drill record fields intact so toggling mark/fromTop/overrides
+            // and re-slicing always starts from the detected hole geometry.
+            const stockTop = workarea?.top_stock ?? zTop ?? drill.z;
+            // Stay in widget-local Z (never world widget.track.top or unanchored settings.stock.z)
+            // and avoid dropping startZ below the detected hole mouth when fromTop is enabled.
+            // Explicit op.ov_topz overrides both fromTop and detected hole Z.
+            const startZ = op.ov_topz
+                ? op.ov_topz
+                : (op.fromTop ? Math.max(stockTop, drill.z) : drill.z);
 
-            // Determine starting Z top height:
-            // 1. Explicit operation Z Top override (op.ov_topz) if specified by user (overrides 'fromTop' completely)
-            // 2. Stock top (settings.stock.z) if 'fromTop' is checked and stock top is higher than hole Z
-            // 3. Default: Part top (widget.track.top) if fromTop is unchecked and higher than hole Z, or hole Z
-            let stockZ = settings.stock?.z;
-            let partTop = widget?.track?.top;
-            let zTop = drill.z;
+            // Calculate target hole bottom without mutating persisted drill fields.
+            let targetZBottom = op.mark
+                ? (startZ - op.down)
+                : (drill.z - drill.depth - (op.thru > 0 ? op.thru : 0));
 
-            if (op.ov_topz) {
-                // Absolute Z Top height override specified by user
-                zTop = op.ov_topz;
-            } else if (op.fromTop && stockZ && stockZ > drill.z) {
-                // Start from stock top when fromTop is selected
-                zTop = stockZ;
-            } else if (partTop !== undefined && partTop > drill.z) {
-                // Start from part top when fromTop is deselected
-                zTop = partTop;
+            // Operation Z Bottom override (op.ov_botz) acts as a floor limit (drill goes no lower than ov_botz).
+            let drillBottom = (op.ov_botz !== undefined && op.ov_botz !== 0)
+                ? Math.max(op.ov_botz, targetZBottom)
+                : targetZBottom;
+
+            // Honor global process zBottom limit when set.
+            if (zBottom) {
+                drillBottom = Math.max(zBottom, drillBottom);
             }
-
-            // Calculate natural target hole bottom Z height from detected geometry (drill.z - drill.depth)
-            let targetZBottom = drill.z - drill.depth;
-
-            if (op.mark) {
-                // For marking, peck goes down by op.down from starting zTop
-                targetZBottom = zTop - op.down;
-            } else if (op.thru > 0) {
-                // For thru holes, plunge additional thru distance below natural hole bottom
-                targetZBottom -= op.thru;
-            }
-
-            // Operation Z Bottom override (op.ov_botz) acts as a floor limit (drill goes no lower than ov_botz)
-            if (op.ov_botz !== undefined && op.ov_botz !== 0) {
-                drill.zBottom = Math.max(op.ov_botz, targetZBottom);
-            } else {
-                drill.zBottom = targetZBottom;
-            }
-
-            // Honor global process zBottom limit when set
-            if (zBottom) drill.zBottom = Math.max(zBottom, drill.zBottom);
-
             const poly = newPolygon()
-            poly.points.push(newPoint(drill.x, drill.y, zTop))
-            poly.points.push(newPoint(drill.x, drill.y, drill.zBottom))
+            poly.points.push(newPoint(drill.x, drill.y, startZ))
+            poly.points.push(newPoint(drill.x, drill.y, drillBottom))
 
             slice.camTrace = { tool: op.tool, rate: op.feed, plunge: op.rate };
             slice.camLines = [poly];

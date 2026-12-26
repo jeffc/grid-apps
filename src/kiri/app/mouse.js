@@ -177,8 +177,8 @@ class InteractionControl {
         // Drag handler
         this.#space.mouse.onDrag((delta, offset, up = false, int) => {
             if (this.#api.feature.hover) {
-                return this.#api.feature?.on_mouse_drag({ delta, offset, up, int });
-                // return;
+                // Only paint mode registers on_mouse_drag; other hover tools leave it undefined
+                return this.#api.feature?.on_mouse_drag?.({ delta, offset, up, int });
             }
 
             if (up) {

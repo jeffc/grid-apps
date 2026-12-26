@@ -52,10 +52,11 @@ function unitScale() {
 function updateSpeeds(maxSpeed, minSpeed) {
     const { ui } = api;
     const viewMode = api.view.get();
+    const mode = settings.mode();
     ui.speeds.style.display =
         maxSpeed &&
-        settings.mode !== 'SLA' &&
-        settings.mode !== 'LASER' &&
+        mode !== 'SLA' &&
+        mode !== 'LASER' &&
         viewMode === VIEWS.PREVIEW &&
         ui.showSpeeds.checked ? 'block' : '';
     if (maxSpeed) {

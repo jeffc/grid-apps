@@ -4,24 +4,30 @@ import { CamOp } from '../core/op.js';
 import { generate as topo4_generate } from './topo4.js';
 import { newPoint } from '../../../../geo/point.js';
 
+function parseFilterObject(filterString) {
+    try {
+        return JSON.parse(filterString);
+    } catch {
+        // Allow simple unquoted object-literal keys and trailing commas without eval().
+        const normalized = filterString
+            .replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":')
+            .replace(/,\s*([}\]])/g, '$1');
+        return JSON.parse(normalized);
+    }
+}
+
 function createFilter(op) {
-    let ok = () => true;
     let filter = slices => slices;
     let filterString = op.filter?.map(l => l.trim()).join('\n');
     if (filterString) {
         try {
-            const obj = eval(`( ${filterString} )`);
-            const accept = [];
-            let index = 0;
-            let sl_fn = obj?.slices ?? ok;
-            filter = function (slices) {
-                for (let slice of slices) {
-                    if (sl_fn(slice, index++)) {
-                        accept.push(slice);
-                    }
-                }
-                return accept;
-            };
+            const obj = parseFilterObject(filterString);
+            if (Array.isArray(obj?.slices)) {
+                const allowed = new Set(obj.slices.filter(v => Number.isInteger(v)));
+                filter = slices => slices.filter((_slice, index) => allowed.has(index));
+            } else {
+                console.log('unsupported lathe filter (legacy JS slice callbacks are disabled)', op.filter);
+            }
         } catch (e) {
             console.log('filter parse error', e, op.filter);
         }
@@ -60,7 +66,7 @@ class OpLathe extends CamOp {
         // start top center, X = 0, Y = 0 closest to 4th axis chuck
         camOut(newPoint(0, 0, zSafe).setA(0), 0);
         setContouring(true);
-        setNextIsMove();
+        let lastPoint = null;
 
         for (let slice of slices) {
             // ignore debug slices
@@ -68,18 +74,27 @@ class OpLathe extends CamOp {
                 continue;
             }
 
+            // Rapid before each path so filtered slice gaps and disconnected paths never bridge with G1
             for (let path of slice.camLines) {
+                setNextIsMove();
                 for (let point of path.points) {
                     camOut(point);
+                    lastPoint = point;
                 }
             }
 
             newLayer();
         }
 
-        // move to safe height and reset A axis
+        // Move to safe height through camOut so unit scaling, offsets, and RML transforms apply
         newLayer();
-        ops.addGCode([`G0 Z${zSafe.round(2)}`, gcodeResetA.join('\n') ?? "G92.4 A0 R0"]);
+        let retract = lastPoint ? lastPoint.clone().setZ(zSafe) : newPoint(0, 0, zSafe);
+        camOut(retract, 0);
+        // Emit gcodeResetA lines separately and fall back when missing or empty
+        let resetLines = gcodeResetA?.length ?
+            gcodeResetA.flatMap(line => String(line).split('\n')) :
+            ["G92.4 A0 R0"];
+        ops.addGCode(resetLines);
     }
 }
 

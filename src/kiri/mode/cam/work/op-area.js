@@ -35,6 +35,8 @@ const surfaceSlopeMergePointEps = 0.00001;
 class OpArea extends CamOp {
     constructor(state, op) {
         super(state, op);
+        // Default to empty array so prepare() is safe even when invoked without slice().
+        this.fillets = [];
     }
 
     async slice(progress) {
@@ -289,7 +291,11 @@ class OpArea extends CamOp {
 
         // use part shadow instead of areas or surfaces
         if (op.shadow) {
-            polys.push(...shadowBase.clone(true));
+            let cloned = shadowBase.clone(true);
+            for (let poly of cloned) {
+                aminz = Math.min(aminz, poly.minZ());
+            }
+            polys.push(...cloned);
         }
 
         // smoothing for jaggies usually caused by vertical walls
@@ -297,7 +303,10 @@ class OpArea extends CamOp {
             let open = polys.filter(p => p.isOpen());
             let closed = polys.filter(p => p.isClosed())
                 .map(poly => POLY.offset(POLY.offset([ poly ], smoothVal), -smoothVal)).flat();
-            POLY.setZ(closed, aminz);
+            // Avoid stamping Infinity onto closed shadow polygons when no valid Z was found.
+            if (Number.isFinite(aminz)) {
+                POLY.setZ(closed, aminz);
+            }
             polys = [ ...open, ...closed ];
         }
 
@@ -317,8 +326,19 @@ class OpArea extends CamOp {
             polys = [ ...open, ...POLY.union(nupolys, 0.00001, true) ];
         }
 
-        // filter out invalid polys
-        polys = polys.filter(p => p && p.length >= (p.isOpen() && (mode === 'trace' || mode === 'fillet') ? 2 : 3));
+        // filter out invalid polys (including degenerate 2-point segments for offset traces)
+        polys = polys.filter(p => {
+            if (!p) return false;
+            if (p.isOpen() && (mode === 'trace' || mode === 'fillet')) {
+                if (p.length < 2) return false;
+                if (mode === 'trace' && p.length === 2 && op.tr_type !== 'none' && p.points) {
+                    const [p0, p1] = p.points;
+                    return Math.hypot(p1.x - p0.x, p1.y - p0.y) > 0;
+                }
+                return true;
+            }
+            return p.length >= 3;
+        });
 
         // Pre-build a single shared DropCutter across all selected fillet trace bounds
         let filletDropCutter;
@@ -464,9 +484,10 @@ class OpArea extends CamOp {
                  *
                  * @param {Polygon} targetArea - 2D/3D polygon representing the target boundary selection
                  * @param {number} targetZ - target Z plane height for slicing and clipping
+                 * @param {Polygon[]} [prefetchedShadow] - optional already-fetched and omitthru-filtered shadow at targetZ + 0.01
                  * @returns {Promise<Polygon[]>} clipped clearable toolpath boundary polygons at targetZ
                  */
-                async function computeAreaToBeMachined(targetArea, targetZ) {
+                async function computeAreaToBeMachined(targetArea, targetZ, prefetchedShadow) {
                     let expandedArea;
                     if (op.limitPocket) {
                         // Limit the whole tool to stay within selected pocket bounds: inset pocket boundary by tool radius
@@ -482,9 +503,11 @@ class OpArea extends CamOp {
                         }
                     }
 
-                    // When op.ignore is set, bypass shadow clipping entirely
-                    let shadow = (op.ignore) ? [] : await shadowAt(targetZ + 0.01);
-                    if (op.omitthru && shadow.length) {
+                    // When op.ignore is set, bypass shadow clipping entirely; reuse prefetched shadow when available
+                    let shadow = op.ignore
+                        ? []
+                        : (prefetchedShadow !== undefined ? prefetchedShadow : await shadowAt(targetZ + 0.01));
+                    if (!op.ignore && prefetchedShadow === undefined && op.omitthru && shadow.length) {
                         shadow = omitMatching(shadow, thruHoles);
                     }
 
@@ -530,8 +553,8 @@ class OpArea extends CamOp {
                     let outs = [];
                     let targetZ = z - zMov;
 
-                    // Compute clipped area-to-be-machined at current slice Z height
-                    let clip = await computeAreaToBeMachined(area, targetZ);
+                    // Compute clipped area-to-be-machined at current slice Z height (reuse shadow when zMov === 0)
+                    let clip = await computeAreaToBeMachined(area, targetZ, zMov === 0 ? shadow : undefined);
 
                     // When clipToBottomProfile is enabled (pocket ops), restrict the slice's clearable area to pocketBottomArea.
                     // This constrains machining at higher Z levels to the footprint of the pocket feature floor.
@@ -546,9 +569,19 @@ class OpArea extends CamOp {
                         let perimeter = outs;
                         perimeter.push(...clip);
                         if (!op.walls && perimeter.length) {
+                            let finish_cut = op.finish_cut ?? 0;
+                            let fillSource = perimeter;
+                            if (finish_cut != 0) {
+                                // Emit an inner finish pass in linear clear mode before generating fill.
+                                fillSource = [];
+                                POLY.offset(perimeter, [ -finish_cut ], {
+                                    count: 1, outs: fillSource, flat: true, z: targetZ, ...offopt
+                                });
+                                outs.push(...fillSource);
+                            }
                             let fillArea = [],
                                 fillGap = Math.max(linearClearWallGap, toolDiam * linearClearWallGapToolFactor);
-                            POLY.offset(perimeter, [ -fillGap ], {
+                            POLY.offset(fillSource, [ -fillGap ], {
                                 count: 1, outs: fillArea, flat: true, z: targetZ, ...offopt
                             });
                             let fill = linearClear(fillArea, toolOver, toolDiam);
@@ -556,7 +589,7 @@ class OpArea extends CamOp {
                                 boundary: fillArea,
                                 tolerance: fillGap * 1.1
                             };
-                            perimeter.forEach(poly => poly.linearClearRoute = linearClearRoute);
+                            outs.forEach(poly => poly.linearClearRoute = linearClearRoute);
                             fill.forEach(poly => poly.linearClearRoute = linearClearRoute);
                             alignPerimeterToFill(perimeter, fill);
                             outs.push(...fill);
@@ -617,6 +650,13 @@ class OpArea extends CamOp {
                     }
                     // if we see no offsets, re-check the mesh bottom Z then exit
                     if (outs.length === 0) {
+                        if (op.flats) {
+                            // Keep processing lower flats; break only after the final flat.
+                            if (z === zs.peek()) {
+                                break outer;
+                            }
+                            continue;
+                        }
                         if (bounds && lzo > bounds.min.z) {
                             // try a bottom layer matching bottom of selection
                             zs = [ bounds.min.z ];
@@ -626,10 +666,11 @@ class OpArea extends CamOp {
                         // terminate z descent when no further output possible
                         break outer;
                     }
-                    // support legacy outline features
+                    // support legacy outline features (allow both omitouter and omitinner together)
                     if (op.omitouter) {
                         outs = omitOuter(outs);
-                    } else if (op.omitinner) {
+                    }
+                    if (op.omitinner) {
                         outs = omitInner(outs);
                     }
                     // cut tabs when present
@@ -689,7 +730,7 @@ class OpArea extends CamOp {
                 // generate Z level array; if continuous mode is active without step-down (down = 0),
                 // perform a single continuous sweep directly from zTop down to zTarget.
                 let zs = down ? base_util.lerp(zTop, zTarget, down) :
-                    (canContinuous ? [ zTarget ] : [ bounds.min.z ]);
+                    (canContinuous ? [ zTarget ] : [ op.thru ? zBottom : bounds.min.z ]);
                 let zroc = 0;
                 let zinc = 1 / zs.length;
                 if (tr_offz) zs = zs.map(z => z - tr_offz);
@@ -702,7 +743,8 @@ class OpArea extends CamOp {
                     if (tr_type === 'none') {
                         // todo: move this out of the zs loop and only setZ when needed
                         area = area.clone(true);
-                        outs = [ zs.length > 1 || op.thru || canContinuous ? area.setZ(z) : clampZ(area, zTop, zBottom) ];
+                        // Apply z when multi-pass, thru, continuous, or tr_offz is set so offset='none' traces honor Z.
+                        outs = [ zs.length > 1 || op.thru || canContinuous || tr_offz ? area.setZ(z) : clampZ(area, zTop, zBottom) ];
                     } else {
                         // drape is legacy outline
                         let offit = op.drape ? shadow : [ area ];
@@ -723,10 +765,11 @@ class OpArea extends CamOp {
                     }
                     // add dogbones when specified
                     if (op.dogbones) outs.forEach(out => out.addDogbones(toolDiam / 5, op.revbones));
-                    // support legacy outline features
+                    // support legacy outline features (allow both omitouter and omitinner together)
                     if (op.omitouter) {
                         outs = omitOuter(outs);
-                    } else if (op.omitinner) {
+                    }
+                    if (op.omitinner) {
                         outs = omitInner(outs);
                     }
                     // cut tabs when present
@@ -776,7 +819,12 @@ class OpArea extends CamOp {
                     // store travel boundary that triggers up and over moves
                     let tool_shadow = slice.tool_shadow = shadow.clone(true);
                     if (area.isOpen()) {
-                        tool_shadow.push(...outs[0].clone().setZ(z).offset_open(toolDiam / 2, 'round'));
+                        // Guard empty outs (e.g. drape/omitouter/tabs) and include all split segments.
+                        for (let out of outs) {
+                            if (out?.length) {
+                                tool_shadow.push(...out.clone().setZ(z).offset_open(toolDiam / 2, 'round'));
+                            }
+                        }
                     } else {
                         tool_shadow.push(
                             area,
@@ -856,113 +904,117 @@ class OpArea extends CamOp {
                 let raster = await self.get_raster_gpu({ mode: "tracing", resolution });
                 let surface = [];
                 let paths = [];
-
-                // prepare paths
-                if (sr_type === 'linear') {
-                    // scan the area bounding box with rays at defined angle
-                    let scan = scanBoxAtAngle(bounds, sr_angle * DEG2RAD, toolOver);
-                    let lines = scan.map(line => {
-                        let { a, b } = line;
-                        return [ newPoint(a.x, a.y, 0).toClipper(), newPoint(b.x, b.y, 0).toClipper() ]
-                    });
-                    // use clipper to clip lines to the area polygon
-                    let clip = new clib.Clipper();
-                    let ctre = new clib.PolyTree();
-                    clip.AddPaths(lines, ptyp.ptSubject, false);
-                    clip.AddPaths(POLY.toClipper([ area ]), ptyp.ptClip, true);
-                    if (clip.Execute(ctyp.ctIntersection, ctre, cfil.pftNonZero, cfil.pftEvenOdd)) {
-                        for (let node of ctre.m_AllPolys) {
-                            paths.push(POLY.fromClipperNode(node, 0));
+                let output, coastOutput, zFloor, resampleNs;
+                // Always release the GPU raster context, including early skips when paths is empty.
+                try {
+                    // prepare paths
+                    if (sr_type === 'linear') {
+                        // scan the area bounding box with rays at defined angle
+                        let scan = scanBoxAtAngle(bounds, sr_angle * DEG2RAD, toolOver);
+                        let lines = scan.map(line => {
+                            let { a, b } = line;
+                            return [ newPoint(a.x, a.y, 0).toClipper(), newPoint(b.x, b.y, 0).toClipper() ]
+                        });
+                        // use clipper to clip lines to the area polygon
+                        let clip = new clib.Clipper();
+                        let ctre = new clib.PolyTree();
+                        clip.AddPaths(lines, ptyp.ptSubject, false);
+                        clip.AddPaths(POLY.toClipper([ area ]), ptyp.ptClip, true);
+                        if (clip.Execute(ctyp.ctIntersection, ctre, cfil.pftNonZero, cfil.pftEvenOdd)) {
+                            for (let node of ctre.m_AllPolys) {
+                                paths.push(POLY.fromClipperNode(node, 0));
+                            }
                         }
+                        // in surfacing mode, direction is simply reversal
+                        if (direction === 'climb') {
+                            paths.forEach(path => path.reverse());
+                        }
+                        // optional alternating paths
+                        if (paths.length && sr_alter) {
+                            paths = tip2tipJoin(paths, paths[0].first(), toolOver * 10);
+                        }
+                    } else
+                    if (sr_type === 'offset') {
+                        // progressive inset from perimeter
+                        POLY.offset([ area ], [ -toolDiam / 2, -toolOver ], {
+                            count: 999, outs: paths, flat: true, z: 0, minArea: 0
+                        });
+                        paths.forEach(poly => poly.isClosed() && poly.push(poly.first()));
+                        POLY.setWinding(paths.filter(p => p.isClosed()), direction === 'climb');
+                    } else
+                    if (sr_type === 'spiral') {
+                        // progressive inset chained into safe continuous outward spiral passes
+                        let offsetLoops = [];
+                        POLY.offset([ area ], [ -toolDiam / 2, -toolOver ], {
+                            count: 999, outs: offsetLoops, flat: true, z: 0, minArea: 0
+                        });
+                        paths = spiralizeLoops(offsetLoops, {
+                            climb: direction === 'climb',
+                            stepOver: toolOver,
+                            boundary: [ area ],
+                            closeAsOpen: true
+                        });
                     }
-                    // in surfacing mode, direction is simply reversal
-                    if (direction === 'climb') {
-                        paths.forEach(path => path.reverse());
+
+                    // Retain per-revolution sample counts so spiral preview slices can split cleanly
+                    // while emitted G-code remains a single continuous spiral path.
+                    resampleNs = paths.map(poly => poly.resampleN);
+
+                    // retain the selected boundary for safe travel routing
+                    let coastPaths = POLY.flatten([ area ]).map(poly => {
+                        let points = [ ...poly.points, poly.first() ];
+                        return points.map(p => [ p.x, p.y ]).flat().toFloat32();
+                    });
+
+                    // convert resulting poly lines to raster float32 array groups
+                    paths = paths.map(poly => poly.points.map(p => [ p.x, p.y ]).flat().toFloat32());
+
+                    // prepare tool mesh points
+                    let toolBounds = new THREE.Box3()
+                        .expandByPoint({ x: -toolDiam/2, y: -toolDiam/2, z: 0 })
+                        .expandByPoint({ x: toolDiam/2, y: toolDiam/2, z: 0 });
+                    let toolPos = areaTool.generateProfile(resolution).profile.slice();
+                    for (let i=0; i<toolPos.length; i+= 3) {
+                        toolBounds.expandByPoint({ x: toolPos[i], y: toolPos[i+1], z: toolPos[i+2] });
                     }
-                    // optional alternating paths
-                    if (paths.length && sr_alter) {
-                        paths = tip2tipJoin(paths, paths[0].first(), toolOver * 10);
+                    let toolData = { positions: toolPos, bounds: toolBounds };
+
+                    // prepare terrain and raster paths over terrain
+                    let wbounds = bounds.clone().expandByVector({ x: toolDiam/2, y: toolDiam/2, z: 0 });
+                    wbounds.min.z = zBottom;
+                    wbounds.max.z = zTop;
+                    // Tab tops are already in the terrain. Distant tabs must not
+                    // enlarge the XY grid beyond the area and its tool margin.
+                    for (let tab of tabs ?? []) {
+                        wbounds.min.z = Math.min(wbounds.min.z, tab.top);
+                        wbounds.max.z = Math.max(wbounds.max.z, tab.top);
                     }
-                } else
-                if (sr_type === 'offset') {
-                    // progressive inset from perimeter
-                    POLY.offset([ area ], [ -toolDiam / 2, -toolOver ], {
-                        count: 999, outs: paths, flat: true, z: 0, minArea: 0
+                    await raster.loadTool({
+                        sparseData: toolData
                     });
-                    paths.forEach(poly => poly.isClosed() && poly.push(poly.first()));
-                    POLY.setWinding(paths.filter(p => p.isClosed()), direction === 'climb');
-                } else
-                if (sr_type === 'spiral') {
-                    // progressive inset chained into safe continuous outward spiral passes
-                    let offsetLoops = [];
-                    POLY.offset([ area ], [ -toolDiam / 2, -toolOver ], {
-                        count: 999, outs: offsetLoops, flat: true, z: 0, minArea: 0
+                    await raster.loadTerrain({
+                        triangles: vertices,
+                        boundsOverride: wbounds
                     });
-                    paths = spiralizeLoops(offsetLoops, {
-                        climb: direction === 'climb',
-                        stepOver: toolOver,
-                        boundary: [ area ],
-                        closeAsOpen: true
+                    if (paths.length === 0) {
+                        // skip raster if no output generated
+                        continue;
+                    }
+                    zFloor = zBottom - 1;
+                    output = await raster.generateToolpaths({
+                        paths,
+                        step: toolOver / 2,
+                        zFloor,
+                        onProgress: pct => progress(proc + (pinc * (pct/100)))
                     });
+                    coastOutput = await raster.generateToolpaths({
+                        paths: coastPaths,
+                        step: toolOver / 2,
+                        zFloor
+                    });
+                } finally {
+                    raster.terminate();
                 }
-
-                // Retain per-revolution sample counts so spiral preview slices can split cleanly
-                // while emitted G-code remains a single continuous spiral path.
-                let resampleNs = paths.map(poly => poly.resampleN);
-
-                // retain the selected boundary for safe travel routing
-                let coastPaths = POLY.flatten([ area ]).map(poly => {
-                    let points = [ ...poly.points, poly.first() ];
-                    return points.map(p => [ p.x, p.y ]).flat().toFloat32();
-                });
-
-                // convert resulting poly lines to raster float32 array groups
-                paths = paths.map(poly => poly.points.map(p => [ p.x, p.y ]).flat().toFloat32());
-
-                // prepare tool mesh points
-                let toolBounds = new THREE.Box3()
-                    .expandByPoint({ x: -toolDiam/2, y: -toolDiam/2, z: 0 })
-                    .expandByPoint({ x: toolDiam/2, y: toolDiam/2, z: 0 });
-                let toolPos = areaTool.generateProfile(resolution).profile.slice();
-                for (let i=0; i<toolPos.length; i+= 3) {
-                    toolBounds.expandByPoint({ x: toolPos[i], y: toolPos[i+1], z: toolPos[i+2] });
-                }
-                let toolData = { positions: toolPos, bounds: toolBounds };
-
-                // prepare terrain and raster paths over terrain
-                let wbounds = bounds.clone().expandByVector({ x: toolDiam/2, y: toolDiam/2, z: 0 });
-                wbounds.min.z = zBottom;
-                wbounds.max.z = zTop;
-                // Tab tops are already in the terrain. Distant tabs must not
-                // enlarge the XY grid beyond the area and its tool margin.
-                for (let tab of tabs ?? []) {
-                    wbounds.min.z = Math.min(wbounds.min.z, tab.top);
-                    wbounds.max.z = Math.max(wbounds.max.z, tab.top);
-                }
-                await raster.loadTool({
-                    sparseData: toolData
-                });
-                await raster.loadTerrain({
-                    triangles: vertices,
-                    boundsOverride: wbounds
-                });
-                if (paths.length === 0) {
-                    // skip raster if no output generated
-                    continue;
-                }
-                let zFloor = zBottom - 1;
-                let output = await raster.generateToolpaths({
-                    paths,
-                    step: toolOver / 2,
-                    zFloor,
-                    onProgress: pct => progress(proc + (pinc * (pct/100)))
-                });
-                let coastOutput = await raster.generateToolpaths({
-                    paths: coastPaths,
-                    step: toolOver / 2,
-                    zFloor
-                });
-                raster.terminate();
 
                 let slopeMin = sr_slope_min ?? 0;
                 let slopeMax = sr_slope_max ?? 90;
@@ -1126,7 +1178,8 @@ class OpArea extends CamOp {
                     }
                 } else {
                     pocket({
-                        cutdir: op.ov_conv,
+                        // Resolve climb/conventional direction when ov_conv is not defined.
+                        cutdir: op.ov_conv ?? (op.direction === 'climb'),
                         depthFirst: process.camDepthFirst,
                         easeDown: op.down && process.easeDown ? op.down : 0,
                         outline: op.drape || op.mode === 'trace',

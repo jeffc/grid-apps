@@ -3,7 +3,8 @@
 // extend Array, String, Number, Math
 const AP = {};
 
-if (!AP.flat) {
+// Only polyfill flat() when the runtime lacks native ES2019 Array.prototype.flat(depth)
+if (!Array.prototype.flat) {
     AP.flat = function() {
         try {
             return [].concat.apply([], this);
@@ -257,7 +258,8 @@ Math.bound = function(val, min, max) {
 };
 
 Number.prototype.round = function(digits) {
-    if (digits === 0) return this.valueOf() | 0;
+    // Use Math.round instead of `| 0` to avoid truncation and 32-bit signed overflow
+    if (digits === 0) return Math.round(this.valueOf());
     const pow = Math.pow(10, digits || 3);
     return Math.round(this.valueOf() * pow) / pow;
 };

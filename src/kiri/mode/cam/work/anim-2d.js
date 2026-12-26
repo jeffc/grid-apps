@@ -251,7 +251,8 @@ function renderPath(send) {
 
     const nextToolID = getToolID(next.tool);
     const firstTool = !tool && hasToolID(nextToolID);
-    const toolChange = !firstTool && (tool.getID() !== nextToolID);
+    // Skip tool-less records (e.g., gcode ops) so leading ops do not crash and mid-job ops keep the active tool
+    const toolChange = !firstTool && hasToolID(nextToolID) && tool.getID() !== nextToolID;
     if (firstTool || toolChange) {
         // on real tool change, go to safe Z first
         if (tool && last.point) {
@@ -260,7 +261,8 @@ function renderPath(send) {
                 y: last.point.y,
                 z: stock.z
             };
-            send.data({ mesh_move: { toolID, pos }});
+            // Match app/anim-2d.js mesh_move handler which destructures { id, pos }
+            send.data({ mesh_move: { id: toolID, pos }});
         }
         updateTool(nextToolID, send, next.thread?.pitch || 0);
     }

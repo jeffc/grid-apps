@@ -89,7 +89,8 @@ function cylinderToggle(widget, face, onDone) {
             // delete this face group
             delete cyls[root];
             CAM.cylinder_show(widget);
-            onDone(Object.keys(cyls).map(v => parseInt(v)));
+            // Match the { faces, error } payload shape used on selection.
+            onDone({ faces: Object.keys(cyls).map(v => parseInt(v)) });
             return;
         }
     }

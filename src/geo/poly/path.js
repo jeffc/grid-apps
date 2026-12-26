@@ -228,7 +228,8 @@ export function centers(poly, step, z, min, max, opt = {}) {
             for (let p of polyPoints) {
                 np.push(p);
             }
-            if (np.last().distTo2D(np.first()) <= max) {
+            // Compare against a small closure epsilon rather than max wall thickness so short open walls stay open.
+            if (np.length > 2 && np.last().distTo2D(np.first()) <= 0.01) {
                 np.setClosed();
             }
             np = np.clean();
@@ -274,15 +275,24 @@ export function segment(poly, max = 1, mark = false, wrap = false, maxoff = Infi
         const add = fit - 1;
         const ix = dx / fit;
         const iy = dy / fit;
+        const iz = (p2.z - p1.z) / fit;
         let ox = p1.x + ix;
         let oy = p1.y + iy;
+        let oz = p1.z + iz;
         for (let i=0; i<add; i++) {
-            newp.push(newPoint(ox, oy, (p1.z + p2.z) / 2));
+            // Interpolate Z linearly along sloped segments instead of flattening to midpoint
+            newp.push(newPoint(ox, oy, oz));
             ox += ix;
             oy += iy;
+            oz += iz;
             // mark new point with first point of originating segment
             if (mark) newp.peek().segment = p1;
         }
+    }
+    // Preserve the final endpoint of open paths so tail vertices are not dropped
+    if (poly.open && length > 0) {
+        newp.push(points[length - 1]);
+        if (mark) newp.peek().segment = points[length - 1];
     }
     if (newp.length > length) {
         if (wrap) {
@@ -338,7 +348,9 @@ export function midpoints(poly, dist = 0.01) {
 export function addDogbones(poly, dist, reverse) {
     let open = poly.open;
     let isCW = poly.isClockwise();
-    if (reverse || poly.parent) isCW = !isCW;
+    // XOR reverse with poly.parent so inner holes flip opposite the outer contour by default
+    // and still reverse when the caller enables revbones.
+    if (Boolean(reverse) !== Boolean(poly.parent)) isCW = !isCW;
     let oldpts = poly.points.slice();
     let lastpt = oldpts[oldpts.length - 1];
     let lastsl = lastpt.slopeTo(oldpts[0]).toUnit();
@@ -367,8 +379,12 @@ export function addDogbones(poly, dist, reverse) {
         }
     }
     poly.points = newpts;
+    // Clear cached bounds/area/perimeter after replacing vertex list.
+    poly._bounds = undefined;
+    poly.area2 = undefined;
+    poly.perim = undefined;
     if (poly.inner) {
-        poly.inner.forEach(inner => addDogbones(inner, dist, true));
+        poly.inner.forEach(inner => addDogbones(inner, dist, reverse));
     }
     return poly;
 }

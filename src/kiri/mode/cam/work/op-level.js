@@ -105,8 +105,11 @@ class OpLevel extends CamOp {
 
         let pattern = op.sr_type || 'linear';
         let isRingPattern = pattern === 'offset' || pattern === 'spiral';
-        // Compute widget-space safe retract height without touching prepare.js
-        let safeZWidget = Math.max(state.workarea.top_stock, state.workarea.top_z) + state.settings.process.camZClearance;
+        // Compute widget-space safe retract height only for offset/spiral leveling so linear
+        // leveling does not dereference state.workarea when callers omit it.
+        let safeZWidget = isRingPattern
+            ? Math.max(state.workarea.top_stock, state.workarea.top_z) + state.settings.process.camZClearance
+            : 0;
 
         for (let layerIndex = 0; layerIndex < layers.length; layerIndex++) {
             let lines = layers[layerIndex].map(p => { return { first: p.first(), last: p.last(), poly: p } });
@@ -121,8 +124,8 @@ class OpLevel extends CamOp {
                     poly.reverse();
                 }
                 poly.forEachPoint((point, pidx) => {
-                    // Use rapid travel to move to the start of each ring/spiral rather than cutting through stock
-                    camOut(point.clone(), isRingPattern && pidx === 0 ? 0 : true, stepOver);
+                    // Rapid to the start of each scanline, ring, or spiral and pass stepOver as { shortCut }
+                    camOut(point.clone(), pidx > 0 ? 1 : 0, { shortCut: stepOver });
                 }, false);
             });
             newLayer();

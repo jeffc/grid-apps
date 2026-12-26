@@ -329,12 +329,16 @@ export function opRender() {
             label = `loop ${rec.repeat || 2}x`;
             clazz.push('loop');
             title = ` title="loop: repeat next ${rec.count || 1} operation(s) ${rec.repeat || 2} time(s)"`;
+            delete rec._numloop;
             inloop = rec.count;
             numloop = rec.repeat;
         } else if (inloop && !clock) {
             clazz.push('in-loop');
             rec._numloop = numloop;
             inloop--;
+        } else {
+            // Clear stale repeat multiplier once an op is no longer inside a loop.
+            delete rec._numloop;
         }
 
         let notable = rec.note ? rec.note.split(' ').filter(v => v.charAt(0) === '#') : undefined;
@@ -406,12 +410,15 @@ export function opRender() {
             popped = false;
         };
         function onEnter(ev) {
-            if ((clock || surfaceOn || traceOn) && env.poppedRec != rec) {
+            if ((clock || surfaceOn || traceOn || helicalOn || holeSelOn || threadOn) && env.poppedRec != rec) {
                 return;
             }
             if (popped && env.poppedRec != rec) {
                 surfaceDone();
                 traceDone();
+                helicalDone();
+                threadDone();
+                selectHolesDone();
             }
             if (unpop) unpop();
             env.func.unpop = unpop = el.unpop;
@@ -458,6 +465,9 @@ export function opRender() {
             let mobile = ev.touches;
             surfaceDone();
             traceDone();
+            helicalDone();
+            threadDone();
+            selectHolesDone();
             let target = ev.target, clist = target.classList;
             if (!clist.contains("draggable")) {
                 return;
@@ -581,8 +591,10 @@ export function opRender() {
 
 export function zPlaneShow({ which, value }) {
     if (!value) return;
-    if (which === 'top') showZTop(value); else
-    if (which === 'bottom') showZBottom(value);
+    // value arrives in display units while showZTop/showZBottom expect mm (unit_scale returns 25.4 in inches)
+    const scaled = value * api.view.unit_scale();
+    if (which === 'top') showZTop(scaled); else
+    if (which === 'bottom') showZBottom(scaled);
 }
 
 export function zPlaneHide({ which }) {
@@ -981,7 +993,8 @@ export function init() {
         }
     });
 
-    api.event.on("widget.mirror", widget => {
+    // Widget.mirror emits { widget: this }
+    api.event.on("widget.mirror", ({ widget }) => {
         if (!env.isCamMode) {
             return;
         }

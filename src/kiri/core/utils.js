@@ -55,14 +55,15 @@ function rgb(c) {
 
 // return 24 bit color from [ r, g, b ] array
 function a2c(a) {
-    return (a[0] << 16) | (a[1] << 8) | a[0];
+    return (a[0] << 16) | (a[1] << 8) | a[2];
 }
 
 // average two color arrays with weighting @ return 24 bit color
 function avgc(c1, c2, w = 3) {
     let r1 = rgb(c1);
     let r2 = rgb(c2);
-    let d = (w + 2);
+    // Sum of weights for (c1 * w + c2 * 1) is w + 1
+    let d = (w + 1);
     return ((r1[0] * w + r2[0]) / d) << 16
         | ((r1[1] * w + r2[1]) / d) << 8
         | ((r1[2] * w + r2[2]) / d);
@@ -79,7 +80,7 @@ function areEqual(o1, o2) {
             }
             return true;
         }
-    } else if (typeof(o1) === 'object' && typeof(o2) === 'object') {
+    } else if (o1 !== null && o2 !== null && typeof(o1) === 'object' && typeof(o2) === 'object') {
         let keys = Object.keys(Object.assign({}, o1, o2));
         for (let key of keys) {
             if (o1[key] !== o2[key]) {

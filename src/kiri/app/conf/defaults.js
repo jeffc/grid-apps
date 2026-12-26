@@ -128,10 +128,21 @@ function device_from_code(code,mode) {
         gcodeFExt: valueOf(code['file-ext'], 'gcode'),
         gcodeSpace: valueOf(code['token-space'], true),
         gcodeStrip: valueOf(code['strip-comments'], false),
-        gcodeLaserOn: valueOf(code['laser-on'], []),
-        gcodeLaserOff: valueOf(code['laser-off'], []),
         extruders: []
     };
+
+    // Populate mode-appropriate 2D cut macros so empty laser arrays do not shadow drag/waterjet macros
+    let upperMode = (mode || code.mode || '').toUpperCase();
+    if (upperMode === 'DRAG') {
+        device.gcodeKnifeDn = valueOf(code['knife-dn'], clone(conf.defaults.drag.d.gcodeKnifeDn));
+        device.gcodeKnifeUp = valueOf(code['knife-up'], clone(conf.defaults.drag.d.gcodeKnifeUp));
+    } else if (upperMode === 'WJET') {
+        device.gcodeWaterOn = valueOf(code['water-on'], clone(conf.defaults.wjet.d.gcodeWaterOn));
+        device.gcodeWaterOff = valueOf(code['water-off'], clone(conf.defaults.wjet.d.gcodeWaterOff));
+    } else {
+        device.gcodeLaserOn = valueOf(code['laser-on'], []);
+        device.gcodeLaserOff = valueOf(code['laser-off'], []);
+    }
 
     if (ext) {
         // synthesize extruders from new style settings
@@ -398,6 +409,15 @@ export const conf = {
                 slaBaseOn: 30,
                 slaBasePeelDist: 6,
                 slaBasePeelLiftRate: 1.5,
+                // Omit slaBasePeelDropRate, slaWaitBeforeCure, and slaBaseWaitBeforeCure
+                // (no UI controls) so meta.js ?? fallbacks track slaPeelDropRate, slaLayerOff, and slaBaseOff.
+                slaTransitionLayers: 0,
+                slaLightPWM: 255,
+                slaBaseLightPWM: 255,
+                slaWaitAfterCure: 0,
+                slaBaseWaitAfterCure: 0,
+                slaWaitAfterLift: 0,
+                slaBaseWaitAfterLift: 0,
                 slaFillDensity: 0,
                 slaFillLine: 0.5,
                 slaFirstOffset: 0,
@@ -660,6 +680,7 @@ export const conf = {
                 camTraceContTop: false,
                 camTraceContBottom: true,
                 camTraceDogbone: false,
+                camTraceRevbone: false,
                 camTraceDown: 0,
                 camTraceFilletAlt: true,
                 camTraceFilletAng: 85,
@@ -782,7 +803,7 @@ export const conf = {
                 ctOutKnifeDepth: 1,
                 ctOutKnifePasses: 1,
                 ctOutKnifeTip: 2,
-                ctOutStack: true,
+                ctOutStack: false,
             },
         },
         wjet: {
@@ -1036,6 +1057,8 @@ export const conf = {
             CAM: null,
             LASER: null,
             DRAG: null,
+            WJET: null,
+            WEDM: null,
         },
         // custom devices by name (all modes)
         devices:{},
@@ -1103,7 +1126,8 @@ export const conf = {
             'model.edges': false,
             'cam.anim.trans': true,
             'cam.anim.model': false,
-            'cam.anim.stock': false,
+            // Match visible initial stock in both 2D (env.showStock = true) and 3D (stock meshes visible)
+            'cam.anim.stock': true,
             'cam.anim.speed': 3
         },
         mode: 'FDM',

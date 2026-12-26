@@ -205,7 +205,10 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
     function setContouring(bool, step, coast) {
         coastline = coast;
         contouring = bool;
-        toolDiamMove = step ?? tool.getStepSize(currentOp.step) * 2;
+        // Direct area ops store stepover in over instead of step; default to 1 so
+        // tapered tools never produce NaN toolDiamMove via getStepSize(undefined).
+        const opStep = currentOp.step ?? currentOp.over ?? 1;
+        toolDiamMove = step ?? tool.getStepSize(opStep) * 2;
         if (bool) setTravelBoundary();
     }
 
@@ -425,10 +428,14 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
         if (direct > 0.01 && route.length >= direct * perimeterRouteMaxFactor && route.length > toolDiam) {
             return false;
         }
+        let prevZ = from.z;
         for (let point of route.points) {
             let cp = point.clone();
             cp.z = Math.max(minz, cp.z);
-            layerPush(toWorkCoords(cp), 1, 0, tool);
+            // Emit cutting speed (plungeRate when descending) so export never falls back to camFastFeed or RML PU.
+            let moveRate = cp.z < prevZ ? plungeRate : feedRate;
+            layerPush(toWorkCoords(cp), 1, moveRate, tool);
+            prevZ = cp.z;
         }
         return true;
     }
@@ -635,6 +642,11 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
         if (upAndOver) {
             lastTravelBounds = undefined;
         } else
+        // enforce moves to safeZ when camForceZMax is enabled
+        if (isMove && camForceZMax) {
+            upAndOver = true;
+            lastTravelBounds = undefined;
+        } else
         // contouring logic
         if (isMove && contouring) {
             if (coastline && coastlineMove(point)) {
@@ -792,7 +804,7 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
             if (bigXY || bigZ || midZ) {
                 if (debug) console.log({ fromz: printPoint.z, toz: point.z });
                 // for big moves intersecting stock...
-                if (camForceZMax || inStock) {
+                if (inStock) {
                     upAndOver = true;
                 }
             }
@@ -877,10 +889,13 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
                 polys.push(poly);
             });
 
-            // set cut direction on outer polys
-            POLY.setWinding(t, cutdir);
-            // set cut direction on inner polys
-            POLY.setWinding(c, !cutdir);
+            // Preserve slice-time winding when cutdir is undefined.
+            if (cutdir !== undefined) {
+                // set cut direction on outer polys
+                POLY.setWinding(t, cutdir);
+                // set cut direction on inner polys
+                POLY.setWinding(c, !cutdir);
+            }
 
             if (depthFirst) {
                 // re-nest layer polys and add to depth stack
@@ -986,7 +1001,8 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
      */
     function polyEmit(poly, index, engage = false) {
         let arcing = camArcEnabled && !contouring;
-        let points = poly.points;
+        // Copy vertex array so pushing the closing point never mutates poly.points.
+        let points = poly.points.slice();
 
         if (poly.isClosed()) {
             // only look for the cloests starting point for closed loops
@@ -997,20 +1013,6 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
             if (index) {
                 points = [...points.slice(index), ...points.slice(0,index)];
             }
-        }
-
-        if (!contouring && poly.isClosed()) {
-            points.push(points[0].clone());
-        }
-
-        // run arc detection when enabled
-        if (arcing) {
-            poly = newPolygon(points).setOpenValue(poly.open).detectArcs({
-                tolerance: camArcTolerance,
-                arcRes: camArcResolution,
-                minPoints: 5
-            });
-            points = poly.points;
         }
 
         let linearClearRoute = poly.linearClearRoute;
@@ -1024,14 +1026,16 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
         if (!contouring && camEaseDown && poly.isClosed()) {
             let point0 = points[0];
 
+            // Save and restore travelBounds, toolDiamMove, and coastline around ease-down.
+            const savedBounds = travelBounds;
+            const savedDiamMove = toolDiamMove;
+            const savedCoastline = coastline;
             // perform "up and over" and get a new printPoint without "emit"
             camOut(point0, 0, { moveOnly: true });
-            // Preserve travelBounds/lastTravelBounds across ease-down's temporary
-            // contouring toggle: setContouring(true) calls setTravelBoundary() with
-            // no args, which otherwise clears travelBounds for subsequent polygons on
-            // this slice and wipes lastTravelBounds on the next slice transition.
-            let savedTravelBounds = travelBounds;
-            let savedLastTravelBounds = lastTravelBounds;
+            // Preserve lastTravelBounds across ease-down's temporary contouring toggle:
+            // setContouring(true) clears travelBounds for subsequent polygons on this
+            // slice and would otherwise wipe lastTravelBounds on the next slice transition.
+            const savedLastTravelBounds = lastTravelBounds;
             setContouring(true);
 
             // poly points are in untranslated widget space
@@ -1077,10 +1081,27 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
                 }
             }
 
-            // resume normal emit rules and restore travel bounds
-            setContouring(false);
-            travelBounds = savedTravelBounds;
+            // resume normal emit rules and restore prior travel boundary and move step
+            setContouring(false, savedDiamMove, savedCoastline);
+            travelBounds = savedBounds;
             lastTravelBounds = savedLastTravelBounds;
+        }
+
+        // Close the loop after ease-down rotation so the duplicate closing vertex
+        // never ends up in the middle of the path leaving an uncut gap.
+        if (!contouring && poly.isClosed() && points.length) {
+            points.push(points[0].clone());
+        }
+
+        // Run arc detection on the final rotated, closed order so arcs spanning
+        // the ease-down exit index are not split or truncated.
+        if (arcing) {
+            poly = newPolygon(points).setOpenValue(poly.open).detectArcs({
+                tolerance: camArcTolerance,
+                arcRes: camArcResolution,
+                minPoints: 5
+            });
+            points = poly.points;
         }
 
         let lastOut;
@@ -1261,10 +1282,12 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
             update((opSum + (progress * weight)) / opTot, message || op.type(), message);
         });
         opSum += weight;
-        if (tool && printPoint && cop.type !== 'shadow') {
+        const endsWithGcode = cop.type === 'gcode' ||
+            Boolean(newOutput.filter(layer => Array.isArray(layer)).peek()?.some(rec => rec.gcode));
+        if (tool && printPoint && cop.type !== 'shadow' && !endsWithGcode) {
             newLayer();
             if (!isIndex) {
-                layerPush(printPoint.clone().setZ(stockZClear), 0, 0, tool);
+                layerPush(printPoint.clone().setZ(zSafe), 0, 0, tool);
                 newLayer();
             }
         }
@@ -1274,8 +1297,8 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
     // re-inject that point into the last layer generated
     if (printPoint && newOutput.length) {
         let lastLayer = newOutput.filter(layer => Array.isArray(layer)).peek();
-        if (Array.isArray(lastLayer)) {
-            if (printPoint.z < stockZClear) printPoint.setZ(stockZClear);
+        if (Array.isArray(lastLayer) && !lastLayer.some(rec => rec.gcode)) {
+            if (printPoint.z < zSafe) printPoint.setZ(zSafe);
             print.addOutput(lastLayer, printPoint, 0, 0, tool);
         }
     }

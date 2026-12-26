@@ -68,7 +68,7 @@ export function tip2tipJoin(paths, startPoint, mergeDist) {
         }
         if (newp.length && dist < mergeDist) {
             let lastpath = newp.peek();
-            newp.push(newPolygon().addPoints([
+            newp.push(newPolygon().setOpen().addPoints([
                 lastpath.last(),
                 next.path.first()
             ]));
@@ -111,11 +111,11 @@ export function poly2polyEmit(array, startPoint, emitter, opt = {}) {
                     continue;
                 }
                 if (d2l < mindist && d2l < d2f && opt.swapdir !== false) {
-                    poly.reverse();
-                    found = { poly: poly, index: 0, point: poly.first() };
+                    // Defer reversing until after the scan so losing candidates are never mutated
+                    found = { poly: poly, index: 0, point: poly.last(), reverse: true };
                     mindist = d2l;
                 } else if (d2f < mindist) {
-                    found = { poly: poly, index: 0, point: poly.first() };
+                    found = { poly: poly, index: 0, point: poly.first(), reverse: false };
                     mindist = d2f;
                 }
                 continue;
@@ -131,11 +131,19 @@ export function poly2polyEmit(array, startPoint, emitter, opt = {}) {
                 }
             });
         }
-        if (!found || opt.term) {
+        if (!found) {
             break;
+        }
+        if (found.reverse) {
+            found.poly.reverse();
+            found.point = found.poly.first();
         }
         found.poly[marker] = true;
         startPoint = emitter(found.poly, found.index, ++count, startPoint) || found.point;
+        // Stop after emitting the winning polygon when single-match termination is requested
+        if (opt.term) {
+            break;
+        }
     }
 
     // undo delete marks
@@ -157,6 +165,10 @@ export function calc_normal(p1, p2) {
     let dx = p2.x - p1.x;
     let dy = p2.y - p1.y;
     let len = Math.sqrt(dx * dx + dy * dy);
+    // Avoid dividing by zero on vertical or duplicate 2D segments.
+    if (len === 0) {
+        return { dx: 0, dy: 0, p1, p2, len: 0 };
+    }
     let mn = (1 / len);
     dx *= mn;
     dy *= mn;
@@ -264,7 +276,8 @@ export function pointsToPath(points, offset, open, miter = 1.5) {
     // next segment info is associated with the current point
     const nupoints = [];
     const length = points.length;
-    if (length === 2 && points[0].isEqual(points[1])) {
+    // Return empty for both duplicate endpoints and vertical 2-point segments with zero XY length.
+    if (length === 2 && (points[0].isEqual(points[1]) || Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y) === 0)) {
         return {};
     }
     const dedup = (open && length > 2) || (!open && length > 3);
@@ -657,7 +670,7 @@ export function shapeToPath(shape, points, closed) {
 export function arcToPath(start, end, arcdivs = 24, opts) {
     let { clockwise, center, radius } = opts;
 
-    if (end.x === undefined && end.x === undefined && center === undefined) {
+    if ((end.x === undefined || end.y === undefined) && center === undefined) {
         // bambu generates loop z or wipe loop arcs in place
         // console.log({ skip_empty_arc: rec });
         return;
@@ -681,11 +694,10 @@ export function arcToPath(start, end, arcdivs = 24, opts) {
             // triangulate
             pr2 = base.util.center2pr(start, end, radius, clockwise);
         }
-        center.x = pr2.x;
-        center.y = pr2.y;
-        center.r = radius;
+        center = { x: pr2.x, y: pr2.y, r: radius };
     } else {
         console.log({ malfomed_arc: { radius, center, clockwise, start, end } });
+        return;
     }
 
     //deltas
@@ -710,7 +722,8 @@ export function arcToPath(start, end, arcdivs = 24, opts) {
     let dd = Math.sqrt(dx * dx + dy * dy);
 
     let arr = [] // point accumulator
-    for (let i = 0; i <= steps - 2; i++) {
+    // Emit all `steps` points (0..steps-1) so one step remains to the caller-appended endpoint
+    for (let i = 0; i < steps; i++) {
         if (isNaN(center.r) || isNaN(center.x) || isNaN(center.y)) {
             console.log({ malfomed_arc: { radius, clockwise, start, end } });
         }

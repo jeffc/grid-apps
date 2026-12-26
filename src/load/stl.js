@@ -6,6 +6,34 @@ const CDH = 'Content-Disposition';
 const { Vector3, computeFaceNormal } = THREE;
 
 /**
+ * Extract a filename from a Content-Disposition header value.
+ * Prefers RFC 5987 filename* (stripping charset'lang' and percent-decoding)
+ * and falls back to plain quoted or unquoted filename=.
+ */
+function parseContentDispositionFilename(header) {
+    if (typeof header !== 'string') {
+        return undefined;
+    }
+    const extMatch = /(?:^|;)\s*filename\*\s*=\s*([^;]+)/i.exec(header);
+    if (extMatch) {
+        const rawExtValue = extMatch[1].trim().replace(/^"(.*)"$/, '$1');
+        const rfc5987Match = /^[^']*'[^']*'(.*)$/.exec(rawExtValue);
+        if (rfc5987Match) {
+            try {
+                const decoded = decodeURIComponent(rfc5987Match[1].trim());
+                if (decoded) {
+                    return decoded;
+                }
+            } catch {
+                // Ignore malformed percent-encoding and try plain filename= below.
+            }
+        }
+    }
+    const plainMatch = /(?:^|;)\s*filename\s*=\s*(?:"([^"]+)"|([^;\s]+))/i.exec(header);
+    return plainMatch ? (plainMatch[1] || plainMatch[2]) : undefined;
+}
+
+/**
  * Encode vertex array(s) to binary STL format
  * Automatically computes normals from triangle vertices
  * @param {Array} recs - array of {file: string, varr: Float32Array} records
@@ -196,14 +224,7 @@ export class STL {
                 response.arrayBuffer().then(buffer => {
                     stl.parse(buffer, scale);
 
-                    let cdhVal = response.headers.get(CDH);
-                    if (typeof cdhVal === "string") {
-                        cdhVal = cdhVal.split(';').map(v => v.trim()).filter(v => {
-                            return v.indexOf('filename=') === 0;
-                        }).map(v => {
-                            return v.substring(10, v.length - 1);
-                        })[0];
-                    }
+                    let cdhVal = parseContentDispositionFilename(response.headers.get(CDH));
                     if (callback) callback(stl.vertices, cdhVal);
                 });
             } else {
@@ -264,6 +285,9 @@ export class STL {
         let binData = this.convertToBinary(data);
 
         let isBinary = function () {
+            if (binData.byteLength < 84) {
+                return false;
+            }
             let expect, face_size, n_faces, reader;
             reader = new DataView(binData);
             face_size = (32 / 8 * 3) + ((32 / 8 * 3) * 3) + (16 / 8);
@@ -295,7 +319,6 @@ export class STL {
                 (reader.getUint8(index + 4) == 0x52 /*'R'*/) &&
                 (reader.getUint8(index + 5) == 0x3D /*'='*/)) {
                 hasColors = true;
-                colors = new Float32Array(faces * 3 * 3);
                 defaultR = reader.getUint8(index + 6) / 255;
                 defaultG = reader.getUint8(index + 7) / 255;
                 defaultB = reader.getUint8(index + 8) / 255;
@@ -309,7 +332,8 @@ export class STL {
             vertices = new Float32Array(faces * 3 * 3),
             normals = new Float32Array(faces * 3 * 3);
 
-        colors = hasColors ? new Uint16Array(faces * 3 * 3) : null;
+        // Normalized [0, 1] RGB channels require Float32Array, not Uint16Array
+        colors = hasColors ? new Float32Array(faces * 3 * 3) : null;
 
         for (let face = 0; face < faces; face++) {
 
@@ -366,19 +390,21 @@ export class STL {
             normals = [],
             patternFace = /facet([\s\S]*?)endfacet/g;
 
+        // Match optional leading digits (e.g. .5) and trailing dots (e.g. 1.) on all three axes
+        const num = '([\\-+]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][\\-+]?[0-9]+)?)';
         while ((result = patternFace.exec(data)) !== null) {
             resultText = result[0];
-            patternNormal = /normal[\s]+([\-+]?[0-9]+\.?[0-9]*([eE][\-+]?[0-9]+)?)+[\s]+([\-+]?[0-9]*\.?[0-9]+([eE][\-+]?[0-9]+)?)+[\s]+([\-+]?[0-9]*\.?[0-9]+([eE][\-+]?[0-9]+)?)+/g;
-            patternVertex = /vertex[\s]+([\-+]?[0-9]+\.?[0-9]*([eE][\-+]?[0-9]+)?)+[\s]+([\-+]?[0-9]*\.?[0-9]+([eE][\-+]?[0-9]+)?)+[\s]+([\-+]?[0-9]*\.?[0-9]+([eE][\-+]?[0-9]+)?)+/g;
+            patternNormal = new RegExp(`normal[\\s]+${num}[\\s]+${num}[\\s]+${num}`, 'g');
+            patternVertex = new RegExp(`vertex[\\s]+${num}[\\s]+${num}[\\s]+${num}`, 'g');
             while ((result = patternNormal.exec(resultText)) !== null) {
                 normals.push(parseFloat(result[1]));
+                normals.push(parseFloat(result[2]));
                 normals.push(parseFloat(result[3]));
-                normals.push(parseFloat(result[5]));
             }
             while ((result = patternVertex.exec(resultText)) !== null) {
                 vertices.push(parseFloat(result[1]) * scale);
+                vertices.push(parseFloat(result[2]) * scale);
                 vertices.push(parseFloat(result[3]) * scale);
-                vertices.push(parseFloat(result[5]) * scale);
             }
         }
 

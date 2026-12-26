@@ -207,8 +207,11 @@ export function extrude(poly, z = 1, opt = {}) {
     let bottom_face = earcutFaces;
     let z_top = z + zadd;
     let z_bottom = zadd;
-    let z_side_top = z;
+    let z_side_top = z + zadd;
     let z_side_bottom = z_bottom;
+    // Track only the chamfers actually emitted so side walls never shrink when an inset collapses or splits
+    let applied_top = 0;
+    let applied_bottom = 0;
 
     // chamfer bottom only on negative chamfer
     if (chamfer < 0) {
@@ -219,9 +222,10 @@ export function extrude(poly, z = 1, opt = {}) {
     // create chamfers (when defined)
     if (chamfer_top) {
         let inset = poly.offset(chamfer_top);
-        if (inset.length === 1) {
+        if (inset?.length === 1) {
             inset[0].setZ(z_top);
             top_face = earcut(inset[0]);
+            applied_top = chamfer_top;
             z_side_top -= chamfer_top;
             let renest = POLY.renest([poly.clone(true).setZ(z_side_top), inset[0]]);
             for (let rnpoly of renest) {
@@ -232,10 +236,10 @@ export function extrude(poly, z = 1, opt = {}) {
 
     if (chamfer_bottom) {
         let inset = poly.offset(chamfer_bottom);
-        if (inset.length === 1) {
-            inset[0].setZ(0);
+        if (inset?.length === 1) {
+            inset[0].setZ(z_bottom);
             bottom_face = earcut(inset[0]);
-            z_side_top -= chamfer_top || chamfer_bottom;
+            applied_bottom = chamfer_bottom;
             z_side_bottom += chamfer_bottom;
             let renest = POLY.renest([poly.clone(true).setZ(z_side_bottom), inset[0]]);
             for (let rnpoly of renest) {
@@ -258,7 +262,7 @@ export function extrude(poly, z = 1, opt = {}) {
     }
 
     // outside wall
-    let rib = z - chamfer_top - chamfer_bottom;
+    let rib = z - applied_top - applied_bottom;
     obj.appendAll(ribbonZ(poly, rib, z_side_bottom));
     for (let inner of poly.inner || []) {
         // inside wall(s)

@@ -8,6 +8,7 @@ import { newSlice, newTop } from '../../../core/slice.js';
 import { layerProcessTops, layerDiff } from '../../fdm/work/slice.js';
 import { PNG } from '../../../../ext/pngjs.esm.js';
 import { SLA } from './init-work.js';
+import { getSLAFormat } from '../core/formats.js';
 
 let fill_cache;
 
@@ -46,39 +47,40 @@ export function sla_slice(settings, widget, onupdate, ondone) {
     let smallDims = { x: 200, y: 125 };
     let largeDims = { x: 400, y: 300 };
 
-    switch (device.deviceName) {
-        case 'Anycubic.Photon':
-        case 'Anycubic.Photon.S':
-            // defaults above
-            break;
-        case 'Creality.Halot.One':
-        case 'Creality.Halot.Max':
-        case 'Creality.Halot.Sky':
-            smallDims = { x: 116, y: 116 };
-            largeDims = { x: 290, y: 290 };
-            break;
+    // Use resolved export format so every CXDLP device gets matching 116x116 / 290x290 thumbnails
+    if (getSLAFormat(device) === 'cxdlp') {
+        smallDims = { x: 116, y: 116 };
+        largeDims = { x: 290, y: 290 };
     }
 
-    let sws = self.kiri_worker.current.snap.url;
-    let b64 = atob(sws.substring(sws.indexOf(',') + 1));
-    let bin = Uint8Array.from(b64, c => c.charCodeAt(0));
-    let img = new PNG();
-    img.parse(bin, (err, data) => {
-        SLA.preview = img;
-        SLA.previewSmall = samplePNG(img, smallDims.x, smallDims.y);
-        SLA.previewLarge = samplePNG(img, largeDims.x, largeDims.y);
-    });
+    // Guard missing snapshots (e.g. Engine.slice()) and await async PNG decoding
+    let sws = self.kiri_worker.current.snap?.url;
+    let previewReady = Promise.resolve();
+    if (sws) {
+        let b64 = atob(sws.substring(sws.indexOf(',') + 1));
+        let bin = Uint8Array.from(b64, c => c.charCodeAt(0));
+        let img = new PNG();
+        previewReady = new Promise(resolve => {
+            img.parse(bin, (err, data) => {
+                if (!err && data) {
+                    SLA.preview = img;
+                    SLA.previewSmall = samplePNG(img, smallDims.x, smallDims.y);
+                    SLA.previewLarge = samplePNG(img, largeDims.x, largeDims.y);
+                }
+                resolve();
+            });
+        });
+    } else {
+        SLA.preview = undefined;
+        SLA.previewSmall = undefined;
+        SLA.previewLarge = undefined;
+    }
     let height = process.slaSlice || 0.05;
 
     async function onSliceDone(slices) {
+        await previewReady;
         // remove empty slices
         slices = widget.slices = slices.filter(slice => slice.tops.length);
-        if (!process.slaOpenTop && !process.xray) {
-            // re-add last empty slice for closed top
-            let cap = newSlice(bounds.max.z + height);
-            cap.index = slices.last().index + 1;
-            slices.push(cap);
-        }
         // prepend raft layers to slices array
         if (process.slaSupportEnable && process.slaSupportLayers > 0) {
             let layers = process.slaSupportLayers,
@@ -87,7 +89,8 @@ export function sla_slice(settings, widget, onupdate, ondone) {
                 polys = [],
                 gap = process.slaSupportGap, // gap layers above raft
                 grow = height, // union per layer expand
-                off = 1 - (layers * grow); // starting union offset from part
+                // Clamp starting offset >= 0 so tall rafts do not erode narrow geometry to empty
+                off = Math.max(0, 1 - (layers * grow)); // starting union offset from part
             let outer = slices.forEach(slice => {
                 // poly.clone prevents inner voids from forming
                 polys.appendAll(slice.tops.map(t => t.poly.clone()));
@@ -134,7 +137,10 @@ export function sla_slice(settings, widget, onupdate, ondone) {
             slices[i-1].up = slices[i];
             slices[i].down = slices[i-1];
         }
-        let solidLayers = Math.round(process.slaShell / process.slaSlice);
+        // Ensure any positive shell thickness yields at least one solid wall/cap layer
+        let solidLayers = process.slaShell > 0
+            ? Math.max(1, Math.round(process.slaShell / (process.slaSlice || process.slaShell)))
+            : 0;
         // compute total work for progress bar
         work_total = [
             5,  // shell
@@ -168,17 +174,49 @@ export function sla_slice(settings, widget, onupdate, ondone) {
                 slice.unioned = POLY.nest(POLY.flatten(slice.topShells()));
             }
             forSlices(slices, 10, doUnionSolid, "solid");
+            // Project base and top caps onto hollowed slices when ends are closed
+            if (!process.slaOpenBase || !process.slaOpenTop) {
+                let modelSlices = slices.filter(s => !s.synth && s.tops.length);
+                if (!process.slaOpenBase) {
+                    for (let i = 0; i < modelSlices.length; i++) {
+                        let src = modelSlices[i];
+                        let capPolys = src.bridges?.length ? src.bridges : (i === 0 ? src.topPolys() : null);
+                        if (!capPolys?.length) continue;
+                        for (let k = 0; k < solidLayers && i + k < modelSlices.length; k++) {
+                            let dst = modelSlices[i + k];
+                            let clipped = POLY.trimTo(capPolys.map(p => p.clone(true).setZ(dst.z)), dst.topPolys());
+                            if (clipped.length) {
+                                dst.unioned = POLY.union(dst.unioned.concat(clipped), 0, true);
+                            }
+                        }
+                    }
+                }
+                if (!process.slaOpenTop) {
+                    for (let i = modelSlices.length - 1; i >= 0; i--) {
+                        let src = modelSlices[i];
+                        let capPolys = src.flats?.length ? src.flats : (i === modelSlices.length - 1 ? src.topPolys() : null);
+                        if (!capPolys?.length) continue;
+                        for (let k = 0; k < solidLayers && i - k >= 0; k++) {
+                            let dst = modelSlices[i - k];
+                            let clipped = POLY.trimTo(capPolys.map(p => p.clone(true).setZ(dst.z)), dst.topPolys());
+                            if (clipped.length) {
+                                dst.unioned = POLY.union(dst.unioned.concat(clipped), 0, true);
+                            }
+                        }
+                    }
+                }
+            }
         } else {
             forSlices(slices, 10, (slice) => {
                 if (slice.synth) return;
                 slice.unioned = slice.topPolys();
             }, "solid");
         }
-        if (process.slaFillDensity && process.slaShell) {
+        if (process.slaFillDensity && process.slaShell && process.slaFillLine > 0) {
             fill_cache = [];
             forSlices(slices, 60, (slice) => {
                 if (slice.synth) return;
-                fillPolys(slice, settings);
+                fillPolys(slice, settings, bounds);
             }, "infill");
         }
         if (process.slaSupportEnable && process.slaSupportDensity) {
@@ -208,7 +246,7 @@ export function sla_slice(settings, widget, onupdate, ondone) {
             return onupdate(0.0 + v * 0.25);
         }
     }).then(output => {
-        let slices = widget.slices = output.slices.map(data => {
+        let slices = widget.slices = (output?.slices || []).map(data => {
             let { z, lines, groups } = data;
             let tops = POLY.nest(groups);
             return newSlice(z).addTops(tops);
@@ -282,7 +320,8 @@ function computeSupports(widget, process, progress) {
     let slices = widget.slices,
         baseIndex = widget.lastraft ? widget.lastraft.index : 0,
         spacing = supportSpacing(process),
-        points = Math.bound(process.slaSupportPoints || 8, 5, 16),
+        // Align clamp with defaults.js (4) and init-menu.js bound(3, 10)
+        points = Math.bound(process.slaSupportPoints || 4, 3, 10),
         tipRadius = Math.bound(process.slaSupportSize * 0.08, 0.025, 0.08),
         branchRadius = Math.bound(process.slaSupportSize * 0.24, tipRadius, 0.32),
         trunkRadius = Math.bound(process.slaSupportSize * 0.55, branchRadius, 1.20),
@@ -558,8 +597,24 @@ function supportSelfDistance(process) {
     );
 }
 
+function collectSolidBridgePolygons(poly, out) {
+    out.push(poly);
+    if (poly.inner) {
+        for (let hole of poly.inner) {
+            // Skip hole rings; recurse only into solid islands nested inside holes
+            if (hole.inner) {
+                for (let island of hole.inner) {
+                    collectSolidBridgePolygons(island, out);
+                }
+            }
+        }
+    }
+    return out;
+}
+
 function sampleBridgePolygon(poly, z, spacing, points) {
-    let flats = poly.clone(true).flattenTo([]),
+    // Keep inner hole rings attached to their owning solid polygon instead of flattening them as solids
+    let flats = collectSolidBridgePolygons(poly.clone(true), []),
         emitted = 0;
 
     flats.forEach(flat => {
@@ -590,9 +645,11 @@ function sampleBridgePolygon(poly, z, spacing, points) {
 
     if (!emitted && poly.length) {
         let center = poly.center();
-        center.z = z;
-        center.supportArea = poly.areaDeep();
-        points.push(center);
+        if (center && center.isInPolygon(poly)) {
+            center.z = z;
+            center.supportArea = poly.areaDeep();
+            points.push(center);
+        }
     }
 }
 
@@ -1477,25 +1534,41 @@ function lerp(a, b, t) {
     return a + (b - a) * t;
 }
 
-function fillPolys(slice, settings) {
+function fillPolys(slice, settings, widgetBounds) {
     let process = settings.process,
-        device = settings.device,
-        polys = slice.unioned,
-        bounds = settings.bounds,
-        width = bounds.max.x - bounds.min.x,
-        depth = bounds.max.y - bounds.min.y,
-        max = Math.max(width,depth),
-        seq = Math.round(process.slaFillLine / process.slaSlice),
-        linew = process.slaFillLine,
+        // Prefer widget-local bounds (matches slice.tops) and fall back to settings.bounds
+        bounds = widgetBounds || settings.bounds,
+        linew = process.slaFillLine;
+
+    if (!bounds || !(linew > 0) || !(process.slaFillDensity > 0)) {
+        return;
+    }
+
+    let width = bounds.max.x - bounds.min.x,
+        depth = bounds.max.y - bounds.min.y;
+
+    if (!(width > 0) || !(depth > 0)) {
+        return;
+    }
+
+    let center_x = (bounds.min.x + bounds.max.x) / 2,
+        center_y = (bounds.min.y + bounds.max.y) / 2,
+        sliceHeight = process.slaSlice > 0 ? process.slaSlice : linew,
+        // Clamp seq >= 1 so very small slaFillLine never divides by zero
+        seq = Math.max(1, Math.round(linew / sliceHeight)),
         units_w = (width / linew) * process.slaFillDensity,
         units_d = (depth / linew) * process.slaFillDensity,
         step_x = width / units_w,
         step_y = depth / units_d,
-        start_x = -(width / 2),
-        start_y = -(depth / 2),
-        end_x = width / 2,
-        end_y = depth / 2,
+        start_x = bounds.min.x,
+        start_y = bounds.min.y,
+        end_x = bounds.max.x,
+        end_y = bounds.max.y,
         fill = [];
+
+    if (!(step_x > 0) || !(step_y > 0) || !Number.isFinite(step_x) || !Number.isFinite(step_y)) {
+        return;
+    }
 
     let seq_i = Math.floor(slice.index / seq),
         seq_c = seq_i % 4,
@@ -1506,7 +1579,7 @@ function fillPolys(slice, settings) {
         fill.push(
             newPolygon().centerRectangle({
                 x: x + step_x/2,
-                y: 0,
+                y: center_y,
                 z: slice.z
             }, linew, depth)
         );
@@ -1516,7 +1589,7 @@ function fillPolys(slice, settings) {
     for (let y=start_y; y<end_y; y += step_y) {
         fill.push(
             newPolygon().centerRectangle({
-                x: 0,
+                x: center_x,
                 y: y + step_y/2,
                 z: slice.z
             }, width, linew)

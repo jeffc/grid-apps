@@ -117,12 +117,10 @@ class KeyboardControl {
             case 27:
                 // blur text input focus
                 this.#DOC.activeElement.blur();
-                // dismiss modals
+                // dismiss modals (dialogs share modal.hide(), so avoid calling it twice)
                 this.#api.modal.hide();
                 // deselect widgets
                 this.#platform.deselect();
-                // hide all dialogs
-                this.#api.dialog.hide();
                 // cancel slicing
                 this.#api.function.cancel();
                 // trigger escape handlers (used by FDM mode for support editing)
@@ -221,6 +219,13 @@ class KeyboardControl {
                     this.#api.space.restore();
                 }
                 break;
+            case 87: // 'w' for toggle model edges (moved from keypress so Ctrl+W fires)
+                if (evt.ctrlKey && !this.#api.modal.visible() && !this.inputHasFocus()) {
+                    evt.preventDefault();
+                    evt.stopPropagation();
+                    $('render-edges').onclick();
+                }
+                break;
         }
     }
 
@@ -254,13 +259,12 @@ class KeyboardControl {
         }
 
         // Handle widget grouping (disabled: broken, conflicts with hash settings)
-        if (evt.ctrlKey) {
-            switch (evt.key) {
-                // case 'g': return this.#api.group.merge();
-                // case 'u': return this.#api.group.split();
-                case 'w': return $('render-edges').onclick();
-            }
-        }
+        // if (evt.ctrlKey) {
+        //     switch (evt.key) {
+        //         case 'g': return this.#api.group.merge();
+        //         case 'u': return this.#api.group.split();
+        //     }
+        // }
 
         let api = this.#api;
         let isWireframe = api.local.getBoolean('model.wireframe');

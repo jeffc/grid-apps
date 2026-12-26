@@ -76,8 +76,14 @@ export class Line {
             d1x = (p2.x - p1.x),
             d1y = (p2.y - p1.y),
             d2x = (p4.x - p3.x),
-            d2y = (p4.y - p3.y);
-        return Math.abs( (d2y * d1x) - (d2x * d1y) ) < 0.0001;
+            d2y = (p4.y - p3.y),
+            len1 = Math.hypot(d1x, d1y),
+            len2 = Math.hypot(d2x, d2y);
+        // Normalize by segment lengths so tiny 90-degree corners are not treated as collinear
+        if (len1 === 0 || len2 === 0) {
+            return false;
+        }
+        return Math.abs((d2y * d1x) - (d2x * d1y)) / (len1 * len2) < 0.0001;
     }
 }
 

@@ -78,7 +78,7 @@ function sliceEmitObjects(print, slice, groups, opt = { }) {
 
     if (grouped) {
         let group = [];
-        let outer = slice.offset;
+        let outer = opt.offset || slice.offset;
         let inner = outer.map(poly => poly.inner || []).flat();
         // preserve slice thickness in group
         group.thick = slice.thick;
@@ -87,11 +87,11 @@ function sliceEmitObjects(print, slice, groups, opt = { }) {
         polyOut(outer, group, "out", outer.length > 1);
         groups.push(group);
     } else {
-        for (let top of slice.offset) {
+        for (let top of opt.offset || slice.offset) {
             let group = [];
             group.thick = slice.thick;
-            polyOut([ top ], group, "in");
-            polyOut(top.inner || [], group, "out");
+            polyOut(top.inner || [], group, "in");
+            polyOut([ top ], group, "out");
             groups.push(group);
         }
     }
@@ -116,7 +116,9 @@ function laser_slice(settings, widget, onupdate, ondone) {
         return ondone("invalid slice height");
     }
 
-    let { ctSliceSingle, ctSliceHeight, ctSliceHeightMin, ctOmitInner } = proc;
+    let { ctSliceSingle, ctSliceHeight, ctSliceHeightMin, ctOmitInner, ctOutStack } = proc;
+    // Gate ctOutStack on LASER mode so DRAG/WEDM ignore stale 3D stack flags when applying ctOutFilter.
+    ctOutStack = ctOutStack && settings.mode === 'LASER';
     let bounds = widget.getBoundingBox();
     let points = widget.getPoints();
     let indices = [];
@@ -152,6 +154,8 @@ function laser_slice(settings, widget, onupdate, ondone) {
                     });
                 }
             }
+            // Round indices to 3 decimals to match slicer.slice() (v.round(3)) so indexOf(z) succeeds
+            indices = indices.map(v => typeof v === 'number' ? v.round(3) : v);
             return indices;
         },
         onupdate(v) {
@@ -166,7 +170,8 @@ function laser_slice(settings, widget, onupdate, ondone) {
             // optional cleaning, smoothing, filtering steps
             // if we're going to re-export an stl
             if (ctOutClean) {
-                tops.map(top => top.clean(true));
+                // Reassign cleaned array and skip open paths so clean() actually takes effect safely
+                tops = tops.map(top => top.isOpen() ? top : top.clean(true));
                 POLY.setZ(tops, z);
             }
             // running this here vs at output time seems to cause manifold issues ?!?
@@ -176,7 +181,8 @@ function laser_slice(settings, widget, onupdate, ondone) {
             //     tops = POLY.offset(tops, -ctOutSmooth);
             //     POLY.setZ(tops, z);
             // }
-            if (ctOutFilter) {
+            // Only apply ctOutFilter when 3D stack mode exposes the filter control in the UI
+            if (ctOutStack && ctOutFilter) {
                 tops = tops.filter(top => top.area() > ctOutFilter);
             }
             // for WireEDM, we commonly omit inner polys because we can't
@@ -186,6 +192,16 @@ function laser_slice(settings, widget, onupdate, ondone) {
             }
             let slice = newSlice(z).addTops(tops);
             slice.index = indices.indexOf(z);
+            // Populate layer thickness so {thick} macros and SVG h attributes receive finite numbers
+            if (ctSliceHeight) {
+                slice.thick = ctSliceHeight;
+            } else if (slice.index > 0) {
+                slice.thick = (z - indices[slice.index - 1]).round(3);
+            } else if (indices.length > 1) {
+                slice.thick = (indices[1] - z).round(3);
+            } else {
+                slice.thick = bounds.max.z - bounds.min.z;
+            }
             // create top offsets (even if 0)
             let offsets = slice.offset = offset ?
                 POLY.offset(tops, offset, {z: slice.z, miter: 2 / offset}) : tops;
@@ -303,33 +319,51 @@ async function laser_prepare(widgets, settings, update) {
                 }
                 print.PPP(poly, gather, {
                     extrude: poly.depth,
-                    rate: poly.depth * 10
+                    rate: poly.depth * 10,
+                    simple: isKnife
                 })
             }
             layers.push(gather);
         } else {
-            // output a layer for each slice
-            if (isKnife) {
-                for (let slice of widget.slices) {
-                    slice.offset = POLY
-                        .flatten(slice.offset)
-                        .map(poly => generateDragKnifePath(poly, ctOutKnifeTip));
-                    // for (let poly of slice.offset) {
-                    //     addKnifeRadii(poly, ctOutKnifeTip);
-                    //     if (poly.inner) poly.inner.forEach(ip => {
-                    //         addKnifeRadii(ip, -ctOutKnifeTip);
-                    //     });
-                    // }
+            // output a layer for each slice without mutating slice.offset in DRAG mode
+            // Flatten inner contours before their enclosing outer contours so holes cut first
+            function flattenInnerFirst(list, out = []) {
+                for (let poly of list || []) {
+                    if (poly.inner) {
+                        flattenInnerFirst(poly.inner, out);
+                    }
+                    out.push(poly);
                 }
+                return out;
             }
             let lastEmit;
-            let slices = ctOutStack ? widget.slices.reverse() : widget.slices;
-            for (let slice of slices) {
-                lastEmit = sliceEmitObjects(print, slice, layers, {simple: isKnife, lastEmit});
+            // Avoid shadowing outer numeric `slices` progress counter (which caused NaN updates)
+            let sliceList = ctOutStack ? widget.slices.reverse() : widget.slices;
+            let wpos = widget.track?.pos;
+            let hasWPos = wpos && (wpos.x || wpos.y);
+            for (let slice of sliceList) {
+                let offset;
+                if (isKnife) {
+                    // Deep clone so points (and any inner holes) stay isolated even when knife tip offset is 0
+                    offset = flattenInnerFirst(slice.offset).map(poly => {
+                        let copy = poly.clone(true);
+                        if (hasWPos) {
+                            copy.move({ x: wpos.x, y: wpos.y });
+                        }
+                        return generateDragKnifePath(copy, ctOutKnifeTip);
+                    });
+                } else if (hasWPos) {
+                    // Apply arrange-view translation on a deep clone so slice.offset and inner holes stay intact
+                    offset = (slice.offset || []).map(poly => poly.clone(true).move({ x: wpos.x, y: wpos.y }));
+                }
+                lastEmit = sliceEmitObjects(print, slice, layers, {simple: isKnife, lastEmit, offset});
                 update((slices++ / totalSlices) * 0.5, "prepare");
             }
         }
     }
+
+    // detect manual positioning: any widget moved from origin skips auto-layout
+    let hasManualPositions = widgets.some(w => w.track?.pos?.x || w.track?.pos?.y);
 
     // for tile layout packing
     let dw = device.bedWidth / 2,
@@ -356,8 +390,8 @@ async function laser_prepare(widgets, settings, update) {
         return packer.rescale(1.1, 1.1);
     });
 
-    // reposition tiles into their packed locations (unless 3d stack)
-    if (!(ctOutStack || ctSliceSingle))
+    // reposition tiles into their packed locations (unless 3d stack or manual positions)
+    if (!(ctOutStack || ctSliceSingle || hasManualPositions))
     for (let tile of tiles) {
         let { fit, bounds } = tile;
         for (let { poly } of tile) {
@@ -425,7 +459,7 @@ async function laser_prepare(widgets, settings, update) {
             }
         }
         update(0.5 + progress * 0.5, "render", layer);
-    }, { thin: true, z: ctOutStack ? undefined : 0, action: "cut", moves: process.isKnife });
+    }, { thin: true, z: ctOutStack ? undefined : 0, action: "cut", moves: isKnife });
 };
 
 function laser_export(print, online, ondone) {
@@ -436,6 +470,15 @@ function laser_export(print, online, ondone) {
  *
  */
 function exportElements(settings, output, onpre, onpoly, onpost, onpoint, onlayer) {
+    // Clone points so repeated exports never double-shift or toggle inversions
+    output = output.map(layer => {
+        let copy = layer.map(out => ({
+            ...out,
+            point: out.point.clone ? out.point.clone() : { ...out.point }
+        }));
+        copy.thick = layer.thick;
+        return copy;
+    });
     let { process, device } = settings,
         { bedWidth, bedDepth } = device,
         { ctOriginCenter, ctOriginBounds } = process,
@@ -446,8 +489,9 @@ function exportElements(settings, output, onpre, onpoly, onpost, onpoint, onlaye
         point,
         poly = [],
         off = ctOriginBounds ? {x:ctOriginOffX||0, y:ctOriginOffY||0} : {x:0, y:0},
-        min = {x:0, y:0},
-        max = {x:0, y:0},
+        // Seed bounds at +/-Infinity so all-positive and all-negative geometry are not pulled to (0,0)
+        min = {x: Infinity, y: Infinity},
+        max = {x: -Infinity, y: -Infinity},
         size = {w:0, h:0};
 
     // compute bounds for entire output
@@ -462,6 +506,9 @@ function exportElements(settings, output, onpre, onpoly, onpost, onpoint, onlaye
             max.y = Math.max(max.y, point.y);
         });
     });
+    if (!isFinite(min.x)) {
+        min.x = min.y = max.x = max.y = 0;
+    }
     size.w = max.x - min.x;
     size.h = max.y - min.y;
 
@@ -514,33 +561,56 @@ function exportElements(settings, output, onpre, onpoly, onpost, onpoint, onlaye
         min.y = 0;
     }
 
-    onpre(min, max, ctOutPower, ctOutSpeed);
+    // Pass computed bounds as an optional 5th argument so exportSVG frames transformed points inside viewBox
+    onpre(min, max, ctOutPower, ctOutSpeed, bounds);
 
     // output each layer with moves between them
     output.forEach((layer, index) => {
-        let thick = 0;
+        // Seed from layer.thick because sliceEmitObjects stores thickness on the layer array
+        let thick = layer.thick ?? 0;
         let color = 0;
+        let rawPoly = [];
+        let explicitOpen = undefined;
         layer.forEach((out, li) => {
-            thick = out.thick;
+            thick = out.thick ?? thick;
             point = out.point;
             if (onlayer) {
-                onlayer(index, point.z, out.thick, output.length);
+                onlayer(index, point.z, thick, output.length);
             }
             if (out.emit) {
                 color = out.emit;
                 if (last && poly.length === 0) {
+                    rawPoly.push(last);
                     poly.push(onpoint(last));
                 }
+                if (out.open !== undefined) {
+                    explicitOpen = out.open;
+                }
+                rawPoly.push(point);
                 poly.push(onpoint(point));
             } else if (poly.length > 0) {
-                onpoly(poly, color, thick);
+                let closed = rawPoly.length >= 3 &&
+                    Math.abs(rawPoly[0].x - rawPoly[rawPoly.length - 1].x) < 1e-4 &&
+                    Math.abs(rawPoly[0].y - rawPoly[rawPoly.length - 1].y) < 1e-4;
+                let open = explicitOpen ?? !closed;
+                poly.open = open;
+                onpoly(poly, color, thick, open);
                 poly = [];
+                rawPoly = [];
+                explicitOpen = undefined;
             }
             last = point;
         });
         if (poly.length > 0) {
-            onpoly(poly, color, thick);
+            let closed = rawPoly.length >= 3 &&
+                Math.abs(rawPoly[0].x - rawPoly[rawPoly.length - 1].x) < 1e-4 &&
+                Math.abs(rawPoly[0].y - rawPoly[rawPoly.length - 1].y) < 1e-4;
+            let open = explicitOpen ?? !closed;
+            poly.open = open;
+            onpoly(poly, color, thick, open);
             poly = [];
+            rawPoly = [];
+            explicitOpen = undefined;
         }
     });
 
@@ -602,11 +672,29 @@ function exportGCode(settings, data) {
     let space = dev.gcodeSpace ? ' ' : '';
     let max_power = dev.laserMaxPower || 255;
     let power = max_power;
-    let cut_on = dev.gcodeLaserOn || dev.gcodeWaterOn || dev.gcodeKnifeDn || [];
-    let cut_off = dev.gcodeLaserOff || dev.gcodeWaterOff || dev.gcodeKnifeUp || [];
-    let isKnife = proc.isKnife;
+    let mode = (settings.mode || dev.mode || '').toUpperCase();
+    let nonEmpty = arr => Array.isArray(arr) && arr.length > 0 ? arr : null;
+    // Select cut macros for the active 2D mode instead of chaining || on truthy empty arrays
+    let cut_on, cut_off;
+    if (mode === 'DRAG') {
+        cut_on = dev.gcodeKnifeDn || [];
+        cut_off = dev.gcodeKnifeUp || [];
+    } else if (mode === 'WJET') {
+        cut_on = dev.gcodeWaterOn || [];
+        cut_off = dev.gcodeWaterOff || [];
+    } else if (mode === 'LASER') {
+        cut_on = dev.gcodeLaserOn || [];
+        cut_off = dev.gcodeLaserOff || [];
+    } else {
+        // Fallback for mode-agnostic callers and WEDM: skip empty arrays so later keys remain reachable
+        cut_on = nonEmpty(dev.gcodeLaserOn) || nonEmpty(dev.gcodeWaterOn) || nonEmpty(dev.gcodeKnifeDn) || [];
+        cut_off = nonEmpty(dev.gcodeLaserOff) || nonEmpty(dev.gcodeWaterOff) || nonEmpty(dev.gcodeKnifeUp) || [];
+    }
+    // Derive drag-knife behavior from mode since process.isKnife is never populated
+    let isKnife = settings.mode === 'DRAG';
     let knifeDepth = proc.ctOutKnifeDepth;
     let passes = isKnife ? proc.ctOutKnifePasses : 1;
+    let polyIndex = 0;
 
     exportElements(
         settings,
@@ -621,12 +709,13 @@ function exportGCode(settings, data) {
             power = (max_power * (pct / 100)).toFixed(3);
 
             (dev.gcodePre || []).forEach(line => {
-                lines.push(line);
+                // Expand {power} in header macros (e.g., Snapmaker A250T/A350T M3 P{power} S255)
+                lines.push(line.replaceAll('{power}', power));
             });
         },
         function(poly, color, thick) {
             if (isKnife) {
-                lines.push(`; start new poly id=${poly.id} len=${poly.length}`);
+                lines.push(`; start new poly id=${polyIndex++} len=${poly.length}`);
             }
             for (let i=1; i<passes + 1; i++) {
                 poly.forEach(function(point, index) {
@@ -644,7 +733,7 @@ function exportGCode(settings, data) {
                         cut_on.forEach(line => {
                             line = line.replace('{power}', power);
                             line = line.replace('{color}', color);
-                            line = line.replace('{thick}', thick);
+                            line = line.replace('{thick}', thick ?? 0);
                             line = line.replace('{z}', z);
                             lines.push(line);
                         });
@@ -683,7 +772,10 @@ function exportGCode(settings, data) {
  */
 function exportSVG(settings, data, cut_color) {
     let { process } = settings;
-    let { ctOutInches, ctOutStack, ctOutShaper } = process;
+    let isLaser = settings.mode === 'LASER';
+    let { ctOutInches, ctOutShaper } = process;
+    // Match laser_prepare(): 3D stack output only applies in LASER mode
+    let ctOutStack = process.ctOutStack && isLaser;
     let swidth = "0.1mm";
     let zcolor = process.ctOutZColor ? 1 : 0;
     let lines = [], dx = 0, dy = 0, my, z = 0;
@@ -702,12 +794,20 @@ function exportSVG(settings, data, cut_color) {
     exportElements(
         settings,
         data,
-        function(min, max) {
-            let width = (max.x - min.x),
-                height = (max.y - min.y);
-            dx = min.x;
-            dy = min.y;
-            my = max.y;
+        function(min, max, pct, speed, bounds) {
+            // Frame SVG viewBox around actual transformed point bounds so centered geometry is not clipped
+            let hasBounds = bounds &&
+                isFinite(bounds.minx) && isFinite(bounds.maxx) &&
+                isFinite(bounds.miny) && isFinite(bounds.maxy);
+            let bx0 = hasBounds ? bounds.minx : min.x;
+            let bx1 = hasBounds ? bounds.maxx : max.x;
+            let by0 = hasBounds ? bounds.miny : min.y;
+            let by1 = hasBounds ? bounds.maxy : max.y;
+            let width = bx1 - bx0,
+                height = by1 - by0;
+            dx = bx0;
+            dy = by0;
+            my = by1;
             lines.push('<?xml version="1.0" standalone="no"?>');
             lines.push('<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">');
             let svg = ['<svg xmlns="http://www.w3.org/2000/svg"'];
@@ -755,7 +855,8 @@ function exportSVG(settings, data, cut_color) {
         function(point) {
             z = ctOutStack ? (point.zi ?? point.z) : undefined;
             let px = point.x - dx;
-            let py = my - point.y - dy;
+            // Flip Y relative to max.y without subtracting min.y a second time
+            let py = my - point.y;
             // convert to imperial for stacked
             if (ctOutInches) {
                 px /= 25.4;
@@ -765,8 +866,10 @@ function exportSVG(settings, data, cut_color) {
         },
         function(layer, z, thick, layers) {
             if (zcolor) {
-                zcolor = Math.round(((layer + 1) / layers) * 0xffffff).toString(16);
-                zcolor = `#${zcolor.padStart(6,0)}`;
+                // Keep layer stroke colors in #000000..#aaaaaa so the final/single layer is never invisible #ffffff
+                let ratio = layers > 1 ? layer / (layers - 1) : 0;
+                let hex = Math.round(ratio * 0xaa).toString(16).padStart(2, '0');
+                zcolor = `#${hex}${hex}${hex}`;
             }
         }
     );
@@ -779,6 +882,11 @@ function exportSVG(settings, data, cut_color) {
  */
 function exportDXF(settings, data) {
     let lines = [];
+    let { ctOutInches, ctOutStack } = settings.process;
+    // Only emit stacked Z coordinates in LASER mode so DRAG/WEDM exports stay 2D.
+    let isLaser = settings.mode === 'LASER';
+    ctOutStack = ctOutStack && isLaser;
+    let scale = ctOutInches ? 1 / 25.4 : 1;
 
     exportElements(
         settings,
@@ -789,6 +897,10 @@ function exportDXF(settings, data) {
                 "SECTION",
                 "  2",
                 "HEADER",
+                "  9",
+                "$INSUNITS",
+                " 70",
+                ctOutInches ? "1" : "4",
                 "  0",
                 "ENDSEC",
                 "  0",
@@ -809,7 +921,7 @@ function exportDXF(settings, data) {
                 "ENTITIES",
             ]);
         },
-        function(poly) {
+        function(poly, color, thick, open) {
             lines.appendAll([
                 "  0",
                 "POLYLINE",
@@ -818,7 +930,7 @@ function exportDXF(settings, data) {
                 "  66",
                 "1",
                 "  70",
-                "1",
+                open ? "0" : "1",
             ]);
 
             poly.forEach(point => {
@@ -832,6 +944,12 @@ function exportDXF(settings, data) {
                     ' 20',
                     point.y
                 ]);
+                if (point.z !== undefined) {
+                    lines.appendAll([
+                        ' 30',
+                        point.z
+                    ]);
+                }
             });
 
             lines.appendAll([
@@ -854,7 +972,12 @@ function exportDXF(settings, data) {
             ]);
         },
         function(point) {
-            return {x:point.x,y:point.y};
+            let zval = ctOutStack ? (point.zi ?? point.z) * scale : undefined;
+            return {
+                x: base.util.round(point.x * scale, 4),
+                y: base.util.round(point.y * scale, 4),
+                z: zval !== undefined ? base.util.round(zval, 4) : undefined
+            };
         }
     );
 

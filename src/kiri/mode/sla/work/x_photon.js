@@ -18,16 +18,12 @@ function generatePhoton(print, conf, progress) {
         coded;
 
     if (SLA.legacy || subcount > 1) {
-        let d = 8 / subcount;
-        for (let i=0; i<subcount; i++) {
-            masks.push((1 << (8 - i * d)) - 1);
-        }
         let ccl = 0;
         let tcl = conf.lines.length * subcount;
         let converted = conf.lines.map((line, index) => {
-            let count = line.length;
-            let lineDV = new DataView(line.buffer);
-            let bits = new Uint8Array(line.length);
+            let count = line.byteLength;
+            let lineDV = new DataView(line.buffer, line.byteOffset, line.byteLength);
+            let bits = new Uint8Array(count);
             let bitsDV = new DataView(bits.buffer);
             let subs = [{ data: bits, view: bitsDV }];
             for (let sl=1; sl<subcount; sl++) {
@@ -38,18 +34,19 @@ function generatePhoton(print, conf, progress) {
             // use R from RGB since that was painted on the canvas
             for (let s=0; s<subcount; s++) {
                 let view = subs[s].view;
-                let mask = masks[s];
+                // Threshold monotonically across AA sublayers so brighter pixels always expose >= dimmer ones
+                let threshold = (s + 1) * (255 / subcount);
                 for (let i = 0; i < count; i++) {
                     let dv = lineDV.getUint8(i);
-                    view.setUint8(i, (dv / subcount) & mask ? 1 : 0);
+                    view.setUint8(i, dv >= threshold ? 1 : 0);
                 }
-                progress((ccl++/tcl) * 0.4, `layer_convert`);
+                if (progress) progress((ccl++/tcl) * 0.4, `layer_convert`);
             }
             return { subs };
         });
 
         coded = encodeLayers(converted, "photon", (pro => {
-            progress(pro * 0.4 + 0.4, "layer_encode");
+            if (progress) progress(pro * 0.4 + 0.4, "layer_encode");
         }));
     } else {
         let codedlen = slices.reduce((t,l) => {
@@ -64,11 +61,15 @@ function generatePhoton(print, conf, progress) {
     }
 
     let codelen = coded.layers.length;
-    let buflen = 3000 + coded.length + (codelen * subcount * 28) + small.byteLength + large.byteLength;
+    // Each sublayer header writes 36 bytes (3*F32 + skip 4 + U32 + skip 16), not 28
+    let previewBytes = (16 + Math.ceil(small.byteLength / 4) * 2) + (16 + Math.ceil(large.byteLength / 4) * 2);
+    let buflen = 160 + coded.length + (codelen * subcount * 36) + previewBytes;
     let filebuf = new ArrayBuffer(buflen);
     let filedat = new self.DataWriter(new DataView(filebuf));
-    let printtime = (process.slaBaseLayers * process.slaBaseOn) +
-            (coded.layers.length - process.slaBaseLayers) * process.slaLayerOn;
+    // Clamp base and normal layer counts so short prints never wrap uint32 printtime negative
+    let baseLayers = Math.min(coded.layers.length, Math.max(0, process.slaBaseLayers));
+    let normalLayers = Math.max(0, coded.layers.length - baseLayers);
+    let printtime = Math.max(0, (baseLayers * process.slaBaseOn) + (normalLayers * process.slaLayerOn));
 
     filedat.writeU32(0x1900fd12); // header
     filedat.writeU32(2,true); // version
@@ -106,8 +107,8 @@ function generatePhoton(print, conf, progress) {
     filedat.writeF32(0, true); // volume of used
     filedat.writeF32(0, true); // weight of used
     filedat.writeF32(0, true); // cost of used
-    filedat.writeF32(0, true); // bottom off delay time
-    filedat.writeF32(0, true); // light off delay time
+    filedat.writeF32(process.slaBaseOff, true); // bottom off delay time
+    filedat.writeF32(process.slaLayerOff, true); // light off delay time
     filedat.writeU32(process.slaBaseLayers, true);
     filedat.writeF32(0, true); // p1 ?
     filedat.writeF32(0, true); // p2 ?
@@ -141,7 +142,7 @@ function generatePhoton(print, conf, progress) {
         for (let j=0; j<layer.length; j++) {
             filedat.writeU8(layer[j], false);
         }
-        progress(((clo++/tlo) * 0.1) + 0.9, "layer_write");
+        if (progress) progress(((clo++/tlo) * 0.1) + 0.9, "layer_write");
     }
 
     filedat.view.setUint32(hirez, filedat.pos, true);
@@ -158,7 +159,7 @@ function generatePhoton(print, conf, progress) {
         data: conf.small
     }, filedat);
 
-    return filebuf;
+    return filebuf.slice(0, filedat.pos);
 }
 
 function generatePhotons(print, conf, progress) {
@@ -172,18 +173,20 @@ function generatePhotons(print, conf, progress) {
         layerBytes = width * height,
         coded;
 
-    if (SLA.legacy) {
+    // Use legacy 1-byte-per-pixel encoding whenever pre-encoded WASM slices are absent (e.g. AA > 1)
+    if (SLA.legacy || !slices?.length || slices.some(slice => !slice?.length)) {
         let converted = conf.lines.map((line, index) => {
-            let count = line.length / 4;
-            let bits = new Uint8Array(line.length / 4);
+            let count = line.byteLength;
+            let bits = new Uint8Array(count);
             let bitsDV = new DataView(bits.buffer);
-            let lineDV = new DataView(line.buffer);
-            // reduce RGB to R = 0||1
+            // Respect byteOffset/byteLength so subarray views are read accurately
+            let lineDV = new DataView(line.buffer, line.byteOffset, line.byteLength);
+            // reduce 1-byte red intensity to 0||1
             for (let i = 0; i < count; i++) {
                 // defeat anti-aliasing for the moment
-                bitsDV.setUint8(i, lineDV.getUint8(i * 4) > 0 ? 1 : 0);
+                bitsDV.setUint8(i, lineDV.getUint8(i) > 0 ? 1 : 0);
             }
-            progress(index / conf.lines.length);
+            if (progress) progress(index / conf.lines.length);
             return { subs: [{
                 exposureTime: process.slaLayerOn,
                 data: bits
@@ -215,9 +218,9 @@ function generatePhotons(print, conf, progress) {
     filedat.setFloat64(30, process.slaLayerOff,   false);
     filedat.setFloat64(38, process.slaBaseOn,     false);
     filedat.setUint32 (46, process.slaBaseLayers, false);
-    filedat.setFloat64(50, process.slaPeelDist,   false);
-    filedat.setFloat64(58, process.slaPeelLift,   false);
-    filedat.setFloat64(66, process.slaPeelDrop,   false);
+    filedat.setFloat64(50, process.slaPeelDist,     false);
+    filedat.setFloat64(58, process.slaPeelLiftRate, false);
+    filedat.setFloat64(66, process.slaPeelDropRate, false);
     filedat.setFloat64(74, 69420,                 false);
     filedat.setUint32 (82, 224,                   false);
     filedat.setUint32 (86, 42,                    false);
@@ -242,10 +245,10 @@ function generatePhotons(print, conf, progress) {
             filedat.setUint8(filePos + j, sublayer[j], false);
         }
         filePos += numbytes;
-        progress((i / layerCount) / 2 + 0.5);
+        if (progress) progress((i / layerCount) / 2 + 0.5);
     }
 
-    return filebuf;
+    return filebuf.slice(0, filePos);
 }
 
 function encodeLayers(input, type, progress) {
@@ -361,9 +364,10 @@ function writePhotonImage(preview, writer) {
             g = data[pos++],
             b = data[pos++],
             a = data[pos++],
-            v = (((r/4)&0x1f) << 11) |
-                (((g/4)&0x1f) <<  6) |
-                (((b/4)&0x1f) <<  0) ;
+            // Shift 8-bit channels down to 5 bits (>> 3) so values >= 128 do not wrap
+            v = (((r >> 3) & 0x1f) << 11) |
+                (((g >> 3) & 0x1f) <<  6) |
+                (((b >> 3) & 0x1f) <<  0) ;
         writer.writeU16(v, true);
     }
 }
@@ -385,6 +389,7 @@ function writePhotonImage(preview, writer) {
 // new WebAssembly rasterizer
 function renderLayerWasm(params) {
     let { width, height, index, widgets, scaleX, scaleY, masks } = params;
+    let rleType = params.rleType ?? (params.format === 'photons' ? 1 : 0);
     let width2 = width / 2, height2 = height / 2;
     let array = [];
     let count = 0;
@@ -435,8 +440,8 @@ function renderLayerWasm(params) {
         let slice = widget.slices[index];
         if (slice) {
             if (slice.synth) count++;
-            let polys = slice.unioned;
-            if (!polys) polys = slice.tops.map(t => t.poly);
+            // Clone array before appending supports so slice.unioned is not mutated across exports
+            let polys = slice.unioned ? slice.unioned.slice() : slice.tops.map(t => t.poly);
             if (slice.supports) polys.appendAll(slice.supports);
             array.appendAll(polys.map(poly => {
                 return poly.clone(true).move(widget.track.pos);
@@ -468,7 +473,7 @@ function renderLayerWasm(params) {
     // one rle encoded bitstream for each mash (anti-alias sublayer)
     for (let l=0; l<masks.length; l++) {
         // while the image is still in wasm heap memory, rle encode it
-        let rlelen = wasm.rle_encode(0, 0, imagelen, masks[l], imagelen, 0);
+        let rlelen = wasm.rle_encode(0, 0, imagelen, masks[l], imagelen, rleType);
         layers.push(wasm.heap.slice(imagelen, imagelen + rlelen));
     }
 
@@ -491,7 +496,8 @@ function renderLayer(params) {
     let layer = new OffscreenCanvas(height,width);
     let opt = { scaleX, scaleY, width, height, width2: width/2, height2: height/2 };
     let ctx = layer.getContext('2d');
-    ctx.fillStyle = 'rgb(200, 0, 0)';
+    // Match renderLayerWasm() full 255 cure intensity so AA thresholds never blank layers.
+    ctx.fillStyle = 'rgb(255, 0, 0)';
     let count = 0;
     let area = 0;
     widgets.forEach(widget => {
@@ -499,10 +505,11 @@ function renderLayer(params) {
         if (slice) {
             // prevent premature exit on empty synth slice
             if (slice.synth) count++;
-            let polys = slice.unioned;
-            if (!polys) polys = slice.tops.map(t => t.poly);
+            // Clone array and polygons before mutating with supports, move(), or winding flips
+            let polys = slice.unioned ? slice.unioned.slice() : slice.tops.map(t => t.poly);
             if (slice.supports) polys.appendAll(slice.supports);
             polys.forEach(poly => {
+                poly = poly.clone(true);
                 area += poly.areaDeep();
                 poly.move(widget.track.pos);
                 ctx.beginPath();

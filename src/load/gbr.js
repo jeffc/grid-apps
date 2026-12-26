@@ -22,7 +22,7 @@ export function toMesh(text, opt = {}) {
     const nest = polygons.nest([...closed, ...circs, ...rects], true);
     debug({ nest });
 
-    if (nest.length === 0) return [].toFloat32();
+    if (nest.length === 0 && open.length === 0) return [].toFloat32();
 
     const flat = [];
     for (let n of nest) n.flattenTo(flat, [], true);
@@ -35,12 +35,13 @@ export function toMesh(text, opt = {}) {
     // encapsulate all polys in one enclosing rect with an offset
     if (nest.length > 1) {
         const offset = (opt.offset || 2) * 2;
-        const bounds = nest[0].bounds;
+        const bounds = newBounds();
         for (let p of nest) {
             bounds.merge(p.bounds);
         }
         const rect = newPolygon().centerRectangle(bounds.center(0), bounds.width() + offset, bounds.height() + offset);
-        for (let n of nest) {
+        // Bump every flattened polygon (including nested children), not only top-level roots.
+        for (let n of flat) {
             n.depth++;
         }
         flat.push(rect);
@@ -56,11 +57,6 @@ export function toMesh(text, opt = {}) {
     progress(15);
     debug({ top });
 
-    // nothing to render
-    if (top.length === 0) {
-        return [].toFloat32();
-    }
-
     // copper pads
     const mid = [];
     for (let poly of flat.filter(p => p.depth === 1)) {
@@ -68,11 +64,6 @@ export function toMesh(text, opt = {}) {
     }
     progress(20);
     debug({ mid });
-
-    // if no traces, return board
-    if (mid.length === 0) {
-        return top[0];
-    }
 
     // copper traces (expand first since open)
     const open_exp = open.map(poly => {
@@ -83,11 +74,25 @@ export function toMesh(text, opt = {}) {
     // union open trace expansions
     const opn = [];
     for (let poly of polygons.union(open_exp, 0, true)) {
-        const tool = poly.tool;
         opn.push(poly.extrude(z0 + (opt.raise || 0)));
     }
     progress(25);
     debug({ opn });
+
+    // trace-only Gerber (no closed board outline or pads)
+    if (top.length === 0) {
+        if (opn.length === 0) {
+            return [].toFloat32();
+        }
+        const opnMesh = opn.map(v => CSG.fromPositionArray(v));
+        progress(90);
+        return CSG.toPositionArray(opnMesh.length === 1 ? opnMesh[0] : CSG.union(...opnMesh));
+    }
+
+    // if no inner pads or traces, return board
+    if (mid.length === 0 && opn.length === 0) {
+        return top[0];
+    }
 
     // inner polys for traces which we add back to the top
     // and (optionally) remove from the bottom for making vias
@@ -98,12 +103,14 @@ export function toMesh(text, opt = {}) {
     progress(30);
 
     // convert vertex arrays to csg mesh definitions
-    const topMesh = CSG.fromPositionArray(top[0]);
-    const midMesh = mid.map(v => CSG.fromPositionArray(v));
+    let meshOut = CSG.fromPositionArray(top[0]);
     progress(35);
 
-    // subtract mid from top
-    let meshOut = CSG.subtract(topMesh, ...midMesh);
+    // subtract mid from top when inner cutouts exist
+    if (mid.length) {
+        const midMesh = mid.map(v => CSG.fromPositionArray(v));
+        meshOut = CSG.subtract(meshOut, ...midMesh);
+    }
     progress(50);
 
     if (opn.length) {
@@ -123,8 +130,40 @@ export function toMesh(text, opt = {}) {
     return CSG.toPositionArray(meshOut);
 }
 
+function parseCoordinate(raw, format, fact, zeroSuppression) {
+    // Explicit decimal coordinates are already scaled in file units.
+    if (raw.includes('.')) {
+        return parseFloat(raw);
+    }
+    const sign = raw.startsWith('-') ? -1 : 1;
+    const unsigned = raw.replace(/^[+-]/, '');
+    const totalDigits = format[0] + format[1];
+    // Trailing-zero suppression omits trailing zeros, so pad on the right before parsing.
+    const padded = zeroSuppression === 'trailing'
+        ? unsigned.padEnd(totalDigits, '0')
+        : unsigned;
+    return (sign * parseInt(padded, 10)) / fact;
+}
+
+function scaleToolShape(shape, unitScale) {
+    if (!shape || unitScale === 1) {
+        return shape;
+    }
+    const scaled = { ...shape };
+    if (scaled.diameter !== undefined) scaled.diameter *= unitScale;
+    if (scaled.xSize !== undefined) scaled.xSize *= unitScale;
+    if (scaled.ySize !== undefined) scaled.ySize *= unitScale;
+    return scaled;
+}
+
 export function parse(text) {
+    let format = [4, 6];
     let fact = 1000000;
+    let zeroSuppression = 'leading';
+    let mode = 'absolute';
+    let unitScale = 1;
+    let modalX = 0;
+    let modalY = 0;
     let tools = {};
     let tool;
     let poly;
@@ -139,33 +178,58 @@ export function parse(text) {
     let c = r.children
         .filter(c => {
             switch (c.type) {
+                case 'coordinateFormat':
+                    if (Array.isArray(c.format) && c.format.length === 2) {
+                        format = c.format;
+                        fact = 10 ** format[1];
+                    }
+                    zeroSuppression = c.zeroSuppression || 'leading';
+                    mode = c.mode || 'absolute';
+                    break;
+                case 'units':
+                    unitScale = c.units === 'in' ? 25.4 : 1;
+                    break;
                 case 'toolDefinition':
                     tools[c.code] = c.shape;
                     break;
                 case 'toolChange':
-                    tool = { code: c.code, shape: tools[c.code] };
+                    tool = { code: c.code, shape: scaleToolShape(tools[c.code], unitScale) };
                     break;
                 case 'graphic':
-                    c.tool = tool;
+                    c.tool = tool ? { code: tool.code, shape: scaleToolShape(tools[tool.code], unitScale) } : tool;
+                    c.format = format;
+                    c.fact = fact;
+                    c.zeroSuppression = zeroSuppression;
+                    c.mode = mode;
+                    c.unitScale = unitScale;
                     return true;
             }
             return false;
         })
         .map(r => {
+            // Retain modal X/Y in millimeters when an axis is omitted from a command.
+            if (r.coordinates.x !== undefined) {
+                const parsedX = parseCoordinate(r.coordinates.x, r.format, r.fact, r.zeroSuppression) * r.unitScale;
+                modalX = r.mode === 'incremental' ? modalX + parsedX : parsedX;
+            }
+            if (r.coordinates.y !== undefined) {
+                const parsedY = parseCoordinate(r.coordinates.y, r.format, r.fact, r.zeroSuppression) * r.unitScale;
+                modalY = r.mode === 'incremental' ? modalY + parsedY : parsedY;
+            }
             return {
                 type: r.graphic,
                 tool: r.tool,
-                x: parseInt(r.coordinates.x),
-                y: parseInt(r.coordinates.y)
+                x: modalX,
+                y: modalY
             };
         })
         .map(r => {
             const { x, y, tool, type } = r;
-            const pos = { x:x/fact, y:y/fact, z: 0};
+            const pos = { x, y, z: 0 };
             bounds.update(pos);
             switch (type) {
                 case 'move':
-                    if (true && poly && last.x === x && last.y === y && last.tool === tool) {
+                    if (poly && last.x === x && last.y === y && last.tool?.code === tool?.code) {
                         // console.log('continuation');
                     } else {
                         poly = newPolygon().setOpen().add(pos.x, pos.y, 0);
@@ -174,6 +238,12 @@ export function parse(text) {
                     }
                     break;
                 case 'segment':
+                    // Anchor a new polyline at the prior modal position if D01 follows D03 or precedes D02.
+                    if (!poly) {
+                        poly = newPolygon().setOpen().add(last.x ?? x, last.y ?? y, 0);
+                        poly.tool = tool;
+                        polys.push(poly);
+                    }
                     poly.add(pos.x, pos.y, 0);
                     break;
                 case 'shape':
@@ -218,7 +288,10 @@ export function parse(text) {
         if (poly.appearsClosed()) {
             // clean up gnarly overlapping lines
             // make contiguous, simpler enclosed areas
-            closed.push(...poly.simplify());
+            const simplified = poly.simplify();
+            if (simplified) {
+                closed.push(...simplified);
+            }
         } else {
             open.push(poly);
         }

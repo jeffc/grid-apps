@@ -43,9 +43,16 @@ class OpShadow extends CamOp {
         if (skipTerrain) {
             let { stock } = settings;
             let { center } = stock;
+            let wpos = widget.track.pos;
+            // Convert world-space stock.center into widget-local XY (matching OpLevel).
+            let localCenter = {
+                x: center.x - wpos.x,
+                y: center.y - wpos.y,
+                z: center.z
+            };
 
             console.log("skipping terrain generation");
-            shadowBase = [ newPolygon().centerRectangle(center, stock.x, stock.y) ];
+            shadowBase = [ newPolygon().centerRectangle(localCenter, stock.x, stock.y) ];
             tzindex = [ ];
 
             state.shadow = {

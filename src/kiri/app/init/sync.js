@@ -187,8 +187,6 @@ function ui_sync() {
     ui.webGPU.checked = control.webGPU;
 
     preferences.setThreaded(true);
-    preferences.lineTypeSave();
-    preferences.detailSave();
     api.visuals.update_stats();
 
     // optional set-and-lock mode (hides mode menu)
@@ -205,6 +203,10 @@ function ui_sync() {
 
     // update ui fields from settings
     api.conf.update_fields();
+
+    // Sync dropdown-dependent settings after update_fields populates their options
+    preferences.lineTypeSave();
+    preferences.detailSave();
 
     // default to ARRANGE view mode
     api.view.set(VIEWS.ARRANGE);
@@ -428,8 +430,8 @@ function setup_keybd_nav() {
     makePanelDraggable('panel-rotate', 'panel-rotate-head', 'win.roate');
     makePanelDraggable('panel-scale', 'panel-scale-head', 'win.scale');
 
-    // enable modal hiding
-    $('mod-x').onclick = api.modal.hide;
+    // enable modal hiding (wrap so click event is not passed as force flag)
+    $('mod-x').onclick = () => api.modal.hide();
 
     // dismiss gdpr alert
     $('gotit').onclick = () => {

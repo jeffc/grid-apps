@@ -58,7 +58,8 @@ class Print {
         if (lastPoint && point && !arc && type !== 'lerp') {
             // nested due to uglify confusing browser
             const { x, y, z, a } = lastPoint;
-            if (point.x == x && point.y == y && point.z == z && point.a == z && lastEmit == emit) {
+            // Compare point.a to lastPoint.a (not z) so rotary moves with A === Z are preserved.
+            if (point.x == x && point.y == y && point.z == z && point.a == a && lastEmit == emit) {
                 return lastOut;
             }
         }
@@ -115,7 +116,7 @@ class Print {
     polyPrintPath(poly, startPoint, output, options = {}) {
         if (options.ccw) {
             poly.setCounterClockwise();
-        } else {
+        } else if (!poly.open) {
             poly.setClockwise();
         }
 
@@ -214,7 +215,8 @@ class Print {
             if (arc) {
                 arcInfo = arc;
                 if (first && onfirst) onfirst(point, output);
-                let out = scope.addOutput(output, point, shellMult, moveSpeed, tool);
+                // Do not extrude on the initial travel move when a polygon begins on an arc vertex.
+                let out = scope.addOutput(output, point, first ? 0 : shellMult, first ? moveSpeed : printSpeed, tool);
                 if (first && onfirstout) onfirstout(out);
                 // arc center is relative to first point
                 arcInfo.center.move({ x: -point.x, y: -point.y, z: 0 });
@@ -226,12 +228,12 @@ class Print {
                 arcDist += last.distTo2D(point);
                 if (--arcInfo.skip === 0) {
                     arcInfo.distance = arcDist;
-                    scope.addOutput(output, point, shellMult, moveSpeed, tool, arcInfo);
+                    scope.addOutput(output, point, shellMult, printSpeed, tool, arcInfo);
                     arcInfo = undefined;
                     arcDist = 0;
                 } else {
                     // non-emit arc points get -1 for rendering
-                    scope.addOutput(output, point, -1, moveSpeed, tool);
+                    scope.addOutput(output, point, -1, printSpeed, tool);
                 }
                 last = point;
                 continue;
@@ -276,7 +278,18 @@ class Print {
 
     async createSafeEval() {
         this.safeEval = await createVM();
-        this.safeEval.eval("function range(a,b) { return (a + (layer / layers) * (b-a)) }");
+        // Match legacy .round() and range() rounding semantics inside the QuickJS guest VM
+        this.safeEval.eval(`
+            if (!Number.prototype.round) {
+                Number.prototype.round = function(digits = 0) {
+                    const f = Math.pow(10, digits);
+                    return Math.round(this * f) / f;
+                };
+            }
+            function range(a, b) {
+                return (a + (layer / layers) * (b - a)).round(4);
+            }
+        `);
     }
 
     disposeSafeEval() {
@@ -290,19 +303,17 @@ class Print {
         if (safeEval) {
             safeEval.setContext(consts);
         }
+        // Keep macro evaluation strictly inside QuickJS; never fall back to host eval()
         function doSafeEval(tok) {
-            try {
-                return safeEval ? safeEval.eval(tok) : undefined;
-            } catch (e) {
-                console.log({ macro_error: tok });
+            if (!safeEval) {
+                console.log({ macro_error: 'safeEval not initialized', tok });
+                return undefined;
             }
-        }
-        function tryeval(str) {
             try {
-                return eval(`{ ${str} }`)
+                return safeEval.eval(tok);
             } catch (e) {
-                console.log({ macro_error: e, str });
-                return str;
+                console.log({ macro_error: tok, error: e });
+                return undefined;
             }
         }
         let cs = str.indexOf("{", start || 0),
@@ -310,31 +321,14 @@ class Print {
             tok, nutok, nustr;
         if (cs >=0 && ce > cs) {
             tok = str.substring(cs+1,ce);
-            let eva = [];
-            for (let [k,v] of Object.entries(consts)) {
-                switch (typeof v) {
-                    case 'object':
-                        eva.push(`let ${k} = ${JSON.stringify(v)};`);
-                        break;
-                    case 'number':
-                    case 'boolean':
-                        eva.push(`let ${k} = ${v};`);
-                        break;
-                    default:
-                        if (v === undefined) v = '';
-                        eva.push(`let ${k} = "${v.replace(/\"/g,"\\\"")}";`);
-                        break;
-                }
-            }
-            eva.push(`function range(a,b) { return (a + (layer / layers) * (b-a)).round(4) }`);
-            eva.push(`try {( ${tok} )} catch (e) {console.log(e);0}`);
-            let evl = doSafeEval(tok) ?? tryeval(eva.join(''));
+            let evl = doSafeEval(tok);
             nutok = evl;
             if (pad === 666) {
                 return evl;
             }
             if (pad) {
-                nutok = nutok.toString();
+                // Guard null/undefined so padding cannot throw TypeError
+                nutok = nutok == null ? '' : nutok.toString();
                 let oldln = ce-cs+1;
                 let tokln = nutok.length;
                 if (tokln < oldln) {
@@ -393,19 +387,8 @@ class Print {
         const fdm = opts.fdm;
         const cam = opts.cam;
         const belt = opts.belt;
-        const lines = gcode
-            .toUpperCase()
-            .replaceAll("X", " X")
-            .replaceAll("Y", " Y")
-            .replaceAll("Z", " Z")
-            .replaceAll("A", " A")
-            .replaceAll("E", " E")
-            .replaceAll("F", " F")
-            .replaceAll("G", " G")
-            .replaceAll("I", " I")
-            .replaceAll("J", " J")
-            .replaceAll("  ", " ")
-            .split("\n");
+        // Split lines before spacing tokens so comments (e.g. ;LAYER:1, ( - Layer 0.25 )) stay intact
+        const lines = gcode.split("\n");
 
         const scope = this,
             // morph = false,
@@ -464,7 +447,7 @@ class Print {
          * @param {Object} axes - an object to store the axis values
          * @returns {Object} an object containing the current and previous points
          */
-        function processLine(line, axes) {
+        function processLine(line, axes, clockwise = false) {
             const prevPoint = newPoint(
                 factor * pos.X,
                 factor * pos.Y,
@@ -498,32 +481,47 @@ class Print {
                 // if( axis == 'I' || axis == "J") return
                 if (abs) {
                     pos[axis] = val;
-                    if (axis == "X") point.x = factor * pos.X + xoff.x + off.x
-                    else if (axis == "Y") point.y = factor * pos.Y + xoff.y + off.y
-                    else if (axis == "Z") point.z = factor * pos.Z + xoff.z + off.z + dz;
                 } else {
                     pos[axis] += val;
                 }
+                // Update point for both G90 (absolute) and G91 (relative) moves
+                if (axis == "X") point.x = factor * pos.X + xoff.x + off.x;
+                else if (axis == "Y") point.y = factor * pos.Y + xoff.y + off.y;
+                else if (axis == "Z") point.z = factor * pos.Z + xoff.z + off.z + dz;
             });
             point.a = pos.A;
 
             let center;
             if (axes.I !== undefined && axes.J !== undefined) {
+                // prevPoint already includes xoff and off, so I/J offsets stay purely relative
                 center = newPoint(
-                    factor * axes.I + xoff.x,
-                    factor * axes.J + xoff.y,
+                    factor * axes.I,
+                    factor * axes.J,
                     0,
-                );
+                ).add(prevPoint);
+                // prevPoint.z and point.z already include dz
+                center.setZ((prevPoint.z + point.z) / 2);
             } else if (axes.R !== undefined) {
-                center = newPoint(
-                    factor * Math.cos(axes.R * DEG2RAD),
-                    factor * Math.sin(axes.R * DEG2RAD),
-                    0,
-                );
-            }
-            if (center) {
-                center = center.add(prevPoint);
-                center.setZ((prevPoint.z + point.z) / 2 + dz);
+                // Compute arc center from chord bisector; positive R selects minor arc, negative R major arc
+                const radius = factor * axes.R;
+                const absR = Math.abs(radius);
+                const dx = point.x - prevPoint.x;
+                const dy = point.y - prevPoint.y;
+                const chord = Math.hypot(dx, dy);
+                if (chord > 0) {
+                    const offsetLen = Math.sqrt(Math.max(0, absR * absR - (chord * chord) / 4));
+                    const midX = (prevPoint.x + point.x) / 2;
+                    const midY = (prevPoint.y + point.y) / 2;
+                    const perpX = -dy / chord;
+                    const perpY = dx / chord;
+                    // CCW (G3) minor arc center lies left of travel; CW (G2) lies right; negative R flips side
+                    const side = (clockwise ? -1 : 1) * (radius < 0 ? -1 : 1);
+                    center = newPoint(
+                        midX + side * offsetLen * perpX,
+                        midY + side * offsetLen * perpY,
+                        (prevPoint.z + point.z) / 2,
+                    );
+                }
             }
             return {
                 center,
@@ -535,18 +533,32 @@ class Print {
         function outputPoint(point, lastP, emit, { retract }) {
             // non-move in a new plane means burp out
             // the old sequence and start a new one
-            if (newlayer || (autolayer && seq.z != point.z)) {
+            // Use epsilon comparison so floating-point Z shifts (e.g. 0.4 - 0.1) do not split layers
+            const zChanged = seq.z === undefined || Math.abs(seq.z - point.z) > 1e-6;
+            if (newlayer || (autolayer && zChanged)) {
                 newlayer = false;
-                let dz = point.z - seq.z;
-                let nh = dz > 0 ? dz : defh;
+                // Use distinct local name so outer dz receives the FDM -height/2 offset
+                let layerDz = point.z - (seq.z ?? 0);
+                let nh = layerDz > 0 ? layerDz : defh;
                 seq = [];
                 seq.height = height = nh;
-                if (fdm) dz = -height / 2;
+                if (fdm) {
+                    const nextDz = -height / 2;
+                    point = point.clone();
+                    point.z += nextDz - dz;
+                    dz = nextDz;
+                }
+                seq.z = point.z;
                 output.push(seq);
             }
 
             if (!hasmoved) {
-                seq.height = seq.z = pos.Z;
+                if (seq.height === undefined || seq.height === 0) {
+                    seq.height = pos.Z;
+                }
+                if (seq.z === undefined) {
+                    seq.z = point.z;
+                }
                 hasmoved = true;
             }
 
@@ -580,7 +592,7 @@ class Print {
          */
         function G2G3(g2, line, index) {
             let axes = {};
-            let { point, prevPoint, center } = processLine(line, axes);
+            let { point, prevPoint, center } = processLine(line, axes, g2);
             let arcPoints = arcToPath(prevPoint, point, 64, { clockwise: g2, center }) ?? [];
             for (let point of arcPoints) {
                 outputPoint(point, prevPoint, 1, {});
@@ -602,14 +614,15 @@ class Print {
             }
 
             const retract = (fdm && pos.E < 0) || undefined;
-            const moving = g0 || (fdm && (pos.E <= 0 || !(axes.X || axes.Y || axes.Z)));
+            // Check !== undefined so extruding moves to coordinate 0 are not treated as travel moves
+            const moving = g0 || (fdm && (pos.E <= 0 || (axes.X === undefined && axes.Y === undefined && axes.Z === undefined)));
 
-            if (!moving && point.x) bounds.min.x = Math.min(bounds.min.x, point.x);
-            if (!moving && point.x) bounds.max.x = Math.max(bounds.max.x, point.x);
-            if (!moving && point.y) bounds.min.y = Math.min(bounds.min.y, point.y);
-            if (!moving && point.y) bounds.max.y = Math.max(bounds.max.y, point.y);
-            if (!moving && point.z) bounds.min.z = Math.min(bounds.min.z, point.z);
-            if (!moving && point.z) bounds.max.z = Math.max(bounds.max.z, point.z);
+            if (!moving && point.x !== undefined) bounds.min.x = Math.min(bounds.min.x, point.x);
+            if (!moving && point.x !== undefined) bounds.max.x = Math.max(bounds.max.x, point.x);
+            if (!moving && point.y !== undefined) bounds.min.y = Math.min(bounds.min.y, point.y);
+            if (!moving && point.y !== undefined) bounds.max.y = Math.max(bounds.max.y, point.y);
+            if (!moving && point.z !== undefined) bounds.min.z = Math.min(bounds.min.z, point.z);
+            if (!moving && point.z !== undefined) bounds.max.z = Math.max(bounds.max.z, point.z);
 
             // update max speed
             if (pos.F) minf = Math.min(minf, pos.F);
@@ -621,9 +634,6 @@ class Print {
                 scope.addOutput(seq, point, 0, pos.F, tool, { retract })
                 scope.lastPos = Object.assign({}, pos);
                 return;
-            }
-            if (seq.z === undefined) {
-                seq.z = point.z;
             }
             if (fdm && height === 0) {
                 seq.height = defh = height = pos.Z;
@@ -659,37 +669,41 @@ class Print {
 
         const linemod = cam ? Math.ceil(lines.length / 2500) : 0;
 
-        lines.forEach((line, idx) => {
+        lines.forEach((rawLine, idx) => {
+            const upper = rawLine.toUpperCase();
             if (linemod && idx % linemod === 0) {
                 newlayer = true;
                 autolayer = false;
             }
-            if (line.indexOf(';LAYER:') === 0) {
+            if (upper.indexOf(';LAYER:') === 0) {
                 newlayer = true;
                 autolayer = false;
             }
-            if (line.indexOf('- LAYER ') > 0) {
-                seq.height = defh;
-                const hd = line.replace('(', '').replace(')', '').split(' ');
-                defh = parseFloat(hd[4]);
-                if (fdm) dz = -defh / 2;
+            const layerMatch = upper.match(/-\s*LAYER\s+(\d+(?:\.\d+)?|\.\d+)/i);
+            if (layerMatch) {
+                if (!seq.height) seq.height = defh;
+                defh = parseFloat(layerMatch[1]);
+                // Defer dz adjustment to outputPoint() so layerDz and point.z stay consistent
                 newlayer = true;
                 autolayer = false;
             }
-            // if (["X","Y","Z"].indexOf(line.charAt(0)) >= 0) {
-            //     line = `G0${line}`;
-            // }
-            line = line.trim().split(";")[0].split(" ").filter(v => v);
+            // Strip comments before spacing axis tokens (including R for compact arcs)
+            const code = upper
+                .split(";")[0]
+                .replace(/\([^)]*\)/g, " ")
+                .replace(/([XYZAEFGIJR])/g, " $1")
+                .trim();
+            const line = code ? code.split(/\s+/).filter(v => v) : [];
             if (!line.length) return;
             const c0 = line[0].charAt(0);
             let cmd = ["X", "Y", "Z"].indexOf(c0) >= 0 ? lastG : line.shift();
             if (!cmd) return;
             if (cmd.charAt(0) === 'T') {
                 let ext = scope.settings.device.extruders;
-                let pos = parseInt(cmd.charAt(1));
-                if (ext && ext[pos]) {
-                    xoff.X = -ext[pos].extOffsetX;
-                    xoff.Y = -ext[pos].extOffsetY;
+                let extIndex = parseInt(cmd.slice(1), 10);
+                if (ext && ext[extIndex]) {
+                    xoff.x = -ext[extIndex].extOffsetX;
+                    xoff.y = -ext[extIndex].extOffsetY;
                 }
             }
 
@@ -742,7 +756,9 @@ class Print {
                     G2G3(false, line, idx);
                     break;
                 case 'M6':
-                    tool = parseInt(line[0].substring(1));
+                    if (line.length > 0) {
+                        tool = parseInt(line[0].substring(1));
+                    }
                     break;
             }
         });

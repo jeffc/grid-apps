@@ -61,10 +61,16 @@ export class Topo {
                 && widtopo.tolerance === tolerance
                 && widtopo.diameter === toolDiameter
                 && widtopo.omitthru === omitThru
+                && widtopo.resolution === resolution
+                && widtopo.stepsX === stepsX
+                && widtopo.stepsY === stepsY
+                && widtopo.zMin === zMin
+                && widtopo.flatness === flatness
                 ? widtopo : undefined,
             topo = widget.topo = topoCache || {
                 axis,
-                data: new Float32Array(new SharedOrArrayBuffer(stepsX * stepsY * 4)),
+                // Pre-fill with -Infinity so exact Z=0 cells are distinct from empty cells.
+                data: new Float32Array(new SharedOrArrayBuffer(stepsX * stepsY * 4)).fill(-Infinity),
                 stepsX,
                 stepsY,
                 bounds,
@@ -72,6 +78,8 @@ export class Topo {
                 resolution,
                 tolerance,
                 omitthru: omitThru,
+                zMin,
+                flatness,
                 profile: toolOffset,
                 widget,
                 raster: true,
@@ -92,7 +100,14 @@ export class Topo {
         if (contour.clipto) {
             let { stock } = settings;
             let { center, x, y } = stock;
-            let stockPoly = newPolygon().centerRectangle(center, x, y);
+            // Convert world-space stock.center into widget-local coordinates to match shadow.base.
+            let pos = widget.track?.pos || {};
+            let localCenter = {
+                x: center.x - (pos.x || 0),
+                y: center.y - (pos.y || 0),
+                z: center.z
+            };
+            let stockPoly = newPolygon().centerRectangle(localCenter, x, y);
             // Intersect clipTo with stock bounds instead of appending (which acted as a union)
             clipTo = POLY.trimTo(clipTo, [ stockPoly ]) ?? [];
         }
@@ -240,6 +255,7 @@ export class Topo {
                     poly.points.pop();
                 }
                 if (contourY) poly.points.forEach(point => point.swapXY());
+                if (leave) poly.points.forEach(point => point.z += leave);
                 return poly;
             });
             gpu.terminate();
@@ -289,7 +305,8 @@ export class Topo {
                             skip++;
                             continue;
                         }
-                        if (poly.length > 1) {
+                        // Flush single-point polylines too so off-part zFloor samples cannot slip in unclamped.
+                        if (poly.length >= 1) {
                             skip = 0;
                             p.z = zBottom;
                             poly.push(p);
@@ -316,11 +333,19 @@ export class Topo {
                         p.swapXY();
                     }
                 }
-                // enforce z-bottom on emitted GPU contour points
-                if (contour.bottom && zBottom !== 0)
+                // enforce z-bottom on emitted GPU contour points (including when zBottom === 0)
+                if (contour.bottom)
                 for (let poly of lines) {
                     for (let p of poly.points) {
                         p.z = Math.max(p.z, zBottom);
+                    }
+                }
+                // Apply stock-to-leave offset to match the CPU contour path.
+                if (leave) {
+                    for (let poly of lines) {
+                        for (let p of poly.points) {
+                            p.z += leave;
+                        }
                     }
                 }
                 // raise output points when inside tab boundaries
@@ -745,7 +770,8 @@ export class Topo {
             }
         }
 
-        if (!concurrent) resolver();
+        // Resolve immediately when no scanline intersected topo.box so concurrent runs cannot deadlock.
+        if (!concurrent || pcount === 0) resolver();
 
         await promise;
 
@@ -785,8 +811,9 @@ export class Probe {
                     // if outside max topo steps, use zMin
                     gv = zMin;
                 } else {
-                    // lookup grid value @ tx, ty
-                    gv = data[tx * sy + ty] || zMin;
+                    // lookup grid value @ tx, ty (treat only non-finite sentinels as empty, not 0)
+                    const raw = data[tx * sy + ty];
+                    gv = Number.isFinite(raw) ? raw : zMin;
                 }
                 // update the rest
                 mz = Math.max(tz + gv, mz);
@@ -807,7 +834,8 @@ export class Probe {
         const zAtXY = this.zAtXY = function (px, py) {
             let ix = Math.round(rx * (px - minX));
             let iy = Math.round(ry * (py - minY));
-            return data[ix * stepsY + iy] || zMin;
+            const raw = data[ix * stepsY + iy];
+            return Number.isFinite(raw) ? raw : zMin;
         };
     }
 
@@ -935,11 +963,15 @@ export class Trace {
                             const angle = Math.atan2(Math.abs(dz), dv) * RAD2DEG;
                             if (angle > maxangle) {
                                 end_poly();
+                                trace.push(newP);
+                                lastPP = newP;
+                                return;
                             }
                         }
                         trace.push(newP);
+                        // Only update lastSlope on emitted vertices so gentle curves do not drift into chords.
+                        lastSlope = slope;
                     }
-                    lastSlope = slope;
                 }
             } else {
                 trace.push(newP);
@@ -1152,7 +1184,8 @@ export function raster_slice(inputs) {
     // rasterize one x slice
     for (y = minY; y < maxY && gridy < stepsY; y += resolution) {
         gridi = gridx * stepsY + gridy;
-        gridv = data[gridi] || zMin;
+        const raw = data[gridi];
+        gridv = Number.isFinite(raw) ? raw : zMin;
         // strategy using raw lines (faster slice, but more lines)
         for (i = 0, il = points.length; i < il; i += 2) {
             const p1 = points[i], p2 = points[i + 1];

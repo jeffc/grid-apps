@@ -43,6 +43,7 @@ export function fdm_export(print, online, ondone, ondebug) {
         distance = 0,
         emitted = 0,
         retracted = 0,
+        isRetracted = false,
         axis = { X:' X', Y:' Y', Z:' Z', E:' E'},
         pos = { x:0, y:0, z:0, f:0 },
         lout = { x:0, y:0, z:0 },
@@ -141,15 +142,18 @@ export function fdm_export(print, online, ondone, ondebug) {
     }
 
     function setTempFanSpeed(tempSpeed) {
-        if (tempSpeed > 0) {
+        // Treat 0 as an explicit temporary fan speed (e.g. belt base segments).
+        if (tempSpeed >= 0) {
             fanSpeedSave = fanSpeedSave >= 0 ? fanSpeedSave : fanSpeed;
             fanSpeed = tempSpeed;
             subst.fan_speed = fanSpeed;
+            subst.speed = fanSpeed;
             subst.fan_speed_base = tempSpeed;
         } else {
-            fanSpeed = fanSpeedSave >= 0 ? fanSpeedSave : fanSpeed
+            fanSpeed = fanSpeedSave >= 0 ? fanSpeedSave : fanSpeed;
             fanSpeedSave = undefined;
             subst.fan_speed = fanSpeed;
+            subst.speed = fanSpeed;
             subst.fan_speed_base = fanSpeedBase;
         }
     }
@@ -171,6 +175,7 @@ export function fdm_export(print, online, ondone, ondebug) {
         fanSpeed = layer >= (params.outputFanLayer ?? 1) ?
             params.outputFanSpeed || 0 : fanSpeedBase;
         Object.assign(subst, {
+            temp: nozzleTemp,
             temp_bed: bedTemp,
             bed_temp: bedTemp,
             fan_speed: fanSpeed,
@@ -178,9 +183,6 @@ export function fdm_export(print, online, ondone, ondebug) {
             speed: fanSpeed, // legacy
             retract_speed: retSpeed,
             retract_distance: retDist,
-            temp: params.outputTemp, // range
-            temp_bed: params.outputBedTemp, // range
-            bed_temp: params.outputBedTemp, // range
         });
     }
 
@@ -249,9 +251,10 @@ export function fdm_export(print, online, ondone, ondebug) {
             subon = evil;
             ifhit = subon;
         } else if (line.indexOf(';; ELIF ') === 0) {
-            line = line.substring(6).trim();
+            // Strip full 8-char ";; ELIF " prefix and gate on prior !ifhit match.
+            line = line.substring(8).trim();
             let evil = print.constReplace(line, subst, 0, 666);
-            subon = !subon && evil;
+            subon = !ifhit && evil;
             ifhit = ifhit || subon;
         } else if (line.indexOf(';; ELSE') === 0) {
             subon = !ifhit && !subon;
@@ -394,22 +397,25 @@ export function fdm_export(print, online, ondone, ondebug) {
     }
 
     function retract(zhop) {
-        if (retracted) {
+        if (isRetracted) {
             // console.log({double_retract: zhop});
             return;
         }
+        // Track retract state separately so zero retDist still pairs z-hop/G10 with z-hop end/G11.
+        isRetracted = true;
         retracted = retDist;
         if (fwRetract) {
             append('G10');
-        } else {
+        } else if (retracted) {
             moveTo({e:-retracted}, retSpeed, `e-retract ${retDist}`);
         }
         if (zhop) moveTo({z:zpos + zhop}, seekMMM, "z-hop start");
-        time += (retDist / retSpeed) * 60 * 2; // retraction time
+        // Single retract move duration in seconds (retSpeed is mm/min).
+        time += (retDist / retSpeed) * 60; // retraction time
     }
 
     function unretract() {
-        if (!retracted) {
+        if (!isRetracted) {
             return;
         }
         // console.log({engage:zhop});
@@ -418,13 +424,15 @@ export function fdm_export(print, online, ondone, ondebug) {
         // re-engage retracted filament
         if (fwRetract) {
             append('G11');
-        } else {
+        } else if (retracted) {
             moveTo({e:retracted}, retSpeed, `e-engage ${retracted}`);
         }
         retracted = 0;
+        isRetracted = false;
         // optional dwell after re-engaging filament to allow pressure to build
         if (retDwell) dwell(retDwell);
-        time += (retDist / retSpeed) * 60 * 2; // retraction time
+        // Single unretract move duration in seconds (retSpeed is mm/min).
+        time += (retDist / retSpeed) * 60; // retraction time
     }
 
     function moveTo(newpos, rate, comment, arc) {
@@ -477,7 +485,8 @@ export function fdm_export(print, online, ondone, ondebug) {
             }
         }
         if (zMoveMax && emit.z) {
-            rate = Math.min(zMoveMax, rate) * 60;
+            // deviceZMax is in mm/s while rate is already in mm/min.
+            rate = Math.min(zMoveMax * 60, rate);
         }
         if (rate && rate != pos.f) {
             o.append(" F").append(Math.round(rate));
@@ -515,7 +524,8 @@ export function fdm_export(print, online, ondone, ondebug) {
     // retract before first move
     retract();
 
-    subst.remain_time = Math.ceil(print.total_time / 60);
+    let remainTime = print.total_time;
+    subst.remain_time = Math.ceil(remainTime / 60);
     while (layer < layers.length) {
         path = layers[layer];
         layerno = path.slice.index;
@@ -603,8 +613,10 @@ export function fdm_export(print, online, ondone, ondebug) {
             let { center, emit, point, speed, type, widget } = out;
 
             speedMMM = (speed || process.outputFeedrate) * 60; // range
-            if (!isBelt) {
-                fanSpeed = out.fan ?? fanSpeed;
+            if (!isBelt && out.fan !== undefined) {
+                fanSpeed = out.fan;
+                subst.fan_speed = fanSpeed;
+                subst.speed = fanSpeed;
             }
 
             // hint to controller that we're working on a specific object
@@ -668,27 +680,16 @@ export function fdm_export(print, online, ondone, ondebug) {
             if (outputInvertX) x = -x;
             if (outputInvertY) y = -y;
 
-            // G2,G3 arcs
-            if (center) {
-                if (outputInvertX) center.x = -center.x;
-                if (outputInvertY) center.y = -center.y;
-                emitMM = extrudeMM(out.distance, emitPerMM, emit);
-                moveTo({ x, y, e: emitMM }, speedMMM, 'arc', {
-                    clockwise: out.clockwise,
-                    center
-                });
-                emitted += emitMM;
-                continue;
-            } else if (emit === -1) {
+            if (!center && emit === -1) {
                 // drop display only
                 continue;
             }
 
             // distance to last point for accumulation and emit calc
-            dist = lastp ? lastp.distTo2D(point) : 0;
+            dist = center ? (out.distance || 0) : (lastp ? lastp.distTo2D(point) : 0);
 
             // re-engage post-retraction before new extrusion
-            if (emit && retracted) {
+            if (emit && isRetracted) {
                 unretract();
             }
 
@@ -703,7 +704,23 @@ export function fdm_export(print, online, ondone, ondebug) {
                 lastFanSpeed = fanSpeed;
             }
 
-            if (lastp && emit) {
+            // G2,G3 arcs
+            if (center) {
+                // Clone center so repeated exports do not mutate out.center in place.
+                const arcCenter = {
+                    x: outputInvertX ? -center.x : center.x,
+                    y: outputInvertY ? -center.y : center.y
+                };
+                // Single-axis mirroring reverses arc handedness (G2 <-> G3).
+                const flipDir = Boolean(outputInvertX) !== Boolean(outputInvertY);
+                const clockwise = flipDir ? !out.clockwise : out.clockwise;
+                emitMM = extrudeMM(out.distance, emitPerMM, emit);
+                moveTo({ x, y, e: emitMM }, speedMMM, 'arc', {
+                    clockwise,
+                    center: arcCenter
+                });
+                emitted += emitMM;
+            } else if (lastp && emit) {
                 // emitMM = emitPerMM * emit * dist;
                 emitMM = extrudeMM(dist, emitPerMM, emit);
                 if (scarfZ) {
@@ -713,8 +730,9 @@ export function fdm_export(print, online, ondone, ondebug) {
                 }
                 emitted += emitMM;
             } else {
-                if (scarfZ) {
-                    moveTo({x, y, z:z + path.height/2}, speedMMM);
+                // Hold Z-hop clearance while retracted and travel at seek speed even with scarf seams.
+                if (scarfZ && !(isRetracted && zhop)) {
+                    moveTo({x, y, z:z + path.height/2}, seekMMM);
                 } else {
                     moveTo({x, y}, seekMMM);
                 }
@@ -760,8 +778,9 @@ export function fdm_export(print, online, ondone, ondebug) {
             append(`M808`);
         }
 
-        print.total_time -= path.print_time;
-        subst.remain_time = Math.ceil(print.total_time / 60);
+        // Decrement a local counter so re-exporting never mutates print.total_time.
+        remainTime -= path.print_time;
+        subst.remain_time = Math.max(0, Math.ceil(remainTime / 60));
     }
 
     if (inloops) {

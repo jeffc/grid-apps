@@ -1,6 +1,6 @@
 /** Copyright Stewart Allen <sa@grid.space> -- All Rights Reserved */
 
-import { imageToRowMajor, renderRasterLayers, round } from './raster.js';
+import { imageToRowMajor, normalizePixel, renderRasterLayers, round } from './raster.js';
 
 const FAMILY = "Photon Workshop";
 const MARK_SIZE = 12;
@@ -67,7 +67,8 @@ function encodeAnycubic(print, progress, photon, rec) {
     let { ctx, volume } = renderRasterLayers(print, photon, params => {
         let { index, rendered, bottom, z, ctx } = params;
         let { process, width, height } = ctx;
-        let raster = imageToRowMajor(rendered.image, width, height);
+        // Rescale JS-fallback 200 intensity up to 255 so PW0 packs solid white runs efficiently
+        let raster = imageToRowMajor(rendered.image, width, height, normalizePixel);
         let encoded = encodePW0(raster);
 
         accumulatePreview(preview, rendered.image, width, height);
@@ -138,7 +139,11 @@ function decodeLayer(view, layer, pixelCount) {
 function writeAnycubic(params) {
     let { ctx, layers, volume, preview, preview2, rec } = params;
     let { device, process, width, height } = ctx;
-    let version = Number(device.slaFormatVersion || rec.version || VERSION_517);
+    let rawVersion = Number(device.slaFormatVersion);
+    // Fall back to the format's default version when unset or set to generic sentinel 1
+    let version = (!rawVersion || rawVersion === 1)
+        ? Number(rec.version || VERSION_517)
+        : rawVersion;
     if (version < VERSION_516 || version > VERSION_518) {
         throw new Error(`Anycubic .${rec.ext} encoder requires version 516-518 (got ${version})`);
     }
@@ -272,8 +277,10 @@ function writeHeader(writer, params) {
     writer.writeF32(process.slaPeelDist);
     writer.writeF32(process.slaPeelLiftRate);
     writer.writeF32(process.slaPeelDropRate);
-    writer.writeF32(volume);
-    writer.writeU32(process.slaAntiAlias || 1);
+    // Convert accumulated volume from mm^3 to mL
+    writer.writeF32(volume / 1000);
+    // Binary WASM rasterizer emits 0/255 masks without edge AA; report 1x honestly in header
+    writer.writeU32(1);
     writer.writeU32(width);
     writer.writeU32(height);
     writer.writeF32(0);
@@ -336,7 +343,8 @@ function writeLayerDefinitions(writer, layers) {
 }
 
 function writeExtra(writer, process) {
-    writer.writeTable("EXTRA", 24);
+    // Two 28-byte lift stages = 56 payload bytes
+    writer.writeTable("EXTRA", 56);
     writer.writeU32(2);
     writer.writeF32(process.slaBasePeelDist);
     writer.writeF32(process.slaBasePeelLiftRate);

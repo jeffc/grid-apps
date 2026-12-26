@@ -3,7 +3,7 @@
 import { JSZip } from '../../../../ext/jszip-esm.js';
 import { PNG } from '../../../../ext/pngjs.esm.js';
 import { photon } from './x_photon.js';
-import { imageToRowMajor, renderRasterLayers, round } from './raster.js';
+import { imageToRowMajor, normalizePixel, renderRasterLayers, round } from './raster.js';
 import { createLayerMetadata, createProcessMetadata } from './meta.js';
 
 const FORMAT = "rsla";
@@ -14,9 +14,9 @@ function encode(print, progress) {
     let zip = new JSZip();
 
     let { ctx, volume } = renderRasterLayers(print, photon, params => {
-        let { index, rendered, ctx } = params;
+        // Use z supplied by renderRasterLayers so RSLA matches CTB/GOO/PW layer heights
+        let { index, rendered, ctx, z } = params;
         let { device, process, width, height } = ctx;
-        let z = process.slaFirstOffset + process.slaSlice * index;
         let layerMeta = createLayerMetadata(device, process, index, z, rendered.area);
 
         let file = `layers/${index.toString().padStart(6, "0")}.png`;
@@ -90,7 +90,8 @@ function createManifest(params) {
 }
 
 function imageToPNG(image, width, height) {
-    let data = imageToRowMajor(image, width, height, value => value ? 255 : 0);
+    // Normalize JS-fallback 200 -> 255 while preserving intermediate grayscale values
+    let data = imageToRowMajor(image, width, height, normalizePixel);
     return PNG.sync.write({ width, height, data }, {
         colorType: 0,
         inputColorType: 0,

@@ -123,7 +123,7 @@ function selectTool(tool) {
         ui.toolTaperAngle.value =
             selectedTool.taper_angle =
             calcTaperAngle( (tool.flute_diam - tool.taper_tip) / 2, taperLen ).round(1);
-    } else if (tool === 'drill') {
+    } else if (tool.type === 'drill') {
         ui.toolTaperAngle.value = selectedTool.taper_angle = 90;
     } else {
         ui.toolTaperAngle.value = selectedTool.taper_angle = 0;
@@ -134,6 +134,10 @@ function selectTool(tool) {
 }
 
 export function updateTool(ev) {
+    // Guard against edits firing after deleting the last tool clears selectedTool.
+    if (!selectedTool) {
+        return;
+    }
     const { ui } = api;
     const prevType = selectedTool.type;
 
@@ -197,20 +201,21 @@ export function updateTool(ev) {
 
     if (selectedTool.type === 'tapermill' || selectedTool.type === 'taperball') {
         const rad = (selectedTool.flute_diam - selectedTool.taper_tip) / 2;
-        const ballRadius = selectedTool.type === 'taperball' ? selectedTool.taper_tip / 2 : 0;
 
         if (ev && ev.target === ui.toolTaperAngle) {
             const angle = parseFloat(ev.target.value || 5);
-            const len = calcTaperLength(rad, angle * DEG2RAD);
-            selectedTool.flute_len = len + ballRadius;
+            // Match selectTool and Tool.getTaperAngle() by using full flute_len.
+            selectedTool.flute_len = calcTaperLength(rad, angle * DEG2RAD);
             ui.toolTaperAngle.value = angle.round(1);
             ui.toolFluteLen.value = selectedTool.flute_len.round(4);
         } else {
-            const taperLen = selectedTool.flute_len - ballRadius;
+            const taperLen = selectedTool.flute_len;
             ui.toolTaperAngle.value =
                 selectedTool.taper_angle =
                 calcTaperAngle(rad, taperLen).round(1);
         }
+    } else if (selectedTool.type === 'drill') {
+        ui.toolTaperAngle.value = selectedTool.taper_angle = 90;
     } else {
         ui.toolTaperAngle.value = selectedTool.taper_angle = 0;
     }
@@ -294,7 +299,8 @@ function renderTool(tool) {
             return;
         }
 
-        const resolution = (toolInst.maxDiameter() / toolInst.unitScale()) / 100;
+        // maxDiameter() already returns millimeters; do not divide by unitScale() again.
+        const resolution = toolInst.maxDiameter() / 100;
         toolInst.generateProfile(resolution);
 
         const profile = toolInst.profile;
@@ -380,16 +386,14 @@ export function showTools() {
 function _showTools() {
     const { ui } = api;
 
-    editTools = settings().tools.slice().sort((a,b) => {
+    // Deep-copy tool records so edits (and selectTool side effects) never mutate settings().tools on cancel
+    editTools = settings().tools.map(tool => structuredClone(tool)).sort((a,b) => {
         return a.name > b.name ? 1 : -1;
     });
 
     setToolChanged(false);
 
-    ui.toolsClose.onclick = function() {
-        if (editTools.changed && !confirm("abandon changes?")) return;
-        api.dialog.hide();
-    };
+    ui.toolsClose.onclick = () => api.modal.hide();
     ui.toolAdd.onclick = function() {
         let metric = settings().controller.units === 'mm';
         editTools.push(Object.assign({
@@ -416,6 +420,10 @@ function _showTools() {
         selectTool(editTools[editTools.length-1]);
     };
     ui.toolCopy.onclick = function() {
+        // Do nothing when no tool is selected (for example after deleting the last tool).
+        if (!selectedTool) {
+            return;
+        }
         let clone = Object.assign({}, selectedTool);
         let { name } = clone;
         let split = name.split(' ');
@@ -435,15 +443,30 @@ function _showTools() {
         selectTool(editTools[editTools.length-1]);
     };
     ui.toolDelete.onclick = function() {
-        editTools.remove(selectedTool);
+        const idx = editTools.indexOf(selectedTool);
+        if (idx < 0) {
+            return;
+        }
+        editTools.splice(idx, 1);
         setToolChanged(true);
         renderTools();
+        if (editTools.length) {
+            const nextIdx = Math.min(idx, editTools.length - 1);
+            ui.toolSelect.selectedIndex = nextIdx;
+            selectTool(editTools[nextIdx]);
+        } else {
+            selectedTool = undefined;
+            ui.toolSelect.selectedIndex = -1;
+            $('tool-view').innerHTML = '';
+        }
     };
     ui.toolsSave.onclick = function() {
         if (selectedTool) updateTool();
-        settings().tools = editTools.sort((a,b) => {
+        // Store cloned tool objects so editing again after Save stays isolated until Save is clicked again
+        editTools.sort((a,b) => {
             return a.name < b.name ? -1 : 1;
         });
+        settings().tools = editTools.map(tool => structuredClone(tool));
         setToolChanged(false);
         api.conf.save();
         api.conf.update_fields();
@@ -474,6 +497,26 @@ function _showTools() {
     }
 
     api.dialog.show('tools');
+    let confirmInFlight = false;
+    api.modal.setGuard(() => {
+        if (!editTools.changed) {
+            return true;
+        }
+        // Ignore repeated Close/Escape triggers while a confirmation dialog is still open
+        if (confirmInFlight) {
+            return false;
+        }
+        confirmInFlight = true;
+        api.uc.confirm("abandon changes?").then(yes => {
+            confirmInFlight = false;
+            if (yes) {
+                api.modal.hide(true);
+            }
+        }, () => {
+            confirmInFlight = false;
+        });
+        return false;
+    });
     ui.toolSelect.focus();
 }
 

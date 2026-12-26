@@ -51,6 +51,7 @@ export function cam_export(print, online) {
         lasering = false,
         laserOp,
         stock = settings.stock || {},
+        stockZMm = stock.z,
         zmax = stock.z,
         runbox = {
             max: { x: -Infinity, y: -Infinity, z: -Infinity },
@@ -70,15 +71,28 @@ export function cam_export(print, online) {
             box: runbox,
             tool: 0,
             tool_name: "unknown",
-            top: (offset ? dev.bedDepth : dev.bedDepth / 2),
-            left: (offset ? 0 : -dev.bedWidth / 2),
-            right: (offset ? dev.bedWidth : dev.bedWidth / 2),
-            bottom: (offset ? 0 : -dev.bedDepth / 2),
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
             time_sec: 0,
             time_ms: 0,
             time: 0,
-            stock_z: stock.z
+            stock_z: stockZMm
         };
+
+    // Keep bed bounds and stock_z synchronized with origin mode and modal G20/G21 units.
+    function updateUnitBounds(nextFactor) {
+        factor = nextFactor;
+        const isCorner = !spro.camOriginCenter;
+        consts.top = (isCorner ? dev.bedDepth : dev.bedDepth / 2) * factor;
+        consts.left = (isCorner ? 0 : -dev.bedWidth / 2) * factor;
+        consts.right = (isCorner ? dev.bedWidth : dev.bedWidth / 2) * factor;
+        consts.bottom = (isCorner ? 0 : -dev.bedDepth / 2) * factor;
+        consts.stock_z = stockZMm !== undefined ? stockZMm * factor : undefined;
+    }
+
+    updateUnitBounds(1);
 
     // console.log({ offset, origin, stock });
 
@@ -159,13 +173,9 @@ export function cam_export(print, online) {
                 if (line.length === 0) continue;
             }
             if (line.indexOf('G20') === 0) {
-                factor = 1 / 25.4;
-                consts.top = (offset ? dev.bedDepth : dev.bedDepth / 2) * factor;
-                consts.left = (offset ? 0 : -dev.bedWidth / 2) * factor;
-                consts.right = (offset ? dev.bedWidth : dev.bedWidth / 2) * factor;
-                consts.bottom = (offset ? 0 : -dev.bedDepth / 2) * factor;
+                updateUnitBounds(1 / 25.4);
             } else if (line.indexOf('G21') === 0) {
-                factor = 1;
+                updateUnitBounds(1);
             }
             append(line);
         }
@@ -200,8 +210,9 @@ export function cam_export(print, online) {
         // no point == dwell
         // out.speed = time to dwell in ms
         if (!newpos) {
-            time += out.speed / 60;
+            // out.speed is dwell duration in ms; accumulate total time in seconds.
             consts.time_sec = out.speed / 1000;
+            time += consts.time_sec;
             consts.time_ms = out.speed;
             consts.time = consts.time_sec;
             filterEmit(cmdDwell, consts);
@@ -295,17 +306,11 @@ export function cam_export(print, online) {
             dz = opt.dz || newpos.z - pos.z,
             da = newpos.a != pos.a,
             allowArc = (out.emit === 2 || out.emit === 3) && (dz >= 0 || out.helical),
-            gv = allowArc ? out.emit : ((dz >= 0 && out.emit >= 0 && out.emit <= 1) ? out.emit : 1);
-
-        // If exactly one XY axis is inverted, reverse G2 <-> G3 handedness.
-        const invertX = !!spro.outputInvertX;
-        const invertY = !!spro.outputInvertY;
-        if ((gv === 2 || gv === 3) && (invertX !== invertY)) {
-            gv = gv === 2 ? 3 : 2;
-        }
-
-        let gn = `G${gv}`,
+            gv = allowArc ? out.emit : ((dz >= 0 && out.emit >= 0 && out.emit <= 1) ? out.emit : 1),
+            // Arc handedness and center scaling/inversion are already applied once in the pre-pass loop.
+            gn = `G${gv}`,
             speed = out.speed,
+            // Derive arc flag from the emitted command gv so G1 downgrades never append I/J.
             arc = gv === 2 || gv === 3,
             center = out.center,
             nl = (compact_output && lastGn === gn) ? [] : [gn],
@@ -358,17 +363,15 @@ export function cam_export(print, online) {
             nl.append(space).append(axis.F).append(add0(consts.feed = feed * factor, true));
         }
         if (arc && center) {
-            // I and J are incremental relative to arc start: apply scale and axis
-            // inversion only (never origin translation offsets).
-            const relI = center.x * (scale?.x ?? 1) * (invertX ? -1 : 1) * factor;
-            const relJ = center.y * (scale?.y ?? 1) * (invertY ? -1 : 1) * factor;
-            nl.append(space).append(axis.I).append(add0(relI, true))
-                .append(space).append(axis.J).append(add0(relJ, true));
+            // center.x/y are already scaled and inverted once in the pre-pass loop.
+            nl.append(space).append(axis.I).append(add0(center.x * factor, true))
+                .append(space).append(axis.J).append(add0(center.y * factor, true));
         }
 
         // temp hack to support RML1 dialect from a file extensions trigger
         if (isRML) {
-            if (speed) {
+            // Check out.emit (0 = rapid, >0 = cut) rather than speed, since rapids carry feedRate and coastline cuts pass 0.
+            if (out.emit) {
                 if (newFeed) {
                     append(`VS${feed};`);
                 }
@@ -445,6 +448,17 @@ export function cam_export(print, online) {
     }
 
     section('header');
+    // Match header bed bounds to the modal unit set by gcodePre before emitting comments.
+    let headerFactor = 1;
+    for (let preLine of gcodePre) {
+        const trimmed = preLine.trim();
+        if (trimmed.indexOf('G20') === 0) {
+            headerFactor = 1 / 25.4;
+        } else if (trimmed.indexOf('G21') === 0) {
+            headerFactor = 1;
+        }
+    }
+    updateUnitBounds(headerFactor);
     if (!stripComments) {
         append(`; Generated by Kiri:Moto ${version}`);
         append(`; ${new Date().toString()}`);
@@ -458,10 +472,14 @@ export function cam_export(print, online) {
             }
         }
     }
+    // Reset to metric before replaying gcodePre so pre-G20 lines keep millimeter values.
+    updateUnitBounds(1);
 
     // collect tool info to add to header
     let toolz = {}, ctool;
     const isOffset = offset && (offset.x || offset.y || offset.z);
+    const flipArc = (Boolean(spro.outputInvertX) !== Boolean(spro.outputInvertY)) !== ((scale.x * scale.y) < 0);
+    const nonUniformXY = Math.abs(scale.x) !== Math.abs(scale.y);
     // remap points as necessary for origins, offsets, inversions
     print.output.forEach(layer => {
         // console.log(layer);
@@ -474,7 +492,8 @@ export function cam_export(print, online) {
             }
             if (out.tool && out.tool !== ctool) {
                 ctool = out.tool;
-                toolz[out.tool] = ctool;
+                // Key by unique scalar tool ID so Tool instances do not all coerce to "[object Object]".
+                toolz[out.tool.getID()] = ctool;
             }
             point = out.point;
             if (!point || point.mod) {
@@ -498,6 +517,26 @@ export function cam_export(print, online) {
             if (spro.outputInvertX) point.x = -point.x;
             if (spro.outputInvertY) point.y = -point.y;
             if (spro.camOriginTop) point.z = point.z - zmax;
+            if (out.center && (out.emit === 2 || out.emit === 3)) {
+                if (nonUniformXY) {
+                    // Non-uniform XY scaling turns circular arcs into ellipses; fall back to linear.
+                    out.emit = 1;
+                    out.center = undefined;
+                } else {
+                    if (!out.center.mod) {
+                        out.center.mod = 1;
+                        if (scale) {
+                            out.center.x *= scale.x;
+                            out.center.y *= scale.y;
+                        }
+                        if (spro.outputInvertX) out.center.x = -out.center.x;
+                        if (spro.outputInvertY) out.center.y = -out.center.y;
+                    }
+                    if (flipArc) {
+                        out.emit = out.emit === 2 ? 3 : 2;
+                    }
+                }
+            }
         });
     });
 

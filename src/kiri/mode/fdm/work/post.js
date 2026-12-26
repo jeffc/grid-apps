@@ -78,8 +78,14 @@ function slicerPostProcessor(data, options) {
         sliceShells += rem >= trg ? 1 : 0;
     }
     const count = sliceShells;
-    const offset =  shellOffset;
-    const fillOff = fillOffset;
+    const offset = shellOffset;
+    const lineWidth = post_args.lineWidth;
+    // Compute fill overlap and support clip offset per slice so range overrides apply.
+    const rawOverlap = range.sliceFillOverlap ?? process.sliceFillOverlap;
+    const clampedOverlap = Math.max(0, Math.min(0.8, rawOverlap || 0));
+    const fillOff = lineWidth ? lineWidth * (1.0 - clampedOverlap) : fillOffset;
+    const rawSupportOffset = range.sliceSupportOffset ?? process.sliceSupportOffset;
+    const clipOff = lineWidth ? (rawSupportOffset || 0) + lineWidth / 2 : clipOffset;
     const thinType = process.sliceDetectThin;
     const nutops = [];
     // co-locate shell processing with top generation in slicer
@@ -91,7 +97,7 @@ function slicerPostProcessor(data, options) {
         }));
     }
     // create a fast clip offset polygon based on a simplified part outline
-    data.clip = clipOffset ? POLY.offset(nutops.map(t => t.simple), clipOffset) : undefined;
+    data.clip = clipOff ? POLY.offset(nutops.map(t => t.simple), clipOff) : undefined;
     data.tops = nutops;
     delete data.groups;
 };
@@ -176,7 +182,8 @@ function offset_default(params) {
                     if (p0 === p1 || p0.segment === p1.segment) continue;
                     let dist = p0.distTo2D(p1);
                     if (dist < offset1) {
-                        let diff = p0.segment.angle.angleDiff(p1.segment.angle,true);
+                        // Use unsigned angle diff so opposing walls near -180..-160 deg still merge.
+                        let diff = p0.segment.angle.angleDiff(p1.segment.angle, false);
                         if (diff < deltaBig) continue;
                         // merge points marking point offset and skip
                         let mid = p0.midPointTo(p1);
@@ -641,8 +648,8 @@ function trace_noodle(noodle, noodleWidth, minR, midR, maxR, opt = {}) {
                         traces.push(trace);
                         let nutrace = [ trace.pop() ];
                         nutrace.shell = trace.shell;
-                        // close last trace if endpoints near enough
-                        if (pointDist(ltpo, trace[0] <= maxR)) {
+                        // Close last trace if it still has points and endpoints are near enough.
+                        if (trace.length && pointDist(ltpo, trace[0]) <= maxR) {
                             trace.push(trace[0]);
                         }
                         trace = nutrace;
@@ -696,16 +703,16 @@ export function layerProcessTop(z, top, count, offset1, offsetN, fillOffset, opt
         top = { poly: top };
     }
 
+    if (opt.vaseMode) {
+        // strip inner holes before caching top.simple or top_poly so every branch sees only the outer wall
+        top.poly = top.poly.clone(false);
+    }
+
     // add simple (low rez poly) where less accuracy is OK
     top.simple = top.poly.simple();
 
     let wasm = opt.useAssembly;
     let top_poly = [ top.poly ];
-
-    if (opt.vaseMode) {
-        // remove top poly inners in vase mode
-        top.poly = top.poly.clone(false);
-    }
 
     top.shells = [];        // strategies output shells here
     top.fill_off = [];      // offset from innermost shell for infill

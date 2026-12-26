@@ -11,9 +11,12 @@ import { init as init_2d } from './anim-2d.js';
 import { init as init_3d } from './anim-3d.js';
 
 function surface_prep(widget, index) {
-    if (!widget.tool) {
+    // Derive translate from explicit boolean/angle or current widget indexing, and key cache on state
+    let translate = index !== undefined ? Boolean(index) : Boolean(widget.track?.indexed);
+    let key = `${translate}:${widget.track?.indexRad || 0}:${widget.geomVersion || 0}`;
+    if (!widget.tool || widget._toolKey !== key) {
         let tool = widget.tool = new mesh_tool();
-        let translate = index ? true : false;
+        widget._toolKey = key;
         tool.index(widget.getGeoVertices({ unroll: true, translate }));
     }
 };
@@ -32,16 +35,18 @@ function init(worker) {
 
     dispatch.cam_surfaces = function(data, send) {
         const { settings, index } = data;
+        // Gate indexing on camStockIndexed rather than truthiness of index so 0 deg stays indexed
+        const indexed = Boolean(settings?.process?.camStockIndexed);
         const widgets = Object.values(worker.cache);
         for (let widget of widgets) {
-            if (index) {
+            if (indexed) {
                 widget.setIndexed(true);
-                widget.setAxisIndex(-index);
+                widget.setAxisIndex(index ? -index : 0);
             } else {
                 widget.setIndexed(false);
                 widget.setAxisIndex(0);
             }
-            CAM.surface_prep(widget, index);
+            CAM.surface_prep(widget, indexed);
         }
         send.done({});
     };

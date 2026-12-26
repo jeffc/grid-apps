@@ -41,7 +41,8 @@ export function createProcessMetadata(device, process) {
         bottomLightPWM,
         motion: device.slaMotion || "normal",
         firstLayerOffset: number(process.slaFirstOffset),
-        antiAlias: intValue(process.slaAntiAlias, 1)
+        // Rasterizer currently emits binary 0/255 layers; report 1x rather than misstating AA
+        antiAlias: 1
     };
 }
 
@@ -89,11 +90,14 @@ export function motionFor(device, process, bottom) {
 }
 
 export function estimatePrintTime(device, process, layers) {
-    let meta = createProcessMetadata(device, process);
     let seconds = 0;
     for (let index=0; index<layers; index++) {
         let layer = createLayerMetadata(device, process, index, 0, 0);
-        let motor = device.slaMotion === "tilt" ? TILT_MOTION.motorTime : 0;
+        // Include Z-axis lift/retract travel for non-tilt printers (speeds stored in mm/min)
+        let motor = device.slaMotion === "tilt"
+            ? TILT_MOTION.motorTime
+            : (layer.liftSpeed > 0 ? layer.liftHeight / (layer.liftSpeed / 60) : 0) +
+              (layer.retractSpeed > 0 ? layer.retractHeight / (layer.retractSpeed / 60) : 0);
         seconds += layer.exposure + layer.waitBeforeCure + layer.waitAfterCure + layer.waitAfterLift + motor;
     }
     return Math.ceil(seconds);

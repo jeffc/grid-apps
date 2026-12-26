@@ -644,6 +644,8 @@ async function runAnimationToCompletion(cdp, { maxWaitMs = 90000, anim3d = false
         api.const.SPACE.update();
     })()`);
     await delay(800);
+    // Fail loudly if animation never ran or stalled short of completion (e.g., popup transfer redirect).
+    assert.ok(lastProgress >= 90, `expected animation to progress to completion (>=90%), got ${lastProgress}%`);
     return { finalProgress: lastProgress };
 }
 
@@ -768,7 +770,8 @@ async function runStandardCase(cdp, Manifold, spec) {
 
     // Run live WebGL animation BEFORE exportGcode (export.js mutates print.output in place
     // when camOriginTop or origin offsets are set, matching Kiri:Moto's own workflow).
-    const animResult = await runAnimationToCompletion(cdp, { anim3d });
+    // 3D Manifold animation runs at 1x speed in headless Chrome, so give it a longer playback timeout.
+    const animResult = await runAnimationToCompletion(cdp, { anim3d, maxWaitMs: anim3d ? 180000 : 90000 });
     await frameCamera(cdp, animCamera);
     const animShotName = anim3d ? `${id}-anim3d.png` : `${id}-anim.png`;
     const animShot = `screenshots/${animShotName}`;

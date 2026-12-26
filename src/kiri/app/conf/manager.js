@@ -124,7 +124,8 @@ function updateSettings(opt = {}) {
 
     // range-specific values
     if (settings.mode === 'FDM' && api.view.is_slice()) {
-        let changes = {};
+        // use a separate map so we do not shadow the outer changes tracker
+        const rangeChanges = {};
         let values = process;
         const { lo: layer_lo, hi: layer_hi, max: layer_max } = api.slider.getRange();
         let range = { lo: layer_lo, hi: layer_hi };
@@ -134,9 +135,12 @@ function updateSettings(opt = {}) {
             add = true;
         }
         // collect changes to pass to range updates
-        updateSettingsFromFields(values, undefined, changes);
-        if (range) {
-            updateRange(range.lo, range.hi, changes, add);
+        updateSettingsFromFields(values, undefined, rangeChanges);
+        if (Object.keys(rangeChanges).length) {
+            Object.assign(changes, rangeChanges);
+            if (range) {
+                updateRange(range.lo, range.hi, rangeChanges, add);
+            }
         }
     } else {
         updateSettingsFromFields(process, undefined, changes);
@@ -573,10 +577,12 @@ function settingsImport(data, ask, opt = {}) {
         function devset() {
             settings.devices[data.device] = data.code;
             settings.devproc[data.device] = data.name;
+            api.conf.save();
             api.show.devices();
         }
         function procset() {
             settings.sproc[data.mode][data.name] = data.process;
+            api.conf.save();
             if (!isDevice) {
                 api.conf.show();
             }
@@ -587,6 +593,8 @@ function settingsImport(data, ask, opt = {}) {
                 data.name = data.process.processName;
                 isProcess = true;
             }
+            // Rename embedded 'default' profile before devset() writes devproc[data.device]
+            if (data.name === 'default') data.name = data.device || data.name;
             if (settings.devices[data.device]) {
                 uc.confirm(`Replace device ${data.device}?`).then(yes => {
                     if (yes) devset()
@@ -646,6 +654,7 @@ function settingsImport(data, ask, opt = {}) {
                 }
             }
             // settings.tools = data.tools;
+            api.conf.save();
             api.show.tools();
         }
     }
@@ -684,14 +693,27 @@ function settingsImportUrl(url, ask) {
 function settingsImportZip(data, ask) {
     let alert = api.show.alert("Importing Workspace");
     new JSZip().loadAsync(data).then(zip => {
-        for (let [key,value] of Object.entries(zip.files)) {
-            if (key === "workspace.json") {
-                value.async("string").then(json => {
-                    api.hide.alert(alert);
-                    settingsImportWorkspace(JSON.parse(json), ask);
-                });
-            }
+        const entry = zip.files["workspace.json"];
+        if (!entry) {
+            api.hide.alert(alert);
+            api.show.alert("workspace missing workspace.json");
+            return;
         }
+        return entry.async("string").then(json => {
+            let parsed;
+            try {
+                parsed = JSON.parse(json);
+            } catch (error) {
+                api.hide.alert(alert);
+                api.show.alert("workspace JSON parse failed");
+                return;
+            }
+            api.hide.alert(alert);
+            settingsImportWorkspace(parsed, ask);
+        });
+    }).catch(() => {
+        api.hide.alert(alert);
+        api.show.alert("workspace load failed");
     });
 }
 
@@ -825,6 +847,7 @@ function filterWorkspaceImport(data, options) {
         imported.devices = current.devices;
         imported.devproc = current.devproc;
         imported.filter = current.filter;
+        imported.cdev = current.cdev;
     }
 
     if (options.profiles === false) {
@@ -927,6 +950,7 @@ function settingsPrusaConvert(data) {
             settings.process = settings.sproc.FDM[pname] = process;
             settings.filter.FDM = dname;
             settings.cproc.FDM = pname;
+            api.conf.save();
             api.show.devices();
         }
     });

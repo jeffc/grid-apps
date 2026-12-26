@@ -157,10 +157,6 @@ export const api = {
         hide: () => modal.hide(),
         update_process_list: settingsUI.update_list
     },
-    doit: {
-        undo: noop, // do.js
-        redo: noop  // do.js
-    },
     event: {
         alerts(clr) { alerts.update(clr) },
         bind(t,m,o) { return EVENT.bind(t,m,o) },

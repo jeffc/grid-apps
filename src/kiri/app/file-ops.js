@@ -110,9 +110,10 @@ function updateCatalog(files) {
             file = list[i],
             name = file.n,
             date = new Date(file.t),
-            split = name.split('.'),
-            short = split[0],
-            ext = split[1] ? `.${split[1]}` : '';
+            // Split on the last dot so multi-dot filenames keep their real extension (and dotfiles stay intact)
+            dot = name.lastIndexOf('.'),
+            short = dot > 0 ? name.slice(0, dot) : name,
+            ext = dot > 0 ? name.slice(dot) : '';
 
         renm.setAttribute('class', 'rename');
         renm.setAttribute('title', 'rename file');
@@ -121,6 +122,11 @@ function updateCatalog(files) {
             api.uc.prompt(`rename file`, short).then(newname => {
                 if (newname && newname !== short) {
                     api.catalog.rename(name, `${newname}${ext}`, then => {
+                        // Surface rename failures so the user knows the original file was kept
+                        if (then?.error) {
+                            const message = Array.isArray(then.error) ? then.error.join(', ') : then.error;
+                            api.show.alert(message);
+                        }
                         api.modal.show('files');
                     });
                 }

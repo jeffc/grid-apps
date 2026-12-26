@@ -10,7 +10,8 @@ function resolvePath(path) {
         }
         return path.length ? path.split('/') : [];
     } else if (Array.isArray(path)) {
-        return path;
+        // Clone caller array so path.pop()/push() never mutates caller state
+        return path.slice();
     } else {
         throw "invalid path value";
     }
@@ -41,7 +42,11 @@ export async function fileHandle(path, options = { create: false }) {
         return undefined;
     }
     let target = path.pop();
-    let dir = await dirHandle(path);
+    // Only create parent directories when caller explicitly requests create: true
+    let dir = await dirHandle(path, { create: !!options.create });
+    if (!dir) {
+        return undefined;
+    }
     return dir.getFileHandle(target, options);
 }
 
@@ -57,27 +62,33 @@ export async function remove(path) {
         return clear();
     }
     let target = path.pop();
-    let dir = await dirHandle(path);
+    let dir = await dirHandle(path, { create: false });
+    if (!dir) {
+        return;
+    }
     console.log({ dir, target });
     await dir.removeEntry(target, { recursive: true });
 }
 
 export async function entries(path) {
-    return (await dirHandle(path)).entries();
+    const dir = await dirHandle(path, { create: false });
+    return dir ? dir.entries() : undefined;
 }
 
 export async function values(path) {
-    return (await dirHandle(path)).values();
+    const dir = await dirHandle(path, { create: false });
+    return dir ? dir.values() : undefined;
 }
 
 export async function keys(path) {
-    return (await dirHandle(path)).keys();
+    const dir = await dirHandle(path, { create: false });
+    return dir ? dir.keys() : undefined;
 }
 
 export async function tree(path) {
     path = resolvePath(path);
-    let dir = await dirHandle(path);
-    return treeFrom(dir, path, []);
+    let dir = await dirHandle(path, { create: false });
+    return dir ? treeFrom(dir, path, []) : [];
 }
 
 async function treeFrom(dir, path, list) {

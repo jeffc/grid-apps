@@ -47,7 +47,8 @@ export class Topo {
             down = this.down = op.down,
             expand = this.expand = op.expand;
 
-        if (tool.isTaperMill() && step === 0) {
+        // Guard all zero-tip taper tools (including taperball) when traceOffset() is 0.
+        if (tool.hasTaper() && step === 0) {
             step = this.step = op.step * tool.unitScale();
         }
 
@@ -108,9 +109,9 @@ export class Topo {
             range.max = Math.max(range.max, x);
         }
 
-        // add tool diameter to slice min/max range to fully carve part
-        range.min += offStart * units;
-        range.max -= offEnd * units;
+        // offStart/offEnd are stored in mm by the UI, so do not scale by this.units again
+        range.min += offStart;
+        range.max -= offEnd;
         range.max += resolution * 2;
 
         // merge in tab vertices here so they don't affect slice range / dimensions
@@ -172,9 +173,13 @@ export class Topo {
         let toolPos = tool.slice();
         let minz = Infinity;
         for (let i=0; i<toolPos.length; i += 3) {
-            // toolPos[i+2] = -toolPos[i+2];
-            toolBounds.expandByPoint({ x: 0, y: 0, z: toolPos[i+2] });
-            minz = Math.min(minz,toolPos[i+2]);
+            // Convert profile XY grid offsets to mm so wider tool shafts expand toolBounds.
+            toolBounds.expandByPoint({
+                x: toolPos[i] * resolution,
+                y: toolPos[i + 1] * resolution,
+                z: toolPos[i + 2]
+            });
+            minz = Math.min(minz, toolPos[i+2]);
         }
         let toolData = { positions: toolPos, bounds: toolBounds };
 
@@ -195,9 +200,32 @@ export class Topo {
             radialRotationOffset: 90
         });
         let xStep = Math.max(1, Math.round(this.step / resolution));
+        // Match the (x, -y, z + zoff) transform applied to vertices in slice() and sliceGPU().
         let boundsOverride = this.bounds.clone();
-        boundsOverride.min.x += offStart * units;
-        boundsOverride.max.x -= offEnd * units;
+        const zoff = this.zoff || 0;
+        const oldMinY = boundsOverride.min.y;
+        const oldMaxY = boundsOverride.max.y;
+        boundsOverride.min.y = -oldMaxY;
+        boundsOverride.max.y = -oldMinY;
+        boundsOverride.min.z += zoff;
+        boundsOverride.max.z += zoff;
+        // Pre-center vertices and boundsOverride in YZ so raster-path.js does not discard
+        // offStart/offEnd X trimming when recentering non-zero YZ centers.
+        const centerY = (boundsOverride.min.y + boundsOverride.max.y) / 2;
+        const centerZ = (boundsOverride.min.z + boundsOverride.max.z) / 2;
+        if (Math.abs(centerY) > 0.001 || Math.abs(centerZ) > 0.001) {
+            for (let i = 0; i < vertices.length; i += 3) {
+                vertices[i + 1] -= centerY;
+                vertices[i + 2] -= centerZ;
+            }
+            boundsOverride.min.y -= centerY;
+            boundsOverride.max.y -= centerY;
+            boundsOverride.min.z -= centerZ;
+            boundsOverride.max.z -= centerZ;
+        }
+        // offStart/offEnd are stored in mm by the UI, so do not scale by this.units again
+        boundsOverride.min.x += offStart;
+        boundsOverride.max.x -= offEnd;
         await gpu.loadTool({
             sparseData: toolData
         });
@@ -378,6 +406,11 @@ export class Topo {
         const slen = slices.length;
         const heights = [];
 
+        // Reject zero, negative, or NaN step sizes before entering the unbounded slice loop.
+        if (!(step > 0)) {
+            return heights;
+        }
+
         // console.log({ tlen, slen, sinc, slices: slices.map(s => s.z) });
         // cull slice lines to only the ones in range (~5x faster)
         const oslices = [];
@@ -514,9 +547,11 @@ export class Topo {
                 console.log('empty', slice);
                 continue;
             }
-            // repeat first point 360 degrees progressed
-            const repeat = poly.points[0];
-            slice.camLines[0].push(repeat.clone().setA(repeat.a - 360));
+            if (!linear) {
+                // repeat first point 360 degrees progressed
+                const repeat = poly.points[0];
+                slice.camLines[0].push(repeat.clone().setA(repeat.a - 360));
+            }
             slice.output()
                 .setLayer("lathe", { line: this.lineColor })
                 .addPoly(poly.clone().applyRotations().move({ z: -zoff, x: 0, y: 0 }));

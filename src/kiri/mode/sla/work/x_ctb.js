@@ -2,7 +2,7 @@
 
 import { JSZip } from '../../../../ext/jszip-esm.js';
 import { PNG } from '../../../../ext/pngjs.esm.js';
-import { imageToRowMajor, renderRasterLayers, round } from './raster.js';
+import { imageToRowMajor, normalizePixel, renderRasterLayers, round } from './raster.js';
 import { ctbLayerCrypt } from './x_ctb_crypto.js';
 
 const CTB_V3_MAGIC = 0x12fd0086;
@@ -199,7 +199,9 @@ function writeHeader(writer, params) {
     writer.writeF32(device.bedWidth);
     writer.writeF32(device.bedDepth);
     writer.writeF32(device.maxHeight || device.bedHeight);
-    writer.skip(12);
+    // Write total print height (mm) at offset 0x1c instead of skipping it
+    writer.skip(8);
+    writer.writeF32(layers.length * process.slaSlice);
     writer.writeF32(process.slaSlice);
     writer.writeF32(process.slaLayerOn);
     writer.writeF32(process.slaBaseOn);
@@ -215,7 +217,8 @@ function writeHeader(writer, params) {
     writer.writeU32(1);
     writer.writeU32(printParamsOffset);
     writer.writeU32(PRINT_PARAMS_SIZE);
-    writer.writeU32(process.slaAntiAlias || 1);
+    // Binary WASM rasterizer emits 0/255 masks without edge AA; report 1x honestly in header
+    writer.writeU32(1);
     writer.writeU16(0x00ff);
     writer.writeU16(0x00ff);
     writer.writeU32(seed);
@@ -242,7 +245,8 @@ function writePrintParams(writer, params) {
     writer.writeF32(process.slaPeelDist);
     writer.writeF32(process.slaPeelLiftRate * 60);
     writer.writeF32(process.slaPeelDropRate * 60);
-    writer.writeF32(volume);
+    // Convert accumulated volume from mm^3 to mL
+    writer.writeF32(volume / 1000);
     writer.writeF32(0);
     writer.writeF32(0);
     writer.writeF32(process.slaBaseOff);
@@ -387,8 +391,10 @@ function readLayerRecord(view, header, offset, index) {
         unknown28: view.getUint32(offset + 28, true),
         unknown32: view.getUint32(offset + 32, true)
     };
+    let tableEnd = header.layerTableOffset + header.layerCount * LAYER_TABLE_RECORD_SIZE;
     let fullOffset = record.imageOffset - LAYER_FULL_RECORD_SIZE;
-    if (fullOffset >= header.layerTableOffset) {
+    // Only parse a full layer record when present and located after the layer table
+    if (record.fullRecordLength === LAYER_FULL_RECORD_SIZE && fullOffset >= tableEnd) {
         record.full = readFullLayerRecord(view, fullOffset);
     }
     return record;
@@ -595,7 +601,8 @@ function writePreviewU16(output, value) {
 }
 
 function renderToCTBPixels(image, width, height) {
-    return imageToRowMajor(image, width, height);
+    // Rescale JS-fallback 200 intensity up to 255 so CTB does not under-expose layers
+    return imageToRowMajor(image, width, height, normalizePixel);
 }
 
 function encodeRLE(input) {

@@ -212,7 +212,9 @@ function divide(plo, phi, pcts) {
 export function sliceOne(settings, widget, onupdate, ondone) {
     let render = settings.render !== false,
         { minions } = self.kiri_worker,
-        { process, device, controller } = settings,
+        // Shallow-copy process so local mutations (e.g. legacy support-fill offset) never leak to caller.
+        process = Object.assign({}, settings.process),
+        { device, controller } = settings,
         { devel, assembly, threaded } = controller,
         isBelt = device.bedBelt,
         isBrick = devel && process.sliceZInterleave,
@@ -396,7 +398,7 @@ export function sliceOne(settings, widget, onupdate, ondone) {
             // adaptive slice height
             // first slice/height is fixed from base
             zHeights.push(zIncFirst);
-            zIndexes.push(zIncFirst);
+            zIndexes.push(zIncFirst.round(3));
             // console.log({zIncFirst, zOrdered})
             while (zPos < zMax && zOI < zOrdered.length) {
                 nextZ = zOrdered[zOI++];
@@ -410,22 +412,18 @@ export function sliceOne(settings, widget, onupdate, ondone) {
                     continue;
                 }
                 zDivMin = Math.floor(zDelta / zIncMin);
-                zDivMax = Math.floor(zDelta / zInc);
-                if (zDivMax && zDivMax <= zDivMin) {
-                    if (zDelta % zInc > CONSTANTS.ADAPTIVE_SLICE_TOLERANCE) zDivMax++;
-                    zStep = zDelta / zDivMax;
-                    // console.log(`--- zDivMax <= zDivMin ---`, zStep, zDelta % zInc)
-                } else {
-                    zStep = zDelta;
-                }
-                // console.log({nextZ, zPos, zDelta, zStep, zDivMin, zDivMax})
-                while (zPos < nextZ) {
+                // subtract tolerance before ceil so IEEE-754 modulo drift does not add an extra slice
+                zDivMax = Math.ceil((zDelta - CONSTANTS.ADAPTIVE_SLICE_TOLERANCE) / zInc);
+                // clamp step count against zDivMin so adaptive layers never shrink below zIncMin
+                let zCount = Math.max(1, Math.min(zDivMax, zDivMin));
+                zStep = zDelta / zCount;
+                for (let i = 0; i < zCount; i++) {
+                    // round to 3 decimals to match slicer.js bucket alignment and pin final step to nextZ
+                    let sliceZ = (i === zCount - 1 ? nextZ : zPos + zStep * (i + 1)).round(3);
                     zHeights.push(zStep);
-                    zIndexes.push(zPos + zStep);
-                    zPos += zStep;
-                    // console.log({D: zPos - lzp, zPos})
-                    // lzp = zPos;
+                    zIndexes.push(sliceZ);
                 }
+                zPos = nextZ;
             }
             // console.log({zIndexes, zHeights});
         } else {
@@ -448,8 +446,9 @@ export function sliceOne(settings, widget, onupdate, ondone) {
     // turn slicer raw output into Slice objects
     // z index order should be bottom up at this point
     async function decodeSlices(output) {
+        let xrayIndex = 0;
         // post process slices and re-incorporate missing meta-data
-        slices = output.slices.map(data => {
+        slices = (output?.slices || []).map(data => {
             let { z, clip, lines, groups, changes } = data;
             if (!data.tops) return null;
             let slice = newSlice(z).addTops(data.tops, { minArea: CONSTANTS.MIN_POLY_AREA });
@@ -465,7 +464,8 @@ export function sliceOne(settings, widget, onupdate, ondone) {
                 }
             }
             if (process.xray) {
-                slice.index = process.xray.shift();
+                // Read by index instead of shift() so caller's process.xray array is never drained.
+                slice.index = process.xray[xrayIndex++];
                 slice.lines = lines;
                 slice.groups = groups;
                 slice.xray = slice.index;
@@ -546,8 +546,12 @@ export function sliceOne(settings, widget, onupdate, ondone) {
                 point.y = np.x;
                 point.z = np.y;
                 if (anchor) {
+                    // anchor.len holds yoff * cos(angle); add back both cos and sin components.
+                    let rad = angle * (Math.PI / 180);
+                    let cosf = Math.cos(rad);
+                    let yoff = cosf ? anchor.len / cosf : 0;
                     point.y += anchor.len;
-                    point.z += anchor.len;
+                    point.z += yoff * Math.sin(rad);
                 }
             }
         }
@@ -719,10 +723,17 @@ export function sliceOne(settings, widget, onupdate, ondone) {
      * layers detected and marked for solid fill
      */
     async function processSolidLayers(plo, phi) {
+        // exclude the trailing empty sentinel slice from top-layer accounting
+        const realCount = Math.max(0, slices.length - 1);
         forSlices(plo, phi, slice => {
-            let range = slice.params;
-            let isBottom = slice.index < bottomLayers;
-            let isTop = topLayers && slice.index > slices.length - topLayers - 1;
+            if (slice.index >= realCount) {
+                return;
+            }
+            let range = slice.params || process;
+            let rangeBottomLayers = range.sliceBottomLayers ?? bottomLayers;
+            let rangeTopLayers = range.sliceTopLayers ?? topLayers;
+            let isBottom = slice.index < rangeBottomLayers;
+            let isTop = rangeTopLayers && slice.index > realCount - rangeTopLayers - 1;
             let isDense = range.sliceFillSparse > CONSTANTS.DENSE_INFILL_THRESHOLD;
             let isSolid = (isBottom || ((isTop || isDense) && !vaseMode));
             let solidWidth = isSolid ? range.sliceFillWidth || 1 : 0;
@@ -730,7 +741,7 @@ export function sliceOne(settings, widget, onupdate, ondone) {
                 let fillSpace = fillSpacing * solidWidth;
                 layerMakeSolid({ slice, spacing: fillSpace, angle: sliceFillAngle });
             }
-            if (slice.index === slices.length - 1) {
+            if (slice.index === realCount - 1) {
                 slice.isFlatsLayer = true;
             }
             sliceFillAngle = (sliceFillAngle + 90.0) % 360;
@@ -796,8 +807,10 @@ export function sliceOne(settings, widget, onupdate, ondone) {
             layerFillSolids({ slice, spacing: fillSpace, angle: sliceFillAngle, minArea: solidMinArea, promises });
             sliceFillAngle = (sliceFillAngle + 90.0) % 360;
         }, "fill solids");
-        // very last layer (top) is set to finish solid rate
-        slices.last().finishSolids = true
+        // very last real layer (top) is set to finish solid rate
+        if (slices.length > 1) {
+            slices[slices.length - 2].finishSolids = true;
+        }
         if (promises) {
             await tracker(promises, (i, t) => {
                 trackupdate(i / t, div[1].lo, div[1].hi);
@@ -811,6 +824,8 @@ export function sliceOne(settings, widget, onupdate, ondone) {
      */
     async function processSparseInfill(plo, phi) {
         let lastType;
+        let lastFillKey;
+        let lastWasRange = false;
         let promises = isConcurrent ? [] : undefined;
         let div = divide(plo, phi, promises ? [ 0.8, 0.2 ] : [ 1 ]);
         forSlices(div[0].lo, div[0].hi, slice => {
@@ -819,20 +834,39 @@ export function sliceOne(settings, widget, onupdate, ondone) {
                 return;
             }
             let newType = params.sliceFillType;
+            let fillKey = [
+                newType,
+                params.sliceFillSparse,
+                params.sliceFillRepeat,
+                params.sliceFillAngle,
+                params.sliceFillOverlap,
+            ].join('|');
+            let downParams = slice.down?.params;
+            // Disable cloning when leaving a range override or when any sparse-fill setting changed.
+            let canCache = params._range !== true
+                && !lastWasRange
+                && (!downParams || downParams._range !== true)
+                && lastType === newType
+                && lastFillKey === fillKey;
+            let rangeOverlap = bound(params.sliceFillOverlap ?? process.sliceFillOverlap, 0, 0.8);
+            let rangeFillOffset = lineWidth * (1.0 - rangeOverlap);
             layerSparseFill(slice, {
                 settings,
-                process,
+                // pass per-slice range params so repeat and angle overrides take effect
+                process: params,
                 device,
                 lineWidth,
-                spacing: fillOffset,
+                spacing: rangeFillOffset,
                 density: params.sliceFillSparse,
                 bounds: widget.getBoundingBox(),
                 height: sliceHeight,
                 type: newType,
-                cache: params._range !== true && lastType === newType,
+                cache: canCache,
                 promises
             });
             lastType = newType;
+            lastFillKey = fillKey;
+            lastWasRange = params._range === true;
         }, "infill");
         if (promises) {
             await tracker(promises, (i, t) => {
@@ -869,12 +903,21 @@ export function sliceOne(settings, widget, onupdate, ondone) {
         forSlices(div[0].lo, div[0].hi, slice => {
             let params = slice.params || process;
             let density = params.sliceSupportDensity;
+            // Skip support infill when this slice's range overrides density to 0 or negative.
+            if (!density || density <= 0) {
+                return;
+            }
+            let supportFill = params.sliceSupportFill;
+            // Range overrides are not pre-shifted by SUPPORT_FILL_LEGACY_OFFSET in sliceOne().
+            if (supportFill >= 0 && supportFill < CONSTANTS.SUPPORT_FILL_LEGACY_OFFSET) {
+                supportFill += CONSTANTS.SUPPORT_FILL_LEGACY_OFFSET;
+            }
             layerSupportFill({
-                angle: process.sliceSupportFill,
+                angle: supportFill,
                 density,
                 isBelt,
                 lineWidth,
-                outline: process.sliceSupportOutline !== false,
+                outline: params.sliceSupportOutline !== false,
                 promises,
                 slice,
             });
@@ -965,18 +1008,26 @@ export function sliceOne(settings, widget, onupdate, ondone) {
             }
         }).reverse();
 
+        // exit if no slices detected with tops before adding a sentinel
+        if (!slices || slices.length === 0) {
+            widget.slices = slices || [];
+            return;
+        }
+
         // inject one empty slice at the top so that
         // top layer flats are detected properly
-        slices.push(newSlice(slices.peek().index + 1));
+        const last = slices.peek();
+        const top = newSlice(last.z + (last.height || sliceHeight));
+        top.index = last.index + 1;
+        // Preserve xray skip semantics on the synthetic sentinel slice so layerDiff skips it.
+        if (last.xray !== undefined) {
+            top.xray = -1;
+        }
+        slices.push(top);
 
         // attach slices to widget since the
         // variable will not be replaced after this
         widget.slices = slices;
-
-        // exit if no slices detected with tops
-        if (!slices || slices.length === 0) {
-            return;
-        }
 
         // connect slices into linked list for island/bridge projections
         for (let i=1; i<slices.length; i++) {
@@ -1046,8 +1097,10 @@ export function sliceOne(settings, widget, onupdate, ondone) {
             await processSparseInfill(0.6, 0.8);
         }
 
-        // fill all supports (auto and manual)
-        if (supportDensity) {
+        // fill all supports when global density or any range override requests support infill
+        const anySupportDensity = supportDensity ||
+            (process.ranges || []).some(r => r.fields && r.fields.sliceSupportDensity > 0);
+        if (anySupportDensity) {
             await processSupportFills(0.8, 0.84);
         }
 
@@ -1197,7 +1250,7 @@ function layerRender(slice, params, opt = {}) {
             .addLines(poly.fill, vopt({ offset, height }, ctx));
     });
 
-    if (slice.xray) {
+    if (slice.xray !== undefined) {
         const color = [ 0xff0000, 0x00aa00, 0x0000ff, 0xaaaa00, 0xff00ff, 0x0 ];
         if (slice.lines) {
             slice.lines.forEach((line, i) => {
@@ -1225,7 +1278,7 @@ function layerRender(slice, params, opt = {}) {
 export function slicePost(settings, onupdate) {
     // future home of brim and anchor generation
     let widgets = Object.values(self.kiri_worker.cache)
-        .filter(w => !w.meta.disabled)
+        .filter(w => !w.meta.disabled && w.slices && w.slices.length)
         .sort((a,b) => {
             return a.slices[0].z - b.slices[0].z
         });
@@ -1245,27 +1298,21 @@ export function slicePost(settings, onupdate) {
         widget.track.grid_id = tl.x * 100 + tl.y;
     }
 
-    // count extruders used
+    // count extruders used (defaulting unset anno.extruder to 0)
     let ext = [];
     for (let w of widgets) {
-        if (w.anno && w.anno.extruder >= 0) {
-            let e = w.anno.extruder;
-            if (ext.indexOf(e) < 0) {
-                ext.push(e);
-            }
+        let e = w.anno?.extruder ?? 0;
+        if (ext.indexOf(e) < 0) {
+            ext.push(e);
         }
     }
 
-    // sort widgets by first slice Z
-    widgets.sort((a,b) => {
-        return a.slices[0].z - b.slices[0].z;
-    });
-
     // remove anchor slices from other widgets (only with multi-material)
+    // keep belt support extension slices (index === -1 without belt.anchor)
     if (ext.length > 1) {
         // give first widget a pass since it should have the anchor
         for (let w of widgets.slice(1)) {
-            w.slices = w.slices.filter(s => s.index >= 0);
+            w.slices = w.slices.filter(s => !s.belt?.anchor);
         }
     }
 }
@@ -1300,7 +1347,7 @@ export function layerProcessTops(slice, count, offset1, offsetN, fillOffset, opt
  * @param {number} args.angle - Fill angle in degrees
  */
 function layerMakeSolid({ slice, spacing, angle }) {
-    if (slice.xray) {
+    if (slice.xray !== undefined) {
         return;
     }
 
@@ -1323,7 +1370,7 @@ function layerMakeSolid({ slice, spacing, angle }) {
  * the bounds of the top polygons and their inner solid areas.
  */
 function layerSparseFill(slice, options = {}) {
-    if (slice.xray || options.type === 'none') {
+    if (slice.xray !== undefined || options.type === 'none') {
         return;
     }
 
@@ -1482,11 +1529,24 @@ function layerSparseFill(slice, options = {}) {
     if (clip.Execute(ctyp.ctIntersection, ctre, cfil.pftNonZero, cfil.pftEvenOdd)) {
         for (let node of ctre.m_AllPolys) {
             poly = POLY.fromClipperNode(node, slice.z);
+            let targetTop = null;
+            let smallestArea = Infinity;
             for (let top of tops) {
-                // use only polygons inside this top
-                if (poly.isInside(top.poly)) {
-                    top.fill_sparse.push(poly);
+                // Skip tops where the infill segment falls inside an inner hole boundary.
+                if (!poly.isInside(top.poly)) {
+                    continue;
                 }
+                if (top.poly.inner && top.poly.inner.some(hole => poly.isInside(hole))) {
+                    continue;
+                }
+                let area = Math.abs(top.poly.area());
+                if (area < smallestArea) {
+                    smallestArea = area;
+                    targetTop = top;
+                }
+            }
+            if (targetTop) {
+                targetTop.fill_sparse.push(poly);
             }
         }
     }
@@ -1498,9 +1558,9 @@ function layerSparseFill(slice, options = {}) {
  * 'expand' is used for top offsets in SLA mode
  */
 export function layerDiff(slice, options = {}) {
-    const { sla, grow, area, thick } = options;
+    const { sla, grow, area, thick, fakedown } = options;
 
-    if (slice.index < 0 || slice.xray) {
+    if (slice.index < 0 || slice.xray !== undefined) {
         return;
     }
 
@@ -1508,7 +1568,8 @@ export function layerDiff(slice, options = {}) {
         top = slice,
         down = slice.down || newSlice(-1),
         topInner = sla ? top.topPolys() : top.topInners(),
-        downInner = sla ? down.topPolys() : down.topInners(),
+        // Treat synthetic raft layers below an SLA model as empty so base caps are detected
+        downInner = sla ? (down.synth ? [] : down.topPolys()) : down.topInners(),
         bridges = top.bridges = [],
         flats = down.flats = [];
 
@@ -1542,7 +1603,12 @@ export function layerDiff(slice, options = {}) {
 }
 
 function layerDiffDone({ slice, bridges, flats, newBridges, newFlats, options }) {
-    const { sla, grow, area, thick } = options;
+    const { sla, grow, area, thick, fakedown } = options;
+
+    // Skip base bridge generation in SLA mode when slaOpenBase disables fakedown
+    if (sla && !fakedown && (!slice.down || slice.down.synth)) {
+        newBridges = [];
+    }
 
     // console.log(slice.z, { newBridges, newFlats });
     newBridges = newBridges.filter(p => p.areaDeep() >= area && p.thickness(true) >= thick);
@@ -1579,7 +1645,7 @@ function layerFillSolids({ slice, spacing, angle, minArea, promises: fillQ }) {
         return;
     }
 
-    if (slice.isSolidLayer || slice.xray) {
+    if (slice.isSolidLayer || slice.xray !== undefined) {
         return;
     }
 
@@ -1738,6 +1804,9 @@ function areaFill({ promises: fillQ, polys, angle, spacing, output, minLen, maxL
  * @see CONSTANTS.SUPPORT_CONNECT_DISTANCE_MULT - Distance multiplier for line connection (2x)
  */
 function layerSupportFill({ promises, slice, lineWidth, density, isBelt, angle, outline, gap }) {
+    if (!density || density <= 0) {
+        return;
+    }
     let polys = slice.supports;
     if (polys) {
         supportPolyFill({
@@ -1796,6 +1865,9 @@ function layerSupportFill({ promises, slice, lineWidth, density, isBelt, angle, 
  * @see CONSTANTS.SUPPORT_CONNECT_DISTANCE_MULT - Distance multiplier for line connection (2x)
  */
 function supportPolyFill({ promises, polys, lineWidth, density, z, isBelt, angle, outline }) {
+    if (!density || density <= 0) {
+        return;
+    }
     // calculate fill density
     let spacing = lineWidth * (1 / density);
     for (let poly of polys) {

@@ -3,6 +3,7 @@
 import { $ } from '../../../../moto/webui.js';
 import { api } from '../../../app/api.js';
 import { getSLAFileExt } from '../core/formats.js';
+import { estimatePrintTime } from '../work/meta.js';
 
 export const SLA = {
     init,
@@ -29,33 +30,13 @@ export function printDownload(output, api, names) {
     let settings = api.conf.get(),
         process = settings.process,
         device = settings.device,
-        print_sec = (process.slaBaseLayers * process.slaBaseOn) +
-            (layers - process.slaBaseLayers) * process.slaLayerOn;
-
-    // add peel lift/drop times to total print time
-    for (let i = 0; i < layers; i++) {
-        let dist = process.slaPeelDist,
-            lift = process.slaPeelLiftRate,
-            drop = process.slaPeelDropRate,
-            off = process.slaLayerOff;
-        if (i < process.slaBaseLayers) {
-            dist = process.slaBasePeelDist;
-            lift = process.slaBasePeelLiftRate;
-            off = process.slaBaseOff;
-        }
-        print_sec += (dist * lift) / 60;
-        print_sec += (dist * drop) / 60;
-        print_sec += off;
-    }
-
-    let print_min = Math.floor(print_sec / 60),
-        print_hrs = Math.floor(print_min / 60),
+        // Share meta.js print time calculation so dialog and file headers agree
+        total_sec = Math.round(estimatePrintTime(device, process, layers)),
+        print_hrs = Math.floor(total_sec / 3600),
+        print_min = Math.floor((total_sec % 3600) / 60),
+        print_sec = (total_sec % 60).toString().padStart(2, '0'),
         download = $('print-sla');
 
-    // add lift/drop time
-    print_sec -= (print_min * 60);
-    print_min -= (print_hrs * 60);
-    print_sec = Math.round(print_sec).toString().padStart(2, '0');
     print_min = print_min.toString().padStart(2, '0');
     print_hrs = print_hrs.toString().padStart(2, '0');
 

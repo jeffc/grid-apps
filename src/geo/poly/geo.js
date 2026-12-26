@@ -228,26 +228,25 @@ export function isEquivalent(poly1, poly2, recurse, precision) {
     let area2 = Math.abs(poly2.area());
     if (util.isCloseTo(area1, area2, precision || config.precision_poly_area) &&
         poly1.bounds.equals(poly2.bounds, precision || config.precision_poly_bounds)) {
+        // Check nested holes before taking the circularity shortcut, and treat missing inner as empty
+        if (recurse) {
+            let ai = poly1.inner || [],
+                bi = poly2.inner || [];
+            if (ai.length !== bi.length) {
+                return false;
+            }
+            for (let i = 0; i < ai.length; i++) {
+                if (!isEquivalent(ai[i], bi[i], recurse, precision)) {
+                    return false;
+                }
+            }
+        }
+
         // use circularity near 1 to eliminate the extensive check below
         let c1 = poly1.circularity(),
             c2 = poly2.circularity();
         if (Math.abs(c1 - c2) < config.precision_circularity && ((1 - c1) < config.precision_circularity)) {
             return true;
-        }
-
-        if (recurse) {
-            let i, ai = poly1.inner,
-                bi = poly2.inner;
-            if (ai !== bi) {
-                if (ai === null || bi === null || ai.length != bi.length) {
-                    return false;
-                }
-                for (i = 0; i < ai.length; i++) {
-                    if (!isEquivalent(ai[i], bi[i])) {
-                        return false;
-                    }
-                }
-            }
         }
 
         let exit = true,

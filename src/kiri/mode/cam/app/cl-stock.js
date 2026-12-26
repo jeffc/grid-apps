@@ -77,6 +77,10 @@ export function updateStock() {
         if (env.isIndexed) {
             SPACE.world.remove(env.camStock);
             env.camStock = undefined;
+        } else if (env.camStock) {
+            // Honor stock box toggle during non-indexed 2D animation
+            env.camStock.visible = env.showStock !== false;
+            SPACE.update();
         }
         return;
     }
@@ -134,6 +138,7 @@ export function updateStock() {
             let limat = new THREE.LineBasicMaterial({ color: 0xaaaaaa });
             let lines = new THREE.LineSegments(ligeo, limat);
             env.camStock.lines = lines;
+            env.camStock.visible = env.showStock !== false;
             env.camStock.add(lines);
             SPACE.world.add(env.camStock);
         }

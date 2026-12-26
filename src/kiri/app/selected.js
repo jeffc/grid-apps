@@ -24,7 +24,8 @@ function updateTool(ev) {
  * @param {function} fn - Function(widget) to execute for each group
  */
 function for_groups(fn) {
-    let groups = widgets(true).map(w => w.group).uniq();
+    // Use Set instead of Array.uniq() so distinct object arrays do not collide on stringified sort
+    let groups = [...new Set(widgets(true).map(w => w.group))];
     for (let group of groups) {
         fn(group[0]);
     }
@@ -118,12 +119,12 @@ function update_info() {
     });
     if (bounds.min.x === Infinity) {
         if (selectedMeshes.length === 0) {
-            ui.size.X.value = 0;
-            ui.size.Y.value = 0;
-            ui.size.Z.value = 0;
-            ui.scale.X.value = 1;
-            ui.scale.Y.value = 1;
-            ui.scale.Z.value = 1;
+            ui.size.X.value = ui.size.X.was = 0;
+            ui.size.Y.value = ui.size.Y.was = 0;
+            ui.size.Z.value = ui.size.Z.was = 0;
+            ui.scale.X.value = ui.scale.X.was = 1;
+            ui.scale.Y.value = ui.scale.Y.was = 1;
+            ui.scale.Z.value = ui.scale.Z.was = 1;
         }
         return;
     }
@@ -287,7 +288,7 @@ function rotate(x, y, z) {
  * @param {object} options - Options
  * @param {boolean} [options.deleteMerged=true] - If true, deletes original widgets after merge
  */
-function merge({ deleteMerged = true }) {
+function merge({ deleteMerged = true } = {}) {
     let sel = widgets();
     if (sel.length === 0) {
         sel = api.widgets.all();
@@ -407,32 +408,30 @@ function exportWidgets(format = "stl") {
         outs.push({geo, widget});
         facets += geo.attributes.position.count;
     });
+    function exportVertices(out) {
+        let pvals = out.geo.attributes.position.array;
+        if (outs.length <= 1) {
+            return pvals;
+        }
+        // Apply position offset when exporting multiple widgets in either OBJ or STL
+        let { x, y, z } = out.widget.track.pos;
+        let varr = new Float32Array(pvals.length);
+        for (let i = 0; i < pvals.length; i += 3) {
+            varr[i] = pvals[i] + x;
+            varr[i+1] = pvals[i+1] + y;
+            varr[i+2] = pvals[i+2] + z;
+        }
+        return varr;
+    }
     if (format === "obj") {
         let recs = outs.map(out => {
-            let meta = out.widget.meta;
-            let name = meta.file || 'unnamed';
-            let { position } = out.geo.attributes;
-            return { file: name, varr: position.array };
+            let name = out.widget.meta.file || 'unnamed';
+            return { file: name, varr: exportVertices(out) };
         });
         return objEncode(recs);
     }
     let recs = outs.map(out => {
-        let { position } = out.geo.attributes;
-        let pvals = position.array;
-        let varr = pvals;
-
-        // Apply position offset if exporting multiple widgets
-        if (outs.length > 1) {
-            let {x, y, z} = out.widget.track.pos;
-            varr = new Float32Array(pvals.length);
-            for (let i = 0; i < pvals.length; i += 3) {
-                varr[i] = pvals[i] + x;
-                varr[i+1] = pvals[i+1] + y;
-                varr[i+2] = pvals[i+2] + z;
-            }
-        }
-
-        return { file: out.widget.meta.file || 'unnamed', varr };
+        return { file: out.widget.meta.file || 'unnamed', varr: exportVertices(out) };
     });
     return stlEncode(recs);
 }
@@ -489,11 +488,20 @@ function input_position() {
     }
     let current = settings(),
         { device, process} = current,
-        center = process.ctOriginCenter || process.camOriginCenter || device.bedRound || device.originCenter,
+        mode = api.mode.get_id(),
+        { MODES } = api.const,
+        // Match platform.js mode-specific origin rules instead of ORing all modes together
+        center = mode === MODES.FDM ? (device.originCenter || device.bedRound) :
+            mode === MODES.SLA ? false :
+            mode === MODES.CAM ? process.camOriginCenter :
+            (device.originCenter || process.ctOriginCenter),
         bounds = selection.get_bounds();
 
     api.uc.prompt("Enter X,Y coordinates for selection","").then(coord => {
-        coord = (coord || '').split(',');
+        if (coord === undefined || coord === null || coord === '') {
+            return;
+        }
+        coord = coord.split(',');
         let x = parseFloat(coord[0] || 0.0),
             y = parseFloat(coord[1] || 0.0),
             z = parseFloat(coord[2] || 0.0);
@@ -519,9 +527,9 @@ function input_resize(e, ui) {
     let dv = parseFloat(e.target.value || 1),
         pv = parseFloat(e.target.was || 1),
         ra = dv / pv,
-        xv = parseFloat(ui.size.X.was ?? ui.scale.X.value) || 1,
-        yv = parseFloat(ui.size.Y.was ?? ui.scale.Y.value) || 1,
-        zv = parseFloat(ui.size.Z.was ?? ui.scale.Z.value) || 1,
+        xv = parseFloat(ui.size.X.was ?? ui.size.X.value) || 1,
+        yv = parseFloat(ui.size.Y.was ?? ui.size.Y.value) || 1,
+        zv = parseFloat(ui.size.Z.was ?? ui.size.Z.value) || 1,
         ta = e.target,
         xc = ui.lock.X.checked,
         yc = ui.lock.Y.checked,
@@ -533,8 +541,8 @@ function input_resize(e, ui) {
         xr = ((tl && xc) || (!tl && xt) ? ra : 1),
         yr = ((tl && yc) || (!tl && yt) ? ra : 1),
         zr = ((tl && zc) || (!tl && zt) ? ra : 1);
-    // prevent null scale
-    if (xv * xr < 0.1 || yv * yr < 0.1 || zv * zr < 0.1) {
+    // Validate scale ratios (not absolute mm/in sizes) so thin parts remain resizable
+    if (xr < 0.1 || yr < 0.1 || zr < 0.1) {
         api.alerts.show('invalid scale value');
         return;
     }
@@ -558,7 +566,7 @@ function input_scale(e, ui) {
         ra = dv / pv,
         xv = parseFloat(ui.scale.X.was ?? ui.scale.X.value) || 1,
         yv = parseFloat(ui.scale.Y.was ?? ui.scale.Y.value) || 1,
-        zv = parseFloat(ui.scale.Z.was ?? ui.scale.Y.value) || 1,
+        zv = parseFloat(ui.scale.Z.was ?? ui.scale.Z.value) || 1,
         ta = e.target,
         xc = ui.lock.X.checked,
         yc = ui.lock.Y.checked,

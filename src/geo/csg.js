@@ -71,7 +71,8 @@ export const CSG = {
     fromPositionArray(pos) {
         const { index, vertices } = indexVertices(pos);
         let mesh = new Instance.Mesh({
-            vertProperties: vertices.map(v => (v*factor)|0).toFloat32(),
+            // Use the same factor and rounding as indexVertices to avoid duplicate positions and 32-bit truncation
+            vertProperties: vertices.map(v => Math.round(v * factor)).toFloat32(),
             triVerts: index.toUint32()
         });
         return mesh;
@@ -98,11 +99,12 @@ function indexVertices(pos) {
         temp.x = pos[i++];
         temp.y = pos[i++];
         temp.z = pos[i++];
+        // Share `factor` and Math.round() with fromPositionArray, and delimit axes to prevent key collisions
         let key = [
-            ((temp.x * 100000) | 0),
-            ((temp.y * 100000) | 0),
-            ((temp.z * 100000) | 0)
-        ].join('');
+            Math.round(temp.x * factor),
+            Math.round(temp.y * factor),
+            Math.round(temp.z * factor)
+        ].join(',');
         let ip = cache[key];
         if (ip >= 0) {
             index.push(ip);

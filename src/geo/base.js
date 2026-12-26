@@ -22,6 +22,10 @@ function time() {
  * @returns {number[]} Array of interpolated values from 'from' to 'to'
  */
 function lerp(from, to, maxInc, incFrom) {
+    // Guard non-positive or NaN increments to prevent infinite loops (steps = Infinity).
+    if (!(maxInc > 0)) {
+        return incFrom ? [from] : [];
+    }
     let dir = Math.sign(to - from);
     let delta = Math.abs(to - from);
     let steps = Math.floor(delta / maxInc);
@@ -275,7 +279,8 @@ function round(v, zeros) {
         return v;
     }
     const prec = zeros !== undefined ? zeros : round_decimal_precision;
-    if (prec === 0) return v | 0;
+    // Use Math.round instead of `| 0` to avoid truncation and 32-bit signed overflow
+    if (prec === 0) return Math.round(v);
     let pow = Math.pow(10, prec);
     return Math.round(v * pow) / pow;
 }
@@ -494,10 +499,10 @@ function center2pr(p1, p2, r, clockwise) {
         centerx2 = x3 - basex, //center x of circle 2
         centery2 = y3 - basey, //center y of circle 2
         dir = new THREE.Vector2(x2 - x1, y2 - y1),
-        vec1 = new THREE.Vector2(centerx1 - x1, centery1 - y1),
-        vec2 = new THREE.Vector2(centerx2 - x1, centery2 - x1);
+        vec1 = new THREE.Vector2(centerx1 - x1, centery1 - y1);
+    // In right-handed XY, CW minor arc center lies to the right of chord dir (cross < 0)
     if (clockwise) {
-        return dir.cross(vec1) > 0 ? {
+        return dir.cross(vec1) < 0 ? {
             x: centerx1,
             y: centery1
         } : {
@@ -505,7 +510,7 @@ function center2pr(p1, p2, r, clockwise) {
             y: centery2
         };
     } else {
-        return dir.cross(vec1) < 0 ? {
+        return dir.cross(vec1) > 0 ? {
             x: centerx1,
             y: centery1
         } : {
