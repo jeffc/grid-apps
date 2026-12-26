@@ -195,7 +195,8 @@ export function cleanClipperTree(tree) {
     if (tree.m_Childs)
     for (let child of tree.m_Childs) {
         child.m_polygon = CleanPolygon(child.m_polygon, config.clipperClean);
-        cleanClipperTree(child.m_Childs);
+        // Recurse on the PolyNode itself so holes and nested islands are cleaned too
+        cleanClipperTree(child);
     }
 
     return tree;
@@ -612,7 +613,11 @@ export function diff(setA, setB, z) {
  * @returns {?Polygon[]}
  */
 export function xor(set, z) {
-    z = z || set[0].getZ();
+    if (!set || !set.length) {
+        return [];
+    }
+    // Preserve explicit z=0 instead of falling back to set[0].getZ()
+    z = z ?? set[0].getZ();
     outer: for (;;) {
         // sort largest to smallest area
         set.sort((a,b) => b.area() - a.area());
@@ -620,11 +625,12 @@ export function xor(set, z) {
             let p0 = set[i];
             for (let j=i+1; j<set.length; j++) {
                 let p1 = set[j];
-                // if polys overlap, xor and check result
-                // if output differs from input, update set
-                // and start from scratch
-                if (p1.overlaps(p0) && p1.intersects(p0)) {
+                // Check bounding-box overlap without requiring crossing edges so nested polygons XOR into holes
+                if (p1.overlaps(p0)) {
                     let xor = p0.xor(p1);
+                    if (!xor) {
+                        continue;
+                    }
                     if (xor.length === 2) {
                         let same0 = Math.abs(p0.area() - xor[0].area()) + Math.abs(p1.area() - xor[1].area()) < 0.01;
                         let same1 = Math.abs(p1.area() - xor[0].area()) + Math.abs(p0.area() - xor[1].area()) < 0.01;
@@ -632,6 +638,8 @@ export function xor(set, z) {
                             continue;
                         }
                     }
+                    // Stamp the requested target Z onto XOR output polygons and their inner holes
+                    xor.forEach(p => p.setZ(z));
                     // console.log({ p0, p1, xor, i, j });
                     set[i] = null;
                     set[j] = null;
@@ -700,11 +708,13 @@ export function expand(polys, distance, z, out, count, distance2, collector, min
  * in FDM mode and uncleared areas in CAM mode.
  */
 export function offset(polys, dist, opts = {}) {
+    // Preserve unfiltered input so a WASM fallback keeps any open paths
+    const inputPolys = polys;
     let open = opts.open ? polys.filter(p => p.open) : [];
     if (open.length) {
         open = open.map(p => paths.pointsToPath(p.points, Array.isArray(dist) ? dist[0] : dist, true));
         open = open.map(p => newPolygon().setOpen().addPoints(p.right));
-        if (opts.z) open.forEach(p => p.setZ(opts.z));
+        if (opts.z !== undefined) open.forEach(p => p.setZ(opts.z));
     }
 
     // do not use clipper to offset open lines
@@ -726,19 +736,19 @@ export function offset(polys, dist, opts = {}) {
         fill = numOrDefault(opts.fill, FillNonZero),
         join = numOrDefault(opts.join, JoinType.jtMiter),
         type = numOrDefault(opts.type, EndType.etClosedPolygon),
-        // if dist is array with values, shift out next offset
-        offs = Array.isArray(dist) ? (dist.length > 1 ? dist.shift() : dist[0]) : dist,
+        // Copy dist array before shifting so caller input and WASM retry keep the first offset
+        distCopy = Array.isArray(dist) ? dist.slice() : dist,
+        offs = Array.isArray(distCopy) ? (distCopy.length > 1 ? distCopy.shift() : distCopy[0]) : distCopy,
         mina = numOrDefault(opts.minArea, 0.1),
         zed = opts.z || 0;
 
     if (opts.wasm && geo.wasm && join === JoinType.jtMiter && fill === FillNonZero && type === EndType.etClosedPolygon) {
         try {
             polys = geo.wasm.js.offset(polys, offs, zed, clean ? config.clipperClean : 0, simple ? 1 : 0);
-            if (open.length) polys.appendAll(open);
         } catch (e) {
             console.log('wasm error', e.message || e);
-            opts.wasm = false;
-            return offset(polys, dist, opts);
+            // Retry with unfiltered input polygons and wasm disabled without mutating caller opts
+            return offset(inputPolys, dist, { ...opts, wasm: false });
         }
     } else {
         let coff = new ClipperOffset(opts.miter, opts.arc),
@@ -792,12 +802,13 @@ export function offset(polys, dist, opts = {}) {
             // decrement count, increment depth
             opts.count = count - 1;
             opts.depth = depth + 1;
-            // call next offset
-            offset(polys, dist, opts);
+            // call next offset with the remaining copied distances
+            offset(polys, distCopy, opts);
         }
     }
 
-    let rez = opts.flat ? opts.outs : polys;
+    // Ensure opts.outs exists even when every closed polygon collapsed with flat + open
+    let rez = opts.flat ? (opts.outs = opts.outs || []) : polys;
     if (open.length) rez.appendAll(open);
     return rez;
 }
@@ -821,7 +832,7 @@ export function inset(polys, dist, count, z, wasm) {
         let cref = cmp.length ? cmp.map(p => p.areaDeep()).reduce((a,p) => a + p) : 0;
         // threshold subtraction to area deltas > 0.1 % to filter out false
         // positives where inset/outset are identical floating point error
-        if (Math.abs(aref - cref) >  1 - (Math.abs(aref / cref) / 1000)) {
+        if (Math.abs(aref - cref) > aref * 0.001) {
             subtract(ref, cmp, gap, null, z);
         }
         layers.push({idx: total-count, off, mid, gap});
