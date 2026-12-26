@@ -58,7 +58,8 @@ class Print {
         if (lastPoint && point && !arc && type !== 'lerp') {
             // nested due to uglify confusing browser
             const { x, y, z, a } = lastPoint;
-            if (point.x == x && point.y == y && point.z == z && point.a == z && lastEmit == emit) {
+            // Compare point.a to lastPoint.a (not z) so rotary moves with A === Z are preserved.
+            if (point.x == x && point.y == y && point.z == z && point.a == a && lastEmit == emit) {
                 return lastOut;
             }
         }
