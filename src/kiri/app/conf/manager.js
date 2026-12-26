@@ -577,10 +577,12 @@ function settingsImport(data, ask, opt = {}) {
         function devset() {
             settings.devices[data.device] = data.code;
             settings.devproc[data.device] = data.name;
+            api.conf.save();
             api.show.devices();
         }
         function procset() {
             settings.sproc[data.mode][data.name] = data.process;
+            api.conf.save();
             if (!isDevice) {
                 api.conf.show();
             }
@@ -591,6 +593,8 @@ function settingsImport(data, ask, opt = {}) {
                 data.name = data.process.processName;
                 isProcess = true;
             }
+            // Rename embedded 'default' profile before devset() writes devproc[data.device]
+            if (data.name === 'default') data.name = data.device || data.name;
             if (settings.devices[data.device]) {
                 uc.confirm(`Replace device ${data.device}?`).then(yes => {
                     if (yes) devset()
@@ -650,6 +654,7 @@ function settingsImport(data, ask, opt = {}) {
                 }
             }
             // settings.tools = data.tools;
+            api.conf.save();
             api.show.tools();
         }
     }
@@ -688,14 +693,27 @@ function settingsImportUrl(url, ask) {
 function settingsImportZip(data, ask) {
     let alert = api.show.alert("Importing Workspace");
     new JSZip().loadAsync(data).then(zip => {
-        for (let [key,value] of Object.entries(zip.files)) {
-            if (key === "workspace.json") {
-                value.async("string").then(json => {
-                    api.hide.alert(alert);
-                    settingsImportWorkspace(JSON.parse(json), ask);
-                });
-            }
+        const entry = zip.files["workspace.json"];
+        if (!entry) {
+            api.hide.alert(alert);
+            api.show.alert("workspace missing workspace.json");
+            return;
         }
+        return entry.async("string").then(json => {
+            let parsed;
+            try {
+                parsed = JSON.parse(json);
+            } catch (error) {
+                api.hide.alert(alert);
+                api.show.alert("workspace JSON parse failed");
+                return;
+            }
+            api.hide.alert(alert);
+            settingsImportWorkspace(parsed, ask);
+        });
+    }).catch(() => {
+        api.hide.alert(alert);
+        api.show.alert("workspace load failed");
     });
 }
 
@@ -829,6 +847,7 @@ function filterWorkspaceImport(data, options) {
         imported.devices = current.devices;
         imported.devproc = current.devproc;
         imported.filter = current.filter;
+        imported.cdev = current.cdev;
     }
 
     if (options.profiles === false) {
@@ -931,6 +950,7 @@ function settingsPrusaConvert(data) {
             settings.process = settings.sproc.FDM[pname] = process;
             settings.filter.FDM = dname;
             settings.cproc.FDM = pname;
+            api.conf.save();
             api.show.devices();
         }
     });
