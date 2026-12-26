@@ -69,7 +69,8 @@ export class CXDLP {
             layer_count: read.readU16(),
             res_x: read.readU16(),
             res_y: read.readU16(),
-            height: read.readU32(),
+            // Decode 4-byte big-endian IEEE-754 float32 print height (mm)
+            height: read.readF32(false),
             skip: read.skip(60),
             thumb: read.readBytes(26912),
             skip: read.skip(2), // 0xd0a term
@@ -212,7 +213,12 @@ export class CXDLP {
         output.writeU16(this.layer_count);
         output.writeU16(this.res_x);
         output.writeU16(this.res_y);
-        output.writeU32(this.height);
+        // Encode print height (mm) as 4-byte big-endian IEEE-754 float32 to match readF32(false)
+        let heightView = new DataView(new ArrayBuffer(4));
+        heightView.setFloat32(0, this.height, false);
+        for (let i = 0; i < 4; i++) {
+            output.writeU8(heightView.getUint8(i));
+        }
         output.skip(60);
         output.write_bytes(this.thumb, 26912); // thumb
         output.writeU16(data_term);
@@ -312,22 +318,27 @@ CXDLP.export = function(params) {
     cxdlp.layers = slices.map(a => {return { lines: a }});
     cxdlp.res_x = device.resolutionX;
     cxdlp.res_y = device.resolutionY;
+    cxdlp.height = slices.length * process.slaSlice;
     cxdlp.dim_x = device.bedWidth.toFixed(5);
     cxdlp.dim_y = device.bedDepth.toFixed(5);
     cxdlp.layer = process.slaSlice.toFixed(5);
     cxdlp.thumb = thumb;
     cxdlp.preview1 = preview1;
     cxdlp.preview2 = preview2;
-    cxdlp.light_on = process.slaLayerOn;
-    cxdlp.light_off = process.slaLayerOff;
+    // CXSW3DV2 stores these fields as U16 integers; round cleanly (and keep positive light_off >= 1) instead of truncating
+    cxdlp.light_on = Math.round(process.slaLayerOn);
+    cxdlp.light_off = process.slaLayerOff > 0 ? Math.max(1, Math.round(process.slaLayerOff)) : 0;
     // cxdlp.light_pwm = 255;
-    cxdlp.lift_dist = process.slaPeelDist;
-    cxdlp.lift_speed = process.slaPeelLiftRate * 60;
-    cxdlp.base_layers = process.slaBaseLayers;
-    cxdlp.base_light_on = process.slaBaseOn;
+    cxdlp.lift_dist = Math.round(process.slaPeelDist);
+    cxdlp.lift_speed = Math.round(process.slaPeelLiftRate * 60);
+    if (process.slaPeelDropRate !== undefined) {
+        cxdlp.down_speed = Math.round(process.slaPeelDropRate * 60);
+    }
+    cxdlp.base_layers = Math.round(process.slaBaseLayers);
+    cxdlp.base_light_on = Math.round(process.slaBaseOn);
     // cxdlp.base_light_pwm = 255;
-    cxdlp.base_lift_dist = process.slaBasePeelDist;
-    cxdlp.base_lift_speed = process.slaBasePeelLiftRate * 60;
+    cxdlp.base_lift_dist = Math.round(process.slaBasePeelDist);
+    cxdlp.base_lift_speed = Math.round(process.slaBasePeelLiftRate * 60);
 
     return cxdlp.write();
 };
@@ -383,7 +394,8 @@ CXDLP.render = function(params) {
     widgets.forEach(widget => {
         let slice = widget.slices[index];
         if (slice) {
-            if (slice.synth) count++;
+            // Keep count > 0 for existing empty/gap slices so export does not abort before upper layers
+            count++;
             let polys = slice.unioned;
             if (!polys) polys = slice.tops.map(t => t.poly);
             if (slice.supports) polys.appendAll(slice.supports);
@@ -432,7 +444,7 @@ CXDLP.render = function(params) {
             lastv = v;
         }
     }
-    return { lines, area };
+    return { lines, area, end: count === 0 };
 }
 
 function polyRecordBytes(poly) {
