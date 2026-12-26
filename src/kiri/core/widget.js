@@ -121,7 +121,7 @@ class Widget {
      * @returns {Widget}
      */
     loadVertices(data, options = { normalize: false }) {
-        if (options.normalize) {
+        if (options?.normalize) {
             console.time('mesh normalize')
             data = new mesh_tool({ precision: 0.001 }).normalizeVertices(data).toFloat32();
             console.timeEnd('mesh normalize');
@@ -143,12 +143,14 @@ class Widget {
                 vertices = newvert;
             }
         }
-        switch (typeof(autoscale)) {
+        switch (typeof(options)) {
             case 'boolean':
                 autoscale = options;
                 break;
             case 'object':
-                autoscale = options.autoscale;
+                if (options !== null) {
+                    autoscale = options.autoscale;
+                }
                 break;
         }
         if (!vertices) {
@@ -174,6 +176,9 @@ class Widget {
             // geo.computeVertexNormals();
             this.meta.vertices = vertices.length / 3;
             this.points = null;
+            this.bounds = null;
+            // Invalidate cached geometry, shadows, bounding box, and geomVersion
+            this.setModified('loadVertices');
             return this;
         } else {
             let geo = new THREE.BufferGeometry();
