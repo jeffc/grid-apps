@@ -50,6 +50,7 @@ let drivers = {
     wcache = {},
     pcache = {},
     minions = [],
+    allMinions = [],
     minionq = [],
     minifns = {},
     miniseq = 0,
@@ -231,7 +232,7 @@ const minwork = {
     },
 
     start(poolpath) {
-        if (minions.length || !concurrent) {
+        if (allMinions.length || !concurrent) {
             return;
         }
         for (let i=0; i < concurrent; i++) {
@@ -246,6 +247,7 @@ const minwork = {
             };
             minion.onmessage = minhandler;
             minion.postMessage({ cmd: "label", name: `#${i}` });
+            allMinions.push(minion);
             minions.push(minion);
         }
         minionPoolSize = minions.length;
@@ -253,21 +255,32 @@ const minwork = {
     },
 
     stop() {
-        for (let minion of minions) {
+        // Terminate every spawned worker (both idle and busy) and reject pending work
+        for (let minion of allMinions) {
             minion.terminate();
         }
+        allMinions.length = 0;
         minions.length = 0;
         minionPoolSize = 0;
+        let queued = minionq.splice(0, minionq.length);
+        let inflight = Object.values(minifns);
+        minifns = {};
+        for (let qrec of queued) {
+            if (qrec.onerror) qrec.onerror("minion pool stopped");
+        }
+        for (let fn of inflight) {
+            fn({ error: "minion pool stopped" });
+        }
     },
 
-    queue(work, ondone, direct) {
-        minionq.push({work, ondone, direct});
+    queue(work, ondone, direct, onerror) {
+        minionq.push({ work, ondone, direct, onerror });
         minwork.kick();
     },
 
     queueAsync(work, direct) {
-        return new Promise(resolve => {
-            minwork.queue(work, resolve, direct);
+        return new Promise((resolve, reject) => {
+            minwork.queue(work, resolve, direct, reject);
         });
     },
 
@@ -278,8 +291,19 @@ const minwork = {
             let seq = miniseq++;
             qrec.work.seq = seq;
             minifns[seq] = (data) => {
-                qrec.ondone(data);
-                minions.push(minion);
+                // Return the worker even on error replies, unless stop() already removed it
+                if (allMinions.includes(minion)) {
+                    minions.push(minion);
+                }
+                if (data?.error !== undefined) {
+                    if (qrec.onerror) {
+                        qrec.onerror(data.error);
+                    } else {
+                        console.error({ minion_task_error: qrec.work.cmd, error: data.error });
+                    }
+                } else {
+                    qrec.ondone(data);
+                }
                 minwork.kick();
             };
             minion.postMessage(qrec.work, qrec.direct);
@@ -287,7 +311,8 @@ const minwork = {
     },
 
     broadcast(cmd, data, direct) {
-        for (let minion of minions) {
+        // Broadcast to all spawned workers so busy minions never miss state updates
+        for (let minion of allMinions) {
             minion.postMessage({
                 cmd, ...data
             }, direct);
@@ -335,7 +360,7 @@ const minwork = {
                 if (outA) outA.push(...codec.decode(result.outA));
                 if (outB) outB.push(...codec.decode(result.outB));
                 resolve();
-            });
+            }, undefined, reject);
         });
     },
 
@@ -362,7 +387,7 @@ const minwork = {
                     cmd: "union",
                     minarea,
                     polys: codec.encode(polys.slice(i, i + polyper), state)
-                }, receiver, state.zeros);
+                }, receiver, state.zeros, reject);
             }
         });
     },
@@ -370,7 +395,7 @@ const minwork = {
     fill(polys, angle, spacing, output, minLen, maxLen) {
         return new Promise((resolve, reject) => {
             if (concurrent < 2) {
-                resolve(POLY.fillArea(polys, angle, spacing, [], minLen, maxLen));
+                resolve(POLY.fillArea(polys, angle, spacing, output, minLen, maxLen));
                 return;
             }
             const state = { zeros: [] };
@@ -388,7 +413,7 @@ const minwork = {
                 }
                 output.appendAll(fill);
                 resolve(fill);
-            }, state.zeros);
+            }, state.zeros, reject);
         });
     },
 
@@ -396,6 +421,7 @@ const minwork = {
         return new Promise((resolve, reject) => {
             if (concurrent < 2) {
                 reject("concurrent clip unavailable");
+                return;
             }
             const state = { zeros: [] };
 
@@ -428,14 +454,15 @@ const minwork = {
                     }
                 }
                 resolve(polys);
-            }, state.zeros);
+            }, state.zeros, reject);
         });
     },
 
     sliceZ(z, points, options) {
         return new Promise((resolve, reject) => {
             if (concurrent < 2) {
-                reject("concurrent slice unavaiable");
+                reject("concurrent slice unavailable");
+                return;
             }
             let { each } = options;
             let floatP = points ? minwork.encodePoints(points) : undefined;
@@ -455,7 +482,7 @@ const minwork = {
                     }
                 }
                 resolve(recs);
-            }, floatP ? [ floatP.buffer ] : undefined);
+            }, floatP ? [ floatP.buffer ] : undefined, reject);
         });
     },
 };
@@ -842,12 +869,7 @@ const dispatch = {
         } else {
             console.log({invalid:data});
         }
-        for (let minion of minions) {
-            minion.postMessage({
-                cmd: "config",
-                base: data.base
-            });
-        }
+        minwork.broadcast("config", { base: data.base });
         send.done({config: update});
     },
 
