@@ -138,7 +138,11 @@ function decodeLayer(view, layer, pixelCount) {
 function writeAnycubic(params) {
     let { ctx, layers, volume, preview, preview2, rec } = params;
     let { device, process, width, height } = ctx;
-    let version = Number(device.slaFormatVersion || rec.version || VERSION_517);
+    let rawVersion = Number(device.slaFormatVersion);
+    // Fall back to the format's default version when unset or set to generic sentinel 1
+    let version = (!rawVersion || rawVersion === 1)
+        ? Number(rec.version || VERSION_517)
+        : rawVersion;
     if (version < VERSION_516 || version > VERSION_518) {
         throw new Error(`Anycubic .${rec.ext} encoder requires version 516-518 (got ${version})`);
     }
@@ -336,7 +340,8 @@ function writeLayerDefinitions(writer, layers) {
 }
 
 function writeExtra(writer, process) {
-    writer.writeTable("EXTRA", 24);
+    // Two 28-byte lift stages = 56 payload bytes
+    writer.writeTable("EXTRA", 56);
     writer.writeU32(2);
     writer.writeF32(process.slaBasePeelDist);
     writer.writeF32(process.slaBasePeelLiftRate);
