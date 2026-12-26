@@ -488,11 +488,20 @@ function input_position() {
     }
     let current = settings(),
         { device, process} = current,
-        center = process.ctOriginCenter || process.camOriginCenter || device.bedRound || device.originCenter,
+        mode = api.mode.get_id(),
+        { MODES } = api.const,
+        // Match platform.js mode-specific origin rules instead of ORing all modes together
+        center = mode === MODES.FDM ? (device.originCenter || device.bedRound) :
+            mode === MODES.SLA ? false :
+            mode === MODES.CAM ? process.camOriginCenter :
+            (device.originCenter || process.ctOriginCenter),
         bounds = selection.get_bounds();
 
     api.uc.prompt("Enter X,Y coordinates for selection","").then(coord => {
-        coord = (coord || '').split(',');
+        if (coord === undefined || coord === null || coord === '') {
+            return;
+        }
+        coord = coord.split(',');
         let x = parseFloat(coord[0] || 0.0),
             y = parseFloat(coord[1] || 0.0),
             z = parseFloat(coord[2] || 0.0);
