@@ -702,9 +702,13 @@ export function expand(polys, distance, z, out, count, distance2, collector, min
 export function offset(polys, dist, opts = {}) {
     let open = opts.open ? polys.filter(p => p.open) : [];
     if (open.length) {
-        open = open.map(p => paths.pointsToPath(p.points, Array.isArray(dist) ? dist[0] : dist, true));
-        open = open.map(p => newPolygon().setOpen().addPoints(p.right));
-        if (opts.z) open.forEach(p => p.setZ(opts.z));
+        // Skip empty {} results returned by pointsToPath for degenerate 2-point segments.
+        open = open
+            .map(p => paths.pointsToPath(p.points, Array.isArray(dist) ? dist[0] : dist, true))
+            .filter(p => Array.isArray(p?.right) && p.right.length >= 2)
+            .map(p => newPolygon().setOpen().addPoints(p.right));
+        // Apply opts.z even when it is 0 (truthy check skipped z=0).
+        if (opts.z !== undefined) open.forEach(p => p.setZ(opts.z));
     }
 
     // do not use clipper to offset open lines

@@ -165,8 +165,19 @@ class OpArea extends CamOp {
             polys = [ ...open, ...POLY.union(nupolys, 0.00001, true) ];
         }
 
-        // filter out invalid polys
-        polys = polys.filter(p => p && p.length >= (p.isOpen() && mode === 'trace' ? 2 : 3));
+        // filter out invalid polys (including degenerate 2-point segments for offset traces)
+        polys = polys.filter(p => {
+            if (!p) return false;
+            if (p.isOpen() && mode === 'trace') {
+                if (p.length < 2) return false;
+                if (p.length === 2 && op.tr_type !== 'none' && p.points) {
+                    const [p0, p1] = p.points;
+                    return Math.hypot(p1.x - p0.x, p1.y - p0.y) > 0;
+                }
+                return true;
+            }
+            return p.length >= 3;
+        });
 
         // process each area separately
         let proc = 0;
@@ -321,7 +332,9 @@ class OpArea extends CamOp {
             } else
             if (mode === 'trace') {
                 let { tr_over, tr_offz, tr_type  } = op;
-                let zs = down ? base_util.lerp(zTop, op.thru ? zBottom : Math.max(zBottom, area.minZ()), down) : [ bounds.min.z ];
+                let zs = down
+                    ? base_util.lerp(zTop, op.thru ? zBottom : Math.max(zBottom, area.minZ()), down)
+                    : [ op.thru ? zBottom : bounds.min.z ];
                 let zroc = 0;
                 let zinc = 1 / zs.length;
                 if (tr_offz) zs = zs.map(z => z - tr_offz);
@@ -333,7 +346,8 @@ class OpArea extends CamOp {
                     if (tr_type === 'none') {
                         // todo: move this out of the zs loop and only setZ when needed
                         area = area.clone(true);
-                        outs = [ zs.length > 1 || op.thru ? area.setZ(z) : clampZ(area, zTop, zBottom) ];
+                        // Apply z when tr_offz is set so single-pass offset='none' traces honor Z offset.
+                        outs = [ zs.length > 1 || op.thru || tr_offz ? area.setZ(z) : clampZ(area, zTop, zBottom) ];
                     } else {
                         // drape is legacy outline
                         let offit = op.drape ? shadow : [ area ];
@@ -367,7 +381,12 @@ class OpArea extends CamOp {
                     // store travel boundary that triggers up and over moves
                     let tool_shadow = slice.tool_shadow = shadow.clone(true);
                     if (area.isOpen()) {
-                        tool_shadow.push(...outs[0].clone().setZ(z).offset_open(toolDiam / 2, 'round'));
+                        // Guard empty outs (e.g. drape/omitouter/tabs) and include all split segments.
+                        for (let out of outs) {
+                            if (out?.length) {
+                                tool_shadow.push(...out.clone().setZ(z).offset_open(toolDiam / 2, 'round'));
+                            }
+                        }
                     } else {
                         tool_shadow.push(
                             area,

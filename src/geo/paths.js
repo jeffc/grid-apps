@@ -157,6 +157,10 @@ export function calc_normal(p1, p2) {
     let dx = p2.x - p1.x;
     let dy = p2.y - p1.y;
     let len = Math.sqrt(dx * dx + dy * dy);
+    // Avoid dividing by zero on vertical or duplicate 2D segments.
+    if (len === 0) {
+        return { dx: 0, dy: 0, p1, p2, len: 0 };
+    }
     let mn = (1 / len);
     dx *= mn;
     dy *= mn;
@@ -264,7 +268,8 @@ export function pointsToPath(points, offset, open, miter = 1.5) {
     // next segment info is associated with the current point
     const nupoints = [];
     const length = points.length;
-    if (length === 2 && points[0].isEqual(points[1])) {
+    // Return empty for both duplicate endpoints and vertical 2-point segments with zero XY length.
+    if (length === 2 && (points[0].isEqual(points[1]) || Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y) === 0)) {
         return {};
     }
     const dedup = (open && length > 2) || (!open && length > 3);
