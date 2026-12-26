@@ -13,7 +13,7 @@ class OpDrill extends CamOp {
 
     async slice(progress) {
         let { op, state } = this;
-        let { color, settings, addSlices, widget, updateToolDiams, zBottom } = state;
+        let { color, settings, addSlices, widget, updateToolDiams, workarea, zBottom, zTop } = state;
         let { drills } = op
 
         let drillTool = new Tool(settings, op.tool),
@@ -32,43 +32,29 @@ class OpDrill extends CamOp {
             }
 
             let slice = newSlice(0);
-
-            // Determine starting Z top height:
-            // - If 'fromTop' (from stock top) is enabled: start at stock top (settings.stock.z)
-            // - If 'fromTop' is disabled: start at part top (widget.track.top)
-            let stockZ = settings.stock?.z;
-            let partTop = widget?.track?.top;
-            let zTop = drill.z;
-
-            if (op.fromTop && stockZ && stockZ > drill.z) {
-                // Start from stock top when fromTop is selected
-                zTop = stockZ;
-            } else if (!op.fromTop && partTop !== undefined && partTop > drill.z) {
-                // Start from part top when fromTop is deselected
-                zTop = partTop;
+            // Keep persisted drill record fields intact so toggling mark/fromTop
+            // and re-slicing always starts from the detected hole geometry.
+            const stockTop = workarea?.top_stock ?? zTop ?? drill.z;
+            // Stay in widget-local Z (never world widget.track.top or unanchored settings.stock.z)
+            // and avoid dropping startZ below the detected hole mouth when fromTop is enabled.
+            const startZ = op.fromTop ? Math.max(stockTop, drill.z) : drill.z;
+            let depth = op.mark ? op.down : drill.depth;
+            if (!op.mark && op.fromTop) {
+                depth += startZ - drill.z;
             }
-
-            // Extend plunge depth if starting above the hole's surface Z so plunge reaches target hole bottom
-            let depth = (zTop > drill.z) ? (drill.depth + (zTop - drill.z)) : drill.depth;
-
-            if (op.mark) {
-                // replace depth with single down peck
-                depth = op.down;
-            }
-
-            drill.zBottom = zTop - depth;
+            let drillBottom = startZ - depth;
 
             // honor zBottom when set
-            if (zBottom) drill.zBottom = Math.max(zBottom, drill.zBottom);
+            if (zBottom) drillBottom = Math.max(zBottom, drillBottom);
 
             // for thru holes, follow z thru when set
             if (op.thru > 0 && !op.mark) {
-                drill.zBottom -= op.thru;
+                drillBottom -= op.thru;
             }
 
             const poly = newPolygon()
-            poly.points.push(newPoint(drill.x, drill.y, zTop))
-            poly.points.push(newPoint(drill.x, drill.y, drill.zBottom))
+            poly.points.push(newPoint(drill.x, drill.y, startZ))
+            poly.points.push(newPoint(drill.x, drill.y, drillBottom))
 
             slice.camTrace = { tool: op.tool, rate: op.feed, plunge: op.rate };
             slice.camLines = [poly];
