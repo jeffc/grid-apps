@@ -277,7 +277,8 @@ function writeHeader(writer, params) {
     writer.writeF32(process.slaPeelDist);
     writer.writeF32(process.slaPeelLiftRate);
     writer.writeF32(process.slaPeelDropRate);
-    writer.writeF32(volume);
+    // Convert accumulated volume from mm^3 to mL
+    writer.writeF32(volume / 1000);
     // Binary WASM rasterizer emits 0/255 masks without edge AA; report 1x honestly in header
     writer.writeU32(1);
     writer.writeU32(width);

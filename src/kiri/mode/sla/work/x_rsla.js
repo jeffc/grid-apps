@@ -14,9 +14,9 @@ function encode(print, progress) {
     let zip = new JSZip();
 
     let { ctx, volume } = renderRasterLayers(print, photon, params => {
-        let { index, rendered, ctx } = params;
+        // Use z supplied by renderRasterLayers so RSLA matches CTB/GOO/PW layer heights
+        let { index, rendered, ctx, z } = params;
         let { device, process, width, height } = ctx;
-        let z = process.slaFirstOffset + process.slaSlice * index;
         let layerMeta = createLayerMetadata(device, process, index, z, rendered.area);
 
         let file = `layers/${index.toString().padStart(6, "0")}.png`;
