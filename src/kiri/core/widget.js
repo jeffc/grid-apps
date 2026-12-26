@@ -791,32 +791,49 @@ class Widget {
     }
 
     async computeShadowStack(zlist, progress, pocket, up = 1) {
+        if (!zlist?.length) {
+            return;
+        }
         let shadow_stack = this.cache.shadow_stack;
         if (!shadow_stack) {
             shadow_stack = this.cache.shadow_stack = {};
         }
         let work = self.kiri_worker;
         let stack = this.#ensureShadowCache(pocket);
+        let minions = work?.minions;
+        // Use poolSize when available so temporarily busy workers do not trigger
+        // local fallback; fall back to running for lightweight minion stubs.
+        let hasPool = minions && (minions.poolSize !== undefined ? minions.poolSize > 0 : minions.running > 0);
+        if (!hasPool) {
+            let pinc = 1 / zlist.length;
+            let pval = 0;
+            for (let z of zlist) {
+                shadow_stack[z - 0.005] = this.#computeShadowAt(z - 0.005, z + up, stack, pocket);
+                pval += pinc;
+                progress?.(pval);
+            }
+            return;
+        }
         let plist = [];
         if (debug_shadow) console.time('seed minion buckets');
-        work.minions.broadcast('cam_shadow_stack', stack);
+        minions.broadcast('cam_shadow_stack', stack);
         if (debug_shadow) console.timeEnd('seed minion buckets');
         let pinc = 1 / zlist.length;
         let pval = 0;
         for (let z of zlist) {
-            let p = work.minions.queueAsync({
+            let p = minions.queueAsync({
                 cmd: 'cam_shadow_z',
                 z: z - 0.005,
                 t: z + up
             }).then(reply => {
                 shadow_stack[z - 0.005] = decode(reply.data);
                 pval += pinc;
-                progress(pval);
+                progress?.(pval);
             });
             plist.push(p);
         }
         await Promise.all(plist);
-        work.minions.broadcast('cam_shadow_stack', { clear: true });
+        minions.broadcast('cam_shadow_stack', { clear: true });
     }
 
     // called from minion
