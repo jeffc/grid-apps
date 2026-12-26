@@ -398,11 +398,25 @@ const minwork = {
                 z: slice.z
             }, data => {
                 let polys = codec.decode(data.clips);
-                for (let top of slice.tops) {
-                    for (let poly of polys) {
-                        if (poly.isInside(top.poly)) {
-                            top.fill_sparse.push(poly);
+                for (let poly of polys) {
+                    let targetTop = null;
+                    let smallestArea = Infinity;
+                    for (let top of slice.tops) {
+                        // Match layerSparseFill: exclude inner holes and assign each segment to one top.
+                        if (!poly.isInside(top.poly)) {
+                            continue;
                         }
+                        if (top.poly.inner && top.poly.inner.some(hole => poly.isInside(hole))) {
+                            continue;
+                        }
+                        let area = Math.abs(top.poly.area());
+                        if (area < smallestArea) {
+                            smallestArea = area;
+                            targetTop = top;
+                        }
+                    }
+                    if (targetTop) {
+                        targetTop.fill_sparse.push(poly);
                     }
                 }
                 resolve(polys);

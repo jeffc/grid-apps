@@ -811,6 +811,8 @@ export function sliceOne(settings, widget, onupdate, ondone) {
      */
     async function processSparseInfill(plo, phi) {
         let lastType;
+        let lastFillKey;
+        let lastWasRange = false;
         let promises = isConcurrent ? [] : undefined;
         let div = divide(plo, phi, promises ? [ 0.8, 0.2 ] : [ 1 ]);
         forSlices(div[0].lo, div[0].hi, slice => {
@@ -819,6 +821,20 @@ export function sliceOne(settings, widget, onupdate, ondone) {
                 return;
             }
             let newType = params.sliceFillType;
+            let fillKey = [
+                newType,
+                params.sliceFillSparse,
+                params.sliceFillRepeat,
+                params.sliceFillAngle,
+                params.sliceFillOverlap,
+            ].join('|');
+            let downParams = slice.down?.params;
+            // Disable cloning when leaving a range override or when any sparse-fill setting changed.
+            let canCache = params._range !== true
+                && !lastWasRange
+                && (!downParams || downParams._range !== true)
+                && lastType === newType
+                && lastFillKey === fillKey;
             layerSparseFill(slice, {
                 settings,
                 process,
@@ -829,10 +845,12 @@ export function sliceOne(settings, widget, onupdate, ondone) {
                 bounds: widget.getBoundingBox(),
                 height: sliceHeight,
                 type: newType,
-                cache: params._range !== true && lastType === newType,
+                cache: canCache,
                 promises
             });
             lastType = newType;
+            lastFillKey = fillKey;
+            lastWasRange = params._range === true;
         }, "infill");
         if (promises) {
             await tracker(promises, (i, t) => {
@@ -1482,11 +1500,24 @@ function layerSparseFill(slice, options = {}) {
     if (clip.Execute(ctyp.ctIntersection, ctre, cfil.pftNonZero, cfil.pftEvenOdd)) {
         for (let node of ctre.m_AllPolys) {
             poly = POLY.fromClipperNode(node, slice.z);
+            let targetTop = null;
+            let smallestArea = Infinity;
             for (let top of tops) {
-                // use only polygons inside this top
-                if (poly.isInside(top.poly)) {
-                    top.fill_sparse.push(poly);
+                // Skip tops where the infill segment falls inside an inner hole boundary.
+                if (!poly.isInside(top.poly)) {
+                    continue;
                 }
+                if (top.poly.inner && top.poly.inner.some(hole => poly.isInside(hole))) {
+                    continue;
+                }
+                let area = Math.abs(top.poly.area());
+                if (area < smallestArea) {
+                    smallestArea = area;
+                    targetTop = top;
+                }
+            }
+            if (targetTop) {
+                targetTop.fill_sparse.push(poly);
             }
         }
     }
