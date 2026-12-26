@@ -10,7 +10,8 @@ function init(worker) {
 
 async function prepare(widgets, settings, update) {
     widgets = widgets.filter(w => !w.track.ignore && !w.meta.disabled);
-    LASER.prepare(widgets, settings, update);
+    // Return/await so worker.js waits for completion and receives rejections
+    return await LASER.prepare(widgets, settings, update);
 }
 
 export const WEDM = Object.assign({}, LASER, {
