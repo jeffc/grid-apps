@@ -285,8 +285,8 @@ function exportGCodeDialog(gcode, sections, info, names) {
                 api.show.progress(0);
                 if (start && type === 'moonraker') {
                     const headers = { 'Content-Type': 'application/json' };
-                    if (proxy) hdr['X-Host'] = proxy;
-                    if (apik) hdr['X-Api-Key'] = apik;
+                    if (proxy) headers['X-Host'] = proxy;
+                    if (apik) headers['X-Api-Key'] = apik;
                     fetch(`${host}/printer/print/start`, {
                         method: 'POST',
                         headers,
