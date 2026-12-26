@@ -77,9 +77,9 @@ function set_focus(sel, point) {
         SPACE.view.setFocus(new THREE.Vector3(point.x, point.y, point.z));
         return;
     }
-    if (sel === undefined) {
+    if (sel === undefined || sel === null) {
         sel = api.widgets.all();
-    } else if (!Array.isArray) {
+    } else if (!Array.isArray(sel)) {
         sel = [ sel ];
     } else if (sel.length === 0) {
         sel = api.widgets.all();
@@ -115,24 +115,31 @@ function save(quiet) {
     api.conf.save();
     const newWidgets = [];
     const oldWidgets = js2o(SDB.getItem('ws-widgets'), []);
+    const pendingSaves = [];
     api.widgets.each(widget => {
-        if (widget.synth) return;
+        if (widget.isSynth()) return;
         newWidgets.push(widget.id);
         oldWidgets.remove(widget.id);
-        widget.saveState();
+        // Flush immediately instead of waiting on saveState's 1500ms debounce timer
+        pendingSaves.push(new Promise(resolve => {
+            widget.saveState(resolve);
+        }));
         let ann = api.widgets.annotate(widget.id);
         ann.file = widget.meta.file;
         ann.url = widget.meta.url;
     });
-    SDB.setItem('ws-widgets', o2js(newWidgets));
     oldWidgets.forEach(wid => {
         Widget.deleteFromState(wid);
     });
     // eliminate dangling saved widgets
     FILES.deleteFilter(key => newWidgets.indexOf(key.substring(8)) < 0, "ws-save-", "ws-savf");
-    if (!quiet) {
-        api.show.alert("workspace saved", 1);
-    }
+    Promise.all(pendingSaves).then(() => {
+        // Persist ws-widgets only after async IndexedDB puts resolve so reloads never see dangling IDs
+        SDB.setItem('ws-widgets', o2js(newWidgets));
+        if (!quiet) {
+            api.show.alert("workspace saved", 1);
+        }
+    });
 }
 
 /**

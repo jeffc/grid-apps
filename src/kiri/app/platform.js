@@ -11,7 +11,7 @@ import { newBounds } from '../../geo/bounds.js';
 import { Packer } from './pack.js';
 import { space } from '../../moto/space.js';
 import { THREE } from '../../ext/three.js';
-import { Widget, newWidget } from './widget.js';
+import { Widget, newWidget, clearPendingSaveTimer } from './widget.js';
 
 const V0 = new THREE.Vector3(0,0,0);
 
@@ -690,6 +690,10 @@ function platformDelete(widget, defer) {
         api.event.emit('widget.delete', widget);
         return;
     }
+    clearTimeout(widget._save_timer);
+    widget._save_timer = undefined;
+    // Remove any timer entry from widget.js's pendingSaveTimers Map so deleted IDs do not leak
+    clearPendingSaveTimer(widget.id);
     api.client.clear(widget);
     api.widgets.remove(widget);
     api.selection.remove(widget);
