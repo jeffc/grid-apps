@@ -18,6 +18,7 @@ let meshes = {},
     speedIndex = 0,
     speed,
     origin,
+    unitScale = 1,
     color = 0,
     dark = false,
     manifold = false,
@@ -39,6 +40,7 @@ export function animate2(api, delay) {
     let settings = api.conf.get();
     dark = settings.controller.dark;
     manifold = settings.controller.manifold;
+    unitScale = settings.controller.units === 'in' ? 1/25.4 : 1;
     client.animate_setup2(settings, data => {
         handleUpdate(data);
         if (data) {
@@ -137,7 +139,7 @@ function initPathMesh() {
         lines = new THREE.LineSegments(geo, mat),
         vec = new THREE.Vector3(0,0,0),
         ang = new THREE.Vector3(1,0,0),
-        show = (api.local.get('cam.anim.path') ?? 'true') == 'true';
+        show = api.local.getBoolean('cam.anim.path', true);
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     let track = lineTracker = {
         xro(p) {
@@ -201,6 +203,10 @@ function meshAdd(id, ind, pos, ilen, plen) {
     const mesh = new THREE.Mesh(geo, material);
     mesh.pos = pos;
     mesh.ind = ind;
+    // Align initial 3D stock slice visibility with the cam.anim.stock preference
+    if (id >= 0) {
+        mesh.visible = api.local.getBoolean('cam.anim.stock', true);
+    }
     space.world.add(mesh);
     meshes[id] = mesh;
 }
@@ -227,19 +233,22 @@ function deleteMesh(id) {
 }
 
 function toggleModel(ev, bool) {
-    api.local.toggle('cam.anim.model', bool);
+    // Capture toggled boolean so widget visibility stays synced with saved cam.anim.model state
+    bool = api.local.toggle('cam.anim.model', bool);
     api.widgets.all().forEach(w => w.toggleVisibility(bool));
 }
 
 function toggleStock(ev, bool, set) {
-    bool = api.local.toggle('cam.anim.stock', bool);
+    // Default true so the first click hides initially visible stock meshes
+    bool = api.local.toggle('cam.anim.stock', bool, true);
     for (let [ id, mesh ] of Object.entries(meshes)) {
         if (id >= 0) mesh.visible = bool;
     }
 }
 
 function togglePath(ev, bool, set) {
-    bool = api.local.toggle('cam.anim.path', bool);
+    // Default true so the first click hides the initially visible path overlay
+    bool = api.local.toggle('cam.anim.path', bool, true);
     lineTracker?.show(bool);
 }
 
@@ -305,9 +314,9 @@ function handleUpdate(data) {
             mesh.position.z = pos.z;
             space.refresh();
         }
-        label.x.value = (pos.x - origin.x).toFixed(2);
-        label.y.value = (pos.y + origin.y).toFixed(2);
-        label.z.value = (pos.z - origin.z).toFixed(2);
+        label.x.value = ((pos.x - origin.x) * unitScale).toFixed(2);
+        label.y.value = ((pos.y + origin.y) * unitScale).toFixed(2);
+        label.z.value = ((pos.z - origin.z) * unitScale).toFixed(2);
     }
     if (data.stock_index !== undefined) {
         api.widgets.setAxisIndex(data.stock_index);

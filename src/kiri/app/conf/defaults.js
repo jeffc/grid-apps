@@ -1026,7 +1026,8 @@ export const conf = {
             'model.edges': false,
             'cam.anim.trans': true,
             'cam.anim.model': false,
-            'cam.anim.stock': false,
+            // Match visible initial stock in both 2D (env.showStock = true) and 3D (stock meshes visible)
+            'cam.anim.stock': true,
             'cam.anim.speed': 3
         },
         mode: 'FDM',

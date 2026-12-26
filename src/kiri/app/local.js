@@ -13,7 +13,7 @@ function getAPI() {
 function localGet(key) {
     const api = getAPI();
     let sloc = api.conf.get().local;
-    return sloc[key] || api.sdb[key];
+    return sloc[key] ?? api.sdb[key];
 }
 
 function localSet(key, val) {
@@ -29,9 +29,15 @@ function localRemove(key) {
     return delete sloc[key];
 }
 
-function localGetBoolean(key, def = true) {
+// Default to false so 1-argument callers (e.g. cam.anim.xfer.test, model.wireframe, model.edges)
+// stay false when unset; callers wanting true when unset pass it explicitly.
+function localGetBoolean(key, def = false) {
     let val = localGet(key);
-    return val === true || val === 'true' || val === def;
+    // Avoid `|| val === def`, which forced saved `false` values back to `true` when def === false
+    if (val === undefined || val === null) {
+        return def;
+    }
+    return val === true || val === 'true';
 }
 
 export const local = {
