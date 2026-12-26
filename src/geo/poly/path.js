@@ -274,15 +274,24 @@ export function segment(poly, max = 1, mark = false, wrap = false, maxoff = Infi
         const add = fit - 1;
         const ix = dx / fit;
         const iy = dy / fit;
+        const iz = (p2.z - p1.z) / fit;
         let ox = p1.x + ix;
         let oy = p1.y + iy;
+        let oz = p1.z + iz;
         for (let i=0; i<add; i++) {
-            newp.push(newPoint(ox, oy, (p1.z + p2.z) / 2));
+            // Interpolate Z linearly along sloped segments instead of flattening to midpoint
+            newp.push(newPoint(ox, oy, oz));
             ox += ix;
             oy += iy;
+            oz += iz;
             // mark new point with first point of originating segment
             if (mark) newp.peek().segment = p1;
         }
+    }
+    // Preserve the final endpoint of open paths so tail vertices are not dropped
+    if (poly.open && length > 0) {
+        newp.push(points[length - 1]);
+        if (mark) newp.peek().segment = points[length - 1];
     }
     if (newp.length > length) {
         if (wrap) {

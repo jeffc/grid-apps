@@ -60,14 +60,17 @@ export function parse(text, opt = { }) {
 
             if (points.length < 2) continue;
 
+            // Mark open splines before clean() so endpoints are preserved
             let poly = newPolygon().addPoints(
                 points.map(p => newPoint(p.x, p.y, p.z || 0))
-            ).clean();
+            );
+            if (!entity.closed) {
+                poly.setOpen(true);
+            }
+            poly = poly.clean();
 
             if (entity.closed && poly.appearsClosed()) {
                 poly.points.pop();
-            } else if (!entity.closed) {
-                poly.setOpen(true);
             }
 
             polys.push(poly);
@@ -76,15 +79,18 @@ export function parse(text, opt = { }) {
                 continue;
             }
 
+            // Mark open polylines before clean() so endpoints are preserved
             let poly = newPolygon().addPoints(
                 entity.points.map(p => newPoint(p.x, p.y, p.z || 0))
-            ).clean();
+            );
+            if (!entity.closed) {
+                poly.setOpen(true);
+            }
+            poly = poly.clean();
 
             // Check if closed
             if (entity.closed && poly.appearsClosed()) {
                 poly.points.pop();
-            } else if (!entity.closed) {
-                poly.setOpen(true);
             }
 
             polys.push(poly);
