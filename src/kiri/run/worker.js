@@ -52,7 +52,9 @@ let drivers = {
     minions = [],
     minionq = [],
     minifns = {},
-    miniseq = 0;
+    miniseq = 0,
+    // Total spawned worker count (unlike minions.length, which drops to 0 while busy).
+    minionPoolSize = 0;
 
 function debug() {
     if (self.debug === true)
@@ -224,6 +226,10 @@ const minwork = {
         return minions.length;
     },
 
+    get poolSize() {
+        return minionPoolSize;
+    },
+
     start(poolpath) {
         if (minions.length || !concurrent) {
             return;
@@ -242,6 +248,7 @@ const minwork = {
             minion.postMessage({ cmd: "label", name: `#${i}` });
             minions.push(minion);
         }
+        minionPoolSize = minions.length;
         console.log(`kiri | init pool | ${version || "rogue"} | ${concurrent}`);
     },
 
@@ -250,6 +257,7 @@ const minwork = {
             minion.terminate();
         }
         minions.length = 0;
+        minionPoolSize = 0;
     },
 
     queue(work, ondone, direct) {
