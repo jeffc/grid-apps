@@ -613,8 +613,24 @@ function exportGCode(settings, data) {
     let space = dev.gcodeSpace ? ' ' : '';
     let max_power = dev.laserMaxPower || 255;
     let power = max_power;
-    let cut_on = dev.gcodeLaserOn || dev.gcodeWaterOn || dev.gcodeKnifeDn || [];
-    let cut_off = dev.gcodeLaserOff || dev.gcodeWaterOff || dev.gcodeKnifeUp || [];
+    let mode = (settings.mode || dev.mode || '').toUpperCase();
+    let nonEmpty = arr => Array.isArray(arr) && arr.length > 0 ? arr : null;
+    // Select cut macros for the active 2D mode instead of chaining || on truthy empty arrays
+    let cut_on, cut_off;
+    if (mode === 'DRAG') {
+        cut_on = dev.gcodeKnifeDn || [];
+        cut_off = dev.gcodeKnifeUp || [];
+    } else if (mode === 'WJET') {
+        cut_on = dev.gcodeWaterOn || [];
+        cut_off = dev.gcodeWaterOff || [];
+    } else if (mode === 'LASER') {
+        cut_on = dev.gcodeLaserOn || [];
+        cut_off = dev.gcodeLaserOff || [];
+    } else {
+        // Fallback for mode-agnostic callers and WEDM: skip empty arrays so later keys remain reachable
+        cut_on = nonEmpty(dev.gcodeLaserOn) || nonEmpty(dev.gcodeWaterOn) || nonEmpty(dev.gcodeKnifeDn) || [];
+        cut_off = nonEmpty(dev.gcodeLaserOff) || nonEmpty(dev.gcodeWaterOff) || nonEmpty(dev.gcodeKnifeUp) || [];
+    }
     let isKnife = proc.isKnife;
     let knifeDepth = proc.ctOutKnifeDepth;
     let passes = isKnife ? proc.ctOutKnifePasses : 1;
@@ -632,7 +648,8 @@ function exportGCode(settings, data) {
             power = (max_power * (pct / 100)).toFixed(3);
 
             (dev.gcodePre || []).forEach(line => {
-                lines.push(line);
+                // Expand {power} in header macros (e.g., Snapmaker A250T/A350T M3 P{power} S255)
+                lines.push(line.replaceAll('{power}', power));
             });
         },
         function(poly, color, thick) {
