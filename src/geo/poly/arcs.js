@@ -27,6 +27,9 @@ export function calcCircleCenter(poly) {
         td = 0,
         lp = p[0], // first point
         ap = [ lp ]; // array of 3 points
+    if (l < 3 || pe <= 0) {
+        return undefined;
+    }
     while (i < l) {
         let np = p[i++];
         let d = lp.distTo2D(np);
@@ -39,7 +42,14 @@ export function calcCircleCenter(poly) {
         }
         lp = np;
     }
+    // Bail out when a long closing edge prevents sampling 3 distinct points or points are collinear
+    if (ap.length < 3) {
+        return undefined;
+    }
     let center = util.center2d(...ap);
+    if (!center) {
+        return undefined;
+    }
     return newPoint(center.x, center.y, p[0].z, null);
 }
 
