@@ -153,7 +153,7 @@ export async function slice(points, options = {}) {
     }
 
     /** short-circuit for microscopic and invalid objects */
-    if (zSpan == 0 || zSum == 0 || points.length == 0) {
+    if (zSpan <= 0 || zSum == 0 || points.length == 0) {
         // Match normal return shape so SLA/FDM/Laser callers can safely read output.slices
         return { slices: [], points, zMin, zMax, zIndexes, zFlat };
     }
