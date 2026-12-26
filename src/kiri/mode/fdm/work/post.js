@@ -78,8 +78,14 @@ function slicerPostProcessor(data, options) {
         sliceShells += rem >= trg ? 1 : 0;
     }
     const count = sliceShells;
-    const offset =  shellOffset;
-    const fillOff = fillOffset;
+    const offset = shellOffset;
+    const lineWidth = post_args.lineWidth;
+    // Compute fill overlap and support clip offset per slice so range overrides apply.
+    const rawOverlap = range.sliceFillOverlap ?? process.sliceFillOverlap;
+    const clampedOverlap = Math.max(0, Math.min(0.8, rawOverlap || 0));
+    const fillOff = lineWidth ? lineWidth * (1.0 - clampedOverlap) : fillOffset;
+    const rawSupportOffset = range.sliceSupportOffset ?? process.sliceSupportOffset;
+    const clipOff = lineWidth ? (rawSupportOffset || 0) + lineWidth / 2 : clipOffset;
     const thinType = process.sliceDetectThin;
     const nutops = [];
     // co-locate shell processing with top generation in slicer
@@ -91,7 +97,7 @@ function slicerPostProcessor(data, options) {
         }));
     }
     // create a fast clip offset polygon based on a simplified part outline
-    data.clip = clipOffset ? POLY.offset(nutops.map(t => t.simple), clipOffset) : undefined;
+    data.clip = clipOff ? POLY.offset(nutops.map(t => t.simple), clipOff) : undefined;
     data.tops = nutops;
     delete data.groups;
 };

@@ -543,6 +543,8 @@ export async function fdm_prepare(widgets, settings, update) {
                 nslice.belt = slice.belt;
                 nslice.height = slice.height;
                 nslice.index = slice.index;
+                // Carry per-slice range overrides onto the synthetic support slice.
+                nslice.params = slice.params;
                 nslice.supports = slice.supports;
                 nslice.extruder = sliceSupportNozzle;
                 slices.push(nslice);
@@ -1659,7 +1661,10 @@ function slicePrintPath(print, slice, startPoint, offset, output, opt = {}) {
             print.setType('support');
             // support polygon
             next.setZ(z);
-            if (process.sliceSupportOutline !== false) {
+            // Honor per-slice range override of sliceSupportOutline when attached to slice.params.
+            const sliceParams = slice.params || process;
+            const useSupportOutline = (sliceParams.sliceSupportOutline ?? process.sliceSupportOutline) !== false;
+            if (useSupportOutline) {
                 outputTraces([next].appendAll(next.inner || []));
             }
             if (next.fill) {

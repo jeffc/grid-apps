@@ -720,9 +720,11 @@ export function sliceOne(settings, widget, onupdate, ondone) {
      */
     async function processSolidLayers(plo, phi) {
         forSlices(plo, phi, slice => {
-            let range = slice.params;
-            let isBottom = slice.index < bottomLayers;
-            let isTop = topLayers && slice.index > slices.length - topLayers - 1;
+            let range = slice.params || process;
+            let rangeBottomLayers = range.sliceBottomLayers ?? bottomLayers;
+            let rangeTopLayers = range.sliceTopLayers ?? topLayers;
+            let isBottom = slice.index < rangeBottomLayers;
+            let isTop = rangeTopLayers && slice.index > slices.length - rangeTopLayers - 1;
             let isDense = range.sliceFillSparse > CONSTANTS.DENSE_INFILL_THRESHOLD;
             let isSolid = (isBottom || ((isTop || isDense) && !vaseMode));
             let solidWidth = isSolid ? range.sliceFillWidth || 1 : 0;
@@ -819,12 +821,15 @@ export function sliceOne(settings, widget, onupdate, ondone) {
                 return;
             }
             let newType = params.sliceFillType;
+            let rangeOverlap = bound(params.sliceFillOverlap ?? process.sliceFillOverlap, 0, 0.8);
+            let rangeFillOffset = lineWidth * (1.0 - rangeOverlap);
             layerSparseFill(slice, {
                 settings,
-                process,
+                // pass per-slice range params so repeat and angle overrides take effect
+                process: params,
                 device,
                 lineWidth,
-                spacing: fillOffset,
+                spacing: rangeFillOffset,
                 density: params.sliceFillSparse,
                 bounds: widget.getBoundingBox(),
                 height: sliceHeight,
@@ -869,12 +874,21 @@ export function sliceOne(settings, widget, onupdate, ondone) {
         forSlices(div[0].lo, div[0].hi, slice => {
             let params = slice.params || process;
             let density = params.sliceSupportDensity;
+            // Skip support infill when this slice's range overrides density to 0 or negative.
+            if (!density || density <= 0) {
+                return;
+            }
+            let supportFill = params.sliceSupportFill;
+            // Range overrides are not pre-shifted by SUPPORT_FILL_LEGACY_OFFSET in sliceOne().
+            if (supportFill >= 0 && supportFill < CONSTANTS.SUPPORT_FILL_LEGACY_OFFSET) {
+                supportFill += CONSTANTS.SUPPORT_FILL_LEGACY_OFFSET;
+            }
             layerSupportFill({
-                angle: process.sliceSupportFill,
+                angle: supportFill,
                 density,
                 isBelt,
                 lineWidth,
-                outline: process.sliceSupportOutline !== false,
+                outline: params.sliceSupportOutline !== false,
                 promises,
                 slice,
             });
@@ -1046,8 +1060,10 @@ export function sliceOne(settings, widget, onupdate, ondone) {
             await processSparseInfill(0.6, 0.8);
         }
 
-        // fill all supports (auto and manual)
-        if (supportDensity) {
+        // fill all supports when global density or any range override requests support infill
+        const anySupportDensity = supportDensity ||
+            (process.ranges || []).some(r => r.fields && r.fields.sliceSupportDensity > 0);
+        if (anySupportDensity) {
             await processSupportFills(0.8, 0.84);
         }
 
@@ -1738,6 +1754,9 @@ function areaFill({ promises: fillQ, polys, angle, spacing, output, minLen, maxL
  * @see CONSTANTS.SUPPORT_CONNECT_DISTANCE_MULT - Distance multiplier for line connection (2x)
  */
 function layerSupportFill({ promises, slice, lineWidth, density, isBelt, angle, outline, gap }) {
+    if (!density || density <= 0) {
+        return;
+    }
     let polys = slice.supports;
     if (polys) {
         supportPolyFill({
@@ -1796,6 +1815,9 @@ function layerSupportFill({ promises, slice, lineWidth, density, isBelt, angle, 
  * @see CONSTANTS.SUPPORT_CONNECT_DISTANCE_MULT - Distance multiplier for line connection (2x)
  */
 function supportPolyFill({ promises, polys, lineWidth, density, z, isBelt, angle, outline }) {
+    if (!density || density <= 0) {
+        return;
+    }
     // calculate fill density
     let spacing = lineWidth * (1 / density);
     for (let poly of polys) {
