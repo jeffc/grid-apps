@@ -425,10 +425,14 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
         if (direct > 0.01 && route.length >= direct * perimeterRouteMaxFactor && route.length > toolDiam) {
             return false;
         }
+        let prevZ = from.z;
         for (let point of route.points) {
             let cp = point.clone();
             cp.z = Math.max(minz, cp.z);
-            layerPush(toWorkCoords(cp), 1, 0, tool);
+            // Emit cutting speed (plungeRate when descending) so export never falls back to camFastFeed or RML PU.
+            let moveRate = cp.z < prevZ ? plungeRate : feedRate;
+            layerPush(toWorkCoords(cp), 1, moveRate, tool);
+            prevZ = cp.z;
         }
         return true;
     }
@@ -1148,10 +1152,12 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
             update((opSum + (progress * weight)) / opTot, message || op.type(), message);
         });
         opSum += weight;
-        if (tool && printPoint && cop.type !== 'shadow') {
+        const endsWithGcode = cop.type === 'gcode' ||
+            Boolean(newOutput.filter(layer => Array.isArray(layer)).peek()?.some(rec => rec.gcode));
+        if (tool && printPoint && cop.type !== 'shadow' && !endsWithGcode) {
             newLayer();
             if (!isIndex) {
-                layerPush(printPoint.clone().setZ(stockZClear), 0, 0, tool);
+                layerPush(printPoint.clone().setZ(zSafe), 0, 0, tool);
                 newLayer();
             }
         }
@@ -1161,8 +1167,8 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
     // re-inject that point into the last layer generated
     if (printPoint && newOutput.length) {
         let lastLayer = newOutput.filter(layer => Array.isArray(layer)).peek();
-        if (Array.isArray(lastLayer)) {
-            if (printPoint.z < stockZClear) printPoint.setZ(stockZClear);
+        if (Array.isArray(lastLayer) && !lastLayer.some(rec => rec.gcode)) {
+            if (printPoint.z < zSafe) printPoint.setZ(zSafe);
             print.addOutput(lastLayer, printPoint, 0, 0, tool);
         }
     }
