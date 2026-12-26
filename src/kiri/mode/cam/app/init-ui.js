@@ -963,7 +963,8 @@ export function init() {
         }
     });
 
-    api.event.on("widget.mirror", widget => {
+    // Widget.mirror emits { widget: this }
+    api.event.on("widget.mirror", ({ widget }) => {
         if (!env.isCamMode) {
             return;
         }
