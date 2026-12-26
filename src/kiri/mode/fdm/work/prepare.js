@@ -214,6 +214,7 @@ export async function fdm_prepare(widgets, settings, update) {
     }
 
     let lastPoly;
+    let lastPolyOffset;
     let lastLayer;
     let lastOffset;
     let extruders = print.extruders = [];
@@ -584,6 +585,9 @@ export async function fdm_prepare(widgets, settings, update) {
             if (slice.z < zmin) {
                 zmin = slice.z;
             }
+            if (slice.z > zmax) {
+                zmax = slice.z;
+            }
             let z = (slice.z + widget.offset.z).round(2);
             let rec = zrec[z] = zrec[z] || {z, slices:[]};
             if (rec.slices.length === 0) {
@@ -745,12 +749,15 @@ export async function fdm_prepare(widgets, settings, update) {
                         }
                         let lastOut = lastLayer.last().set_retract();
                         if (wipeDist && lastPoly && lastOut.point) {
-                            let center = lastPoly.center(true).add(offset);
-                            let maxDist = lastOut.point.distTo2D(center);
+                            let prevOffset = lastPolyOffset || { x: 0, y: 0, z: 0 };
+                            let localCenter = lastPoly.center(true);
+                            // Match coordinate frames by checking the wipe inside lastPoly's local space.
+                            let localLast = lastOut.point.sub(prevOffset);
+                            let maxDist = localLast.distTo2D(localCenter);
                             let useDist = Math.min(wipeDist, maxDist);
-                            let endpoint = lastOut.point.followTo(center, useDist);
-                            if (endpoint.inPolygon(lastPoly)) {
-                                print.addOutput(lastLayer, endpoint, null, null, lastOut.tool);
+                            let localEnd = localLast.followTo(localCenter, useDist);
+                            if (localEnd.inPolygon(lastPoly)) {
+                                print.addOutput(lastLayer, localEnd.add(prevOffset), null, null, lastOut.tool);
                             }
                         }
                     },
@@ -769,6 +776,7 @@ export async function fdm_prepare(widgets, settings, update) {
             lastOut = slice;
             lastExt = lastOut.extruder;
             lastPoly = slice.lastPoly;
+            lastPolyOffset = offset ? { x: offset.x || 0, y: offset.y || 0, z: offset.z || 0 } : null;
             lastLayer = layerout;
 
             // Optional retraction after every layer
@@ -1129,6 +1137,8 @@ function slicePrintPath(print, slice, startPoint, offset, output, opt = {}) {
 
         let ints = [];
         let intk = new Set();
+        // Track crossing counts per call so cached topRouteFlat() polygons do not accumulate stale hits.
+        let hits = new Map();
         let tops = slice.topRouteFlat();
         for (let poly of tops) {
             poly.forEachSegment((s1, s2) => {
@@ -1137,11 +1147,12 @@ function slicePrintPath(print, slice, startPoint, offset, output, opt = {}) {
                 if (ip && !intk.has(ip.key)) {
                     ints.push({ip, poly});
                     intk.add(ip.key);
-                    ip.p1.poly.hits = (ip.p1.poly.hits ?? 0) + 1;
+                    let hitPoly = ip.p1.poly;
+                    hits.set(hitPoly, (hits.get(hitPoly) ?? 0) + 1);
                 }
             });
         }
-        ints = ints.filter(i => i.poly.hits === 2);
+        ints = ints.filter(i => hits.get(i.poly) === 2);
 
         // no intersections
         if (ints.length === 0) {
@@ -1561,8 +1572,8 @@ function slicePrintPath(print, slice, startPoint, offset, output, opt = {}) {
                 continue;
             }
 
-            dist = startPoint.distToSq2D(p1);
-            len = p1.distToSq2D(p2);
+            dist = startPoint.distTo2D(p1);
+            len = p1.distTo2D(p2);
 
             // go back to start when dist > retractDist
             if (!near && !fast && !skip && dist > retractDist) {
@@ -1708,7 +1719,7 @@ function slicePrintPath(print, slice, startPoint, offset, output, opt = {}) {
             switch (process.sliceLayerStart) {
                 case "spiral": {
                     let center = top.poly.bounds.center();
-                    let angle = (Math.PI * 2) * (slice.z / print.zmax);
+                    let angle = print.zmax > 0 ? (Math.PI * 2) * (slice.z / print.zmax) : 0;
                     let x = center.x + Math.cos(angle)*10000;
                     let y = center.y + Math.sin(angle)*10000;
                     startPoint = newPoint(x,y,startPoint.z);
