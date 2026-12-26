@@ -8,12 +8,12 @@ import { JSZip } from '../ext/jszip-esm.js';
 let { BufferAttribute, Matrix4 } = THREE;
 
 let scaleMap = {
-    "inch": (1 / 25.4),
-    "foot": (1 / 304.8),
+    "inch": 25.4,
+    "foot": 304.8,
     "micron": (1 / 1000),
     "meter": 1000,
     "millimeter": 1,
-    "centimeter": (1 / 10)
+    "centimeter": 10
 };
 
 export function query(node, path, fn) {
@@ -38,17 +38,33 @@ export function query(node, path, fn) {
     }
 }
 
-function transform(def, mesh) {
+function transform(def, mesh, scale = 1) {
     let pos = new BufferAttribute(mesh.toFloat32(), 3);
-    let mat = def.split(' ').map(v => parseFloat(v));
-    mat = [
-        ...mat.slice(0,3), 0,
-        ...mat.slice(3,6), 0,
-        ...mat.slice(6,9), 0,
-        ...mat.slice(9,12), 1
+    // Split on arbitrary whitespace so repeated spaces, tabs, or newlines never yield NaN.
+    let raw = def.trim().split(/\s+/).map(v => parseFloat(v));
+    let mat = [
+        ...raw.slice(0,3), 0,
+        ...raw.slice(3,6), 0,
+        ...raw.slice(6,9), 0,
+        raw[9] * scale, raw[10] * scale, raw[11] * scale, 1
     ];
     pos.applyMatrix4(new Matrix4().fromArray(mat));
-    return pos.array;
+    const arr = pos.array;
+    // Flip triangle winding when the upper-left 3x3 transform reflects handedness.
+    const det =
+        raw[0] * (raw[4] * raw[8] - raw[7] * raw[5]) -
+        raw[3] * (raw[1] * raw[8] - raw[7] * raw[2]) +
+        raw[6] * (raw[1] * raw[5] - raw[4] * raw[2]);
+    if (det < 0) {
+        for (let i = 0; i < arr.length; i += 9) {
+            for (let j = 0; j < 3; j++) {
+                const tmp = arr[i + 3 + j];
+                arr[i + 3 + j] = arr[i + 6 + j];
+                arr[i + 6 + j] = tmp;
+            }
+        }
+    }
+    return arr;
 }
 
 /** find matching attribute regardless of namespace */
@@ -122,7 +138,7 @@ function loadModel(doc) {
             }
         });
 
-        return resolve({ objects, items });
+        return resolve({ objects, items, scale });
 
         // create object mesh from components
         for (let object of Object.values(objects)) {
@@ -165,48 +181,57 @@ function extractItems(records) {
     let outItems = [];
     let models = Object.values(records);
 
-    // create object mesh from components
-    for (let model of models) {
-        let { objects } = model;
-        for (let object of Object.values(objects)) {
-            let { mesh, components } = object;
-            if (mesh) {
-                continue;
+    function resolveObject(model, oid, visiting = new Set()) {
+        const object = model.objects[oid];
+        if (!object) {
+            throw new Error(`3MF missing object reference: ${oid}`);
+        }
+        if (object.mesh) {
+            return object.mesh;
+        }
+        const visitKey = `${model.key || ''}:${oid}`;
+        if (visiting.has(visitKey)) {
+            throw new Error(`3MF cyclic component reference: ${oid}`);
+        }
+        visiting.add(visitKey);
+        const mesh = [];
+        for (let component of object.components || []) {
+            let { oid: childId, path, xform } = component;
+            let targetModel = model;
+            if (path) {
+                // Accept both absolute ("/3D/...") and relative ("3D/...") component paths.
+                const normPath = path.replace(/^\/+/, '');
+                targetModel = records[normPath];
+                if (!targetModel) {
+                    throw new Error(`3MF missing component model path: ${path}`);
+                }
             }
-            mesh = object.mesh = [];
-            for (let component of components) {
-                let { oid, path, xform } = component;
-                let omap = objects;
-                if (path) {
-                    omap = records[path.substring(1)].objects;
-                    // console.log({ component_from_ob_path: path, using: omap });
-                }
-                let ref = omap[oid];
-                if (!ref) {
-                    console.log({ missing_ref: oid, objects, components });
-                } else if (xform) {
-                    mesh.appendAll(transform(xform, ref.mesh));
-                } else {
-                    mesh.appendAll(ref.mesh);
-                }
+            const childMesh = resolveObject(targetModel, childId, visiting);
+            if (xform) {
+                mesh.appendAll(transform(xform, childMesh, model.scale || 1));
+            } else {
+                mesh.appendAll(childMesh);
             }
         }
+        visiting.delete(visitKey);
+        object.mesh = mesh;
+        return mesh;
     }
 
-    // create export items from object references
+    // create export items from object references (resolving nested components on demand)
     for (let model of models) {
-        let { items, objects } = model;
+        let { items, objects, scale = 1 } = model;
         for (let item of items || []) {
             let { oid, xform } = item;
-            let { name, mesh } = objects[oid];
-            item.name = name;
+            let mesh = resolveObject(model, oid);
+            item.name = objects[oid].name;
             if (xform) {
-                item.faces = transform(xform, mesh);
+                item.faces = transform(xform, mesh, scale);
             } else {
                 item.faces = mesh;
             }
         }
-        outItems.push(...items);
+        outItems.push(...(items || []));
     }
 
     return outItems;
@@ -343,18 +368,16 @@ export async function encode(recs, options = {}) {
  * @param {Object} data binary file
  * @returns {Array} vertex face array
  */
-export function parseAsync(data) {
-    return new Promise(async (resolve, reject) => {
-        let zip = await new JSZip().loadAsync(data);
-        let models = {};
-        for (let [key, value] of Object.entries(zip.files)) {
-            if (key.endsWith(".model")) {
-                let xml = await value.async("string");
-                let { objects, items } = await loadModel(new DOMParser().parseFromString(xml, "text/xml"));
-                models[key] = { objects, items };
-            }
+export async function parseAsync(data) {
+    let zip = await new JSZip().loadAsync(data);
+    let models = {};
+    for (let [key, value] of Object.entries(zip.files)) {
+        if (key.endsWith(".model")) {
+            let xml = await value.async("string");
+            let { objects, items, scale } = await loadModel(new DOMParser().parseFromString(xml, "text/xml"));
+            models[key] = { key, objects, items, scale };
         }
-        resolve(extractItems(models));
-    });
+    }
+    return extractItems(models);
 }
 
