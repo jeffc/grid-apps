@@ -91,6 +91,9 @@ function loadImage(image, opt = {}) {
         const widget = newWidget().loadVertices(vertices);
         widget.meta.file = opt.file;
         platform.add(widget);
+    }, error => {
+        api.show.busy(false);
+        api.show.alert(error);
     });
 }
 

@@ -13,6 +13,7 @@ function parseAsync(bin, opt) {
     return new Promise((resolve, reject) => {
         parse(bin, {
             ...opt,
+            error(err) { reject(err) },
             done(vertices) { resolve(vertices) }
         });
     });
@@ -31,7 +32,11 @@ function parse(bin, opt = {}) {
     let img = new PNG();
     let progress = opt.progress || noop;
     let ondone = opt.done || noop;
+    let onerror = opt.error || noop;
     img.parse(bin, (err, output) => {
+        if (err || !output) {
+            return onerror(err || new Error('Invalid PNG output'));
+        }
         let { width, height, data } = output;
         // let { outHeight, outWidth } = opt;
         let outHeight = opt.outHeight || height;
