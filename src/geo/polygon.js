@@ -493,13 +493,21 @@ export class Polygon {
 
     rotate(degrees) {
         let rad = degrees * DEG2RAD;
-        if (rad)
-        this.points = this.points.map(p => {
-            let [ x, y ] = base.util.rotate(p.x, p.y, rad);
-            p.x = x;
-            p.y = y;
-            return p;
-        });
+        if (rad) {
+            // Invalidate cached bounds and rotate nested holes along with the outer contour
+            this._bounds = undefined;
+            this.points = this.points.map(p => {
+                let [ x, y ] = base.util.rotate(p.x, p.y, rad);
+                p.x = x;
+                p.y = y;
+                return p;
+            });
+            if (this.inner) {
+                for (let inner of this.inner) {
+                    inner.rotate(degrees);
+                }
+            }
+        }
         return this;
     }
 
@@ -1274,6 +1282,47 @@ export class Polygon {
      * non-nested polygons. used primarily in slicer/connectLines.
      */
     clean(deep, parent, merge = config.clipperClean) {
+        if (this.open) {
+            // Clean open polylines without Clipper's closed-ring pass or cyclic rotation
+            let pts = this.points;
+            if (pts.length <= 2) {
+                return this;
+            }
+            let tol = merge / config.clipper;
+            let tolSq = tol * tol;
+            let kept = [ pts[0].clone() ];
+            for (let i = 1; i < pts.length - 1; i++) {
+                let prev = kept[kept.length - 1];
+                let curr = pts[i];
+                let next = pts[i + 1];
+                if (curr.distToSq2D(prev) <= tolSq) {
+                    continue;
+                }
+                let segDx = next.x - prev.x;
+                let segDy = next.y - prev.y;
+                let segLenSq = segDx * segDx + segDy * segDy;
+                if (segLenSq > 0) {
+                    let t = ((curr.x - prev.x) * segDx + (curr.y - prev.y) * segDy) / segLenSq;
+                    if (t >= 0 && t <= 1) {
+                        let projX = prev.x + t * segDx;
+                        let projY = prev.y + t * segDy;
+                        let errSq = (curr.x - projX) ** 2 + (curr.y - projY) ** 2;
+                        if (errSq <= tolSq) {
+                            continue;
+                        }
+                    }
+                }
+                kept.push(curr.clone());
+            }
+            kept.push(pts[pts.length - 1].clone());
+            let poly = newPolygon().addPoints(kept);
+            if (deep && this.inner) {
+                poly.inner = this.inner.map(inr => inr.clean(false, poly, merge));
+            }
+            poly.parent = parent || this.parent;
+            poly.open = true;
+            return poly;
+        }
         let clean = CleanPolygon(this.toClipper()[0], merge),
             poly = fromClipperPath(clean, this.getZ());
         if (poly.length === 0) return this;
@@ -1281,33 +1330,7 @@ export class Polygon {
             poly.inner = this.inner.map(inr => inr.clean(false, poly, merge));
         }
         poly.parent = parent || this.parent;
-        poly.area2 = this.area2;
         poly.open = this.open;
-        if (this.open) {
-            // when open, ensure first point on new poly matches old
-            let start = this.points[0];
-            let points = poly.points;
-            let length = points.length;
-            let mi, min = Infinity;
-            for (let i = 0; i < length; i++) {
-                let d = points[i].distTo2D(start);
-                if (d < min) {
-                    min = d;
-                    mi = i;
-                }
-            }
-            // mi > 0 means first point didn't match
-            if (mi) {
-                let nupoints = [];
-                for (let i = mi; i < length; i++) {
-                    nupoints.push(points[i]);
-                }
-                for (let i = 0; i < mi; i++) {
-                    nupoints.push(points[i]);
-                }
-                poly.points = nupoints;
-            }
-        }
         return poly;
     }
 

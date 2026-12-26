@@ -44,9 +44,11 @@ export function parse(text, opt = { }) {
             if (points.length < 3) {
                 continue;
             }
-            let poly = newPolygon().addPoints(points.map(p => newPoint(p.x, -p.y, 0))).clean();
-            if (poly.appearsClosed()) poly.points.pop();
+            // Mark SVG polylines open before clean() so endpoints are preserved
+            let poly = newPolygon().addPoints(points.map(p => newPoint(p.x, -p.y, 0)));
             if (type === 'polyline') poly.setOpen(true);
+            poly = poly.clean();
+            if (poly.appearsClosed()) poly.points.pop();
             poly._svg = { width, miter };
             polys.push(poly);
             if (scale !== 1) {
