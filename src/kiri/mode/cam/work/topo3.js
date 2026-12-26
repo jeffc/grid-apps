@@ -57,16 +57,24 @@ export class Topo {
             topoCache = widtopo
                 && widtopo.tolerance === tolerance
                 && widtopo.diameter === toolDiameter
+                && widtopo.resolution === resolution
+                && widtopo.stepsX === stepsX
+                && widtopo.stepsY === stepsY
+                && widtopo.zMin === zMin
+                && widtopo.flatness === flatness
                 ? widtopo : undefined,
             topo = widget.topo = topoCache || {
                 axis,
-                data: new Float32Array(new SharedOrArrayBuffer(stepsX * stepsY * 4)),
+                // Pre-fill with -Infinity so exact Z=0 cells are distinct from empty cells.
+                data: new Float32Array(new SharedOrArrayBuffer(stepsX * stepsY * 4)).fill(-Infinity),
                 stepsX,
                 stepsY,
                 bounds,
                 diameter: toolDiameter,
                 resolution,
                 tolerance,
+                zMin,
+                flatness,
                 profile: toolOffset,
                 widget,
                 raster: true,
@@ -793,8 +801,9 @@ export class Probe {
                     // if outside max topo steps, use zMin
                     gv = zMin;
                 } else {
-                    // lookup grid value @ tx, ty
-                    gv = data[tx * sy + ty] || zMin;
+                    // lookup grid value @ tx, ty (treat only non-finite sentinels as empty, not 0)
+                    const raw = data[tx * sy + ty];
+                    gv = Number.isFinite(raw) ? raw : zMin;
                 }
                 // update the rest
                 mz = Math.max(tz + gv, mz);
@@ -815,7 +824,8 @@ export class Probe {
         const zAtXY = this.zAtXY = function (px, py) {
             let ix = Math.round(rx * (px - minX));
             let iy = Math.round(ry * (py - minY));
-            return data[ix * stepsY + iy] || zMin;
+            const raw = data[ix * stepsY + iy];
+            return Number.isFinite(raw) ? raw : zMin;
         };
     }
 
@@ -1112,7 +1122,8 @@ export function raster_slice(inputs) {
     // rasterize one x slice
     for (y = minY; y < maxY && gridy < stepsY; y += resolution) {
         gridi = gridx * stepsY + gridy;
-        gridv = data[gridi] || zMin;
+        const raw = data[gridi];
+        gridv = Number.isFinite(raw) ? raw : zMin;
         // strategy using raw lines (faster slice, but more lines)
         for (i = 0, il = points.length; i < il; i += 2) {
             const p1 = points[i], p2 = points[i + 1];
