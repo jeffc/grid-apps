@@ -381,6 +381,7 @@ class Widget {
     setIndexed(z) {
         if (z !== this.track.indexed) {
             this.track.indexed = z;
+            this.tool = undefined;
             this.center(false);
             this._updateMeshPosition();
         }
@@ -391,6 +392,7 @@ class Widget {
         let rad = deg * (Math.PI / 180);
         if (rad !== this.track.indexRad) {
             this.track.indexRad = rad;
+            this.tool = undefined;
             this.setModified('axis');
             this._updateMeshPosition();
         }

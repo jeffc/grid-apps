@@ -187,6 +187,8 @@ export function traceHover(data) {
 export function traceHoverUp(int, ev) {
     if (!int) return;
     let { object } = int;
+    // Ignore non-trace meshes (e.g., tab boxes or hole meshes) before destructuring object.trace
+    if (!object?.trace) return;
     traceToggle(object);
     if (ev.metaKey || ev.ctrlKey) {
         let { selected } = object;

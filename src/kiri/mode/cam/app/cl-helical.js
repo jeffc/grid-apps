@@ -34,7 +34,12 @@ export function selectHelical() {
         let { face } = obj;
         let min = Math.min(face.a, face.b, face.c);
         let faceid = min / 3;
-        let widget = (lastWidget = obj.object.widget);
+        let widget = obj.object.widget;
+        // Ignore clicks on tab boxes or helper meshes that have no owning widget
+        if (!widget) {
+            return;
+        }
+        lastWidget = widget;
         CAM.cylinderToggle(widget, faceid, ({ faces, error }) => {
             if (error) {
                 api.show.alert(error, 3000);
