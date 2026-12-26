@@ -76,8 +76,13 @@ export function parse(text, opt = { }) {
                 continue;
             }
 
+            const expanded = expandBulgePoints(entity.points, entity.closed, segmentSize, minSegments);
+            if (expanded.length < 2) {
+                continue;
+            }
+
             let poly = newPolygon().addPoints(
-                entity.points.map(p => newPoint(p.x, p.y, p.z || 0))
+                expanded.map(p => newPoint(p.x, p.y, p.z || 0))
             ).clean();
 
             // Check if closed
@@ -321,6 +326,7 @@ function parseVertex(lines, start) {
         if (code === '10') point.x = parseFloat(value);
         if (code === '20') point.y = parseFloat(value);
         if (code === '30') point.z = parseFloat(value);
+        if (code === '42') point.bulge = parseFloat(value);
 
         if (code === '0') {
             return { point, endIndex: i };
@@ -355,6 +361,10 @@ function parseLWPolyline(lines, start) {
 
         if (code === '20' && currentPoint) {
             currentPoint.y = parseFloat(value);
+        }
+
+        if (code === '42' && currentPoint) {
+            currentPoint.bulge = parseFloat(value);
         }
 
         if (code === '0') {
@@ -874,13 +884,68 @@ function reverseEntity(entity) {
             reversed: true
         };
     } else if (entity.type === 'POLYLINE' || entity.type === 'LWPOLYLINE') {
+        const rev = [...entity.points].reverse();
+        // When reversing a polyline, segment bulge moves onto the new start vertex with negated sign.
+        const points = rev.map((pt, idx) => {
+            const bulge = idx < rev.length - 1 ? -(rev[idx + 1].bulge || 0) : 0;
+            return bulge ? { ...pt, bulge } : { x: pt.x, y: pt.y, z: pt.z || 0 };
+        });
         return {
             type: entity.type,
-            points: [...entity.points].reverse(),
+            points,
             closed: entity.closed
         };
     }
     return entity;
+}
+
+// Expand DXF polyline vertex bulge values (group code 42: tan(sweep / 4)) into arc segments.
+function expandBulgePoints(points, closed, segmentSize, minSegments) {
+    if (!points || points.length < 2) {
+        return points ? [...points] : [];
+    }
+    const out = [];
+    const segCount = closed ? points.length : points.length - 1;
+    for (let i = 0; i < segCount; i++) {
+        const p0 = points[i];
+        const p1 = points[(i + 1) % points.length];
+        out.push({ x: p0.x, y: p0.y, z: p0.z || 0 });
+
+        const bulge = p0.bulge || 0;
+        if (!bulge) continue;
+
+        const dx = p1.x - p0.x;
+        const dy = p1.y - p0.y;
+        const chord = Math.hypot(dx, dy);
+        if (chord === 0) continue;
+
+        // Sweep angle is 4 * atan(bulge); positive bulges curve CCW, negative curve CW.
+        const sweep = 4 * Math.atan(bulge);
+        const radius = (chord * (1 + bulge * bulge)) / (4 * Math.abs(bulge));
+        const offsetFactor = (1 - bulge * bulge) / (4 * bulge);
+        const centerX = (p0.x + p1.x) / 2 - dy * offsetFactor;
+        const centerY = (p0.y + p1.y) / 2 + dx * offsetFactor;
+        const startAngle = Math.atan2(p0.y - centerY, p0.x - centerX);
+        const arcLength = Math.abs(sweep) * radius;
+        const steps = Math.max(minSegments, Math.ceil(arcLength / segmentSize));
+        const z0 = p0.z || 0;
+        const z1 = p1.z || 0;
+
+        for (let s = 1; s < steps; s++) {
+            const frac = s / steps;
+            const angle = startAngle + sweep * frac;
+            out.push({
+                x: centerX + Math.cos(angle) * radius,
+                y: centerY + Math.sin(angle) * radius,
+                z: z0 + (z1 - z0) * frac
+            });
+        }
+    }
+    if (!closed) {
+        const last = points[points.length - 1];
+        out.push({ x: last.x, y: last.y, z: last.z || 0 });
+    }
+    return out;
 }
 
 // Convert entity to array of points (entities already scaled to mm)
@@ -888,7 +953,7 @@ function convertEntityToPoints(entity, segmentSize, minSegments) {
     if (entity.type === 'LINE') {
         return [entity.start, entity.end];
     } else if (entity.type === 'POLYLINE' || entity.type === 'LWPOLYLINE') {
-        return [...entity.points];
+        return expandBulgePoints(entity.points, entity.closed, segmentSize, minSegments);
     } else if (entity.type === 'ARC') {
         // DXF arcs always go counterclockwise. Handle angle wrapping.
         let startAngle = entity.startAngle;
