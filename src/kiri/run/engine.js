@@ -17,8 +17,8 @@ class Engine {
             controller: {},
             render: false,
             filter: { FDM: "internal" },
-            device: conf.defaults.fdm.d, // device profile
-            process: conf.defaults.fdm.p, // slicing settings
+            device: structuredClone(conf.defaults.fdm.d), // isolated copy of device profile
+            process: structuredClone(conf.defaults.fdm.p), // isolated copy of slicing settings
             widget: { [this.widget.id]: {} },
             time: Date.now()
         };
@@ -90,15 +90,19 @@ class Engine {
      * @returns {Engine} this
      */
     setMode(mode) {
+        let upper = mode.toUpperCase();
         let lmode = mode.toLowerCase();
-        Object.assign(this.settings, {
-            mode: mode,
-            controller: {},
-            render: false,
-            filter: { [mode]: "internal" },
-            device: conf.defaults[lmode].d,
-            process: conf.defaults[lmode].p,
-        });
+        let sameMode = upper === this.settings.mode;
+        // Preserve caller-configured controller, render, and filter settings
+        this.settings.mode = upper;
+        if (!this.settings.filter[upper]) {
+            this.settings.filter[upper] = "internal";
+        }
+        // Only swap in fresh cloned defaults when actually changing modes
+        if (!sameMode) {
+            this.settings.device = structuredClone(conf.defaults[lmode].d);
+            this.settings.process = structuredClone(conf.defaults[lmode].p);
+        }
         return this;
     }
 
@@ -178,6 +182,7 @@ class Engine {
 
     slice() {
         return new Promise((accept, reject) => {
+            let failed = false;
             client.clear();
             client.sync([this.widget]);
             client.rotate(this.settings);
@@ -185,11 +190,15 @@ class Engine {
             client.slice(this.settings, this.widget, msg => {
                 this.listener({ slice: msg });
                 if (msg.error) {
+                    failed = true;
                     reject(msg.error);
+                    return;
                 }
-                if (msg.done) {
-                    accept(this);
-                    client.slicePost(this.settings, () => {});
+                if (msg.done && !failed) {
+                    // Wait for slicePost to finish before resolving so prepare() never races it
+                    client.slicePost(this.settings, () => {
+                        accept(this);
+                    });
                 }
             });
         });

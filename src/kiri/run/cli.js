@@ -258,9 +258,13 @@ async function run() {
         .then(() => engine.setController({ threaded: false }))
         .then(() => engine.setDevice(device))
         .then(() => engine.setProcess(procset))
-        .then(() => { if (device.mode === 'CAM') engine.setTools(tools) })
-        .then(eng => engine.slice())
-        .then(eng => engine.prepare())
+        .then(() => {
+            if (device.mode === 'CAM') engine.setTools(tools);
+            // Return engine so the chained eng.slice() receives the instance instead of undefined.
+            return engine;
+        })
+        .then(eng => eng.slice())
+        .then(eng => eng.prepare())
         .then(eng => engine.export())
         .then(gcode => {
             if (output === '-') {
