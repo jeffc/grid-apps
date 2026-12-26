@@ -8,6 +8,7 @@ import { newSlice, newTop } from '../../../core/slice.js';
 import { layerProcessTops, layerDiff } from '../../fdm/work/slice.js';
 import { PNG } from '../../../../ext/pngjs.esm.js';
 import { SLA } from './init-work.js';
+import { getSLAFormat } from '../core/formats.js';
 
 let fill_cache;
 
@@ -46,17 +47,10 @@ export function sla_slice(settings, widget, onupdate, ondone) {
     let smallDims = { x: 200, y: 125 };
     let largeDims = { x: 400, y: 300 };
 
-    switch (device.deviceName) {
-        case 'Anycubic.Photon':
-        case 'Anycubic.Photon.S':
-            // defaults above
-            break;
-        case 'Creality.Halot.One':
-        case 'Creality.Halot.Max':
-        case 'Creality.Halot.Sky':
-            smallDims = { x: 116, y: 116 };
-            largeDims = { x: 290, y: 290 };
-            break;
+    // Use resolved export format so every CXDLP device gets matching 116x116 / 290x290 thumbnails
+    if (getSLAFormat(device) === 'cxdlp') {
+        smallDims = { x: 116, y: 116 };
+        largeDims = { x: 290, y: 290 };
     }
 
     let sws = self.kiri_worker.current.snap.url;

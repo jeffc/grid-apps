@@ -140,25 +140,24 @@ export function sla_export(print, online, ondone) {
 
         for (let index=0; index < layermax; index++) {
             let param = { index, width, height, widgets, scaleX, scaleY };
-            let { lines, area } = CXDLP.render(param);
+            let { lines, area, end } = CXDLP.render(param);
+            if (end) {
+                break;
+            }
             volume += (area * layerZ);
             slices.push(lines);
             online({
                 progress: (index / layermax) * part1,
                 message: "image_gen"
             });
-            // bail on an empty layer
-            if (lines.length === 0) {
-                break;
-            }
         }
 
-        // generate thumb, preview1, preview2
+        // generate thumb, preview1, preview2 in row-major order matching samplePNG
         let thumb = [];
         let tdata = SLA.previewSmall.data;
-        for (let x=0; x<116; x++) {
-            for (let y=0; y<116; y++) {
-                let p = (x * 116 + y) * 4;
+        for (let y=0; y<116; y++) {
+            for (let x=0; x<116; x++) {
+                let p = (y * 116 + x) * 4;
                 let r = (tdata[p + 0] >> 3) << 11;
                 let g = (tdata[p + 1] >> 2) << 5;
                 let b = (tdata[p + 2] >> 3);
@@ -169,9 +168,9 @@ export function sla_export(print, online, ondone) {
         }
         let preview1 = [];
         let pdata = SLA.previewLarge.data;
-        for (let x=0; x<290; x++) {
-            for (let y=0; y<290; y++) {
-                let p = (x * 290 + y) * 4;
+        for (let y=0; y<290; y++) {
+            for (let x=0; x<290; x++) {
+                let p = (y * 290 + x) * 4;
                 let r = (pdata[p + 0] >> 3) << 11;
                 let g = (pdata[p + 1] >> 2) << 5;
                 let b = (pdata[p + 2] >> 3);
