@@ -25,8 +25,10 @@ class OpRegister extends CamOp {
 
         let { stock } = settings;
         let { pos } = widget.track;
-        let toolZ = pos.z,
-            boundMinX = bounds.min.x,
+        // Compute Z range in widget-local space so prepare.js toWorkCoords (+wmz)
+        // lands at stock top and -cutDepth across all camZAnchor modes.
+        let zTopLocal = state.zTop ?? (bounds.max.z + stock.z - widget.track.top);
+        let boundMinX = bounds.min.x,
             boundMaxX = bounds.max.x,
             boundMinY = bounds.min.y,
             boundMaxY = bounds.max.y,
@@ -35,9 +37,8 @@ class OpRegister extends CamOp {
             centerY = (boundMinY + boundMaxY) / 2,
             cutDepth = op.thru || 0,
             pathPoints = [],
-            stockToSurfaceOffset = stock.z - bounds.max.z,
-            startZ = bounds.max.z + stockToSurfaceOffset + toolZ,
-            endZ = toolZ - cutDepth,
+            startZ = zTopLocal,
+            endZ = zTopLocal - stock.z - cutDepth,
             cutOffset = op.offset;
 
         if (!(stock.x && stock.y && stock.z)) {
@@ -90,6 +91,9 @@ class OpRegister extends CamOp {
                         fn(step, count);
                         step = -step;
                     }
+                }
+                if (!(op.down > 0)) {
+                    throw `invalid step down "${op.down}"`;
                 }
                 for (let z of util.lerp(startZ, endZ, op.down)) {
                     let slice = newSlice(z);
