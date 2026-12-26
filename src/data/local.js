@@ -15,9 +15,14 @@ class Local {
 
     removeItem(key) {
         delete this.__data__[key];
+        delete this[key];
     }
 
     clear() {
+        // Remove mirrored own properties while preserving class fields and prototype methods
+        for (const key of Object.keys(this.__data__)) {
+            delete this[key];
+        }
         this.__data__ = {};
     }
 }
