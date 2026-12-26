@@ -107,6 +107,11 @@ const LISTS = {
         { name: "X" },
         { name: "Y" }
     ],
+    // Dedicated X/Y list for part flipping so contour axis additions do not expose invalid flip axes.
+    flipaxis: [
+        { name: "X" },
+        { name: "Y" }
+    ],
     regaxis: [
         { name: "X" },
         { name: "Y" },
