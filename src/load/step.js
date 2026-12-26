@@ -63,14 +63,14 @@ DATA;
 
     let id = 1;
 
-    // Units mapping
+    // Units mapping (ISO 10303-21 uses '$' for omitted SI prefix on metres)
     const unitMultiplier = {
         'mm': '.MILLI.',
         'cm': '.CENTI.',
-        'm': '',
+        'm': '$',
         'inch': '.INCH.'
     };
-    const unitPrefix = unitMultiplier[units] || '.MILLI.';
+    const unitPrefix = unitMultiplier[units] ?? '.MILLI.';
 
     // Units and context
     const lengthUnit = id++;
@@ -157,14 +157,6 @@ DATA;
             const v1Idx = faceVertices[i];
             const v2Idx = faceVertices[(i + 1) % 3];
 
-            const orientedEdgeId = id++;
-            const edgeCurveId = id++;
-            const lineId = id++;
-            const vectorId = id++;
-            const directionId = id++;
-
-            orientedEdgeIds.push(orientedEdgeId);
-
             // Direction vector
             const v1 = vertices[v1Idx];
             const v2 = vertices[v2Idx];
@@ -173,10 +165,19 @@ DATA;
             const dz = v2.z - v1.z;
             const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
 
+            // Skip degenerate edges before allocating or recording any entity IDs
             if (len < 1e-10) {
                 console.warn(`Warning: Degenerate edge in face ${faceIdx}`);
                 continue;
             }
+
+            const orientedEdgeId = id++;
+            const edgeCurveId = id++;
+            const lineId = id++;
+            const vectorId = id++;
+            const directionId = id++;
+
+            orientedEdgeIds.push(orientedEdgeId);
 
             step += `#${directionId}=DIRECTION('',(${(dx / len).toFixed(6)},${(dy / len).toFixed(6)},${(dz / len).toFixed(6)}));\n`;
             step += `#${vectorId}=VECTOR('',#${directionId},${len.toFixed(6)});\n`;
@@ -322,14 +323,14 @@ DATA;
 
     let id = 1;
 
-    // Units mapping
+    // Units mapping (ISO 10303-21 uses '$' for omitted SI prefix on metres)
     const unitMultiplier = {
         'mm': '.MILLI.',
         'cm': '.CENTI.',
-        'm': '',
+        'm': '$',
         'inch': '.INCH.'
     };
-    const unitPrefix = unitMultiplier[units] || '.MILLI.';
+    const unitPrefix = unitMultiplier[units] ?? '.MILLI.';
 
     // Units and context
     const lengthUnit = id++;
@@ -410,6 +411,11 @@ DATA;
             const dy = v2.y - v1.y;
             const dz = v2.z - v1.z;
             const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+            // Bail out before dividing by len or appending invalid entities
+            if (len < 1e-10) {
+                return { len };
+            }
 
             const edgeCurveId = id++;
             const lineId = id++;
@@ -612,32 +618,65 @@ DATA;
             boundIds.push(boundId);
         }
 
-        if (boundIds.length === 0 || allVertices.length < 3) {
+        // Deduplicate outer-boundary vertices by quantized pointId so points that
+        // collapse after toFixed(6) rounding cannot yield zero-length edges or
+        // skew the plane origin.
+        const uniqueVertices = [];
+        const seenPointIds = new Set();
+        for (const vertex of allVertices) {
+            if (!seenPointIds.has(vertex.pointId)) {
+                seenPointIds.add(vertex.pointId);
+                uniqueVertices.push(vertex);
+            }
+        }
+
+        if (boundIds.length === 0 || uniqueVertices.length < 3) {
             console.warn(`Skipping surface ${surfaceIdx} - no valid bounds`);
             // Remove the face ID we allocated since we're not creating this face
             createdFaceIds.pop();
             continue;
         }
 
-        // Calculate face normal from first three vertices of outer boundary
-        const v0 = new Vector3(allVertices[0].x, allVertices[0].y, allVertices[0].z);
-        const v1 = new Vector3(allVertices[1].x, allVertices[1].y, allVertices[1].z);
-        const v2 = new Vector3(allVertices[2].x, allVertices[2].y, allVertices[2].z);
+        // Find a non-degenerate, non-collinear vertex triple anchored at the first
+        // unique vertex so normal and refDir are always finite unit vectors.
+        const anchor = new Vector3(uniqueVertices[0].x, uniqueVertices[0].y, uniqueVertices[0].z);
+        let refEdge = null;
+        let planeNormal = null;
+        for (let i = 1; i < uniqueVertices.length - 1 && !planeNormal; i++) {
+            const candidate1 = new Vector3(uniqueVertices[i].x, uniqueVertices[i].y, uniqueVertices[i].z).sub(anchor);
+            if (candidate1.length() < 1e-10) {
+                continue;
+            }
+            for (let j = i + 1; j < uniqueVertices.length; j++) {
+                const candidate2 = new Vector3(uniqueVertices[j].x, uniqueVertices[j].y, uniqueVertices[j].z).sub(anchor);
+                if (candidate2.length() < 1e-10) {
+                    continue;
+                }
+                const cross = candidate1.clone().cross(candidate2);
+                if (cross.length() >= 1e-10) {
+                    refEdge = candidate1;
+                    planeNormal = cross.normalize();
+                    break;
+                }
+            }
+        }
 
-        const edge1 = v1.clone().sub(v0);
-        const edge2 = v2.clone().sub(v0);
-        const normal = edge1.clone().cross(edge2).normalize();
+        if (!planeNormal || !refEdge) {
+            console.warn(`Skipping degenerate surface ${surfaceIdx} - collinear vertices`);
+            createdFaceIds.pop();
+            continue;
+        }
 
-        // Calculate face center for plane origin
+        // Calculate face center for plane origin using deduplicated vertices
         let centerX = 0, centerY = 0, centerZ = 0;
-        for (let vertex of allVertices) {
+        for (const vertex of uniqueVertices) {
             centerX += vertex.x;
             centerY += vertex.y;
             centerZ += vertex.z;
         }
-        centerX /= allVertices.length;
-        centerY /= allVertices.length;
-        centerZ /= allVertices.length;
+        centerX /= uniqueVertices.length;
+        centerY /= uniqueVertices.length;
+        centerZ /= uniqueVertices.length;
 
         const centerPointId = id++;
         faceStepData += `#${centerPointId}=CARTESIAN_POINT('',(${centerX.toFixed(6)},${centerY.toFixed(6)},${centerZ.toFixed(6)}));\n`;
@@ -647,8 +686,8 @@ DATA;
         const normalDirId = id++;
         const refDirId = id++;
 
-        faceStepData += `#${normalDirId}=DIRECTION('',(${normal.x.toFixed(6)},${normal.y.toFixed(6)},${normal.z.toFixed(6)}));\n`;
-        const refDir = edge1.normalize();
+        faceStepData += `#${normalDirId}=DIRECTION('',(${planeNormal.x.toFixed(6)},${planeNormal.y.toFixed(6)},${planeNormal.z.toFixed(6)}));\n`;
+        const refDir = refEdge.clone().normalize();
         faceStepData += `#${refDirId}=DIRECTION('',(${refDir.x.toFixed(6)},${refDir.y.toFixed(6)},${refDir.z.toFixed(6)}));\n`;
         faceStepData += `#${axisPlacementId}=AXIS2_PLACEMENT_3D('',#${centerPointId},#${normalDirId},#${refDirId});\n`;
         faceStepData += `#${planeId}=PLANE('',#${axisPlacementId});\n`;
