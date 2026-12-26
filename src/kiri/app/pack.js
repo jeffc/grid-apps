@@ -58,35 +58,34 @@ export class Packer {
 
     // array of blocks/tiles with {w,h} properties
     #fit_simple(blocks) {
-        let x = 0, y = 0, mh = 0, maxx = 0, maxy = 0;
+        let x = 0, y = 0, mh = 0;
         let spacing = this.spacing;
         for (let block of blocks) {
+            // Wrap before placing the block so it never overhangs root.w
+            if (x > 0 && x + block.w > this.root.w) {
+                x = 0;
+                y += mh + spacing;
+                mh = 0;
+            }
+            // Check height against the block's actual bottom edge before advancing y for a later row
+            if (y + block.h > this.root.h) {
+                return this;
+            }
             block.fit = { x, y };
             this.max.w = Math.max(this.max.w, x + block.w);
             this.max.h = Math.max(this.max.h, y + block.h);
-            maxx = Math.max(maxx, x);
-            maxy = Math.max(maxy, y);
             mh = Math.max(mh, block.h);
-            x += block.w;
-            if (x > this.root.w) {
-                x = 0;
-                y = y + mh + spacing;
-                mh = 0;
-            } else {
-                x += spacing;
-            }
-            if (y > this.root.h) {
-                return this;
-            }
+            x += block.w + spacing;
         }
         if (this.opt.invx) {
             for (let block of blocks) {
-                block.fit.x = maxx - block.fit.x;
+                // Mirror using the full packed extent minus each block's far edge to prevent overlap
+                block.fit.x = this.max.w - (block.fit.x + block.w);
             }
         }
         if (this.opt.invy) {
             for (let block of blocks) {
-                block.fit.y = maxy - block.fit.y;
+                block.fit.y = this.max.h - (block.fit.y + block.h);
             }
         }
         this.packed = true;
@@ -122,16 +121,17 @@ export class Packer {
     #splitNode(node, w, h) {
         let spacing = this.spacing;
         node.used = true;
+        // Subtract spacing from remaining child dimensions to stay inside container bounds
         node.down = {
             x: node.x,
             y: node.y + h + spacing,
             w: node.w,
-            h: node.h - h
+            h: node.h - h - spacing
         };
         node.right = {
             x: node.x + w + spacing,
             y: node.y,
-            w: node.w - w,
+            w: node.w - w - spacing,
             h: h
         };
         this.max.w = Math.max(this.max.w, node.x + w);
