@@ -892,15 +892,34 @@ export function removeDuplicateLines(lines) {
         else point.group.push(line);
     }
 
-    // mark duplicates for deletion preserving edges
-    lines.sort(function (l1, l2) {
-        if (l1.key === l2.key) {
-            l1.del = !l1.edge;
-            l2.del = !l2.edge;
-            return 0;
+    function compareLineKeys(l1, l2) {
+        return l1.key === l2.key ? 0 : (l1.key < l2.key ? -1 : 1);
+    }
+
+    // Pure sort plus linear run dedup: drop duplicate non-edges, keep one copy if any duplicate is an edge
+    function dedupeSortedLines(list) {
+        list.sort(compareLineKeys);
+        let i = 0;
+        while (i < list.length) {
+            let j = i + 1;
+            let keep = list[i].edge ? list[i] : null;
+            while (j < list.length && list[j].key === list[i].key) {
+                if (!keep && list[j].edge) {
+                    keep = list[j];
+                }
+                j++;
+            }
+            if (j - i > 1) {
+                for (let k = i; k < j; k++) {
+                    list[k].del = list[k] !== keep;
+                }
+            }
+            i = j;
         }
-        return l1.key < l2.key ? -1 : 1;
-    });
+    }
+
+    // deduplicate identical lines before merging so duplicate edge=true lines cannot form self-loops
+    dedupeSortedLines(lines);
 
     // associate points with their lines, cull deleted
     for (let line of lines) {
@@ -919,13 +938,20 @@ export function removeDuplicateLines(lines) {
         }
         let l1 = point.group[0],
             l2 = point.group[1];
+        if (l1.del || l2.del) {
+            continue;
+        }
         if (l1.isCollinear(l2)) {
-            l1.del = true;
-            l2.del = true;
             // find new endpoints that are not shared point
             let p1 = l1.p1 != point ? l1.p1 : l1.p2,
-                p2 = l2.p1 != point ? l2.p1 : l2.p2,
-                newline = newOrderedLine(p1,p2);
+                p2 = l2.p1 != point ? l2.p1 : l2.p2;
+            // Skip degenerate self-loops where both lines connect the same two endpoints
+            if (p1 === p2 || p1.key === p2.key) {
+                continue;
+            }
+            l1.del = true;
+            l2.del = true;
+            let newline = newOrderedLine(p1,p2);
             // remove deleted lines from associated points
             p1.group.remove(l1);
             p1.group.remove(l2);
@@ -940,16 +966,9 @@ export function removeDuplicateLines(lines) {
         }
     }
 
-    // mark duplicates for deletion
-    // but preserve one if it's an edge
-    tmplines.sort(function (l1, l2) {
-        if (l1.key === l2.key) {
-            l1.del = true;
-            l2.del = !l2.edge;
-            return 0;
-        }
-        return l1.key < l2.key ? -1 : 1;
-    });
+    // Deduplicate only surviving lines so previously deleted lines are never resurrected
+    tmplines = tmplines.filter(line => !line.del);
+    dedupeSortedLines(tmplines);
 
     // create new line array culling deleted
     for (let line of tmplines) {
