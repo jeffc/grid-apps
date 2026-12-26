@@ -109,9 +109,9 @@ export class Topo {
             range.max = Math.max(range.max, x);
         }
 
-        // add tool diameter to slice min/max range to fully carve part
-        range.min += offStart * units;
-        range.max -= offEnd * units;
+        // offStart/offEnd are stored in mm by the UI, so do not scale by this.units again
+        range.min += offStart;
+        range.max -= offEnd;
         range.max += resolution * 2;
 
         // merge in tab vertices here so they don't affect slice range / dimensions
@@ -223,8 +223,9 @@ export class Topo {
             boundsOverride.min.z -= centerZ;
             boundsOverride.max.z -= centerZ;
         }
-        boundsOverride.min.x += offStart * units;
-        boundsOverride.max.x -= offEnd * units;
+        // offStart/offEnd are stored in mm by the UI, so do not scale by this.units again
+        boundsOverride.min.x += offStart;
+        boundsOverride.max.x -= offEnd;
         await gpu.loadTool({
             sparseData: toolData
         });
