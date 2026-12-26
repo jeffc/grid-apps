@@ -272,8 +272,9 @@ function addPaintOverlayTexture(material, paintPoints, paintColor = new THREE.Co
         // Create data texture from paint points
         // Texture is laid out as square grid: width x height >= point count
         const pointCount = validPoints.length;
-        const texWidth = Math.ceil(Math.sqrt(pointCount));
-        const texHeight = Math.ceil(pointCount / texWidth);
+        // Clamp to 1x1 when empty so DataTexture never gets (0, NaN).
+        const texWidth = Math.max(1, Math.ceil(Math.sqrt(pointCount)));
+        const texHeight = Math.max(1, Math.ceil(pointCount / texWidth));
         const data = new Float32Array(texWidth * texHeight * 4);
 
         // Pack paint points into texture data
@@ -513,8 +514,9 @@ function updatePaintOverlayTexture(shader, paintPoints) {
 
     // Recreate texture with new paint points
     const pointCount = validPoints.length;
-    const texWidth = Math.ceil(Math.sqrt(pointCount));
-    const texHeight = Math.ceil(pointCount / texWidth);
+    // Clamp to 1x1 when empty so DataTexture never gets (0, NaN).
+    const texWidth = Math.max(1, Math.ceil(Math.sqrt(pointCount)));
+    const texHeight = Math.max(1, Math.ceil(pointCount / texWidth));
     const data = new Float32Array(texWidth * texHeight * 4);
 
     // Pack paint points into texture data
