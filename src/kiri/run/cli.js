@@ -205,10 +205,14 @@ async function run() {
                 engine.rotate(x,y,z);
             }
         })
+        .then(() => engine.setMode(device.mode))
         .then(() => engine.setDevice(device))
         .then(() => engine.setProcess(process))
-        .then(() => { if (device.mode === 'CAM') engine.setTools(tools) })
-        .then(() => engine.setMode(device.mode))
+        .then(() => {
+            if (device.mode === 'CAM') engine.setTools(tools);
+            // Return engine so the chained eng.slice() receives the instance instead of undefined.
+            return engine;
+        })
         .then(eng => eng.slice())
         .then(eng => eng.prepare())
         .then(eng => engine.export())
