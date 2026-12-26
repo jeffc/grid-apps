@@ -103,8 +103,9 @@ export function sla_export(print, online, ondone) {
 
         let render = legacyMode ? photon.renderLayer : photon.renderLayerWasm;
 
+        let rleType = format === 'photons' ? 1 : 0;
         for (let index=0; index < layermax; index++) {
-            let param = { index, width, height, widgets, scaleX, scaleY, masks };
+            let param = { index, width, height, widgets, scaleX, scaleY, masks, rleType };
             let { image, layers, end, area } = render(param);
             volume += (area * layerZ);
             images.push(image);
