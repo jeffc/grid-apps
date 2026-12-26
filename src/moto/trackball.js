@@ -232,9 +232,12 @@ class Trackball {
         if (set.panY !== undefined) t.y = set.panY;
         if (set.panZ !== undefined) t.z = set.panZ;
 
-        const hasCamPos = Number.isFinite(set?.camX) && Number.isFinite(set?.camY) && Number.isFinite(set?.camZ);
+        const camX = set?.camX ?? set?.posX;
+        const camY = set?.camY ?? set?.posY;
+        const camZ = set?.camZ ?? set?.posZ;
+        const hasCamPos = Number.isFinite(camX) && Number.isFinite(camY) && Number.isFinite(camZ);
         if (hasCamPos) {
-            this.object.position.set(set.camX, set.camY, set.camZ);
+            this.object.position.set(camX, camY, camZ);
             if (Number.isFinite(set?.upX) && Number.isFinite(set?.upY) && Number.isFinite(set?.upZ)) {
                 const up = new Vector3(set.upX, set.upY, set.upZ);
                 if (up.lengthSq() > 1e-12) this.object.up.copy(up.normalize());
@@ -245,7 +248,7 @@ class Trackball {
                     const eye = this.object.position.clone().sub(t).multiplyScalar(set.scale);
                     this.object.position.copy(t).add(eye);
                 } else if (this.object.isOrthographicCamera) {
-                    this.object.zoom = this.object.zoom / set.scale;
+                    this.object.zoom = set.absoluteScale ? (1 / set.scale) : (this.object.zoom / set.scale);
                     this.object.updateProjectionMatrix();
                 }
             }
@@ -287,13 +290,15 @@ class Trackball {
                 const eye = this.object.position.clone().sub(t).multiplyScalar(set.scale);
                 this.object.position.copy(t).add(eye);
             } else if (this.object.isOrthographicCamera) {
-                this.object.zoom = this.object.zoom / set.scale;
+                this.object.zoom = set.absoluteScale ? (1 / set.scale) : (this.object.zoom / set.scale);
                 this.object.updateProjectionMatrix();
             }
         }
     }
 
-    getPosition(scaled) {
+    getPosition(opts) {
+        // Accept both boolean true and { scaled } to match Orbit.getPosition
+        const scaled = typeof opts === 'boolean' ? opts : Boolean(opts?.scaled);
         const t = this.control.target;
         const off = this.object.position.clone().sub(t);
         const left = Math.atan2(off.x, off.z);
@@ -310,7 +315,8 @@ class Trackball {
             upX: this.object.up.x,
             upY: this.object.up.y,
             upZ: this.object.up.z,
-            scale: scaled ? (this.object.isOrthographicCamera ? 1 / this.object.zoom : 1) : 1
+            scale: scaled ? (this.object.isOrthographicCamera ? 1 / this.object.zoom : 1) : 1,
+            absoluteScale: scaled ? true : undefined
         };
     }
 
