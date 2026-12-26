@@ -2,21 +2,41 @@
 
 (function() {
     let KIRI = self.kiri = self.kiri || {};
-    let frame, cwin, onevent = {}, targetOrigin;
+    let frame, cwin, onevent = {}, exportQueue = [], targetOrigin;
 
     function $(id) { return document.getElementById(id) }
 
-    function setFrame(fo) {
+    function resolveTargetOrigin(fo, target) {
+        if (target) return target;
+        try {
+            if (fo && fo.src) {
+                let origin = new URL(fo.src, window.location.href).origin;
+                if (origin && origin !== 'null') return origin;
+            }
+        } catch (e) {
+            // Fall back to wildcard if iframe src is unset or unparseable
+        }
+        return '*';
+    }
+
+    function setFrame(fo, target) {
         frame = fo;
-        cwin = fo.contentWindow;
+        cwin = fo ? fo.contentWindow : null;
+        targetOrigin = resolveTargetOrigin(fo, target);
     }
 
     function send(msg) {
-        cwin.postMessage(msg, targetOrigin);
+        if (!cwin) return;
+        cwin.postMessage(msg, targetOrigin || '*');
     }
 
     function recv(msg) {
-        let { origin, source, target, data } = msg;
+        let { data } = msg;
+        if (!data || typeof data !== 'object') return;
+        if (data.event === 'export.done' && exportQueue.length) {
+            let cb = exportQueue.shift();
+            cb(data.data, data.event);
+        }
         let efn = onevent[data.event];
         if (efn) {
             efn(data.data, data.event);
@@ -27,24 +47,29 @@
     }
 
     function onMessage(msg) {
-        let { origin, source, target, data } = msg;
+        let { origin, source, data } = msg;
+        // Compare Window references directly to avoid TypeError on null or SecurityError cross-origin
+        if (!cwin || source !== cwin) return;
+        if (targetOrigin && targetOrigin !== '*' && origin !== targetOrigin) return;
+        if (!data || typeof data !== 'object') return;
         console.log({ msg });
-        if (source.window === cwin) {
-            recv(msg);
-        }
+        recv(msg);
     }
 
     let API = KIRI.frame = {
         setFrame: (io, target) => {
             let type = typeof(io);
-            targetOrigin = target;
             switch (type) {
-                case 'string': setFrame($(io)); break;
-                case 'object': setFrame(io); break;
+                case 'string': setFrame($(io), target); break;
+                case 'object': setFrame(io, target); break;
                 default: throw `invalid frame type ${type}`;
             }
             window.removeEventListener('message', onMessage);
             window.addEventListener('message', onMessage);
+        },
+
+        connect: (origin) => {
+            send({ connect: origin || window.location.origin });
         },
 
         send,
@@ -73,7 +98,12 @@
 
         prepare: () => { send({ function: "prepare", callback: true }) },
 
-        export: (cb) => { send({ function: "export", callback: cb ? true : false }) },
+        export: (cb) => {
+            if (typeof cb === 'function') {
+                exportQueue.push(cb);
+            }
+            send({ function: "export", callback: Boolean(cb) });
+        },
 
         onmessage: () => { },
 
