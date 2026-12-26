@@ -7,6 +7,20 @@ import { colorSchemeRegistry } from './color/schemes.js';
 import { VisualStateManager } from './state/visual.js';
 
 const solid_opacity = 1.0;
+// Track pending debounced saves by widget ID so static deleteFromState and platformDelete can cancel them
+const pendingSaveTimers = new Map();
+
+/**
+ * Cancel any pending debounced state save timer tracked for a widget ID.
+ * @param {string} id - Widget identifier
+ */
+function clearPendingSaveTimer(id) {
+    const timer = pendingSaveTimers.get(id);
+    if (timer !== undefined) {
+        clearTimeout(timer);
+        pendingSaveTimers.delete(id);
+    }
+}
 
 function catalog() { return self.kiri_catalog };
 function index() { return self.kiri_catalog.index }
@@ -94,12 +108,16 @@ class Widget extends WidgetCore {
      * Save widget state to index
      */
     saveState(ondone) {
+        clearTimeout(this._save_timer);
+        this._save_timer = undefined;
+        clearPendingSaveTimer(this.id);
         if (!ondone) {
-            clearTimeout(this._save_timer);
             this._save_timer = setTimeout(() => {
                 this._save_timer = undefined;
+                pendingSaveTimers.delete(this.id);
                 this.saveState(() => {});
             }, 1500);
+            pendingSaveTimers.set(this.id, this._save_timer);
             return;
         }
         const widget = this;
@@ -390,6 +408,7 @@ class Widget extends WidgetCore {
      * Delete widget from saved state
      */
     static deleteFromState(id,ondone) {
+        clearPendingSaveTimer(id);
         index().remove('ws-save-'+id, ondone);
     }
 }
@@ -401,4 +420,4 @@ function newWidget(id, group) {
     return new Widget(id, group);
 }
 
-export { Widget, newWidget };
+export { Widget, newWidget, clearPendingSaveTimer };
