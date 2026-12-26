@@ -374,6 +374,13 @@ function prepareSlices(callback, scale = 1, offset = 0) {
     }
 
     function sliceDone() {
+        if (errored) {
+            // Abort cleanly on slice failure: never mark complete, emit slice.end, or chain prepare/export
+            complete.slice = false;
+            clearSliceProgress();
+            space.refresh();
+            return;
+        }
         let alert = null;
         if (scale === 1 && feature.work_alerts && slicing.length) {
             alert = show.alert("Rendering");
