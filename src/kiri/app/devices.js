@@ -7,6 +7,7 @@ import { canEditSLAMachine } from '../mode/sla/core/formats.js';
 import { space } from '../../moto/space.js';
 import { devices as devlist } from '../../pack/kiri-devs.js';
 import { settings, conf as setconf } from './conf/manager.js';
+import { js2o } from '../core/utils.js';
 
 export const device = {
     clone: cloneDevice,
@@ -20,6 +21,7 @@ export const devices = {
     show: showDevices,
     select: selectDevice,
     refresh: updateDeviceList,
+    sync_ui: syncDeviceUI,
     update_laser_state: updateLaserState
 };
 
@@ -103,7 +105,14 @@ function cloneDevice() {
     let code = api.clone(setconf.get().device);
     code.mode = api.mode.get();
     if (name.toLowerCase().indexOf('my ') >= 0) {
-        name = `${name} copy`;
+        let baseName = `${name} copy`;
+        let devs = setconf.get().devices;
+        name = baseName;
+        let suffix = 2;
+        // Generate a unique suffix so cloning the same local device again never overwrites an earlier copy
+        while (devs[name]) {
+            name = `${baseName} ${suffix++}`;
+        }
     } else {
         name = `My ${name}`;
     }
@@ -116,6 +125,100 @@ function updateLaserState() {
     const dev = setconf.get().device;
     $('laser-on').style.display = dev.useLaser ? 'flex' : 'none';
     $('laser-off').style.display = dev.useLaser ? 'flex' : 'none';
+}
+
+// Synchronize device-dependent checkboxes, editability, and laser controls for both fresh and cached mode switches
+function syncDeviceUI(dev, devicename, mode = api.mode.get()) {
+    if (!dev) {
+        return;
+    }
+    let local = isLocalDevice(devicename);
+    let { ui } = api;
+
+    ui.deviceBelt.checked = dev.bedBelt;
+    ui.deviceRound.checked = dev.bedRound;
+    ui.deviceOrigin.checked = dev.ctOriginCenter || dev.originCenter || dev.bedRound;
+    ui.fwRetract.checked = dev.fwRetract;
+    ui.useIndexed.checked = dev.useIndexed;
+
+    // add extruder selection buttons
+    if (dev.extruders) {
+        let ext = api.lists.extruders = [];
+        dev.internal = 0;
+        for (let i=0; i<dev.extruders.length; i++) {
+            ext.push({id:i, name:i});
+        }
+    }
+
+    let allowSLADeviceEdit = mode !== 'SLA' || canEditSLAMachine(dev);
+
+    // disable editing for non-local devices
+    [
+        // ui.deviceName,
+        ui.gcodePre,
+        ui.gcodePost,
+        ui.bedDepth,
+        ui.bedWidth,
+        ui.maxHeight,
+        ui.useLaser,
+        ui.useIndexed,
+        ui.resolutionX,
+        ui.resolutionY,
+        ui.deviceOrigin,
+        ui.deviceRound,
+        ui.deviceBelt,
+        ui.fwRetract,
+        ui.deviceZMax,
+        ui.gcodeTime,
+        ui.gcodeFan,
+        ui.gcodeFeature,
+        ui.gcodeTrack,
+        ui.gcodeLayer,
+        ui.extFilament,
+        ui.extNozzle,
+        ui.spindleMax,
+        ui.gcodeSpindle,
+        ui.gcodeDwell,
+        ui.gcodeChange,
+        ui.gcodeFExt,
+        ui.gcodeSpace,
+        ui.gcodeStrip,
+        ui.gcodeLaserOn,
+        ui.gcodeLaserOff,
+        ui.gcodeWaterOn,
+        ui.gcodeWaterOff,
+        ui.gcodeKnifeDn,
+        ui.gcodeKnifeUp,
+        ui.laserMaxPower,
+        ui.extPrev,
+        ui.extNext,
+        ui.extAdd,
+        ui.extDel,
+        ui.extOffsetX,
+        ui.extOffsetY
+    ].forEach(function(e) {
+        e.disabled = !local || !allowSLADeviceEdit;
+    });
+
+    ui.devices.save.disabled = !local || !allowSLADeviceEdit;
+    ui.devices.delete.disabled = !local;
+    ui.devices.rename.disabled = !local;
+    ui.devices.export.disabled = !local;
+    ui.devices.add.style.display = allowSLADeviceEdit ? '' : 'none';
+
+    if (local) {
+        ui.devices.add.innerText = "copy";
+        ui.devices.delete.style.display = '';
+        ui.devices.rename.style.display = '';
+        ui.devices.export.style.display = '';
+    } else {
+        ui.devices.add.innerText = "customize";
+        ui.devices.delete.style.display = 'none';
+        ui.devices.rename.style.display = 'none';
+        ui.devices.export.style.display = 'none';
+    }
+    ui.devices.add.disabled = dev.noclone;
+    updateLaserState();
 }
 
 /**
@@ -139,7 +242,6 @@ function setDeviceCode(code, devicename) {
         let mode = api.mode.get(),
             lmode = mode.toLowerCase(),
             current = setconf.get(),
-            local = isLocalDevice(devicename),
             dev = current.device = conf.device_from_code(code,mode),
             dproc = current.devproc[devicename], // last process name for this device
             newdev = dproc === undefined,   // first time device is selected
@@ -169,98 +271,14 @@ function setDeviceCode(code, devicename) {
         dev.new = false;
         dev.deviceName = devicename;
 
-        let { platform, ui, uc } = api;
-
-        ui.deviceBelt.checked = dev.bedBelt;
-        ui.deviceRound.checked = dev.bedRound;
-        ui.deviceOrigin.checked = dev.ctOriginCenter || dev.originCenter || dev.bedRound;
-        ui.fwRetract.checked = dev.fwRetract;
-        ui.useIndexed.checked = dev.useIndexed;
-
-        // add extruder selection buttons
-        if (dev.extruders) {
-            let ext = api.lists.extruders = [];
-            dev.internal = 0;
-            for (let i=0; i<dev.extruders.length; i++) {
-                ext.push({id:i, name:i});
-            }
-        }
-
-        let allowSLADeviceEdit = mode !== 'SLA' || canEditSLAMachine(dev);
-
-        // disable editing for non-local devices
-        [
-            // ui.deviceName,
-            ui.gcodePre,
-            ui.gcodePost,
-            ui.bedDepth,
-            ui.bedWidth,
-            ui.maxHeight,
-            ui.useLaser,
-            ui.useIndexed,
-            ui.resolutionX,
-            ui.resolutionY,
-            ui.deviceOrigin,
-            ui.deviceRound,
-            ui.deviceBelt,
-            ui.fwRetract,
-            ui.deviceZMax,
-            ui.gcodeTime,
-            ui.gcodeFan,
-            ui.gcodeFeature,
-            ui.gcodeTrack,
-            ui.gcodeLayer,
-            ui.extFilament,
-            ui.extNozzle,
-            ui.spindleMax,
-            ui.gcodeSpindle,
-            ui.gcodeDwell,
-            ui.gcodeChange,
-            ui.gcodeFExt,
-            ui.gcodeSpace,
-            ui.gcodeStrip,
-            ui.gcodeLaserOn,
-            ui.gcodeLaserOff,
-            ui.gcodeWaterOn,
-            ui.gcodeWaterOff,
-            ui.gcodeKnifeDn,
-            ui.gcodeKnifeUp,
-            ui.laserMaxPower,
-            ui.extPrev,
-            ui.extNext,
-            ui.extAdd,
-            ui.extDel,
-            ui.extOffsetX,
-            ui.extOffsetY
-        ].forEach(function(e) {
-            e.disabled = !local || !allowSLADeviceEdit;
-        });
-
-        ui.devices.save.disabled = !local || !allowSLADeviceEdit;
-        ui.devices.delete.disabled = !local;
-        ui.devices.rename.disabled = !local;
-        ui.devices.export.disabled = !local;
-        ui.devices.add.style.display = allowSLADeviceEdit ? '' : 'none';
-
-        if (local) {
-            ui.devices.add.innerText = "copy";
-            ui.devices.delete.style.display = '';
-            ui.devices.rename.style.display = '';
-            ui.devices.export.style.display = '';
-        } else {
-            ui.devices.add.innerText = "customize";
-            ui.devices.delete.style.display = 'none';
-            ui.devices.rename.style.display = 'none';
-            ui.devices.export.style.display = 'none';
-        }
-        ui.devices.add.disabled = dev.noclone;
+        let { platform, uc } = api;
+        syncDeviceUI(dev, devicename, mode);
 
         setconf.update_fields();
         space.platform.setBelt(isBelt());
         platform.update_size();
         platform.update_origin();
         platform.update();
-        updateLaserState();
 
         // store current device name for this mode
         current.filter[mode] = devicename;
