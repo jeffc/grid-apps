@@ -32,7 +32,7 @@
     <span class="badge prio-P1">P1 High</span>
     <span class="badge badge-neutral">Size: XS</span>
     <span class="badge badge-neutral">Loaders</span>
-    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/9d29776b10f6aa8ce45f234943aa9c3decd77e62" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>9d29776b</code></a>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/b0e6dc10271fb8e2f56d07b035fd9298c51937c5" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>b0e6dc10</code></a>
   </div>
   <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-load-gerber-tomesh-depth-and-traces</code></h1>
   <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(load-gbr): bump inner polygon depths in toMesh() and keep trace-only Gerbers</p>
@@ -48,7 +48,6 @@
     </span>
   </div>
 
-  
 
   <div class="branch-meta-grid">
     <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
@@ -56,8 +55,8 @@
     <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/load-gerber-tomesh.mjs: PASS</code></div>
   </div>
 
-  <div class="pr-section-label">Modified Files (3)</div>
-  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/9d29776b10f6aa8ce45f234943aa9c3decd77e62/src/load/gbr.js" target="_blank" rel="noopener noreferrer">src/load/gbr.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/9d29776b10f6aa8ce45f234943aa9c3decd77e62/src/geo/polygons.js" target="_blank" rel="noopener noreferrer">src/geo/polygons.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/9d29776b10f6aa8ce45f234943aa9c3decd77e62/src/geo/polygon.js" target="_blank" rel="noopener noreferrer">src/geo/polygon.js</a></div>
+  <div class="pr-section-label">Modified Files (1)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/b0e6dc10271fb8e2f56d07b035fd9298c51937c5/src/load/gbr.js" target="_blank" rel="noopener noreferrer">src/load/gbr.js</a></div>
 
   <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Tiny isolated fix in Gerber toMesh() output kept separate from parser changes and the large Gerber feature PR.</p>
   <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Load the load-17 trace-only and wrapped-board .gbr fixtures and confirm non-empty mesh with accurate hole winding.</p>
@@ -67,7 +66,7 @@
   <article class="ba-bug-card" id="load-17-gerber-tomesh-fails-bump"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/load-17-gerber-tomesh-fails-bump.html">load-17-gerber-tomesh-fails-bump</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Trivial</span><span class="badge badge-neutral">Mode: CAM, Mesh</span><a class="badge badge-plan" href="../bugs/load-17-gerber-tomesh-fails-bump.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">Gerber toMesh() fails to bump inner polygon depths when wrapping and drops trace-only files</h3><p class="ba-bug-summary">When GBR.toMesh() wraps multiple top-level shapes inside an enclosing board rectangle, it increments depth only on the top-level roots in nest instead of every flattened polygon...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/load-17-gerber-tomesh-fails-bump.kmz" download>Download load-17-gerber-tomesh-fails-bump.kmz</a><a class="dl-btn" href="../workspaces/load-17-trace-only.gbr" download>Download load-17-trace-only.gbr</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span></div><img class="zoomable" src="../screenshots/load-17-gerber-tomesh-fails-bump.png" alt="Before (b5858e7e) visual for load-17-gerber-tomesh-fails-bump" loading="lazy"><div class="ba-caption">Gerber toMesh returned 0 floats for trace-only files and bumped only nest roots ([0,0,1] -&gt; [1,1,1]).</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-load-gerber-tomesh-depth-and-traces</code>)</span></div><img class="zoomable" src="../screenshots/after/load-17-gerber-tomesh-fails-bump.png" alt="After (mass-fix-load-gerber-tomesh-depth-and-traces) visual for load-17-gerber-tomesh-fails-bump" loading="lazy"><div class="ba-caption">Trace-only Gerber produces 25308 mesh floats; nested file produces 540 floats across Z=[0,0.75,1].</div></div></div></article>
 
   <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
-  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 9 chunks &middot; 69 lines</span></summary><div class="rg-body"><p class="rg-intro">Bump polygon depth on every flattened child when wrapping a Gerber board, build wrapper bounds from a fresh newBounds() instead of mutating nest[0].bounds, and return extruded traces when a Gerber has no board outline. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-gerber-tomesh-depth-and-traces" target="_blank" rel="noopener noreferrer"><code>mass-fix-load-gerber-tomesh-depth-and-traces</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/9d29776b10f6aa8ce45f234943aa9c3decd77e62" target="_blank" rel="noopener noreferrer"><code>9d29776b</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/load-gerber-tomesh.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8103 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/load/gbr.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Fix Gerber toMesh() nested depth bumping, bounds accumulation, and trace-only output.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/9d29776b10f6aa8ce45f234943aa9c3decd77e62/src/load/gbr.js#L23-L27" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L23-L27</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/9d29776b10f6aa8ce45f234943aa9c3decd77e62" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 9d29776b</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">23
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 9 chunks &middot; 140 lines</span></summary><div class="rg-body"><p class="rg-intro">Bump polygon depth on every flattened child when wrapping a Gerber board, build wrapper bounds from a fresh newBounds() instead of mutating nest[0].bounds, and return extruded traces when a Gerber has no board outline or no inner pads. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-load-gerber-tomesh-depth-and-traces" target="_blank" rel="noopener noreferrer"><code>mass-fix-load-gerber-tomesh-depth-and-traces</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/b0e6dc10271fb8e2f56d07b035fd9298c51937c5" target="_blank" rel="noopener noreferrer"><code>b0e6dc10</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/load-gerber-tomesh.mjs: PASS</code></li><li><code>Mutation check src/load/gbr.js reverted to b5858e7e: FAIL (exit 1)</code></li><li><code>Targeted mutations (bounds.merge, flat depth bump, multi-trace union, board with trace and no pads): all 4 FAIL</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/load/gbr.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Fix Gerber toMesh() nested depth bumping, bounds accumulation, and trace-only output.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/b0e6dc10271fb8e2f56d07b035fd9298c51937c5/src/load/gbr.js#L23-L27" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L23-L27</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/b0e6dc10271fb8e2f56d07b035fd9298c51937c5" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ b0e6dc10</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">23
 24
 25
 26
@@ -75,7 +74,7 @@
 
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">nest</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">open</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">0</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="p">[].</span><span class="nx">toFloat32</span><span class="p">();</span>
 
-<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">flat</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span></code></pre></div></td><td class="rg-why-cell">Trace-only Gerbers have zero closed polygons in nest but valid open traces; exiting on nest.length === 0 discarded them before trace extrusion ran.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/9d29776b10f6aa8ce45f234943aa9c3decd77e62/src/load/gbr.js#L36-L46" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L36-L46</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/9d29776b10f6aa8ce45f234943aa9c3decd77e62" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 9d29776b</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">36
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">flat</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span></code></pre></div></td><td class="rg-why-cell">Trace-only Gerbers have zero closed polygons in nest but valid open traces; exiting on nest.length === 0 discarded them before trace extrusion ran.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/b0e6dc10271fb8e2f56d07b035fd9298c51937c5/src/load/gbr.js#L36-L46" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L36-L46</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/b0e6dc10271fb8e2f56d07b035fd9298c51937c5" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ b0e6dc10</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">36
 37
 38
 39
@@ -95,25 +94,25 @@
 <span class="w">        </span><span class="c1">// Bump every flattened polygon (including nested children), not only top-level roots.</span>
 <span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">n</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">flat</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">            </span><span class="nx">n</span><span class="p">.</span><span class="nx">depth</span><span class="o">++</span><span class="p">;</span>
-<span class="w">        </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Reusing nest[0].bounds mutated the first polygon&#x27;s cached bounds during merge(). Bumping only nest roots left inner holes at the wrong depth for winding/CSG, so iterate flat to bump every polygon.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/9d29776b10f6aa8ce45f234943aa9c3decd77e62/src/load/gbr.js#L58-L61" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L58-L61</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/9d29776b10f6aa8ce45f234943aa9c3decd77e62" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 9d29776b</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">58
+<span class="w">        </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Reusing nest[0].bounds mutated the first polygon&#x27;s cached bounds during merge(). Bumping only nest roots left inner holes at the wrong depth for winding/CSG, so iterate flat to bump every polygon.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/b0e6dc10271fb8e2f56d07b035fd9298c51937c5/src/load/gbr.js#L58-L61" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L58-L61</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/b0e6dc10271fb8e2f56d07b035fd9298c51937c5" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ b0e6dc10</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">58
 59
 60
 61</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="nx">debug</span><span class="p">({</span><span class="w"> </span><span class="nx">top</span><span class="w"> </span><span class="p">});</span>
 
 <span class="w">    </span><span class="c1">// copper pads</span>
-<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">mid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span></code></pre></div></td><td class="rg-why-cell">Do not exit early when top is empty because trace-only Gerbers still need to extrude open copper traces below.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/9d29776b10f6aa8ce45f234943aa9c3decd77e62/src/load/gbr.js#L66-L69" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L66-L69</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/9d29776b10f6aa8ce45f234943aa9c3decd77e62" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 9d29776b</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">66
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">mid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span></code></pre></div></td><td class="rg-why-cell">Do not exit early when top is empty because trace-only Gerbers still need to extrude open copper traces below.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/b0e6dc10271fb8e2f56d07b035fd9298c51937c5/src/load/gbr.js#L66-L69" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L66-L69</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/b0e6dc10271fb8e2f56d07b035fd9298c51937c5" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ b0e6dc10</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">66
 67
 68
 69</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="nx">debug</span><span class="p">({</span><span class="w"> </span><span class="nx">mid</span><span class="w"> </span><span class="p">});</span>
 
 <span class="w">    </span><span class="c1">// copper traces (expand first since open)</span>
-<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">open_exp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">open</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">poly</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">Do not return top[0] before checking open traces, otherwise a board with traces but no cutout pads lost all its traces.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/9d29776b10f6aa8ce45f234943aa9c3decd77e62/src/load/gbr.js#L75-L78" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L75-L78</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/9d29776b10f6aa8ce45f234943aa9c3decd77e62" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 9d29776b</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">75
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">open_exp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">open</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">poly</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">Do not return top[0] before checking open traces, otherwise a board with traces but no cutout pads lost all its traces.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/b0e6dc10271fb8e2f56d07b035fd9298c51937c5/src/load/gbr.js#L75-L78" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L75-L78</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/b0e6dc10271fb8e2f56d07b035fd9298c51937c5" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ b0e6dc10</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">75
 76
 77
 78</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">opn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
 <span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">poly</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">polygons</span><span class="p">.</span><span class="nx">union</span><span class="p">(</span><span class="nx">open_exp</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="nx">opn</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">poly</span><span class="p">.</span><span class="nx">extrude</span><span class="p">(</span><span class="nx">z0</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="nx">opt</span><span class="p">.</span><span class="nx">raise</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="mf">0</span><span class="p">)));</span>
-<span class="w">    </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Remove the unused tool variable from the trace extrusion loop.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/9d29776b10f6aa8ce45f234943aa9c3decd77e62/src/load/gbr.js#L80-L98" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L80-L98</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/9d29776b10f6aa8ce45f234943aa9c3decd77e62" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 9d29776b</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">80
+<span class="w">    </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Remove the unused tool variable from the trace extrusion loop.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/b0e6dc10271fb8e2f56d07b035fd9298c51937c5/src/load/gbr.js#L80-L98" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L80-L98</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/b0e6dc10271fb8e2f56d07b035fd9298c51937c5" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ b0e6dc10</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">80
 81
 82
 83
@@ -149,7 +148,7 @@
 <span class="w">    </span><span class="p">}</span>
 
 <span class="w">    </span><span class="c1">// inner polys for traces which we add back to the top</span>
-<span class="w">    </span><span class="c1">// and (optionally) remove from the bottom for making vias</span></code></pre></div></td><td class="rg-why-cell">When top is empty, union and return the extruded open traces directly. Only short-circuit to top[0] when both inner pads and open traces are empty.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/9d29776b10f6aa8ce45f234943aa9c3decd77e62/src/load/gbr.js#L104-L115" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L104-L115</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/9d29776b10f6aa8ce45f234943aa9c3decd77e62" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 9d29776b</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">104
+<span class="w">    </span><span class="c1">// and (optionally) remove from the bottom for making vias</span></code></pre></div></td><td class="rg-why-cell">When top is empty, union and return the extruded open traces directly. Only short-circuit to top[0] when both inner pads and open traces are empty.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/b0e6dc10271fb8e2f56d07b035fd9298c51937c5/src/load/gbr.js#L104-L115" target="_blank" rel="noopener noreferrer">src/load/gbr.js#L104-L115</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/b0e6dc10271fb8e2f56d07b035fd9298c51937c5" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ b0e6dc10</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">104
 105
 106
 107
@@ -171,23 +170,165 @@
 <span class="w">        </span><span class="nx">meshOut</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">CSG</span><span class="p">.</span><span class="nx">subtract</span><span class="p">(</span><span class="nx">meshOut</span><span class="p">,</span><span class="w"> </span><span class="p">...</span><span class="nx">midMesh</span><span class="p">);</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="w">    </span><span class="nx">progress</span><span class="p">(</span><span class="mf">50</span><span class="p">);</span>
-</code></pre></div></td><td class="rg-why-cell">Guard CSG.subtract() on mid.length &gt; 0 so trace-only-on-board Gerbers skip an empty subtraction call.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/load-gerber-tomesh.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Regression test for nested hole depths, non-mutated bounds, and trace-only Gerber meshes.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/9d29776b10f6aa8ce45f234943aa9c3decd77e62/test/load-gerber-tomesh.mjs#L117-L120" target="_blank" rel="noopener noreferrer">test/load-gerber-tomesh.mjs#L117-L120</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/9d29776b10f6aa8ce45f234943aa9c3decd77e62" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 9d29776b</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">117
-118
-119
-120</pre><pre class="rg-pre highlight"><code><span class="k">await</span><span class="w"> </span><span class="nx">module</span><span class="p">.</span><span class="nx">link</span><span class="p">(</span><span class="nx">specifier</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">mocks</span><span class="p">[</span><span class="nx">specifier</span><span class="p">];</span>
-<span class="w">    </span><span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">values</span><span class="p">,</span><span class="w"> </span><span class="sb">`unexpected import </span><span class="si">${</span><span class="nx">specifier</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">vm</span><span class="p">.</span><span class="nx">SyntheticModule</span><span class="p">(</span><span class="nb">Object</span><span class="p">.</span><span class="nx">keys</span><span class="p">(</span><span class="nx">values</span><span class="p">),</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">Checks Gerber toMesh() bumps inner child depths, preserves nest[0].bounds, returns non-empty geometry for trace-only Gerbers, and keeps traces when mid pads are absent.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/9d29776b10f6aa8ce45f234943aa9c3decd77e62/test/load-gerber-tomesh.mjs#L164-L169" target="_blank" rel="noopener noreferrer">test/load-gerber-tomesh.mjs#L164-L169</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/9d29776b10f6aa8ce45f234943aa9c3decd77e62" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 9d29776b</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">164
-165
-166
-167
-168
-169</pre><pre class="rg-pre highlight"><code><span class="nx">toMesh</span><span class="p">(</span><span class="nx">nestedGbr</span><span class="p">);</span>
-<span class="c1">// Extruded order: top (depth 0), mid (depth 1 x 2), low (depth 2 x 1).</span>
-<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">extrudedDepths</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">],</span><span class="w"> </span><span class="sb">`expected depths [0, 1, 1, 2], got </span><span class="si">${</span><span class="nb">JSON</span><span class="p">.</span><span class="nx">stringify</span><span class="p">(</span><span class="nx">extrudedDepths</span><span class="p">)</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
+</code></pre></div></td><td class="rg-why-cell">Guard CSG.subtract() on mid.length &gt; 0 so trace-only-on-board Gerbers skip an empty subtraction call.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/load-gerber-tomesh.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Regression test for area-sorted nesting, wrapper bounds, zadd extrusion offsets, board-with-traces, and multi-trace trace-only meshes.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/b0e6dc10271fb8e2f56d07b035fd9298c51937c5/test/load-gerber-tomesh.mjs#L180-L224" target="_blank" rel="noopener noreferrer">test/load-gerber-tomesh.mjs#L180-L224</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/b0e6dc10271fb8e2f56d07b035fd9298c51937c5" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ b0e6dc10</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">180
+181
+182
+183
+184
+185
+186
+187
+188
+189
+190
+191
+192
+193
+194
+195
+196
+197
+198
+199
+200
+201
+202
+203
+204
+205
+206
+207
+208
+209
+210
+211
+212
+213
+214
+215
+216
+217
+218
+219
+220
+221
+222
+223
+224</pre><pre class="rg-pre highlight"><code><span class="nx">X0Y0D02</span><span class="o">*</span>
+<span class="nx">X10000000Y0D01</span><span class="o">*</span>
+<span class="nx">M02</span><span class="o">*</span>
+<span class="sb">`);</span>
+<span class="sb">assert.equal(traceMesh.length, 9, 'single trace-only Gerber must return its extruded 9-float mesh');</span>
+<span class="sb">assert.equal(csgCalls.length, 0, 'single trace-only Gerber must skip CSG.union');</span>
+<span class="sb">assert.deepEqual(extrudedCalls, [{ depth: 0, z: 1, zadd: undefined }]);</span>
+
+<span class="sb">// Case 2: Multi-trace trace-only Gerber unions both extruded traces via CSG.union(...opnMesh).</span>
+<span class="sb">resetSpies();</span>
+<span class="sb">const multiTraceMesh = toMesh(`</span><span class="o">%</span><span class="nx">FSLAX46Y46</span><span class="o">*%</span>
+<span class="o">%</span><span class="nx">MOMM</span><span class="o">*%</span>
+<span class="o">%</span><span class="nx">ADD10C</span><span class="p">,</span><span class="mf">0.5</span><span class="o">*%</span>
+<span class="nx">D10</span><span class="o">*</span>
+<span class="nx">X0Y0D02</span><span class="o">*</span>
+<span class="nx">X10000000Y0D01</span><span class="o">*</span>
+<span class="nx">X0Y5000000D02</span><span class="o">*</span>
+<span class="nx">X10000000Y5000000D01</span><span class="o">*</span>
+<span class="nx">M02</span><span class="o">*</span>
+<span class="sb">`);</span>
+<span class="sb">assert.equal(multiTraceMesh.length, 18, 'two trace-only paths must union into an 18-float mesh');</span>
+<span class="sb">assert.deepEqual(csgCalls, [{ op: 'union', count: 1 }]);</span>
+
+<span class="sb">// Case 3: Closed board outline with one open trace and zero inner pads keeps the trace and skips subtract.</span>
+<span class="sb">resetSpies();</span>
+<span class="sb">const boardWithTraceMesh = toMesh(`</span><span class="o">%</span><span class="nx">FSLAX46Y46</span><span class="o">*%</span>
+<span class="o">%</span><span class="nx">MOMM</span><span class="o">*%</span>
+<span class="o">%</span><span class="nx">ADD10C</span><span class="p">,</span><span class="mf">0.3</span><span class="o">*%</span>
+<span class="nx">D10</span><span class="o">*</span>
+<span class="nx">X0Y0D02</span><span class="o">*</span>
+<span class="nx">X10000000Y0D01</span><span class="o">*</span>
+<span class="nx">X10000000Y10000000D01</span><span class="o">*</span>
+<span class="nx">X0Y10000000D01</span><span class="o">*</span>
+<span class="nx">X0Y0D01</span><span class="o">*</span>
+<span class="nx">X2000000Y5000000D02</span><span class="o">*</span>
+<span class="nx">X8000000Y5000000D01</span><span class="o">*</span>
+<span class="nx">M02</span><span class="o">*</span>
+<span class="sb">`);</span>
+<span class="sb">assert.equal(boardWithTraceMesh.length, 18, 'board with trace and no pads must union board and trace');</span>
+<span class="sb">assert.ok(!csgCalls.some(c =&gt; c.op === 'subtract'), 'board without inner pads must not call CSG.subtract');</span>
+<span class="sb">assert.deepEqual(csgCalls, [{ op: 'union', count: 1 }]);</span>
+
+<span class="sb">// Case 4: Two outer squares ([0..10, 0..10] and [20..30, 0..10]) plus an inner square listed FIRST</span>
+<span class="sb">// test area-sorted nesting, wrapper bounds.merge across both shapes (+offset=4), depth bump [0, 1, 1, 2],</span>
+<span class="sb">// and zadd = z0 - z1 on mid/low extrusions.</span></code></pre></div></td><td class="rg-why-cell">Tests single and multi-trace trace-only Gerber outputs and a closed board outline with an open trace and zero inner pads.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/b0e6dc10271fb8e2f56d07b035fd9298c51937c5/test/load-gerber-tomesh.mjs#L226-L261" target="_blank" rel="noopener noreferrer">test/load-gerber-tomesh.mjs#L226-L261</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/b0e6dc10271fb8e2f56d07b035fd9298c51937c5" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ b0e6dc10</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">226
+227
+228
+229
+230
+231
+232
+233
+234
+235
+236
+237
+238
+239
+240
+241
+242
+243
+244
+245
+246
+247
+248
+249
+250
+251
+252
+253
+254
+255
+256
+257
+258
+259
+260
+261</pre><pre class="rg-pre highlight"><code><span class="kd">const</span><span class="w"> </span><span class="nx">nestedGbr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sb">`%FSLAX46Y46*%</span>
+<span class="sb">%MOMM*%</span>
+<span class="sb">%ADD10C,0.2*%</span>
+<span class="sb">D10*</span>
+<span class="sb">X3000000Y3000000D02*</span>
+<span class="sb">X7000000Y3000000D01*</span>
+<span class="sb">X7000000Y7000000D01*</span>
+<span class="sb">X3000000Y7000000D01*</span>
+<span class="sb">X3000000Y3000000D01*</span>
+<span class="sb">X0Y0D02*</span>
+<span class="sb">X10000000Y0D01*</span>
+<span class="sb">X10000000Y10000000D01*</span>
+<span class="sb">X0Y10000000D01*</span>
+<span class="sb">X0Y0D01*</span>
+<span class="sb">X20000000Y0D02*</span>
+<span class="sb">X30000000Y0D01*</span>
+<span class="sb">X30000000Y10000000D01*</span>
+<span class="sb">X20000000Y10000000D01*</span>
+<span class="sb">X20000000Y0D01*</span>
+<span class="sb">M02*</span>
+<span class="sb">`</span><span class="p">;</span>
+<span class="nx">toMesh</span><span class="p">(</span><span class="nx">nestedGbr</span><span class="p">);</span>
+<span class="c1">// Combined span is [0..30, 0..10] centered at (0, 0), plus default offset = (2 * 2) = 4 =&gt; 34 x 14.</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">wrapperRects</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="s1">'expected one enclosing wrapper rectangle'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">wrapperRects</span><span class="p">[</span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">center</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">x</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">y</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">width</span><span class="o">:</span><span class="w"> </span><span class="mf">34</span><span class="p">,</span><span class="w"> </span><span class="nx">height</span><span class="o">:</span><span class="w"> </span><span class="mf">14</span><span class="w"> </span><span class="p">});</span>
+<span class="c1">// Extruded order: top (depth 0), mid (depth 1 x 2 with zadd=0.75), low (depth 2 x 1 with zadd=0.75).</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">extrudedCalls</span><span class="p">,</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nx">depth</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">zadd</span><span class="o">:</span><span class="w"> </span><span class="kc">undefined</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nx">depth</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">0.25</span><span class="p">,</span><span class="w"> </span><span class="nx">zadd</span><span class="o">:</span><span class="w"> </span><span class="mf">0.75</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nx">depth</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">0.25</span><span class="p">,</span><span class="w"> </span><span class="nx">zadd</span><span class="o">:</span><span class="w"> </span><span class="mf">0.75</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nx">depth</span><span class="o">:</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">0.25</span><span class="p">,</span><span class="w"> </span><span class="nx">zadd</span><span class="o">:</span><span class="w"> </span><span class="mf">0.75</span><span class="w"> </span><span class="p">},</span>
+<span class="p">]);</span>
 <span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">csgCalls</span><span class="p">.</span><span class="nx">some</span><span class="p">(</span><span class="nx">c</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">c</span><span class="p">.</span><span class="nx">op</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'subtract'</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">c</span><span class="p">.</span><span class="nx">count</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">2</span><span class="p">));</span>
 <span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">csgCalls</span><span class="p">.</span><span class="nx">some</span><span class="p">(</span><span class="nx">c</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">c</span><span class="p">.</span><span class="nx">op</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'union'</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">c</span><span class="p">.</span><span class="nx">count</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">1</span><span class="p">));</span>
-</code></pre></div></td><td class="rg-why-cell">Additional assertions covering the remaining edge cases in this PR.</td></tr></tbody></table></div></div></div></details>
+
+<span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">(</span><span class="s1">'load-gerber-tomesh: all checks passed'</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Lists the inner square first, verifies area-sorted nesting, asserts the enclosing wrapper spans 34 x 14 centered at (0, 0), checks depth bumping [0, 1, 1, 2], and verifies zadd = 0.75 on mid and low extrusions.</td></tr></tbody></table></div></div></div></details>
 </article>
 <nav class="pager" aria-label="Adjacent fix branches">
   <a class="pager-card" href="mass-fix-load-gerber-format-units-and-modal-coords.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-load-gerber-format-units-and-modal-coords</span></a>

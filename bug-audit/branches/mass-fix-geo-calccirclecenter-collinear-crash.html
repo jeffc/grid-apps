@@ -32,7 +32,7 @@
     <span class="badge prio-P1">P1 High</span>
     <span class="badge badge-neutral">Size: S</span>
     <span class="badge badge-neutral">CAM</span>
-    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/432ea68126c04c9bc128ce8ec507a5f2c200d76e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>432ea681</code></a>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/b08ee20755eeb8d0f7926db6835e404c28af067f" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>b08ee207</code></a>
   </div>
   <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-geo-calccirclecenter-collinear-crash</code></h1>
   <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(geo): guard calcCircleCenter() against collinear points and long closing edges</p>
@@ -48,7 +48,6 @@
     </span>
   </div>
 
-  
 
   <div class="branch-meta-grid">
     <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
@@ -56,8 +55,8 @@
     <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/geo-calc-circle-center.mjs: PASS</code></div>
   </div>
 
-  <div class="pr-section-label">Modified Files (3)</div>
-  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/432ea68126c04c9bc128ce8ec507a5f2c200d76e/src/geo/poly/arcs.js" target="_blank" rel="noopener noreferrer">src/geo/poly/arcs.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/432ea68126c04c9bc128ce8ec507a5f2c200d76e/src/geo/base.js" target="_blank" rel="noopener noreferrer">src/geo/base.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/432ea68126c04c9bc128ce8ec507a5f2c200d76e/src/kiri/mode/cam/work/slice.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/slice.js</a></div>
+  <div class="pr-section-label">Modified Files (2)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/b08ee20755eeb8d0f7926db6835e404c28af067f/src/geo/poly/arcs.js" target="_blank" rel="noopener noreferrer">src/geo/poly/arcs.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/b08ee20755eeb8d0f7926db6835e404c28af067f/src/kiri/mode/cam/work/slice.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/slice.js</a></div>
 
   <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Shared geometry helper fix affecting CAM hole detection; kept standalone because it changes core circle-fitting math used outside CAM.</p>
   <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Add a Node test feeding collinear points and long closing edges to calcCircleCenter(), and confirm cam-73 .kmz detects holes without crashing.</p>
@@ -67,7 +66,7 @@
   <article class="ba-bug-card" id="cam-73-calccirclecenter-crashes-collinear"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/cam-73-calccirclecenter-crashes-collinear.html">cam-73-calccirclecenter-crashes-collinear</a><span class="badge sev-High">High</span><span class="badge badge-neutral">Effort: Small</span><span class="badge badge-neutral">Mode: CAM</span><a class="badge badge-plan" href="../bugs/cam-73-calccirclecenter-crashes-collinear.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">calcCircleCenter() crashes on collinear points or long closing edges (breaks CAM hole detection)</h3><p class="ba-bug-summary">calcCircleCenter() assumes util.center2d(...ap) always returns a valid center point and skips the closing segment when sampling three points around a polygon.</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/cam-73-calccirclecenter-crashes-collinear.kmz" download>Download cam-73-calccirclecenter-crashes-collinear.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span></div><img class="zoomable" src="../screenshots/cam-73-calccirclecenter-crashes-collinear.png" alt="Before (b5858e7e) visual for cam-73-calccirclecenter-crashes-collinear" loading="lazy"><div class="ba-caption">calcCircleCenter() threw TypeError reading .x on collinear 7-pt lines and long-edge slots.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-geo-calccirclecenter-collinear-crash</code>)</span></div><img class="zoomable" src="../screenshots/after/cam-73-calccirclecenter-crashes-collinear.png" alt="After (mass-fix-geo-calccirclecenter-collinear-crash) visual for cam-73-calccirclecenter-crashes-collinear" loading="lazy"><div class="ba-caption">Fixed calcCircleCenter returns undefined safely for collinear (undefined) and slot (undefined) polygons while finding circle center [10,-4].</div></div></div></article>
 
   <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
-  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">3 files &middot; 4 chunks &middot; 52 lines</span></summary><div class="rg-body"><p class="rg-intro">Guard calcCircleCenter() against too few points, zero perimeter, short-sampled rings, and collinear triples, and check circularity before fitting centers in CAM hole detection. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-calccirclecenter-collinear-crash" target="_blank" rel="noopener noreferrer"><code>mass-fix-geo-calccirclecenter-collinear-crash</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/432ea68126c04c9bc128ce8ec507a5f2c200d76e" target="_blank" rel="noopener noreferrer"><code>432ea681</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/geo-calc-circle-center.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8102 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/geo/poly/arcs.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Return undefined from calcCircleCenter() when a circle cannot be fitted.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/432ea68126c04c9bc128ce8ec507a5f2c200d76e/src/geo/poly/arcs.js#L28-L34" target="_blank" rel="noopener noreferrer">src/geo/poly/arcs.js#L28-L34</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/432ea68126c04c9bc128ce8ec507a5f2c200d76e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 432ea681</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">28
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">3 files &middot; 5 chunks &middot; 139 lines</span></summary><div class="rg-body"><p class="rg-intro">Guard calcCircleCenter() against too few points, zero perimeter, short-sampled rings, and collinear triples, and check circularity before fitting centers in CAM hole detection. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-geo-calccirclecenter-collinear-crash" target="_blank" rel="noopener noreferrer"><code>mass-fix-geo-calccirclecenter-collinear-crash</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/b08ee20755eeb8d0f7926db6835e404c28af067f" target="_blank" rel="noopener noreferrer"><code>b08ee207</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/geo-calc-circle-center.mjs: PASS</code></li><li><code>mutation revert check: 2/2 modified src files killed</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/geo/poly/arcs.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Return undefined from calcCircleCenter() when a circle cannot be fitted.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/b08ee20755eeb8d0f7926db6835e404c28af067f/src/geo/poly/arcs.js#L28-L34" target="_blank" rel="noopener noreferrer">src/geo/poly/arcs.js#L28-L34</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/b08ee20755eeb8d0f7926db6835e404c28af067f" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ b08ee207</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">28
 29
 30
 31
@@ -79,7 +78,7 @@
 <span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">l</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">np</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p</span><span class="p">[</span><span class="nx">i</span><span class="o">++</span><span class="p">];</span></code></pre></div></td><td class="rg-why-cell">Fewer than 3 points or zero perimeter makes the arc-length sampling step degenerate and cannot define a circle.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/432ea68126c04c9bc128ce8ec507a5f2c200d76e/src/geo/poly/arcs.js#L43-L54" target="_blank" rel="noopener noreferrer">src/geo/poly/arcs.js#L43-L54</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/432ea68126c04c9bc128ce8ec507a5f2c200d76e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 432ea681</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">43
+<span class="w">        </span><span class="kd">let</span><span class="w"> </span><span class="nx">np</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p</span><span class="p">[</span><span class="nx">i</span><span class="o">++</span><span class="p">];</span></code></pre></div></td><td class="rg-why-cell">Fewer than 3 points or zero perimeter makes the arc-length sampling step degenerate and cannot define a circle.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/b08ee20755eeb8d0f7926db6835e404c28af067f/src/geo/poly/arcs.js#L43-L54" target="_blank" rel="noopener noreferrer">src/geo/poly/arcs.js#L43-L54</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/b08ee20755eeb8d0f7926db6835e404c28af067f" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ b08ee207</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">43
 44
 45
 46
@@ -101,7 +100,7 @@
 <span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">newPoint</span><span class="p">(</span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="p">,</span><span class="w"> </span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="p">,</span><span class="w"> </span><span class="nx">p</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="kc">null</span><span class="p">);</span>
-<span class="p">}</span></code></pre></div></td><td class="rg-why-cell">When one long closing edge dominates the perimeter, the loop finishes with fewer than 3 sampled points; collinear points also make util.center2d() return undefined, which previously threw reading center.x.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/mode/cam/work/slice.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Check circularity before calcCircleCenter() and skip undefined centers.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/432ea68126c04c9bc128ce8ec507a5f2c200d76e/src/kiri/mode/cam/work/slice.js#L752-L767" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/slice.js#L752-L767</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/432ea68126c04c9bc128ce8ec507a5f2c200d76e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 432ea681</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">752
+<span class="p">}</span></code></pre></div></td><td class="rg-why-cell">When one long closing edge dominates the perimeter, the loop finishes with fewer than 3 sampled points; collinear points also make util.center2d() return undefined, which previously threw reading center.x.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/mode/cam/work/slice.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Check circularity before calcCircleCenter() and skip undefined centers.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/b08ee20755eeb8d0f7926db6835e404c28af067f/src/kiri/mode/cam/work/slice.js#L752-L767" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/work/slice.js#L752-L767</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/b08ee20755eeb8d0f7926db6835e404c28af067f" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ b08ee207</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">752
 753
 754
 755
@@ -131,7 +130,9 @@
 <span class="w">                </span><span class="nx">center</span><span class="p">.</span><span class="nx">overlapping</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="nx">center</span><span class="p">];</span>
 <span class="w">                </span><span class="nx">center</span><span class="p">.</span><span class="nx">depth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
 <span class="w">                </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">center</span><span class="p">.</span><span class="nx">isInPolygon</span><span class="p">(</span><span class="nx">slice</span><span class="p">.</span><span class="nx">shadow</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
-<span class="w">                    </span><span class="c1">// if shadowed, don't add, and inform client</span></code></pre></div></td><td class="rg-why-cell">Non-circular slots can be rejected cheaply by circularity before fitting a center, and guarding !center avoids crashing on degenerate loops that pass circularity.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/geo-calc-circle-center.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node VM test checking collinear points, long closing edges, and valid circle fits.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/432ea68126c04c9bc128ce8ec507a5f2c200d76e/test/geo-calc-circle-center.mjs#L54-L70" target="_blank" rel="noopener noreferrer">test/geo-calc-circle-center.mjs#L54-L70</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/432ea68126c04c9bc128ce8ec507a5f2c200d76e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 432ea681</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">54
+<span class="w">                    </span><span class="c1">// if shadowed, don't add, and inform client</span></code></pre></div></td><td class="rg-why-cell">Non-circular slots can be rejected cheaply by circularity before fitting a center, and guarding !center avoids crashing on degenerate loops that pass circularity.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/geo-calc-circle-center.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node VM test covering calcCircleCenter() edge cases and runtime holes() execution in slice.js.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/b08ee20755eeb8d0f7926db6835e404c28af067f/test/geo-calc-circle-center.mjs#L52-L76" target="_blank" rel="noopener noreferrer">test/geo-calc-circle-center.mjs#L52-L76</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/b08ee20755eeb8d0f7926db6835e404c28af067f" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ b08ee207</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">52
+53
+54
 55
 56
 57
@@ -147,7 +148,22 @@
 67
 68
 69
-70</pre><pre class="rg-pre highlight"><code><span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">arcsMod</span><span class="p">.</span><span class="nx">calcCircleCenter</span><span class="p">(</span><span class="nx">collinear</span><span class="p">),</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+70
+71
+72
+73
+74
+75
+76</pre><pre class="rg-pre highlight"><code><span class="c1">// Fewer than 3 points returns undefined immediately</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">arcsMod</span><span class="p">.</span><span class="nx">calcCircleCenter</span><span class="p">(</span><span class="nx">makePoly</span><span class="p">([[</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">]])),</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+
+<span class="c1">// Zero-perimeter polygon (all coincident points) returns undefined immediately</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">zeroPerim</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">makePoly</span><span class="p">([[</span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">]]);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">arcsMod</span><span class="p">.</span><span class="nx">calcCircleCenter</span><span class="p">(</span><span class="nx">zeroPerim</span><span class="p">),</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
+
+<span class="c1">// Collinear 7-point polygon returns undefined instead of throwing</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">collinear</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">makePoly</span><span class="p">([[</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">3</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">4</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">5</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">6</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">]]);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">arcsMod</span><span class="p">.</span><span class="nx">calcCircleCenter</span><span class="p">(</span><span class="nx">collinear</span><span class="p">),</span><span class="w"> </span><span class="kc">undefined</span><span class="p">);</span>
 
 <span class="c1">// Long closing edge 7-point polygon returns undefined instead of throwing</span>
 <span class="kd">const</span><span class="w"> </span><span class="nx">longClose</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">makePoly</span><span class="p">([[</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">3</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">4</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">5</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">100</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">]]);</span>
@@ -162,8 +178,163 @@
 <span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">center</span><span class="p">,</span><span class="w"> </span><span class="s1">'circle center must be found'</span><span class="p">);</span>
 <span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">5</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">,</span><span class="w"> </span><span class="sb">`expected x=5, got </span><span class="si">${</span><span class="nx">center</span><span class="p">.</span><span class="nx">x</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
 <span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">,</span><span class="w"> </span><span class="sb">`expected y=-3, got </span><span class="si">${</span><span class="nx">center</span><span class="p">.</span><span class="nx">y</span><span class="si">}</span><span class="sb">`</span><span class="p">);</span>
-<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">center</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="mf">7</span><span class="p">);</span>
-</code></pre></div></td><td class="rg-why-cell">Checks undefined returns on collinear and long-closing-edge rings, and accurate center (5, -3, 7) on a real circle.</td></tr></tbody></table></div></div></div></details>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">center</span><span class="p">.</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="mf">7</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Tests fewer than 3 points, zero-perimeter rings, collinear points, long closing edges, and a valid circle fit.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/b08ee20755eeb8d0f7926db6835e404c28af067f/test/geo-calc-circle-center.mjs#L101-L179" target="_blank" rel="noopener noreferrer">test/geo-calc-circle-center.mjs#L101-L179</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/b08ee20755eeb8d0f7926db6835e404c28af067f" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ b08ee207</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">101
+102
+103
+104
+105
+106
+107
+108
+109
+110
+111
+112
+113
+114
+115
+116
+117
+118
+119
+120
+121
+122
+123
+124
+125
+126
+127
+128
+129
+130
+131
+132
+133
+134
+135
+136
+137
+138
+139
+140
+141
+142
+143
+144
+145
+146
+147
+148
+149
+150
+151
+152
+153
+154
+155
+156
+157
+158
+159
+160
+161
+162
+163
+164
+165
+166
+167
+168
+169
+170
+171
+172
+173
+174
+175
+176
+177
+178
+179</pre><pre class="rg-pre highlight"><code><span class="p">});</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">mockSlices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">10</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">tops</span><span class="o">:</span><span class="w"> </span><span class="p">[{</span>
+<span class="w">            </span><span class="nx">inner</span><span class="o">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">                </span><span class="nx">makeHolePoly</span><span class="p">([[</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">3</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">4</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">5</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">6</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">]],</span><span class="w"> </span><span class="mf">0.5</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">nonCircularCenterCalls</span><span class="o">++</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}),</span>
+<span class="w">                </span><span class="nx">makeHolePoly</span><span class="p">([[</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">],</span><span class="w"> </span><span class="p">[</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">]],</span><span class="w"> </span><span class="kc">NaN</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">zeroPerimCenterCalls</span><span class="o">++</span><span class="p">;</span>
+<span class="w">                </span><span class="p">}),</span>
+<span class="w">                </span><span class="nx">makeHolePoly</span><span class="p">(</span><span class="nx">makeCircleAtZ</span><span class="p">(</span><span class="mf">10</span><span class="p">),</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="nx">circleArea</span><span class="p">),</span>
+<span class="w">            </span><span class="p">],</span>
+<span class="w">        </span><span class="p">}],</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">5</span><span class="p">,</span>
+<span class="w">        </span><span class="nx">tops</span><span class="o">:</span><span class="w"> </span><span class="p">[{</span>
+<span class="w">            </span><span class="nx">inner</span><span class="o">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">                </span><span class="nx">makeHolePoly</span><span class="p">(</span><span class="nx">makeCircleAtZ</span><span class="p">(</span><span class="mf">5</span><span class="p">),</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span><span class="w"> </span><span class="nx">circleArea</span><span class="p">),</span>
+<span class="w">            </span><span class="p">],</span>
+<span class="w">        </span><span class="p">}],</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="p">];</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">sliceMod</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">loadWithMocks</span><span class="p">(</span><span class="s1">'../src/kiri/mode/cam/work/slice.js'</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="s1">'./init-work.js'</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">CAM</span><span class="o">:</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="s1">'../../../../geo/line.js'</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">newLine</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">({})</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="s1">'../../../../geo/point.js'</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">newPoint</span><span class="o">:</span><span class="w"> </span><span class="nx">makePt</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="s1">'../../../../geo/polygon.js'</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">newPolygon</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">({})</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="s1">'../core/ops.js'</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ops</span><span class="o">:</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="s1">'../../../../geo/polygons.js'</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">polygons</span><span class="o">:</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="s1">'../../../core/slice.js'</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">setSliceTracker</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="s1">'./slicer-cam.js'</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">Slicer</span><span class="o">:</span><span class="w"> </span><span class="kd">class</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="kr">constructor</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">this</span><span class="p">.</span><span class="nx">zFlat</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="mf">10</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">};</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="nx">interval</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="p">[</span><span class="mf">5</span><span class="p">];</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">            </span><span class="k">async</span><span class="w"> </span><span class="nx">slice</span><span class="p">(</span><span class="nx">indices</span><span class="p">,</span><span class="w"> </span><span class="nx">opts</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">const</span><span class="w"> </span><span class="nx">mockSlice</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">mockSlices</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                    </span><span class="nx">opts</span><span class="p">.</span><span class="nx">each</span><span class="p">(</span><span class="nx">mockSlice</span><span class="p">);</span>
+<span class="w">                </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="s1">'../core/tool.js'</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">Tool</span><span class="o">:</span><span class="w"> </span><span class="kd">class</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">fluteDiameter</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="k">return</span><span class="w"> </span><span class="mf">6</span><span class="p">;</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">},</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="s1">'../../../../geo/base.js'</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">util</span><span class="o">:</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">},</span>
+<span class="p">});</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">mockWidget</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">track</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">top</span><span class="o">:</span><span class="w"> </span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="nx">box</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">d</span><span class="o">:</span><span class="w"> </span><span class="mf">10</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="k">async</span><span class="w"> </span><span class="nx">shadowAt</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="p">};</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">drills</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">await</span><span class="w"> </span><span class="nx">sliceMod</span><span class="p">.</span><span class="nx">holes</span><span class="p">(</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nx">process</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">camStockIndexed</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">camZBottom</span><span class="o">:</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">stock</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">z</span><span class="o">:</span><span class="w"> </span><span class="mf">10</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="nx">mockWidget</span><span class="p">,</span>
+<span class="w">    </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nx">tool</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">precision</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">fromTop</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{}</span>
+<span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">nonCircularCenterCalls</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="s1">'holes() must skip non-circular polygons before calling calcCircleCenter()'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">zeroPerimCenterCalls</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="s1">'holes() must reach calcCircleCenter() on NaN-circularity polygon and skip undefined center'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">drills</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="s1">'holes() must still assemble the valid cylindrical hole'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">drills</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">5</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nb">Math</span><span class="p">.</span><span class="nx">abs</span><span class="p">(</span><span class="nx">drills</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">y</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">1e-6</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">drills</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">z</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">drills</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">depth</span><span class="p">,</span><span class="w"> </span><span class="mf">5</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Executes slice.js holes() to confirm non-circular slots are skipped before calcCircleCenter(), NaN-circularity undefined centers are skipped, and valid holes are assembled.</td></tr></tbody></table></div></div></div></details>
 </article>
 <nav class="pager" aria-label="Adjacent fix branches">
   <a class="pager-card" href="mass-fix-cam-hole-and-origin-selection.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-cam-hole-and-origin-selection</span></a>

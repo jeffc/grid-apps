@@ -32,7 +32,7 @@
     <span class="badge prio-P2">P2 Medium</span>
     <span class="badge badge-neutral">Size: M</span>
     <span class="badge badge-neutral">UI/Workspace</span>
-    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/90605617413911df04dfae90b1e0ce513ed7fe5e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>90605617</code></a>
+    <a class="badge badge-neutral" href="https://github.com/jeffc/grid-apps/commit/715e545881f6f65634d28ffaf6e5dd3fb0757d33" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ <code>715e5458</code></a>
   </div>
   <h1 style="margin:0 0 6px; font-size:24px; line-height:1.25;"><code>mass-fix-conf-settings-import-and-zip</code></h1>
   <p style="margin:0 0 12px; color:var(--text-muted); font-size:15px;">fix(conf): fix settingsImportZip alert hang and settingsImport save/race/cdev bugs</p>
@@ -48,7 +48,6 @@
     </span>
   </div>
 
-  
 
   <div class="branch-meta-grid">
     <div class="branch-meta-item"><div class="label">Base Commit</div><code>rel-next</code> @ <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer"><code>b5858e7e</code></a></div>
@@ -56,8 +55,8 @@
     <div class="branch-meta-item"><div class="label">Verified Checks</div><code>node --experimental-vm-modules test/conf-settings-import.mjs: PASS</code></div>
   </div>
 
-  <div class="pr-section-label">Modified Files (3)</div>
-  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/90605617413911df04dfae90b1e0ce513ed7fe5e/src/kiri/app/conf/manager.js" target="_blank" rel="noopener noreferrer">src/kiri/app/conf/manager.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/90605617413911df04dfae90b1e0ce513ed7fe5e/src/kiri/mode/cam/app/tools.js" target="_blank" rel="noopener noreferrer">src/kiri/mode/cam/app/tools.js</a><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/90605617413911df04dfae90b1e0ce513ed7fe5e/src/kiri/app/devices.js" target="_blank" rel="noopener noreferrer">src/kiri/app/devices.js</a></div>
+  <div class="pr-section-label">Modified Files (1)</div>
+  <div class="pr-file-chips" style="margin-bottom:12px;"><a class="pr-file-link" href="https://github.com/jeffc/grid-apps/blob/715e545881f6f65634d28ffaf6e5dd3fb0757d33/src/kiri/app/conf/manager.js" target="_blank" rel="noopener noreferrer">src/kiri/app/conf/manager.js</a></div>
 
   <p style="margin:0 0 6px;"><strong>Why grouped together:</strong> Standalone medium PR touching conf/manager.js, devices.js, and tools.js to keep async import persistence clean and reviewable.</p>
   <p style="margin:0 0 16px;"><strong>Verification plan:</strong> Import valid and invalid settings ZIPs plus cdev profiles from ui-30; confirm alerts dismiss and imported state persists across reload.</p>
@@ -67,7 +66,7 @@
   <article class="ba-bug-card" id="ui-30-settingsimportzip-hangs-alert-sett"><div class="ba-bug-head"><a class="bug-id-link" href="../bugs/ui-30-settingsimportzip-hangs-alert-sett.html">ui-30-settingsimportzip-hangs-alert-sett</a><span class="badge sev-Medium">Medium</span><span class="badge badge-neutral">Effort: Medium</span><span class="badge badge-neutral">Mode: FDM, CAM, SLA, LASER, DRAG, WJET, WEDM</span><a class="badge badge-plan" href="../bugs/ui-30-settingsimportzip-hangs-alert-sett.html">Full Bug Report -&gt;</a></div><h3 class="ba-bug-title">settingsImportZip() hangs alert and settingsImport() drops saves, races data.name, and ignores cdev</h3><p class="ba-bug-summary">Config and workspace import in src/kiri/app/conf/manager.js has...</p><div class="download-row" style="margin:0 0 12px;"><a class="dl-btn" href="../workspaces/ui-30-settingsimportzip-hangs-alert-sett.kmz" download>Download ui-30-settingsimportzip-hangs-alert-sett.kmz</a></div><div class="ba-grid"><div class="ba-pane ba-before"><div class="ba-pane-head"><span>Before (<code>rel-next @ b5858e7e</code>)</span></div><img class="zoomable" src="../screenshots/ui-30-settingsimportzip-hangs-alert-sett.png" alt="Before (b5858e7e) visual for ui-30-settingsimportzip-hangs-alert-sett" loading="lazy"><div class="ba-caption">On rel-next, corrupt import_zip left the alert stuck open and devices=false clobbered cdev.FDM.</div></div><div class="ba-pane ba-after"><div class="ba-pane-head"><span>After (<code>mass-fix-conf-settings-import-and-zip</code>)</span></div><img class="zoomable" src="../screenshots/after/ui-30-settingsimportzip-hangs-alert-sett.png" alt="After (mass-fix-conf-settings-import-and-zip) visual for ui-30-settingsimportzip-hangs-alert-sett" loading="lazy"><div class="ba-caption">Corrupt import_zip closed the alert (stuck=false, hidden=[1]); devices=false kept cdev.FDM=&quot;Any.Generic.Marlin&quot; (keepsCdev=true).</div></div></div></article>
 
   <h2 id="line-by-line-walkthrough">Line-by-Line Walkthrough</h2>
-  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 7 chunks &middot; 129 lines</span></summary><div class="rg-body"><p class="rg-intro">Always dismiss the alert and report errors in settingsImportZip(), call api.conf.save() on device/process/tool/Prusa imports, rename &#x27;default&#x27; before devset(), and preserve cdev when excluding devices. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-conf-settings-import-and-zip" target="_blank" rel="noopener noreferrer"><code>mass-fix-conf-settings-import-and-zip</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/90605617413911df04dfae90b1e0ce513ed7fe5e" target="_blank" rel="noopener noreferrer"><code>90605617</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/conf-settings-import.mjs: PASS</code></li><li><code>npm run webpack-src &amp;&amp; npx gs-app-server --debug --single --dryrun --port 8105 &amp;&amp; npm run bundle:dev: PASS</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/app/conf/manager.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Fix async zip import error handling, persistence, naming order, and cdev filtering.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/90605617413911df04dfae90b1e0ce513ed7fe5e/src/kiri/app/conf/manager.js#L573-L608" target="_blank" rel="noopener noreferrer">src/kiri/app/conf/manager.js#L573-L608</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/90605617413911df04dfae90b1e0ce513ed7fe5e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 90605617</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">573
+  <details class="rg-details" open><summary class="rg-summary"><span>Line-by-Line Review Guide</span><span class="rg-meta">2 files &middot; 7 chunks &middot; 195 lines</span></summary><div class="rg-body"><p class="rg-intro">Always dismiss the alert and report errors in settingsImportZip(), call api.conf.save() on device/process/tool/Prusa imports, rename &#x27;default&#x27; before devset(), and preserve cdev when excluding devices. <span class="rg-ref-note">Branch: <a href="https://github.com/jeffc/grid-apps/tree/mass-fix-conf-settings-import-and-zip" target="_blank" rel="noopener noreferrer"><code>mass-fix-conf-settings-import-and-zip</code></a> (<a href="https://github.com/jeffc/grid-apps/commit/715e545881f6f65634d28ffaf6e5dd3fb0757d33" target="_blank" rel="noopener noreferrer"><code>715e5458</code></a>)</span></p><ul class="rg-checks"><li><code>node --experimental-vm-modules test/conf-settings-import.mjs: PASS</code></li><li><code>mutation check src/kiri/app/conf/manager.js reverted to b5858e7e: FAIL (exit 1)</code></li></ul><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>src/kiri/app/conf/manager.js</code></span><span class="badge rg-file-modified">modified</span><span class="rg-file-role">Fix async zip import error handling, persistence, naming order, and cdev filtering.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/715e545881f6f65634d28ffaf6e5dd3fb0757d33/src/kiri/app/conf/manager.js#L573-L608" target="_blank" rel="noopener noreferrer">src/kiri/app/conf/manager.js#L573-L608</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/715e545881f6f65634d28ffaf6e5dd3fb0757d33" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 715e5458</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">573
 574
 575
 576
@@ -137,7 +136,7 @@
 <span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">settings</span><span class="p">.</span><span class="nx">sproc</span><span class="p">[</span><span class="nx">data</span><span class="p">.</span><span class="nx">mode</span><span class="p">][</span><span class="nx">data</span><span class="p">.</span><span class="nx">name</span><span class="p">])</span><span class="w"> </span><span class="p">{</span>
 <span class="w">                </span><span class="nx">uc</span><span class="p">.</span><span class="nx">confirm</span><span class="p">(</span><span class="sb">`Replace process </span><span class="si">${</span><span class="nx">data</span><span class="p">.</span><span class="nx">name</span><span class="si">}</span><span class="sb">?`</span><span class="p">).</span><span class="nx">then</span><span class="p">(</span><span class="nx">yes</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">                    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">yes</span><span class="p">)</span><span class="w"> </span><span class="nx">procset</span><span class="p">();</span>
-<span class="w">                </span><span class="p">});</span></code></pre></div></td><td class="rg-why-cell">devset() and procset() never persisted imports with api.conf.save(), and a new device with embedded processName &#x27;default&#x27; ran devset() before data.name was renamed, leaving devproc pointing to &#x27;default&#x27;.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/90605617413911df04dfae90b1e0ce513ed7fe5e/src/kiri/app/conf/manager.js#L651-L656" target="_blank" rel="noopener noreferrer">src/kiri/app/conf/manager.js#L651-L656</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/90605617413911df04dfae90b1e0ce513ed7fe5e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 90605617</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">651
+<span class="w">                </span><span class="p">});</span></code></pre></div></td><td class="rg-why-cell">devset() and procset() never persisted imports with api.conf.save(), and a new device with embedded processName &#x27;default&#x27; ran devset() before data.name was renamed, leaving devproc pointing to &#x27;default&#x27;.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/715e545881f6f65634d28ffaf6e5dd3fb0757d33/src/kiri/app/conf/manager.js#L651-L656" target="_blank" rel="noopener noreferrer">src/kiri/app/conf/manager.js#L651-L656</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/715e545881f6f65634d28ffaf6e5dd3fb0757d33" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 715e5458</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">651
 652
 653
 654
@@ -147,7 +146,7 @@
 <span class="w">            </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">save</span><span class="p">();</span>
 <span class="w">            </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">tools</span><span class="p">();</span>
 <span class="w">        </span><span class="p">}</span>
-<span class="w">    </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Persists imported CAM tools immediately.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/90605617413911df04dfae90b1e0ce513ed7fe5e/src/kiri/app/conf/manager.js#L689-L715" target="_blank" rel="noopener noreferrer">src/kiri/app/conf/manager.js#L689-L715</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/90605617413911df04dfae90b1e0ce513ed7fe5e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 90605617</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">689
+<span class="w">    </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Persists imported CAM tools immediately.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/715e545881f6f65634d28ffaf6e5dd3fb0757d33/src/kiri/app/conf/manager.js#L689-L714" target="_blank" rel="noopener noreferrer">src/kiri/app/conf/manager.js#L689-L714</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/715e545881f6f65634d28ffaf6e5dd3fb0757d33" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 715e5458</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">689
 690
 691
 692
@@ -172,8 +171,7 @@
 711
 712
 713
-714
-715</pre><pre class="rg-pre highlight"><code><span class="kd">function</span><span class="w"> </span><span class="nx">settingsImportZip</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">ask</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+714</pre><pre class="rg-pre highlight"><code><span class="kd">function</span><span class="w"> </span><span class="nx">settingsImportZip</span><span class="p">(</span><span class="nx">data</span><span class="p">,</span><span class="w"> </span><span class="nx">ask</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">alert</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="s2">"Importing Workspace"</span><span class="p">);</span>
 <span class="w">    </span><span class="ow">new</span><span class="w"> </span><span class="nx">JSZip</span><span class="p">().</span><span class="nx">loadAsync</span><span class="p">(</span><span class="nx">data</span><span class="p">).</span><span class="nx">then</span><span class="p">(</span><span class="nx">zip</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="kd">const</span><span class="w"> </span><span class="nx">entry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zip</span><span class="p">.</span><span class="nx">files</span><span class="p">[</span><span class="s2">"workspace.json"</span><span class="p">];</span>
@@ -198,22 +196,19 @@
 <span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">hide</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="nx">alert</span><span class="p">);</span>
 <span class="w">        </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">alert</span><span class="p">(</span><span class="s2">"workspace load failed"</span><span class="p">);</span>
 <span class="w">    </span><span class="p">});</span>
-<span class="p">}</span>
-</code></pre></div></td><td class="rg-why-cell">Corrupt zips or archives missing workspace.json left &#x27;Importing Workspace&#x27; stuck forever, and invalid JSON caused an unhandled rejection with no error alert. Handling missing entries, wrapping JSON.parse in try/catch, and chaining .catch() always closes the alert and tells the user.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/90605617413911df04dfae90b1e0ce513ed7fe5e/src/kiri/app/conf/manager.js#L841-L848" target="_blank" rel="noopener noreferrer">src/kiri/app/conf/manager.js#L841-L848</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/90605617413911df04dfae90b1e0ce513ed7fe5e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 90605617</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">841
+<span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Corrupt zips or archives missing workspace.json left &#x27;Importing Workspace&#x27; stuck, and invalid JSON or entry.async rejection was unhandled. Returning the entry promise, checking missing entries, wrapping JSON.parse in try/catch, and chaining .catch() always closes the alert and reports the error.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/715e545881f6f65634d28ffaf6e5dd3fb0757d33/src/kiri/app/conf/manager.js#L841-L847" target="_blank" rel="noopener noreferrer">src/kiri/app/conf/manager.js#L841-L847</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/715e545881f6f65634d28ffaf6e5dd3fb0757d33" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 715e5458</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">841
 842
 843
 844
 845
 846
-847
-848</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">options</span><span class="p">.</span><span class="nx">devices</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">false</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+847</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">options</span><span class="p">.</span><span class="nx">devices</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">false</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
 <span class="w">        </span><span class="nx">imported</span><span class="p">.</span><span class="nx">device</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">current</span><span class="p">.</span><span class="nx">device</span><span class="p">;</span>
 <span class="w">        </span><span class="nx">imported</span><span class="p">.</span><span class="nx">devices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">current</span><span class="p">.</span><span class="nx">devices</span><span class="p">;</span>
 <span class="w">        </span><span class="nx">imported</span><span class="p">.</span><span class="nx">devproc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">current</span><span class="p">.</span><span class="nx">devproc</span><span class="p">;</span>
 <span class="w">        </span><span class="nx">imported</span><span class="p">.</span><span class="nx">filter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">current</span><span class="p">.</span><span class="nx">filter</span><span class="p">;</span>
 <span class="w">        </span><span class="nx">imported</span><span class="p">.</span><span class="nx">cdev</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">current</span><span class="p">.</span><span class="nx">cdev</span><span class="p">;</span>
-<span class="w">    </span><span class="p">}</span>
-</code></pre></div></td><td class="rg-why-cell">Preserves current.cdev when options.devices === false instead of letting the imported cdev overwrite the active machine selection.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/90605617413911df04dfae90b1e0ce513ed7fe5e/src/kiri/app/conf/manager.js#L945-L952" target="_blank" rel="noopener noreferrer">src/kiri/app/conf/manager.js#L945-L952</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/90605617413911df04dfae90b1e0ce513ed7fe5e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 90605617</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">945
+<span class="w">    </span><span class="p">}</span></code></pre></div></td><td class="rg-why-cell">Preserves current.cdev when options.devices === false instead of letting the imported cdev overwrite the active machine selection.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/715e545881f6f65634d28ffaf6e5dd3fb0757d33/src/kiri/app/conf/manager.js#L945-L952" target="_blank" rel="noopener noreferrer">src/kiri/app/conf/manager.js#L945-L952</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/715e545881f6f65634d28ffaf6e5dd3fb0757d33" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 715e5458</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">945
 946
 947
 948
@@ -227,91 +222,227 @@
 <span class="w">            </span><span class="nx">api</span><span class="p">.</span><span class="nx">conf</span><span class="p">.</span><span class="nx">save</span><span class="p">();</span>
 <span class="w">            </span><span class="nx">api</span><span class="p">.</span><span class="nx">show</span><span class="p">.</span><span class="nx">devices</span><span class="p">();</span>
 <span class="w">        </span><span class="p">}</span>
-<span class="w">    </span><span class="p">});</span></code></pre></div></td><td class="rg-why-cell">Persists converted Prusa device and profile imports.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/conf-settings-import.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Node VM test for zip errors/valid import, cdev preservation, save calls, and devset order.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/90605617413911df04dfae90b1e0ce513ed7fe5e/test/conf-settings-import.mjs#L23-L52" target="_blank" rel="noopener noreferrer">test/conf-settings-import.mjs#L23-L52</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/90605617413911df04dfae90b1e0ce513ed7fe5e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 90605617</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">23
-24
-25
-26
-27
-28
-29
-30
-31
-32
-33
-34
-35
-36
-37
-38
-39
-40
-41
-42
-43
-44
-45
-46
-47
-48
-49
-50
-51
-52</pre><pre class="rg-pre highlight"><code>
-<span class="c1">// 1a. corrupt zip</span>
-<span class="nx">alerts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span><span class="w"> </span><span class="nx">hidden</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span><span class="w"> </span><span class="nx">nextZipReject</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="s1">'bad zip'</span><span class="p">);</span>
-<span class="nx">zipCtx</span><span class="p">.</span><span class="nx">settingsImportZip</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="p">([</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">]),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
-<span class="k">await</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Promise</span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">setTimeout</span><span class="p">(</span><span class="nx">r</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">));</span>
-<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">hidden</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'Importing Workspace'</span><span class="p">));</span>
-<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">alerts</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'workspace load failed'</span><span class="p">));</span>
+<span class="w">    </span><span class="p">});</span></code></pre></div></td><td class="rg-why-cell">Persists converted Prusa device and profile imports.</td></tr></tbody></table></div></div><div class="rg-file-block"><div class="rg-file-header"><span class="rg-file-path"><code>test/conf-settings-import.mjs</code></span><span class="badge rg-file-added">added</span><span class="rg-file-role">Real-module Node VM test for zip errors, workspace cdev filtering/normalization, save calls, replace confirmation, and Prusa INI conversion.</span></div><div class="rg-table-wrap"><table class="rg-table"><colgroup><col class="rg-col-code"><col class="rg-col-why"></colgroup><thead><tr><th>Code</th><th>Why</th></tr></thead><tbody><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/715e545881f6f65634d28ffaf6e5dd3fb0757d33/test/conf-settings-import.mjs#L234-L307" target="_blank" rel="noopener noreferrer">test/conf-settings-import.mjs#L234-L307</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/715e545881f6f65634d28ffaf6e5dd3fb0757d33" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 715e5458</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">234
+235
+236
+237
+238
+239
+240
+241
+242
+243
+244
+245
+246
+247
+248
+249
+250
+251
+252
+253
+254
+255
+256
+257
+258
+259
+260
+261
+262
+263
+264
+265
+266
+267
+268
+269
+270
+271
+272
+273
+274
+275
+276
+277
+278
+279
+280
+281
+282
+283
+284
+285
+286
+287
+288
+289
+290
+291
+292
+293
+294
+295
+296
+297
+298
+299
+300
+301
+302
+303
+304
+305
+306
+307</pre><pre class="rg-pre highlight"><code><span class="w">        </span><span class="nx">settings</span><span class="p">.</span><span class="nx">cdev</span><span class="p">[</span><span class="nx">mode</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">dev</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">settings</span><span class="p">;</span>
+<span class="p">}</span>
 
-<span class="c1">// 1b. missing workspace.json</span>
-<span class="nx">alerts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span><span class="w"> </span><span class="nx">hidden</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span><span class="w"> </span><span class="nx">nextZipReject</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span><span class="w"> </span><span class="nx">nextZipResult</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">files</span><span class="o">:</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">};</span>
-<span class="nx">zipCtx</span><span class="p">.</span><span class="nx">settingsImportZip</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="p">([]),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
-<span class="k">await</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Promise</span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">setTimeout</span><span class="p">(</span><span class="nx">r</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">));</span>
-<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">hidden</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'Importing Workspace'</span><span class="p">));</span>
-<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">alerts</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'workspace missing workspace.json'</span><span class="p">));</span>
+<span class="c1">// 1a. settingsImportZip(): corrupt zip rejects in loadAsync().</span>
+<span class="nx">resetTracking</span><span class="p">();</span>
+<span class="nx">nextZipReject</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="s1">'bad zip'</span><span class="p">);</span>
+<span class="nx">nextZipResult</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="nx">manager</span><span class="p">.</span><span class="nx">import_zip</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="p">([</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">]),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="k">await</span><span class="w"> </span><span class="nx">flushMicrotasks</span><span class="p">();</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">hidden</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s1">'Importing Workspace'</span><span class="p">],</span><span class="w"> </span><span class="s1">'corrupt zip must dismiss progress alert'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">alerts</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s1">'Importing Workspace'</span><span class="p">,</span><span class="w"> </span><span class="s1">'workspace load failed'</span><span class="p">],</span><span class="w"> </span><span class="s1">'corrupt zip reports load failure'</span><span class="p">);</span>
 
-<span class="c1">// 1c. bad JSON in workspace.json</span>
-<span class="nx">alerts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span><span class="w"> </span><span class="nx">hidden</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span><span class="w"> </span><span class="nx">nextZipResult</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">files</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s1">'workspace.json'</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">async</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">Promise</span><span class="p">.</span><span class="nx">resolve</span><span class="p">(</span><span class="s1">'{bad'</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">};</span>
-<span class="nx">zipCtx</span><span class="p">.</span><span class="nx">settingsImportZip</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="p">([]),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
-<span class="k">await</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Promise</span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">setTimeout</span><span class="p">(</span><span class="nx">r</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">));</span>
-<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">hidden</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'Importing Workspace'</span><span class="p">));</span>
-<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">alerts</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'workspace JSON parse failed'</span><span class="p">));</span>
+<span class="c1">// 1b. settingsImportZip(): archive missing workspace.json.</span>
+<span class="nx">resetTracking</span><span class="p">();</span>
+<span class="nx">nextZipReject</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="nx">nextZipResult</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">files</span><span class="o">:</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">};</span>
+<span class="nx">manager</span><span class="p">.</span><span class="nx">import_zip</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="p">([]),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="k">await</span><span class="w"> </span><span class="nx">flushMicrotasks</span><span class="p">();</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">hidden</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s1">'Importing Workspace'</span><span class="p">],</span><span class="w"> </span><span class="s1">'missing workspace.json must dismiss progress alert'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">alerts</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s1">'Importing Workspace'</span><span class="p">,</span><span class="w"> </span><span class="s1">'workspace missing workspace.json'</span><span class="p">]);</span>
 
-<span class="c1">// 1d. valid zip</span>
-<span class="nx">alerts</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span><span class="w"> </span><span class="nx">hidden</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span><span class="w"> </span><span class="nx">importedWorkspaces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
-<span class="nx">nextZipResult</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">files</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="s1">'workspace.json'</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">async</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">Promise</span><span class="p">.</span><span class="nx">resolve</span><span class="p">(</span><span class="s1">'{"ok":true}'</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">};</span>
-<span class="nx">zipCtx</span><span class="p">.</span><span class="nx">settingsImportZip</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="p">([]),</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
-<span class="k">await</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Promise</span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">setTimeout</span><span class="p">(</span><span class="nx">r</span><span class="p">,</span><span class="w"> </span><span class="mf">10</span><span class="p">));</span>
-<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">hidden</span><span class="p">.</span><span class="nx">includes</span><span class="p">(</span><span class="s1">'Importing Workspace'</span><span class="p">));</span>
-<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">importedWorkspaces</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">);</span>
-<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">importedWorkspaces</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">ws</span><span class="p">.</span><span class="nx">ok</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Tests corrupt zip bytes, missing workspace.json, invalid JSON, and valid zip confirming the progress alert is always hidden.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/90605617413911df04dfae90b1e0ce513ed7fe5e/test/conf-settings-import.mjs#L65-L78" target="_blank" rel="noopener noreferrer">test/conf-settings-import.mjs#L65-L78</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/90605617413911df04dfae90b1e0ce513ed7fe5e" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 90605617</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">65
-66
-67
-68
-69
-70
-71
-72
-73
-74
-75
-76
-77
-78</pre><pre class="rg-pre highlight"><code><span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nx">settings</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">device</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">b</span><span class="o">:</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="nx">devices</span><span class="o">:</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="nx">devproc</span><span class="o">:</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="nx">filter</span><span class="o">:</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="nx">cdev</span><span class="o">:</span><span class="w"> </span><span class="s1">'Any.Generic.Marlin'</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span>
-<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nx">devices</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">}</span>
-<span class="p">);</span>
-<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">filtered</span><span class="p">.</span><span class="nx">settings</span><span class="p">.</span><span class="nx">cdev</span><span class="p">,</span><span class="w"> </span><span class="s1">'MyDev'</span><span class="p">,</span><span class="w"> </span><span class="s1">'cdev preserved when devices excluded'</span><span class="p">);</span>
+<span class="c1">// 1c. settingsImportZip(): entry.async('string') rejection is caught and dismisses alert.</span>
+<span class="nx">resetTracking</span><span class="p">();</span>
+<span class="nx">nextZipReject</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="nx">nextZipResult</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">files</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="s1">'workspace.json'</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">async</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">Promise</span><span class="p">.</span><span class="nx">reject</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="ne">Error</span><span class="p">(</span><span class="s1">'inflate failed'</span><span class="p">))</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="p">};</span>
+<span class="nx">manager</span><span class="p">.</span><span class="nx">import_zip</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="p">([]),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="k">await</span><span class="w"> </span><span class="nx">flushMicrotasks</span><span class="p">();</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">hidden</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s1">'Importing Workspace'</span><span class="p">],</span><span class="w"> </span><span class="s1">'entry.async rejection must dismiss progress alert'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">alerts</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s1">'Importing Workspace'</span><span class="p">,</span><span class="w"> </span><span class="s1">'workspace load failed'</span><span class="p">]);</span>
 
-<span class="c1">// 3. devset/procset/isTools/settingsPrusaConvert call api.conf.save() and data.name runs before devset()</span>
-<span class="kd">const</span><span class="w"> </span><span class="nx">devBlock</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">src</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="sr">/function devset\(\) \{[\s\S]*?\n        \}/</span><span class="p">)[</span><span class="mf">0</span><span class="p">];</span>
-<span class="kd">const</span><span class="w"> </span><span class="nx">procBlock</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">src</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="sr">/function procset\(\) \{[\s\S]*?\n        \}/</span><span class="p">)[</span><span class="mf">0</span><span class="p">];</span>
-<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">devBlock</span><span class="p">,</span><span class="w"> </span><span class="sr">/api\.conf\.save\(\);/</span><span class="p">);</span>
-<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">procBlock</span><span class="p">,</span><span class="w"> </span><span class="sr">/api\.conf\.save\(\);/</span><span class="p">);</span>
-<span class="kd">const</span><span class="w"> </span><span class="nx">isDeviceBlock</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">src</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="sr">/if \(isDevice\) \{[\s\S]*?devset\(\);\s*\}/</span><span class="p">)[</span><span class="mf">0</span><span class="p">];</span>
-<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">isDeviceBlock</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="s2">"data.name = data.device"</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">isDeviceBlock</span><span class="p">.</span><span class="nx">indexOf</span><span class="p">(</span><span class="s2">"devset();"</span><span class="p">),</span><span class="w"> </span><span class="s1">'data.name computed before devset()'</span><span class="p">);</span>
-<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">src</span><span class="p">,</span><span class="w"> </span><span class="sr">/api\.conf\.save\(\);\s*api\.show\.tools\(\);/</span><span class="p">);</span>
-<span class="nx">assert</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="nx">src</span><span class="p">,</span><span class="w"> </span><span class="sr">/settings\.cproc\.FDM = pname;\s*api\.conf\.save\(\);\s*api\.show\.devices\(\);/</span><span class="p">);</span></code></pre></div></td><td class="rg-why-cell">Confirms cdev stays &#x27;MyDev&#x27; when devices are filtered out, save() runs on every import branch, and data.name updates before devset().</td></tr></tbody></table></div></div></div></details>
+<span class="c1">// 1d. settingsImportZip(): malformed JSON in workspace.json.</span>
+<span class="nx">resetTracking</span><span class="p">();</span>
+<span class="nx">nextZipResult</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">files</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="s1">'workspace.json'</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">async</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">Promise</span><span class="p">.</span><span class="nx">resolve</span><span class="p">(</span><span class="s1">'{bad'</span><span class="p">)</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="p">};</span>
+<span class="nx">manager</span><span class="p">.</span><span class="nx">import_zip</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="p">([]),</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="k">await</span><span class="w"> </span><span class="nx">flushMicrotasks</span><span class="p">();</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">hidden</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s1">'Importing Workspace'</span><span class="p">],</span><span class="w"> </span><span class="s1">'bad JSON must dismiss progress alert'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">deepEqual</span><span class="p">(</span><span class="nx">alerts</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s1">'Importing Workspace'</span><span class="p">,</span><span class="w"> </span><span class="s1">'workspace JSON parse failed'</span><span class="p">]);</span>
+
+<span class="c1">// 1e. settingsImportZip(): valid zip with ask=true dismisses alert before settingsImportWorkspace</span>
+<span class="c1">// runs the confirmation dialog and preserves ask=true (otherwise uc.confirm would not fire).</span>
+<span class="nx">resetTracking</span><span class="p">();</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">currentSettings</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">makeSettings</span><span class="p">(</span><span class="s1">'FDM'</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">FDM</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="nb">Object</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="nx">conf</span><span class="p">.</span><span class="nx">defaults</span><span class="p">.</span><span class="nx">fdm</span><span class="p">.</span><span class="nx">d</span><span class="p">),</span><span class="w"> </span><span class="nx">deviceName</span><span class="o">:</span><span class="w"> </span><span class="s1">'CurrentFDM'</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="nx">WJET</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">deviceName</span><span class="o">:</span><span class="w"> </span><span class="s1">'CurrentWjet'</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="nx">WEDM</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">deviceName</span><span class="o">:</span><span class="w"> </span><span class="s1">'CurrentWedm'</span><span class="w"> </span><span class="p">},</span>
+<span class="p">});</span>
+<span class="nx">currentSettings</span><span class="p">.</span><span class="nx">devices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">CurrentFDM</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">mode</span><span class="o">:</span><span class="w"> </span><span class="s1">'FDM'</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">};</span>
+<span class="nx">manager</span><span class="p">.</span><span class="nx">put</span><span class="p">(</span><span class="nx">currentSettings</span><span class="p">);</span>
+<span class="nx">resetTracking</span><span class="p">();</span>
+
+<span class="kd">const</span><span class="w"> </span><span class="nx">importedPayload</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">time</span><span class="o">:</span><span class="w"> </span><span class="mf">1700000000000</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">version</span><span class="o">:</span><span class="w"> </span><span class="s1">'4.7.4'</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">settings</span><span class="o">:</span><span class="w"> </span><span class="nx">makeSettings</span><span class="p">(</span><span class="s1">'FDM'</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">FDM</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">...</span><span class="nb">Object</span><span class="p">.</span><span class="nx">clone</span><span class="p">(</span><span class="nx">conf</span><span class="p">.</span><span class="nx">defaults</span><span class="p">.</span><span class="nx">fdm</span><span class="p">.</span><span class="nx">d</span><span class="p">),</span><span class="w"> </span><span class="nx">deviceName</span><span class="o">:</span><span class="w"> </span><span class="s1">'ImportedFDM'</span><span class="w"> </span><span class="p">},</span>
+<span class="w">        </span><span class="nx">WJET</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">deviceName</span><span class="o">:</span><span class="w"> </span><span class="s1">'ImportedWjet'</span><span class="w"> </span><span class="p">},</span>
+<span class="w">        </span><span class="nx">WEDM</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">deviceName</span><span class="o">:</span><span class="w"> </span><span class="s1">'ImportedWedm'</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">}),</span>
+<span class="p">};</span>
+<span class="nx">importedPayload</span><span class="p">.</span><span class="nx">settings</span><span class="p">.</span><span class="nx">devices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">ImportedFDM</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">mode</span><span class="o">:</span><span class="w"> </span><span class="s1">'FDM'</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">};</span>
+
+<span class="c1">// Uncheck "devices" so filterWorkspaceImport() keeps current.cdev (including WJET and WEDM).</span>
+<span class="nx">elementState</span><span class="p">.</span><span class="nx">set</span><span class="p">(</span><span class="s1">'key:devices'</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="nx">nextZipResult</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span></code></pre></div></td><td class="rg-why-cell">Executes manager.import_zip() through real conf/manager.js and conf/defaults.js covering corrupt zip, missing workspace.json, entry.async rejection, invalid JSON, alert dismissal ordering, ask=true forwarding, and cdev preservation/import including WJET and WEDM.</td></tr><tr><td class="rg-code-cell"><div class="rg-chunk-head"><span class="rg-chunk-ref"><a href="https://github.com/jeffc/grid-apps/blob/715e545881f6f65634d28ffaf6e5dd3fb0757d33/test/conf-settings-import.mjs#L323-L360" target="_blank" rel="noopener noreferrer">test/conf-settings-import.mjs#L323-L360</a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/commit/715e545881f6f65634d28ffaf6e5dd3fb0757d33" target="_blank" rel="noopener noreferrer">jeffc/grid-apps @ 715e5458</a></span></span><button class="rg-copy-btn" type="button" aria-label="Copy snippet">Copy</button></div><div class="rg-code-scroll"><pre class="rg-ln-col" aria-hidden="true">323
+324
+325
+326
+327
+328
+329
+330
+331
+332
+333
+334
+335
+336
+337
+338
+339
+340
+341
+342
+343
+344
+345
+346
+347
+348
+349
+350
+351
+352
+353
+354
+355
+356
+357
+358
+359
+360</pre><pre class="rg-pre highlight"><code>
+<span class="c1">// 1f. settingsImportZip(): valid zip with options.devices !== false imports new cdev including WJET and WEDM.</span>
+<span class="nx">resetTracking</span><span class="p">();</span>
+<span class="nx">elementState</span><span class="p">.</span><span class="nx">set</span><span class="p">(</span><span class="s1">'key:devices'</span><span class="p">,</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="nx">nextZipResult</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">files</span><span class="o">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="s1">'workspace.json'</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">async</span><span class="o">:</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">Promise</span><span class="p">.</span><span class="nx">resolve</span><span class="p">(</span><span class="nb">JSON</span><span class="p">.</span><span class="nx">stringify</span><span class="p">(</span><span class="nx">importedPayload</span><span class="p">))</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="p">};</span>
+<span class="nx">manager</span><span class="p">.</span><span class="nx">import_zip</span><span class="p">(</span><span class="ow">new</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="p">([]),</span><span class="w"> </span><span class="kc">true</span><span class="p">);</span>
+<span class="k">await</span><span class="w"> </span><span class="nx">flushMicrotasks</span><span class="p">();</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">confirmPrompts</span><span class="p">.</span><span class="nx">length</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="s1">'confirm dialog runs when ask=true'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">manager</span><span class="p">.</span><span class="nx">get</span><span class="p">().</span><span class="nx">cdev</span><span class="p">.</span><span class="nx">FDM</span><span class="p">.</span><span class="nx">deviceName</span><span class="p">,</span><span class="w"> </span><span class="s1">'ImportedFDM'</span><span class="p">,</span><span class="w"> </span><span class="s1">'FDM cdev imported when devices included'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">manager</span><span class="p">.</span><span class="nx">get</span><span class="p">().</span><span class="nx">cdev</span><span class="p">.</span><span class="nx">WJET</span><span class="p">.</span><span class="nx">deviceName</span><span class="p">,</span><span class="w"> </span><span class="s1">'ImportedWjet'</span><span class="p">,</span><span class="w"> </span><span class="s1">'WJET cdev preserved from imported workspace'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">manager</span><span class="p">.</span><span class="nx">get</span><span class="p">().</span><span class="nx">cdev</span><span class="p">.</span><span class="nx">WEDM</span><span class="p">.</span><span class="nx">deviceName</span><span class="p">,</span><span class="w"> </span><span class="s1">'ImportedWedm'</span><span class="p">,</span><span class="w"> </span><span class="s1">'WEDM cdev preserved from imported workspace'</span><span class="p">);</span>
+
+<span class="c1">// 2a. settingsImport(): new device with embedded 'default' process renames before devset() and saves both.</span>
+<span class="nx">resetTracking</span><span class="p">();</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">newDeviceImport</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">time</span><span class="o">:</span><span class="w"> </span><span class="mf">1700000001000</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">device</span><span class="o">:</span><span class="w"> </span><span class="s1">'MyPrinter'</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">code</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">mode</span><span class="o">:</span><span class="w"> </span><span class="s1">'FDM'</span><span class="p">,</span><span class="w"> </span><span class="nx">bedWidth</span><span class="o">:</span><span class="w"> </span><span class="mf">250</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="nx">process</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">processName</span><span class="o">:</span><span class="w"> </span><span class="s1">'default'</span><span class="p">,</span><span class="w"> </span><span class="nx">sliceHeight</span><span class="o">:</span><span class="w"> </span><span class="mf">0.2</span><span class="w"> </span><span class="p">},</span>
+<span class="p">};</span>
+<span class="nx">manager</span><span class="p">.</span><span class="k">import</span><span class="p">(</span><span class="nx">newDeviceImport</span><span class="p">,</span><span class="w"> </span><span class="kc">false</span><span class="p">);</span>
+<span class="k">await</span><span class="w"> </span><span class="nx">flushMicrotasks</span><span class="p">();</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">manager</span><span class="p">.</span><span class="nx">get</span><span class="p">().</span><span class="nx">devices</span><span class="p">.</span><span class="nx">MyPrinter</span><span class="p">.</span><span class="nx">bedWidth</span><span class="p">,</span><span class="w"> </span><span class="mf">250</span><span class="p">,</span><span class="w"> </span><span class="s1">'new device stored'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">manager</span><span class="p">.</span><span class="nx">get</span><span class="p">().</span><span class="nx">devproc</span><span class="p">.</span><span class="nx">MyPrinter</span><span class="p">,</span><span class="w"> </span><span class="s1">'MyPrinter'</span><span class="p">,</span><span class="w"> </span><span class="s2">"embedded 'default' renamed before devset()"</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">ok</span><span class="p">(</span><span class="nx">manager</span><span class="p">.</span><span class="nx">get</span><span class="p">().</span><span class="nx">sproc</span><span class="p">.</span><span class="nx">FDM</span><span class="p">.</span><span class="nx">MyPrinter</span><span class="p">,</span><span class="w"> </span><span class="s1">'embedded process stored under renamed key'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">saveCalls</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="s1">'devset() and procset() both call api.conf.save()'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">showDevicesCalls</span><span class="p">,</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="s1">'show.devices() called once'</span><span class="p">);</span>
+<span class="nx">assert</span><span class="p">.</span><span class="nx">equal</span><span class="p">(</span><span class="nx">confShowCalls</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="s1">'conf.show() skipped for embedded device process'</span><span class="p">);</span>
+
+<span class="c1">// 2b. settingsImport(): replacing an existing device prompts uc.confirm and saves only when confirmed.</span>
+<span class="nx">resetTracking</span><span class="p">();</span>
+<span class="nx">confirmResult</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="nx">manager</span><span class="p">.</span><span class="k">import</span><span class="p">({</span>
+<span class="w">    </span><span class="nx">time</span><span class="o">:</span><span class="w"> </span><span class="mf">1700000002000</span><span class="p">,</span></code></pre></div></td><td class="rg-why-cell">Exercises manager.import() directly for embedded &#x27;default&#x27; profile renaming before devset(), save calls, and replace-device confirmation accept/decline paths.</td></tr></tbody></table></div></div></div></details>
 </article>
 <nav class="pager" aria-label="Adjacent fix branches">
   <a class="pager-card" href="mass-fix-ui-sync-preferences-and-speeds.html"><span class="pager-dir">&lt;- Previous Branch</span><span class="pager-title">mass-fix-ui-sync-preferences-and-speeds</span></a>
