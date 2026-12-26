@@ -24,7 +24,14 @@ class OpRough extends CamOp {
         }
 
         if (op.all) {
-            shadowBase = [ newPolygon().centerRectangle(stock.center, stock.x, stock.y) ];
+            const wpos = widget.track.pos;
+            // Convert world-space stock.center into widget-local XY before prepare.js adds wmx/wmy.
+            const localCenter = {
+                x: (stock.center?.x ?? 0) - wpos.x,
+                y: (stock.center?.y ?? 0) - wpos.y,
+                z: stock.center?.z ?? 0
+            };
+            shadowBase = [ newPolygon().centerRectangle(localCenter, stock.x, stock.y) ];
         }
 
         let areas = POLY.flatten(POLY.expand(shadowBase, tool.fluteDiameter() / 2 - 0.001));
@@ -105,7 +112,8 @@ class OpRough extends CamOp {
                 down: op.down,
                 expand: 0,
                 smooth: 1,
-                outline: !op.omitthru,
+                // Pass omitthru directly so outline strips inner holes when omitthru is enabled.
+                outline: Boolean(op.omitthru),
                 ov_botz: op.ov_botz,
                 ov_topz: op.ov_topz,
                 rotated: true,

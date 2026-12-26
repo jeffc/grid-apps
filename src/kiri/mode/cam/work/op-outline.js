@@ -32,8 +32,9 @@ class OpOutline extends CamOp {
                 drape: true,
                 expand: 0,
                 mode: 'trace',
-                omitinner: omitvoid,
-                omitthru,
+                // Outside-only cuts exterior boundaries and ignores hidden omitthru.
+                omitinner: true,
+                omitthru: false,
                 ov_botz,
                 ov_topz,
                 over: op.wide ? op.step : 0,
