@@ -287,7 +287,7 @@ function rotate(x, y, z) {
  * @param {object} options - Options
  * @param {boolean} [options.deleteMerged=true] - If true, deletes original widgets after merge
  */
-function merge({ deleteMerged = true }) {
+function merge({ deleteMerged = true } = {}) {
     let sel = widgets();
     if (sel.length === 0) {
         sel = api.widgets.all();
