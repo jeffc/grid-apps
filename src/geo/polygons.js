@@ -544,6 +544,11 @@ export function unionFaces(polys, depth = 0) {
         const cellWidth = (maxX - minX) / gridSize;
         const cellHeight = (maxY - minY) / gridSize;
 
+        // If every polygon sits at the same point, skip partitioning and union directly
+        if (cellWidth <= 0 && cellHeight <= 0) {
+            return union(polys, 0, true, { wasm: false });
+        }
+
         // Partition polygons into grid cells
         const grid = Array(gridSize).fill(0).map(() => Array(gridSize).fill(0).map(() => []));
 
@@ -554,9 +559,9 @@ export function unionFaces(polys, depth = 0) {
             const cx = (bounds.minx + bounds.maxx) / 2;
             const cy = (bounds.miny + bounds.maxy) / 2;
 
-            // Clamp to grid bounds
-            let gx = Math.floor((cx - minX) / cellWidth);
-            let gy = Math.floor((cy - minY) / cellHeight);
+            // Guard against zero-span axes so 0 / 0 never produces NaN grid indices
+            let gx = cellWidth > 0 ? Math.floor((cx - minX) / cellWidth) : 0;
+            let gy = cellHeight > 0 ? Math.floor((cy - minY) / cellHeight) : 0;
             gx = Math.max(0, Math.min(gridSize - 1, gx));
             gy = Math.max(0, Math.min(gridSize - 1, gy));
 
@@ -571,14 +576,19 @@ export function unionFaces(polys, depth = 0) {
                 const cellPolys = grid[gx][gy];
                 if (cellPolys.length > 0) {
                     totalInCell += cellPolys.length;
-                    const cellUnion = unionFaces(cellPolys, depth + 1);
+                    // Avoid redundant recursion when all polygons collapse into a single cell
+                    const cellUnion = cellPolys.length === polys.length ?
+                        union(cellPolys, 0, true, { wasm: false }) :
+                        unionFaces(cellPolys, depth + 1);
                     cellResults.push(...cellUnion);
                 }
             }
         }
 
         // Union the cell results
-        polys = unionFaces(cellResults, depth + 1);
+        polys = cellResults.length < polys.length ?
+            unionFaces(cellResults, depth + 1) :
+            union(cellResults, 0, true, { wasm: false });
 
     } else {
         polys = union(polys, 0, true, { wasm: false });
@@ -922,14 +932,20 @@ export function fillArea(polys, angle, spacing, output, minLen, maxLen) {
     // store origin as start/affinity point for fill
     rayint.origin = newPoint(start.x, start.y, start.z);
 
+    // Size scanline half-length to the merged bbox diagonal instead of a fixed 1000 * spacing cap
+    let halfLen = SQRT(SQR(bounds.width()) + SQR(bounds.height())) + spacing,
+        rayScale = halfLen / spacing,
+        rayDX = raySlope.dx * rayScale,
+        rayDY = raySlope.dy * rayScale;
+
     for (i = 0; i < steps; i++) {
         lines.push([
             {
-                X: (start.x - raySlope.dx * 1000) * config.clipper,
-                Y: (start.y - raySlope.dy * 1000) * config.clipper
+                X: (start.x - rayDX) * config.clipper,
+                Y: (start.y - rayDY) * config.clipper
             },{
-                X: (start.x + raySlope.dx * 1000) * config.clipper,
-                Y: (start.y + raySlope.dy * 1000) * config.clipper
+                X: (start.x + rayDX) * config.clipper,
+                Y: (start.y + rayDY) * config.clipper
             }
         ]);
         start.x += stepX;
