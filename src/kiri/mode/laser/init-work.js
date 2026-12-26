@@ -90,8 +90,8 @@ function sliceEmitObjects(print, slice, groups, opt = { }) {
         for (let top of slice.offset) {
             let group = [];
             group.thick = slice.thick;
-            polyOut([ top ], group, "in");
-            polyOut(top.inner || [], group, "out");
+            polyOut(top.inner || [], group, "in");
+            polyOut([ top ], group, "out");
             groups.push(group);
         }
     }
@@ -116,7 +116,9 @@ function laser_slice(settings, widget, onupdate, ondone) {
         return ondone("invalid slice height");
     }
 
-    let { ctSliceSingle, ctSliceHeight, ctSliceHeightMin, ctOmitInner } = proc;
+    let { ctSliceSingle, ctSliceHeight, ctSliceHeightMin, ctOmitInner, ctOutStack } = proc;
+    // Gate ctOutStack on LASER mode so DRAG/WEDM ignore stale 3D stack flags when applying ctOutFilter.
+    ctOutStack = ctOutStack && settings.mode === 'LASER';
     let bounds = widget.getBoundingBox();
     let points = widget.getPoints();
     let indices = [];
@@ -166,7 +168,8 @@ function laser_slice(settings, widget, onupdate, ondone) {
             // optional cleaning, smoothing, filtering steps
             // if we're going to re-export an stl
             if (ctOutClean) {
-                tops.map(top => top.clean(true));
+                // Reassign cleaned array and skip open paths so clean() actually takes effect safely
+                tops = tops.map(top => top.isOpen() ? top : top.clean(true));
                 POLY.setZ(tops, z);
             }
             // running this here vs at output time seems to cause manifold issues ?!?
@@ -176,7 +179,8 @@ function laser_slice(settings, widget, onupdate, ondone) {
             //     tops = POLY.offset(tops, -ctOutSmooth);
             //     POLY.setZ(tops, z);
             // }
-            if (ctOutFilter) {
+            // Only apply ctOutFilter when 3D stack mode exposes the filter control in the UI
+            if (ctOutStack && ctOutFilter) {
                 tops = tops.filter(top => top.area() > ctOutFilter);
             }
             // for WireEDM, we commonly omit inner polys because we can't
@@ -309,10 +313,19 @@ async function laser_prepare(widgets, settings, update) {
             layers.push(gather);
         } else {
             // output a layer for each slice
+            // Flatten inner contours before their enclosing outer contours so holes cut first
+            function flattenInnerFirst(list, out = []) {
+                for (let poly of list || []) {
+                    if (poly.inner) {
+                        flattenInnerFirst(poly.inner, out);
+                    }
+                    out.push(poly);
+                }
+                return out;
+            }
             if (isKnife) {
                 for (let slice of widget.slices) {
-                    slice.offset = POLY
-                        .flatten(slice.offset)
+                    slice.offset = flattenInnerFirst(slice.offset)
                         .map(poly => generateDragKnifePath(poly, ctOutKnifeTip));
                     // for (let poly of slice.offset) {
                     //     addKnifeRadii(poly, ctOutKnifeTip);
@@ -323,8 +336,9 @@ async function laser_prepare(widgets, settings, update) {
                 }
             }
             let lastEmit;
-            let slices = ctOutStack ? widget.slices.reverse() : widget.slices;
-            for (let slice of slices) {
+            // Avoid shadowing outer numeric `slices` progress counter (which caused NaN updates)
+            let sliceList = ctOutStack ? widget.slices.reverse() : widget.slices;
+            for (let slice of sliceList) {
                 lastEmit = sliceEmitObjects(print, slice, layers, {simple: isKnife, lastEmit});
                 update((slices++ / totalSlices) * 0.5, "prepare");
             }
