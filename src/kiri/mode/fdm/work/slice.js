@@ -542,8 +542,12 @@ export function sliceOne(settings, widget, onupdate, ondone) {
                 point.y = np.x;
                 point.z = np.y;
                 if (anchor) {
+                    // anchor.len holds yoff * cos(angle); add back both cos and sin components.
+                    let rad = angle * (Math.PI / 180);
+                    let cosf = Math.cos(rad);
+                    let yoff = cosf ? anchor.len / cosf : 0;
                     point.y += anchor.len;
-                    point.z += anchor.len;
+                    point.z += yoff * Math.sin(rad);
                 }
             }
         }
@@ -1266,7 +1270,7 @@ function layerRender(slice, params, opt = {}) {
 export function slicePost(settings, onupdate) {
     // future home of brim and anchor generation
     let widgets = Object.values(self.kiri_worker.cache)
-        .filter(w => !w.meta.disabled)
+        .filter(w => !w.meta.disabled && w.slices && w.slices.length)
         .sort((a,b) => {
             return a.slices[0].z - b.slices[0].z
         });
@@ -1286,27 +1290,21 @@ export function slicePost(settings, onupdate) {
         widget.track.grid_id = tl.x * 100 + tl.y;
     }
 
-    // count extruders used
+    // count extruders used (defaulting unset anno.extruder to 0)
     let ext = [];
     for (let w of widgets) {
-        if (w.anno && w.anno.extruder >= 0) {
-            let e = w.anno.extruder;
-            if (ext.indexOf(e) < 0) {
-                ext.push(e);
-            }
+        let e = w.anno?.extruder ?? 0;
+        if (ext.indexOf(e) < 0) {
+            ext.push(e);
         }
     }
 
-    // sort widgets by first slice Z
-    widgets.sort((a,b) => {
-        return a.slices[0].z - b.slices[0].z;
-    });
-
     // remove anchor slices from other widgets (only with multi-material)
+    // keep belt support extension slices (index === -1 without belt.anchor)
     if (ext.length > 1) {
         // give first widget a pass since it should have the anchor
         for (let w of widgets.slice(1)) {
-            w.slices = w.slices.filter(s => s.index >= 0);
+            w.slices = w.slices.filter(s => !s.belt?.anchor);
         }
     }
 }

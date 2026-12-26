@@ -189,47 +189,57 @@ export function embossBeltPooch({ slices, widget, process, lineWidth, smin }) {
     }
 
     const { length, width, height, text } = process.pooch;
-    const { slope } = widget.belt;
-    let firstZ, firstI, lastZ, lastI, minX = 0, maxX = 0, maxY = 0;
+    const { slope, cosf, sinf, angle } = widget.belt;
+    const rad = (angle ?? 45) * (Math.PI / 180);
+    const useSinf = sinf ?? Math.sin(rad);
+    const useCosf = cosf ?? Math.cos(rad);
+    const useSlope = slope ?? (useSinf ? useCosf / useSinf : 1);
+    let firstZ, firstI = -1, lastZ, lastI = -1, minX = 0, maxX = 0, maxY = 0;
 
-    // locate suitable flat spot
-    for (let slice of slices) {
+    // locate suitable flat spot using actual array indices (anchors may precede index 0)
+    for (let sliceIdx = 0; sliceIdx < slices.length; sliceIdx++) {
+        let slice = slices[sliceIdx];
         let { belt } = slice;
-        if (!belt.touch) {
+        if (!belt?.touch) {
             continue;
         }
-        let index = slice.index;
         let z = slice.z;
         outer: for (let poly of slice.topPolys()) {
             for (let i=0, p=poly.points, l=p.length; i<l; i++) {
                 let p0 = p[i];
                 let p1 = p[(i + 1) % l];
-                let p0y = z - p0.y;
-                let p1y = z - p1.y;
-                let i_ok = lastI ? index - lastI === 1 : true
+                let p0y = (useSlope * z) - p0.y;
+                let p1y = (useSlope * z) - p1.y;
+                let i_ok = lastI >= 0 ? sliceIdx - lastI === 1 : true;
                 let y_ok = p0y > BELT.POOCH_Y_RANGE_MIN && p0y < BELT.POOCH_Y_RANGE_MAX &&
                           Math.abs(p0y - p1y) < BELT.POOCH_FLATNESS_TOLERANCE;
-                let x_ok = Math.abs(width - Math.abs(p1.x - p0.x)) < BELT.POOCH_WIDTH_TOLERANCE
+                let x_ok = Math.abs(width - Math.abs(p1.x - p0.x)) < BELT.POOCH_WIDTH_TOLERANCE;
                 if (y_ok && x_ok) {
                     if (i_ok) {
-                        firstZ = firstZ || z;
-                        firstI = firstI || index;
+                        if (firstZ === undefined) firstZ = z;
+                        if (firstI < 0) firstI = sliceIdx;
                         lastZ = z;
-                        lastI = index;
+                        lastI = sliceIdx;
                         minX = Math.min(p0.x, p1.x);
                         maxX = Math.max(p0.x, p1.x);
                         maxY = p0y;
                         break outer;
                     } else {
-                        firstZ = lastI = 0;
+                        firstZ = undefined;
+                        firstI = -1;
+                        lastI = -1;
                     }
                 }
             }
         }
     }
 
-    let dy = Math.abs(height - maxY * (1 / Math.sqrt(2)));
-    let dz = Math.abs(length - ((lastZ - firstZ) * Math.sqrt(2)));
+    if (firstI < 0 || lastI <= firstI || !useSinf) {
+        return;
+    }
+
+    let dy = Math.abs(height - maxY * useSinf);
+    let dz = Math.abs(length - ((lastZ - firstZ) / useSinf));
     if (dy < BELT.POOCH_DY_TOLERANCE && dz < BELT.POOCH_DZ_TOLERANCE) {
         // console.log('FOUND', { firstI, lastI, minX, maxX, maxY });
         let span = lastI - firstI - 2; // x = down the belt
@@ -273,9 +283,12 @@ export function embossBeltPooch({ slices, widget, process, lineWidth, smin }) {
             console.log((x).toString().padStart(2,0),str,maxp | 0,lines);
             if (lines.length) {
                 let slice = slices[firstI + x + 1];
+                if (!slice) {
+                    continue;
+                }
                 let supps = slice.supports = slice.supports || [];
                 let z = slice.z;
-                let y = z - smin - (lineWidth / 2);
+                let y = (useSlope * z) - smin - (lineWidth / 2);
                 for (let line of lines) {
                     supps.push(newPolygon()
                         .add(minX + line.start / 2, y, z)
@@ -300,15 +313,18 @@ export function embossBeltPooch({ slices, widget, process, lineWidth, smin }) {
  * @returns {void} Modifies widget.belt properties
  */
 export function finalizeBeltBounds({ slices, widget }) {
-    let bounds = newBounds();
     let slice = slices[0];
-    if (slice.tops) {
+    if (!slice) {
+        return;
+    }
+    let bounds = newBounds();
+    if (slice.tops?.length) {
         for (let top of slice.tops) {
             bounds.merge(top.poly.bounds);
         }
-    } else if (slice.supports) {
+    } else if (slice.supports?.length) {
         for (let poly of slice.supports) {
-            bounds.merge(poly);
+            bounds.merge(poly.bounds);
         }
     }
     widget.belt.miny = -bounds.miny;
