@@ -174,13 +174,13 @@ function renderPath(send) {
         const lp = last.point, np = next.point;
         last = next;
 
-        // render move line on client
-        send.data({ line: [ lp, np ]});
-
-        // dwell ops have no point
+        // dwell/gcode ops have no point; skip line emission before dereferencing endpoints
         if (!np || !lp) {
             return renderPath(send);
         }
+
+        // render move line on client
+        send.data({ line: [ lp, np ]});
 
         let dx = np.x - lp.x,
             dy = np.y - lp.y,
@@ -194,21 +194,32 @@ function renderPath(send) {
         // sub-divide long moves for animation and better boolean ops
         const md = Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz), dr);
         const st = Math.ceil(md / rezstep); // steps
-        const mx = dx / st, my = dy / st, mz = dz / st, ma = da / st;
+        // Guard zero-length moves so step increments and frame delay never divide by zero into NaN
+        const mx = st ? dx / st : 0,
+              my = st ? dy / st : 0,
+              mz = st ? dz / st : 0,
+              ma = st ? da / st : 0;
         const sd = Math.sqrt(mx * mx + my * my + mz * mz + ma * ma);
         const sp = next.speed;
         const moves = [];
-        for (let i = 0, x = lp.x, y = lp.y, z = lp.z, a = lp.a; i < st; i++) {
+        const hasA = lp.a !== undefined || np.a !== undefined;
+        for (let i = 0, x = lp.x, y = lp.y, z = lp.z, a = hasA ? (lp.a ?? 0) : undefined; i < st; i++) {
             moves.push({ x, y, z, a, md: sd, dx, dy, dz, da, sp });
             x += mx;
             y += my;
             z += mz;
-            a += ma;
+            if (hasA) {
+                a += ma;
+            }
         }
         // console.log({ dist: md, steps: st, speed: next.speed, moves });
 
-        // push last point
-        moves.push({ ...next.point, md: sd, sp });
+        // Push last point with motion deltas so renderMoves subtracts at the segment endpoint.
+        // Explicitly include a when hasA is true so transitions back to undefined finish at 0.
+        const endPoint = hasA
+            ? { ...next.point, a: np.a ?? 0, md: sd, dx, dy, dz, da, sp }
+            : { ...next.point, md: sd, dx, dy, dz, da, sp };
+        moves.push(endPoint);
         // console.log(...moves);
         renderMoves(id, moves, send);
     } else {
@@ -310,26 +321,31 @@ function toolUpdate(toolid, send) {
     if (tool.isBallMill()) {
         mesh = cylinder(tlen - frad * 2, frad, frad, 20, true)
             .add(sphere(frad, 20).translate(0, 0, -(tlen - frad * 2) / 2))
-            .add(cylinder(slen, srad, srad, 20, true).translate(0, 0, flen / 2));
+            .add(cylinder(slen, srad, srad, 20, true).translate(0, 0, flen / 2))
+            .translate(0, 0, (tlen - stockZ) / 2);
     } else if (tool.isTaperBall()) {
-        const { b, r } = tool.getBallTaperParams();
-        // taper length excludes most of ball
-        const taperLen = flen - b;
+        const { a, b, r } = tool.getBallTaperParams();
+        // Cone ends at the ball tangent height so the sphere sits flush with its bottom at -flen
+        const taperLen = Math.max(flen - r * (1 - Math.sin(a)), 0.001);
         // shaft at top
         mesh = cylinder(slen, srad, srad, 20, true).translate(0, 0, slen / 2)
             // taper cone in middle
             .add(cylinder(taperLen, b, frad, 20, true).translate(0, 0, -taperLen / 2))
-            // exposed ball at bottom
-            .add(sphere(r, 20).translate(0, 0, -taperLen));
+            // exposed ball at bottom tangent to cone wall
+            .add(sphere(r, 20).translate(0, 0, -(flen - r)))
+            // local frame starts at flute/shaft junction so tip sits at -flen
+            .translate(0, 0, flen - stockZ / 2);
     } else if (tool.isTaperMill()) {
         const trad = Math.max(tool.tipDiameter() / 2, 0.001);
         mesh = cylinder(slen, srad, srad, 20, true).translate(0, 0, slen / 2)
-            .add(cylinder(flen, trad, frad, 20, true).translate(0, 0, -flen / 2));
+            .add(cylinder(flen, trad, frad, 20, true).translate(0, 0, -flen / 2))
+            // local frame starts at flute/shaft junction so tip sits at -flen
+            .translate(0, 0, flen - stockZ / 2);
     } else {
         mesh = cylinder(tlen, frad, frad, 20, true)
-            .add(cylinder(slen, srad, srad, 20, true).translate(0, 0, flen / 2));
+            .add(cylinder(slen, srad, srad, 20, true).translate(0, 0, flen / 2))
+            .translate(0, 0, (tlen - stockZ) / 2);
     }
-    mesh = mesh.translate(0, 0, (tlen - stockZ) / 2);
     const raw = mesh.getMesh();
     const vertex = raw.vertProperties;
     const index = raw.triVerts;

@@ -141,10 +141,12 @@ function initPathMesh() {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     let track = lineTracker = {
         xro(p) {
+            if (!p) return;
             vec.set(p.x, p.y, p.z);
-            vec.applyAxisAngle(ang, p.a * A2R);
+            vec.applyAxisAngle(ang, (p.a ?? 0) * A2R);
         },
         add(p1, p2) {
+            if (!p1 || !p2) return;
             let ind = count * 6;
             track.xro(p1);
             pos[ind+0] = vec.x;
