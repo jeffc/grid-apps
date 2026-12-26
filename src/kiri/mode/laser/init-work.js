@@ -546,13 +546,16 @@ function exportElements(settings, output, onpre, onpoly, onpost, onpoint, onlaye
         min.y = 0;
     }
 
-    onpre(min, max, ctOutPower, ctOutSpeed);
+    // Pass computed bounds as an optional 5th argument so exportSVG frames transformed points inside viewBox
+    onpre(min, max, ctOutPower, ctOutSpeed, bounds);
 
     // output each layer with moves between them
     output.forEach((layer, index) => {
         // Seed from layer.thick because sliceEmitObjects stores thickness on the layer array
         let thick = layer.thick ?? 0;
         let color = 0;
+        let rawPoly = [];
+        let explicitOpen = undefined;
         layer.forEach((out, li) => {
             thick = out.thick ?? thick;
             point = out.point;
@@ -562,18 +565,37 @@ function exportElements(settings, output, onpre, onpoly, onpost, onpoint, onlaye
             if (out.emit) {
                 color = out.emit;
                 if (last && poly.length === 0) {
+                    rawPoly.push(last);
                     poly.push(onpoint(last));
                 }
+                if (out.open !== undefined) {
+                    explicitOpen = out.open;
+                }
+                rawPoly.push(point);
                 poly.push(onpoint(point));
             } else if (poly.length > 0) {
-                onpoly(poly, color, thick);
+                let closed = rawPoly.length >= 3 &&
+                    Math.abs(rawPoly[0].x - rawPoly[rawPoly.length - 1].x) < 1e-4 &&
+                    Math.abs(rawPoly[0].y - rawPoly[rawPoly.length - 1].y) < 1e-4;
+                let open = explicitOpen ?? !closed;
+                poly.open = open;
+                onpoly(poly, color, thick, open);
                 poly = [];
+                rawPoly = [];
+                explicitOpen = undefined;
             }
             last = point;
         });
         if (poly.length > 0) {
-            onpoly(poly, color, thick);
+            let closed = rawPoly.length >= 3 &&
+                Math.abs(rawPoly[0].x - rawPoly[rawPoly.length - 1].x) < 1e-4 &&
+                Math.abs(rawPoly[0].y - rawPoly[rawPoly.length - 1].y) < 1e-4;
+            let open = explicitOpen ?? !closed;
+            poly.open = open;
+            onpoly(poly, color, thick, open);
             poly = [];
+            rawPoly = [];
+            explicitOpen = undefined;
         }
     });
 
@@ -754,12 +776,20 @@ function exportSVG(settings, data, cut_color) {
     exportElements(
         settings,
         data,
-        function(min, max) {
-            let width = (max.x - min.x),
-                height = (max.y - min.y);
-            dx = min.x;
-            dy = min.y;
-            my = max.y;
+        function(min, max, pct, speed, bounds) {
+            // Frame SVG viewBox around actual transformed point bounds so centered geometry is not clipped
+            let hasBounds = bounds &&
+                isFinite(bounds.minx) && isFinite(bounds.maxx) &&
+                isFinite(bounds.miny) && isFinite(bounds.maxy);
+            let bx0 = hasBounds ? bounds.minx : min.x;
+            let bx1 = hasBounds ? bounds.maxx : max.x;
+            let by0 = hasBounds ? bounds.miny : min.y;
+            let by1 = hasBounds ? bounds.maxy : max.y;
+            let width = bx1 - bx0,
+                height = by1 - by0;
+            dx = bx0;
+            dy = by0;
+            my = by1;
             lines.push('<?xml version="1.0" standalone="no"?>');
             lines.push('<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">');
             let svg = ['<svg xmlns="http://www.w3.org/2000/svg"'];
@@ -807,7 +837,8 @@ function exportSVG(settings, data, cut_color) {
         function(point) {
             z = ctOutStack ? (point.zi ?? point.z) : undefined;
             let px = point.x - dx;
-            let py = my - point.y - dy;
+            // Flip Y relative to max.y without subtracting min.y a second time
+            let py = my - point.y;
             // convert to imperial for stacked
             if (ctOutInches) {
                 px /= 25.4;
@@ -817,8 +848,10 @@ function exportSVG(settings, data, cut_color) {
         },
         function(layer, z, thick, layers) {
             if (zcolor) {
-                zcolor = Math.round(((layer + 1) / layers) * 0xffffff).toString(16);
-                zcolor = `#${zcolor.padStart(6,0)}`;
+                // Keep layer stroke colors in #000000..#aaaaaa so the final/single layer is never invisible #ffffff
+                let ratio = layers > 1 ? layer / (layers - 1) : 0;
+                let hex = Math.round(ratio * 0xaa).toString(16).padStart(2, '0');
+                zcolor = `#${hex}${hex}${hex}`;
             }
         }
     );
@@ -831,6 +864,11 @@ function exportSVG(settings, data, cut_color) {
  */
 function exportDXF(settings, data) {
     let lines = [];
+    let { ctOutInches, ctOutStack } = settings.process;
+    // Only emit stacked Z coordinates in LASER mode so DRAG/WEDM exports stay 2D.
+    let isLaser = settings.mode === 'LASER';
+    ctOutStack = ctOutStack && isLaser;
+    let scale = ctOutInches ? 1 / 25.4 : 1;
 
     exportElements(
         settings,
@@ -841,6 +879,10 @@ function exportDXF(settings, data) {
                 "SECTION",
                 "  2",
                 "HEADER",
+                "  9",
+                "$INSUNITS",
+                " 70",
+                ctOutInches ? "1" : "4",
                 "  0",
                 "ENDSEC",
                 "  0",
@@ -861,7 +903,7 @@ function exportDXF(settings, data) {
                 "ENTITIES",
             ]);
         },
-        function(poly) {
+        function(poly, color, thick, open) {
             lines.appendAll([
                 "  0",
                 "POLYLINE",
@@ -870,7 +912,7 @@ function exportDXF(settings, data) {
                 "  66",
                 "1",
                 "  70",
-                "1",
+                open ? "0" : "1",
             ]);
 
             poly.forEach(point => {
@@ -884,6 +926,12 @@ function exportDXF(settings, data) {
                     ' 20',
                     point.y
                 ]);
+                if (point.z !== undefined) {
+                    lines.appendAll([
+                        ' 30',
+                        point.z
+                    ]);
+                }
             });
 
             lines.appendAll([
@@ -906,7 +954,12 @@ function exportDXF(settings, data) {
             ]);
         },
         function(point) {
-            return {x:point.x,y:point.y};
+            let zval = ctOutStack ? (point.zi ?? point.z) * scale : undefined;
+            return {
+                x: base.util.round(point.x * scale, 4),
+                y: base.util.round(point.y * scale, 4),
+                z: zval !== undefined ? base.util.round(zval, 4) : undefined
+            };
         }
     );
 
