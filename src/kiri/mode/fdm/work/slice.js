@@ -1554,7 +1554,7 @@ function layerSparseFill(slice, options = {}) {
  * 'expand' is used for top offsets in SLA mode
  */
 export function layerDiff(slice, options = {}) {
-    const { sla, grow, area, thick } = options;
+    const { sla, grow, area, thick, fakedown } = options;
 
     if (slice.index < 0 || slice.xray !== undefined) {
         return;
@@ -1564,7 +1564,8 @@ export function layerDiff(slice, options = {}) {
         top = slice,
         down = slice.down || newSlice(-1),
         topInner = sla ? top.topPolys() : top.topInners(),
-        downInner = sla ? down.topPolys() : down.topInners(),
+        // Treat synthetic raft layers below an SLA model as empty so base caps are detected
+        downInner = sla ? (down.synth ? [] : down.topPolys()) : down.topInners(),
         bridges = top.bridges = [],
         flats = down.flats = [];
 
@@ -1598,7 +1599,12 @@ export function layerDiff(slice, options = {}) {
 }
 
 function layerDiffDone({ slice, bridges, flats, newBridges, newFlats, options }) {
-    const { sla, grow, area, thick } = options;
+    const { sla, grow, area, thick, fakedown } = options;
+
+    // Skip base bridge generation in SLA mode when slaOpenBase disables fakedown
+    if (sla && !fakedown && (!slice.down || slice.down.synth)) {
+        newBridges = [];
+    }
 
     // console.log(slice.z, { newBridges, newFlats });
     newBridges = newBridges.filter(p => p.areaDeep() >= area && p.thickness(true) >= thick);

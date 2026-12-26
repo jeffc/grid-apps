@@ -73,12 +73,6 @@ export function sla_slice(settings, widget, onupdate, ondone) {
     async function onSliceDone(slices) {
         // remove empty slices
         slices = widget.slices = slices.filter(slice => slice.tops.length);
-        if (!process.slaOpenTop && !process.xray) {
-            // re-add last empty slice for closed top
-            let cap = newSlice(bounds.max.z + height);
-            cap.index = slices.last().index + 1;
-            slices.push(cap);
-        }
         // prepend raft layers to slices array
         if (process.slaSupportEnable && process.slaSupportLayers > 0) {
             let layers = process.slaSupportLayers,
@@ -134,7 +128,10 @@ export function sla_slice(settings, widget, onupdate, ondone) {
             slices[i-1].up = slices[i];
             slices[i].down = slices[i-1];
         }
-        let solidLayers = Math.round(process.slaShell / process.slaSlice);
+        // Ensure any positive shell thickness yields at least one solid wall/cap layer
+        let solidLayers = process.slaShell > 0
+            ? Math.max(1, Math.round(process.slaShell / (process.slaSlice || process.slaShell)))
+            : 0;
         // compute total work for progress bar
         work_total = [
             5,  // shell
@@ -168,6 +165,38 @@ export function sla_slice(settings, widget, onupdate, ondone) {
                 slice.unioned = POLY.nest(POLY.flatten(slice.topShells()));
             }
             forSlices(slices, 10, doUnionSolid, "solid");
+            // Project base and top caps onto hollowed slices when ends are closed
+            if (!process.slaOpenBase || !process.slaOpenTop) {
+                let modelSlices = slices.filter(s => !s.synth && s.tops.length);
+                if (!process.slaOpenBase) {
+                    for (let i = 0; i < modelSlices.length; i++) {
+                        let src = modelSlices[i];
+                        let capPolys = src.bridges?.length ? src.bridges : (i === 0 ? src.topPolys() : null);
+                        if (!capPolys?.length) continue;
+                        for (let k = 0; k < solidLayers && i + k < modelSlices.length; k++) {
+                            let dst = modelSlices[i + k];
+                            let clipped = POLY.trimTo(capPolys.map(p => p.clone(true).setZ(dst.z)), dst.topPolys());
+                            if (clipped.length) {
+                                dst.unioned = POLY.union(dst.unioned.concat(clipped), 0, true);
+                            }
+                        }
+                    }
+                }
+                if (!process.slaOpenTop) {
+                    for (let i = modelSlices.length - 1; i >= 0; i--) {
+                        let src = modelSlices[i];
+                        let capPolys = src.flats?.length ? src.flats : (i === modelSlices.length - 1 ? src.topPolys() : null);
+                        if (!capPolys?.length) continue;
+                        for (let k = 0; k < solidLayers && i - k >= 0; k++) {
+                            let dst = modelSlices[i - k];
+                            let clipped = POLY.trimTo(capPolys.map(p => p.clone(true).setZ(dst.z)), dst.topPolys());
+                            if (clipped.length) {
+                                dst.unioned = POLY.union(dst.unioned.concat(clipped), 0, true);
+                            }
+                        }
+                    }
+                }
+            }
         } else {
             forSlices(slices, 10, (slice) => {
                 if (slice.synth) return;
