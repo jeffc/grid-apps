@@ -951,7 +951,7 @@ const Group = Widget.Groups = {
     },
 
     merge(widgets) {
-        let grps = widgets.map(w => w.group).uniq();
+        let grps = [...new Set(widgets.map(w => w.group))];
         if (grps.length > 1) {
             let root = grps.shift();
             let rpos = root[0].track.pos;
@@ -980,7 +980,7 @@ const Group = Widget.Groups = {
     },
 
     split(widgets) {
-        for (let group of widgets.map(w => w.group).uniq()) {
+        for (let group of new Set(widgets.map(w => w.group))) {
             groups.splice(groups.indexOf(group),1);
             for (let widget of group) {
                 let nugroup = Group.forid(widget.id);
