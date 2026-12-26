@@ -18,6 +18,7 @@ function settings() {
 
 function unitsSave() {
     api.conf.update({ controller: true });
+    api.conf.save();
     platform.update_size();
 }
 
@@ -58,6 +59,7 @@ function detailSave() {
 function speedSave() {
     const ui = getUI();
     settings().controller.showSpeeds = ui.showSpeeds.checked;
+    api.conf.save();
     api.view.update_speeds();
 }
 
