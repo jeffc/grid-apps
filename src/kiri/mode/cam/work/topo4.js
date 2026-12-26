@@ -172,9 +172,13 @@ export class Topo {
         let toolPos = tool.slice();
         let minz = Infinity;
         for (let i=0; i<toolPos.length; i += 3) {
-            // toolPos[i+2] = -toolPos[i+2];
-            toolBounds.expandByPoint({ x: 0, y: 0, z: toolPos[i+2] });
-            minz = Math.min(minz,toolPos[i+2]);
+            // Convert profile XY grid offsets to mm so wider tool shafts expand toolBounds.
+            toolBounds.expandByPoint({
+                x: toolPos[i] * resolution,
+                y: toolPos[i + 1] * resolution,
+                z: toolPos[i + 2]
+            });
+            minz = Math.min(minz, toolPos[i+2]);
         }
         let toolData = { positions: toolPos, bounds: toolBounds };
 
@@ -195,7 +199,29 @@ export class Topo {
             radialRotationOffset: 90
         });
         let xStep = Math.max(1, Math.round(this.step / resolution));
+        // Match the (x, -y, z + zoff) transform applied to vertices in slice() and sliceGPU().
         let boundsOverride = this.bounds.clone();
+        const zoff = this.zoff || 0;
+        const oldMinY = boundsOverride.min.y;
+        const oldMaxY = boundsOverride.max.y;
+        boundsOverride.min.y = -oldMaxY;
+        boundsOverride.max.y = -oldMinY;
+        boundsOverride.min.z += zoff;
+        boundsOverride.max.z += zoff;
+        // Pre-center vertices and boundsOverride in YZ so raster-path.js does not discard
+        // offStart/offEnd X trimming when recentering non-zero YZ centers.
+        const centerY = (boundsOverride.min.y + boundsOverride.max.y) / 2;
+        const centerZ = (boundsOverride.min.z + boundsOverride.max.z) / 2;
+        if (Math.abs(centerY) > 0.001 || Math.abs(centerZ) > 0.001) {
+            for (let i = 0; i < vertices.length; i += 3) {
+                vertices[i + 1] -= centerY;
+                vertices[i + 2] -= centerZ;
+            }
+            boundsOverride.min.y -= centerY;
+            boundsOverride.max.y -= centerY;
+            boundsOverride.min.z -= centerZ;
+            boundsOverride.max.z -= centerZ;
+        }
         boundsOverride.min.x += offStart * units;
         boundsOverride.max.x -= offEnd * units;
         await gpu.loadTool({

@@ -196,6 +196,8 @@ class Tool {
                     }
                     toolOffset.push(dx, dy, z_offset);
                 } else if (flute_len && larger_shaft && dist_from_center <= pix_sh_rad_float) {
+                    // Track wider shaft offsets in maxo so CPU lathe keeps shaft-collision segments.
+                    maxo = Math.max(maxo, dx, dy);
                     // shaft offset points
                     toolOffset.push(dx, dy, -flute_len);
                 }
