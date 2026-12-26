@@ -88,6 +88,18 @@ export function imageToRowMajor(image, width, height, map) {
     return data;
 }
 
+/**
+ * Rescale JS-fallback canvas red intensity (200) back to full 255 exposure
+ * while preserving 0, 255, and proportional intermediate grayscale values.
+ */
+export function normalizePixel(value) {
+    value = value || 0;
+    if (value === 0 || value === 255) {
+        return value;
+    }
+    return Math.min(255, Math.round(value * 255 / 200));
+}
+
 export function round(value) {
     return Number.parseFloat(Number(value || 0).toFixed(5));
 }

@@ -41,7 +41,8 @@ export function createProcessMetadata(device, process) {
         bottomLightPWM,
         motion: device.slaMotion || "normal",
         firstLayerOffset: number(process.slaFirstOffset),
-        antiAlias: intValue(process.slaAntiAlias, 1)
+        // Rasterizer currently emits binary 0/255 layers; report 1x rather than misstating AA
+        antiAlias: 1
     };
 }
 

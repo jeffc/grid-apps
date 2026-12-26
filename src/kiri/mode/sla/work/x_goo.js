@@ -1,6 +1,6 @@
 /** Copyright Stewart Allen <sa@grid.space> -- All Rights Reserved */
 
-import { imageToRowMajor, renderRasterLayers, round } from './raster.js';
+import { imageToRowMajor, normalizePixel, renderRasterLayers, round } from './raster.js';
 import { createLayerMetadata, createProcessMetadata, estimatePrintTime, motionFor } from './meta.js';
 
 const FAMILY = "GOO";
@@ -113,7 +113,8 @@ function writeHeader(writer, params) {
     writer.writeString(device.slaMachineName || device.deviceName || rec.machine, 32);
     writer.writeString("DLP", 32);
     writer.writeString("Grid.Space", 32);
-    writer.writeU16(process.slaAntiAlias || 1);
+    // Binary WASM rasterizer emits 0/255 masks without edge AA; report 1x honestly in header
+    writer.writeU16(1);
     writer.writeU16(1);
     writer.writeU16(0);
     writer.writeBytes(previewSmall.image);
@@ -370,17 +371,6 @@ function writeRun(output, color, previous, run) {
         output.push(...ext);
         run -= stride;
     }
-}
-
-function normalizePixel(value) {
-    value = value || 0;
-    if (value === 0 || value === 255) {
-        return value;
-    }
-
-    // The JS fallback rasterizer paints red at 200, so rescale that range to
-    // retain binary cure strength while preserving antialiased edge values.
-    return Math.min(255, Math.round(value * 255 / 200));
 }
 
 function decodeRLE(input, pixelCount) {

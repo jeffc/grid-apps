@@ -3,7 +3,7 @@
 import { JSZip } from '../../../../ext/jszip-esm.js';
 import { PNG } from '../../../../ext/pngjs.esm.js';
 import { photon } from './x_photon.js';
-import { imageToRowMajor, renderRasterLayers, round } from './raster.js';
+import { imageToRowMajor, normalizePixel, renderRasterLayers, round } from './raster.js';
 import { createLayerMetadata, createProcessMetadata } from './meta.js';
 
 const FORMAT = "rsla";
@@ -90,7 +90,8 @@ function createManifest(params) {
 }
 
 function imageToPNG(image, width, height) {
-    let data = imageToRowMajor(image, width, height, value => value ? 255 : 0);
+    // Normalize JS-fallback 200 -> 255 while preserving intermediate grayscale values
+    let data = imageToRowMajor(image, width, height, normalizePixel);
     return PNG.sync.write({ width, height, data }, {
         colorType: 0,
         inputColorType: 0,
