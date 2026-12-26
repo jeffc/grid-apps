@@ -68,7 +68,7 @@ export function tip2tipJoin(paths, startPoint, mergeDist) {
         }
         if (newp.length && dist < mergeDist) {
             let lastpath = newp.peek();
-            newp.push(newPolygon().addPoints([
+            newp.push(newPolygon().setOpen().addPoints([
                 lastpath.last(),
                 next.path.first()
             ]));
@@ -111,11 +111,11 @@ export function poly2polyEmit(array, startPoint, emitter, opt = {}) {
                     continue;
                 }
                 if (d2l < mindist && d2l < d2f && opt.swapdir !== false) {
-                    poly.reverse();
-                    found = { poly: poly, index: 0, point: poly.first() };
+                    // Defer reversing until after the scan so losing candidates are never mutated
+                    found = { poly: poly, index: 0, point: poly.last(), reverse: true };
                     mindist = d2l;
                 } else if (d2f < mindist) {
-                    found = { poly: poly, index: 0, point: poly.first() };
+                    found = { poly: poly, index: 0, point: poly.first(), reverse: false };
                     mindist = d2f;
                 }
                 continue;
@@ -131,11 +131,19 @@ export function poly2polyEmit(array, startPoint, emitter, opt = {}) {
                 }
             });
         }
-        if (!found || opt.term) {
+        if (!found) {
             break;
+        }
+        if (found.reverse) {
+            found.poly.reverse();
+            found.point = found.poly.first();
         }
         found.poly[marker] = true;
         startPoint = emitter(found.poly, found.index, ++count, startPoint) || found.point;
+        // Stop after emitting the winning polygon when single-match termination is requested
+        if (opt.term) {
+            break;
+        }
     }
 
     // undo delete marks
