@@ -7,6 +7,7 @@ import { api } from '../app/api.js';
 import { conf } from '../app/conf/defaults.js';
 import { client } from '../app/workers.js';
 import { load } from '../../load/file.js';
+import { LASER } from '../mode/laser/init-work.js';
 import { newWidget } from '../app/widget.js';
 
 class Engine {
@@ -209,6 +210,9 @@ class Engine {
             client.prepare(this.settings, update => {
                 this.listener({ prepare: { update } });
             }, done => {
+                if (done && done.error) {
+                    return reject(done.error);
+                }
                 this.listener({ prepare: { done: true } });
                 accept(this);
             });
@@ -223,8 +227,15 @@ class Engine {
                     this.listener({ export: { segment } });
                     output.push(segment);
                 }
-            }, done => {
+            }, (done, error) => {
+                if (error) {
+                    return reject(error);
+                }
                 this.listener({ export: { done } });
+                // 2D modes return raw layer arrays via done so the browser modal can export SVG/DXF/OBJ/G-code
+                if (!output.length && Array.isArray(done)) {
+                    return accept(LASER.exportGCode(this.settings, done));
+                }
                 accept(output.join('\r\n'));
             });
         });

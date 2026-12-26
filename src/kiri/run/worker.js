@@ -761,6 +761,9 @@ const dispatch = {
 
             send.data({ progress: 1, message: "transfer" });
             send.done({ done: true, minSpeed, maxSpeed });
+        }).catch(error => {
+            // Forward prepare rejections instead of dropping them as unhandled rejections
+            send.done({ error: String(error) });
         });
     },
 
