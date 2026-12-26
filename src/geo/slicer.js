@@ -152,8 +152,8 @@ export async function slice(points, options = {}) {
     }
 
     /** short-circuit for microscopic and invalid objects */
-    if (zSpan == 0 || zSum == 0 || points.length == 0) {
-        return {};
+    if (zSpan <= 0 || zSum == 0 || points.length == 0) {
+        return { slices: [], points, zMin, zMax, zIndexes, zFlat };
     }
 
     // create empty buckets

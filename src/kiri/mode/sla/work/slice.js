@@ -208,7 +208,7 @@ export function sla_slice(settings, widget, onupdate, ondone) {
             return onupdate(0.0 + v * 0.25);
         }
     }).then(output => {
-        let slices = widget.slices = output.slices.map(data => {
+        let slices = widget.slices = (output?.slices || []).map(data => {
             let { z, lines, groups } = data;
             let tops = POLY.nest(groups);
             return newSlice(z).addTops(tops);

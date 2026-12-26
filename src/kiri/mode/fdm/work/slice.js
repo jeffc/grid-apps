@@ -449,7 +449,7 @@ export function sliceOne(settings, widget, onupdate, ondone) {
     // z index order should be bottom up at this point
     async function decodeSlices(output) {
         // post process slices and re-incorporate missing meta-data
-        slices = output.slices.map(data => {
+        slices = (output?.slices || []).map(data => {
             let { z, clip, lines, groups, changes } = data;
             if (!data.tops) return null;
             let slice = newSlice(z).addTops(data.tops, { minArea: CONSTANTS.MIN_POLY_AREA });
@@ -719,10 +719,15 @@ export function sliceOne(settings, widget, onupdate, ondone) {
      * layers detected and marked for solid fill
      */
     async function processSolidLayers(plo, phi) {
+        // exclude the trailing empty sentinel slice from top-layer accounting
+        const realCount = Math.max(0, slices.length - 1);
         forSlices(plo, phi, slice => {
+            if (slice.index >= realCount) {
+                return;
+            }
             let range = slice.params;
             let isBottom = slice.index < bottomLayers;
-            let isTop = topLayers && slice.index > slices.length - topLayers - 1;
+            let isTop = topLayers && slice.index > realCount - topLayers - 1;
             let isDense = range.sliceFillSparse > CONSTANTS.DENSE_INFILL_THRESHOLD;
             let isSolid = (isBottom || ((isTop || isDense) && !vaseMode));
             let solidWidth = isSolid ? range.sliceFillWidth || 1 : 0;
@@ -730,7 +735,7 @@ export function sliceOne(settings, widget, onupdate, ondone) {
                 let fillSpace = fillSpacing * solidWidth;
                 layerMakeSolid({ slice, spacing: fillSpace, angle: sliceFillAngle });
             }
-            if (slice.index === slices.length - 1) {
+            if (slice.index === realCount - 1) {
                 slice.isFlatsLayer = true;
             }
             sliceFillAngle = (sliceFillAngle + 90.0) % 360;
@@ -796,8 +801,10 @@ export function sliceOne(settings, widget, onupdate, ondone) {
             layerFillSolids({ slice, spacing: fillSpace, angle: sliceFillAngle, minArea: solidMinArea, promises });
             sliceFillAngle = (sliceFillAngle + 90.0) % 360;
         }, "fill solids");
-        // very last layer (top) is set to finish solid rate
-        slices.last().finishSolids = true
+        // very last real layer (top) is set to finish solid rate
+        if (slices.length > 1) {
+            slices[slices.length - 2].finishSolids = true;
+        }
         if (promises) {
             await tracker(promises, (i, t) => {
                 trackupdate(i / t, div[1].lo, div[1].hi);
@@ -965,18 +972,22 @@ export function sliceOne(settings, widget, onupdate, ondone) {
             }
         }).reverse();
 
+        // exit if no slices detected with tops before adding a sentinel
+        if (!slices || slices.length === 0) {
+            widget.slices = slices || [];
+            return;
+        }
+
         // inject one empty slice at the top so that
         // top layer flats are detected properly
-        slices.push(newSlice(slices.peek().index + 1));
+        const last = slices.peek();
+        const top = newSlice(last.z + (last.height || sliceHeight));
+        top.index = last.index + 1;
+        slices.push(top);
 
         // attach slices to widget since the
         // variable will not be replaced after this
         widget.slices = slices;
-
-        // exit if no slices detected with tops
-        if (!slices || slices.length === 0) {
-            return;
-        }
 
         // connect slices into linked list for island/bridge projections
         for (let i=1; i<slices.length; i++) {

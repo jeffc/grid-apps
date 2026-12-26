@@ -74,7 +74,7 @@ class Slice {
         if (this.topFlatRoutes) {
             return this.topFlatRoutes;
         }
-        let topShells0 = this.tops.map(top => top.shells[0]).filter(p => p);
+        let topShells0 = this.tops.map(top => top.shells?.[0]).filter(p => p);
         return this.topFlatRoutes = POLY.flatten(topShells0.clone(true), [], true);
     }
 
