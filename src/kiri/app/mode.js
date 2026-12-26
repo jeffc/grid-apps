@@ -90,10 +90,15 @@ function setMode(mode, lock, then) {
     api.conf.load();
     // Refresh the selectors without replacing an already cached device.
     api.devices.refresh(hasCachedDevice);
+    if (hasCachedDevice) {
+        // Sync device checkboxes, edit flags, and laser UI when reusing a cached device profile
+        api.devices.sync_ui(current.device, current.device.deviceName, mode);
+    }
     api.conf.save();
     // trigger settings event
     api.event.emit('settings', settings.get());
     // other housekeeping
+    platform.update_size();
     platform.update_selected();
     selection.update_bounds(api.widgets.all());
     api.conf.update_fields();
