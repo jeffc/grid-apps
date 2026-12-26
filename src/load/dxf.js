@@ -39,7 +39,7 @@ export function parse(text, opt = { }) {
 
     // Stitch together open paths that share endpoints (tolerance in mm now)
     const tolerance = Math.max(0.001, segmentSize * 0.001); // 0.1% of segment size, min 0.001mm
-    const stitchedEntities = stitchPaths(entities, tolerance);
+    const stitchedEntities = stitchPaths(entities, tolerance, segmentSize, minSegments);
 
     // Convert entities to polygons (no scaling needed, already in mm)
     for (let entity of stitchedEntities) {
@@ -165,8 +165,8 @@ export function parse(text, opt = { }) {
             poly.setOpen(true);
             polys.push(poly);
         } else if (entity.type === 'SPLINE') {
-            // Convert NURBS spline to polyline by sampling (already in mm)
-            if (entity.controlPoints.length < 2) {
+            // Convert NURBS spline (or fit-point-only spline) to polyline by sampling (already in mm)
+            if (entity.controlPoints.length < 2 && (!entity.fitPoints || entity.fitPoints.length < 2)) {
                 continue;
             }
 
@@ -471,6 +471,8 @@ function parseSpline(lines, start) {
     let degree = 3; // default cubic
     let closed = false;
     const controlPoints = [];
+    const fitPoints = [];
+    const weights = [];
     const knots = [];
     let numKnots = 0;
     let numControlPoints = 0;
@@ -490,6 +492,10 @@ function parseSpline(lines, start) {
             // Knot value
             knots.push(parseFloat(value));
         }
+        if (code === '41') {
+            // Rational control-point weight
+            weights.push(parseFloat(value));
+        }
         if (code === '10') {
             // Control point X - start new point
             controlPoints.push({ x: parseFloat(value), y: 0, z: 0 });
@@ -502,23 +508,37 @@ function parseSpline(lines, start) {
             // Control point Z
             controlPoints[controlPoints.length - 1].z = parseFloat(value);
         }
+        if (code === '11') {
+            // Fit point X - start new fit point
+            fitPoints.push({ x: parseFloat(value), y: 0, z: 0 });
+        }
+        if (code === '21' && fitPoints.length > 0) {
+            fitPoints[fitPoints.length - 1].y = parseFloat(value);
+        }
+        if (code === '31' && fitPoints.length > 0) {
+            fitPoints[fitPoints.length - 1].z = parseFloat(value);
+        }
 
         if (code === '0') {
-            return { type: 'SPLINE', degree, closed, knots, controlPoints, endIndex: i };
+            return { type: 'SPLINE', degree, closed, knots, weights, controlPoints, fitPoints, numKnots, numControlPoints, endIndex: i };
         }
 
         i += 2;
     }
 
-    return { type: 'SPLINE', degree, closed, knots, controlPoints, endIndex: i };
+    return { type: 'SPLINE', degree, closed, knots, weights, controlPoints, fitPoints, numKnots, numControlPoints, endIndex: i };
 }
 
 // Evaluate NURBS B-spline curve to generate sample points (entities already scaled to mm)
 function evaluateSpline(entity, segmentSize, minSegments) {
-    const { degree, controlPoints, knots, closed } = entity;
+    const { degree, controlPoints, fitPoints, knots, weights, closed } = entity;
 
-    if (controlPoints.length < degree + 1 || knots.length === 0) {
-        // Degenerate spline, just return control points
+    if (controlPoints.length < 2 && fitPoints && fitPoints.length >= 2) {
+        return fitPoints.map(p => newPoint(p.x, p.y, p.z));
+    }
+
+    // Require a full knot vector (controlPoints.length + degree + 1) to avoid undefined knot bounds.
+    if (controlPoints.length < degree + 1 || knots.length < controlPoints.length + degree + 1) {
         return controlPoints.map(p => newPoint(p.x, p.y, p.z));
     }
 
@@ -538,7 +558,7 @@ function evaluateSpline(entity, segmentSize, minSegments) {
     const knotStart = knots[degree];
     const knotEnd = knots[knots.length - degree - 1];
 
-    if (knotStart >= knotEnd) {
+    if (!Number.isFinite(knotStart) || !Number.isFinite(knotEnd) || knotStart >= knotEnd) {
         // Invalid knot vector, return control points
         return controlPoints.map(p => newPoint(p.x, p.y, p.z));
     }
@@ -546,15 +566,15 @@ function evaluateSpline(entity, segmentSize, minSegments) {
     // Sample the curve
     for (let i = 0; i <= numSamples; i++) {
         const t = knotStart + (i / numSamples) * (knotEnd - knotStart);
-        const point = evaluateNURBS(t, degree, controlPoints, knots);
+        const point = evaluateNURBS(t, degree, controlPoints, knots, weights);
         points.push(newPoint(point.x, point.y, point.z));
     }
 
     return points;
 }
 
-// Evaluate a single point on a NURBS curve using De Boor's algorithm
-function evaluateNURBS(t, degree, controlPoints, knots) {
+// Evaluate a single point on a rational NURBS curve using Cox-de Boor basis functions
+function evaluateNURBS(t, degree, controlPoints, knots, weights = []) {
     const n = controlPoints.length - 1;
 
     // Clamp t to valid range
@@ -607,15 +627,21 @@ function evaluateNURBS(t, degree, controlPoints, knots) {
         }
     }
 
-    // Compute curve point as weighted sum of control points
-    let x = 0, y = 0, z = 0;
+    // Compute rational curve point: sum(N_i * w_i * P_i) / sum(N_i * w_i)
+    let x = 0, y = 0, z = 0, denom = 0;
     for (let i = 0; i <= n; i++) {
-        const weight = N[i][degree] || 0;
-        x += controlPoints[i].x * weight;
-        y += controlPoints[i].y * weight;
-        z += controlPoints[i].z * weight;
+        const basis = N[i][degree] || 0;
+        const w = weights && weights[i] !== undefined ? weights[i] : 1;
+        const weighted = basis * w;
+        x += controlPoints[i].x * weighted;
+        y += controlPoints[i].y * weighted;
+        z += controlPoints[i].z * weighted;
+        denom += weighted;
     }
 
+    if (denom > 0) {
+        return { x: x / denom, y: y / denom, z: z / denom };
+    }
     return { x, y, z };
 }
 
@@ -652,6 +678,13 @@ function scaleEntities(entities, scale) {
                 point.x *= scale;
                 point.y *= scale;
                 point.z = (point.z || 0) * scale;
+            }
+            if (entity.fitPoints) {
+                for (let point of entity.fitPoints) {
+                    point.x *= scale;
+                    point.y *= scale;
+                    point.z = (point.z || 0) * scale;
+                }
             }
         }
     }
@@ -715,7 +748,7 @@ function getScaleToMM(inputUnits) {
 }
 
 // Stitch together open paths that share endpoints
-function stitchPaths(entities, tolerance = 0.01) {
+function stitchPaths(entities, tolerance = 0.01, segmentSize = 1, minSegments = 4) {
     const stitched = [];
     const used = new Set();
 
@@ -750,6 +783,14 @@ function stitchPaths(entities, tolerance = 0.01) {
                 start: entity.points[0],
                 end: entity.points[entity.points.length - 1]
             };
+        } else if (entity.type === 'SPLINE') {
+            if (entity.closed) return null;
+            const pts = evaluateSpline(entity, segmentSize, minSegments);
+            if (pts.length < 2) return null;
+            if (entity.reversed) {
+                return { start: pts[pts.length - 1], end: pts[0] };
+            }
+            return { start: pts[0], end: pts[pts.length - 1] };
         }
         return null;
     };
@@ -765,12 +806,12 @@ function stitchPaths(entities, tolerance = 0.01) {
         return null;
     };
 
-    // First, identify stitchable entities (LINE, ARC, open POLYLINE)
+    // First, identify stitchable entities (LINE, ARC, open POLYLINE, open SPLINE)
     const stitchable = [];
     for (let i = 0; i < entities.length; i++) {
         const entity = entities[i];
         if (entity.type === 'LINE' || entity.type === 'ARC' ||
-            ((entity.type === 'POLYLINE' || entity.type === 'LWPOLYLINE') && !entity.closed)) {
+            ((entity.type === 'POLYLINE' || entity.type === 'LWPOLYLINE' || entity.type === 'SPLINE') && !entity.closed)) {
             stitchable.push({ entity, index: i });
         }
     }
@@ -860,8 +901,8 @@ function stitchPaths(entities, tolerance = 0.01) {
     // Add non-stitchable entities (CIRCLE, SPLINE, closed POLYLINE)
     for (let i = 0; i < entities.length; i++) {
         const entity = entities[i];
-        if (entity.type === 'CIRCLE' || entity.type === 'SPLINE' ||
-            ((entity.type === 'POLYLINE' || entity.type === 'LWPOLYLINE') && entity.closed)) {
+        if (entity.type === 'CIRCLE' ||
+            ((entity.type === 'POLYLINE' || entity.type === 'LWPOLYLINE' || entity.type === 'SPLINE') && entity.closed)) {
             stitched.push(entity);
         }
     }
@@ -898,6 +939,11 @@ function reverseEntity(entity) {
             type: entity.type,
             points,
             closed: entity.closed
+        };
+    } else if (entity.type === 'SPLINE') {
+        return {
+            ...entity,
+            reversed: !entity.reversed
         };
     }
     return entity;
@@ -958,6 +1004,9 @@ function convertEntityToPoints(entity, segmentSize, minSegments) {
         return [entity.start, entity.end];
     } else if (entity.type === 'POLYLINE' || entity.type === 'LWPOLYLINE') {
         return expandBulgePoints(entity.points, entity.closed, segmentSize, minSegments);
+    } else if (entity.type === 'SPLINE') {
+        const pts = evaluateSpline(entity, segmentSize, minSegments);
+        return entity.reversed ? pts.reverse() : pts;
     } else if (entity.type === 'ARC') {
         // DXF arcs always go counterclockwise. Handle angle wrapping.
         let startAngle = entity.startAngle;
