@@ -343,10 +343,11 @@ class OpArea extends CamOp {
                         // terminate z descent when no further output possible
                         break outer;
                     }
-                    // support legacy outline features
+                    // support legacy outline features (allow both omitouter and omitinner together)
                     if (op.omitouter) {
                         outs = omitOuter(outs);
-                    } else if (op.omitinner) {
+                    }
+                    if (op.omitinner) {
                         outs = omitInner(outs);
                     }
                     // cut tabs when present
@@ -425,10 +426,11 @@ class OpArea extends CamOp {
                     }
                     // add dogbones when specified
                     if (op.dogbones) outs.forEach(out => out.addDogbones(toolDiam / 5, op.revbones));
-                    // support legacy outline features
+                    // support legacy outline features (allow both omitouter and omitinner together)
                     if (op.omitouter) {
                         outs = omitOuter(outs);
-                    } else if (op.omitinner) {
+                    }
+                    if (op.omitinner) {
                         outs = omitInner(outs);
                     }
                     // cut tabs when present
