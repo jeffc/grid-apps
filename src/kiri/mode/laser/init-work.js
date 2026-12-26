@@ -78,7 +78,7 @@ function sliceEmitObjects(print, slice, groups, opt = { }) {
 
     if (grouped) {
         let group = [];
-        let outer = slice.offset;
+        let outer = opt.offset || slice.offset;
         let inner = outer.map(poly => poly.inner || []).flat();
         // preserve slice thickness in group
         group.thick = slice.thick;
@@ -87,7 +87,7 @@ function sliceEmitObjects(print, slice, groups, opt = { }) {
         polyOut(outer, group, "out", outer.length > 1);
         groups.push(group);
     } else {
-        for (let top of slice.offset) {
+        for (let top of opt.offset || slice.offset) {
             let group = [];
             group.thick = slice.thick;
             polyOut([ top ], group, "in");
@@ -303,29 +303,21 @@ async function laser_prepare(widgets, settings, update) {
                 }
                 print.PPP(poly, gather, {
                     extrude: poly.depth,
-                    rate: poly.depth * 10
+                    rate: poly.depth * 10,
+                    simple: isKnife
                 })
             }
             layers.push(gather);
         } else {
-            // output a layer for each slice
-            if (isKnife) {
-                for (let slice of widget.slices) {
-                    slice.offset = POLY
-                        .flatten(slice.offset)
-                        .map(poly => generateDragKnifePath(poly, ctOutKnifeTip));
-                    // for (let poly of slice.offset) {
-                    //     addKnifeRadii(poly, ctOutKnifeTip);
-                    //     if (poly.inner) poly.inner.forEach(ip => {
-                    //         addKnifeRadii(ip, -ctOutKnifeTip);
-                    //     });
-                    // }
-                }
-            }
+            // output a layer for each slice without mutating slice.offset in DRAG mode
             let lastEmit;
             let slices = ctOutStack ? widget.slices.reverse() : widget.slices;
             for (let slice of slices) {
-                lastEmit = sliceEmitObjects(print, slice, layers, {simple: isKnife, lastEmit});
+                let offset = isKnife ?
+                    // Deep clone so points (and any inner holes) stay isolated even when knife tip offset is 0
+                    POLY.flatten(slice.offset).map(poly => generateDragKnifePath(poly.clone(true), ctOutKnifeTip)) :
+                    undefined;
+                lastEmit = sliceEmitObjects(print, slice, layers, {simple: isKnife, lastEmit, offset});
                 update((slices++ / totalSlices) * 0.5, "prepare");
             }
         }
@@ -425,7 +417,7 @@ async function laser_prepare(widgets, settings, update) {
             }
         }
         update(0.5 + progress * 0.5, "render", layer);
-    }, { thin: true, z: ctOutStack ? undefined : 0, action: "cut", moves: process.isKnife });
+    }, { thin: true, z: ctOutStack ? undefined : 0, action: "cut", moves: isKnife });
 };
 
 function laser_export(print, online, ondone) {
@@ -604,9 +596,11 @@ function exportGCode(settings, data) {
     let power = max_power;
     let cut_on = dev.gcodeLaserOn || dev.gcodeWaterOn || dev.gcodeKnifeDn || [];
     let cut_off = dev.gcodeLaserOff || dev.gcodeWaterOff || dev.gcodeKnifeUp || [];
-    let isKnife = proc.isKnife;
+    // Derive drag-knife behavior from mode since process.isKnife is never populated
+    let isKnife = settings.mode === 'DRAG';
     let knifeDepth = proc.ctOutKnifeDepth;
     let passes = isKnife ? proc.ctOutKnifePasses : 1;
+    let polyIndex = 0;
 
     exportElements(
         settings,
@@ -626,7 +620,7 @@ function exportGCode(settings, data) {
         },
         function(poly, color, thick) {
             if (isKnife) {
-                lines.push(`; start new poly id=${poly.id} len=${poly.length}`);
+                lines.push(`; start new poly id=${polyIndex++} len=${poly.length}`);
             }
             for (let i=1; i<passes + 1; i++) {
                 poly.forEach(function(point, index) {

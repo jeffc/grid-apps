@@ -113,7 +113,7 @@ class Print {
     polyPrintPath(poly, startPoint, output, options = {}) {
         if (options.ccw) {
             poly.setCounterClockwise();
-        } else {
+        } else if (!poly.open) {
             poly.setClockwise();
         }
 
