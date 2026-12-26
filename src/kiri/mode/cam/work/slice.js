@@ -365,9 +365,12 @@ export async function cam_slice(settings, widget, onupdate, ondone) {
         let op = activeOps[i];
         if (op.type === 'loop') {
             let { count, repeat } = op;
-            let remain = activeOps.slice(i+1).filter(op => op.type !== '|');
-            if (remain < count) {
-                return error(`Loop operation requires ${count} following operation(s), but only ${remain.length - i - 1} available`);
+            let after = activeOps.slice(i + 1);
+            let stop = after.findIndex(o => o.type === '|');
+            // Stop at the first | divider so ops past the divider are never pulled into the loop.
+            let remain = stop >= 0 ? after.slice(0, stop) : after;
+            if (remain.length < count) {
+                return error(`Loop operation requires ${count} following operation(s), but only ${remain.length} available`);
             }
             for (let r=1; r<repeat; r++)
                 for (let c=0; c<count; c++) {
