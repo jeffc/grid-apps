@@ -405,7 +405,8 @@ export function fdm_export(print, online, ondone, ondebug) {
             moveTo({e:-retracted}, retSpeed, `e-retract ${retDist}`);
         }
         if (zhop) moveTo({z:zpos + zhop}, seekMMM, "z-hop start");
-        time += (retDist / retSpeed) * 60 * 2; // retraction time
+        // Single retract move duration in seconds (retSpeed is mm/min).
+        time += (retDist / retSpeed) * 60; // retraction time
     }
 
     function unretract() {
@@ -424,7 +425,8 @@ export function fdm_export(print, online, ondone, ondebug) {
         retracted = 0;
         // optional dwell after re-engaging filament to allow pressure to build
         if (retDwell) dwell(retDwell);
-        time += (retDist / retSpeed) * 60 * 2; // retraction time
+        // Single unretract move duration in seconds (retSpeed is mm/min).
+        time += (retDist / retSpeed) * 60; // retraction time
     }
 
     function moveTo(newpos, rate, comment, arc) {
@@ -515,7 +517,8 @@ export function fdm_export(print, online, ondone, ondebug) {
     // retract before first move
     retract();
 
-    subst.remain_time = Math.ceil(print.total_time / 60);
+    let remainTime = print.total_time;
+    subst.remain_time = Math.ceil(remainTime / 60);
     while (layer < layers.length) {
         path = layers[layer];
         layerno = path.slice.index;
@@ -760,8 +763,9 @@ export function fdm_export(print, online, ondone, ondebug) {
             append(`M808`);
         }
 
-        print.total_time -= path.print_time;
-        subst.remain_time = Math.ceil(print.total_time / 60);
+        // Decrement a local counter so re-exporting never mutates print.total_time.
+        remainTime -= path.print_time;
+        subst.remain_time = Math.max(0, Math.ceil(remainTime / 60));
     }
 
     if (inloops) {

@@ -737,8 +737,8 @@ export async function fdm_prepare(widgets, settings, update) {
                 }
             );
 
-            // Update print time statistics
-            layerout.print_time = printPoint.layer_time;
+            // Update print time statistics (sum across all slices/widgets on the layer)
+            layerout.print_time = (layerout.print_time || 0) + printPoint.layer_time;
             print.total_time += printPoint.layer_time;
             print.setWidget(null);
 
@@ -1349,9 +1349,9 @@ function slicePrintPath(print, slice, startPoint, offset, output, opt = {}) {
             for (let pt of trace) {
                 np = new Point(pt.x, pt.y, z);
                 if (pt === trace[0]) {
-                    print.addOutput(preout, np, 0, moveSpeed);
+                    print.addOutput(preout, np, 0, moveSpeed, extruder);
                 } else {
-                    print.addOutput(preout, np, ((pt.r * 2) / nozzleSize) * shellMult, outputSpeed);
+                    print.addOutput(preout, np, ((pt.r * 2) / nozzleSize) * shellMult, outputSpeed, extruder);
                 }
             }
         }
