@@ -892,7 +892,8 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
      */
     function polyEmit(poly, index, engage = false) {
         let arcing = camArcEnabled && !contouring;
-        let points = poly.points;
+        // Copy vertex array so pushing the closing point never mutates poly.points.
+        let points = poly.points.slice();
 
         if (poly.isClosed()) {
             // only look for the cloests starting point for closed loops
@@ -903,20 +904,6 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
             if (index) {
                 points = [...points.slice(index), ...points.slice(0,index)];
             }
-        }
-
-        if (!contouring && poly.isClosed()) {
-            points.push(points[0].clone());
-        }
-
-        // run arc detection when enabled
-        if (arcing) {
-            poly = newPolygon(points).setOpenValue(poly.open).detectArcs({
-                tolerance: camArcTolerance,
-                arcRes: camArcResolution,
-                minPoints: 5
-            });
-            points = poly.points;
         }
 
         let linearClearRoute = poly.linearClearRoute;
@@ -984,6 +971,23 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
             // resume normal emit rules and restore prior travel boundary and move step
             setContouring(false, savedDiamMove, savedCoastline);
             travelBounds = savedBounds;
+        }
+
+        // Close the loop after ease-down rotation so the duplicate closing vertex
+        // never ends up in the middle of the path leaving an uncut gap.
+        if (!contouring && poly.isClosed() && points.length) {
+            points.push(points[0].clone());
+        }
+
+        // Run arc detection on the final rotated, closed order so arcs spanning
+        // the ease-down exit index are not split or truncated.
+        if (arcing) {
+            poly = newPolygon(points).setOpenValue(poly.open).detectArcs({
+                tolerance: camArcTolerance,
+                arcRes: camArcResolution,
+                minPoints: 5
+            });
+            points = poly.points;
         }
 
         let lastOut;
