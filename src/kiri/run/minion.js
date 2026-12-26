@@ -41,6 +41,9 @@ self.onmessage = function(msg) {
         (funcs[cmd] || funcs.invalid)(data, data.seq, cmd);
     } catch (error) {
         log('MINION.dispatch.error', error);
+        if (data?.seq !== undefined) {
+            reply({ seq: data.seq, error: String(error) });
+        }
     }
 };
 
@@ -169,7 +172,7 @@ const funcs = self.minion = {
         debug('minion.sliceZ', { data, seq });
         let { z, points, options } = data;
         let realp = points ? decodePoints(points) : cache.points;
-        let state = { zero: [] };
+        let state = { zeros: [] };
         let output = [];
         sliceZ(z, realp, {
             ...options,
@@ -180,6 +183,8 @@ const funcs = self.minion = {
                 delete rec.lines;
             }
             reply({ seq, output: codec.encode(output) }, state.zeros);
+        }).catch(error => {
+            reply({ seq, error: String(error) });
         });
     },
 
@@ -237,6 +242,8 @@ const funcs = self.minion = {
                 }
             });
             reply({ seq, slices: data });
+        }).catch(error => {
+            reply({ seq, error: String(error) });
         });
     },
 
