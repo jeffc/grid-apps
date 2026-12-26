@@ -187,8 +187,6 @@ function ui_sync() {
     ui.webGPU.checked = control.webGPU;
 
     preferences.setThreaded(true);
-    preferences.lineTypeSave();
-    preferences.detailSave();
     api.visuals.update_stats();
 
     // optional set-and-lock mode (hides mode menu)
@@ -205,6 +203,10 @@ function ui_sync() {
 
     // update ui fields from settings
     api.conf.update_fields();
+
+    // Sync dropdown-dependent settings after update_fields populates their options
+    preferences.lineTypeSave();
+    preferences.detailSave();
 
     // default to ARRANGE view mode
     api.view.set(VIEWS.ARRANGE);
