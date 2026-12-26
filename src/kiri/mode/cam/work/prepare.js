@@ -192,7 +192,10 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
     function setContouring(bool, step, coast) {
         coastline = coast;
         contouring = bool;
-        toolDiamMove = step ?? tool.getStepSize(currentOp.step) * 2;
+        // Direct area ops store stepover in over instead of step; default to 1 so
+        // tapered tools never produce NaN toolDiamMove via getStepSize(undefined).
+        const opStep = currentOp.step ?? currentOp.over ?? 1;
+        toolDiamMove = step ?? tool.getStepSize(opStep) * 2;
         if (bool) setTravelBoundary();
     }
 
@@ -906,6 +909,10 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
         if (!contouring && camEaseDown && poly.isClosed()) {
             let point0 = points[0];
 
+            // Save and restore travelBounds, toolDiamMove, and coastline around ease-down.
+            const savedBounds = travelBounds;
+            const savedDiamMove = toolDiamMove;
+            const savedCoastline = coastline;
             // perform "up and over" and get a new printPoint without "emit"
             camOut(point0, 0, { moveOnly: true });
             setContouring(true);
@@ -953,8 +960,9 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
                 }
             }
 
-            // resume normal emit rules
-            setContouring(false);
+            // resume normal emit rules and restore prior travel boundary and move step
+            setContouring(false, savedDiamMove, savedCoastline);
+            travelBounds = savedBounds;
         }
 
         let lastOut;
