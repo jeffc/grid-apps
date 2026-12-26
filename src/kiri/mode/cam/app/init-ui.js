@@ -571,8 +571,10 @@ export function opRender() {
 
 export function zPlaneShow({ which, value }) {
     if (!value) return;
-    if (which === 'top') showZTop(value); else
-    if (which === 'bottom') showZBottom(value);
+    // value arrives in display units while showZTop/showZBottom expect mm (unit_scale returns 25.4 in inches)
+    const scaled = value * api.view.unit_scale();
+    if (which === 'top') showZTop(scaled); else
+    if (which === 'bottom') showZBottom(scaled);
 }
 
 export function zPlaneHide({ which }) {
