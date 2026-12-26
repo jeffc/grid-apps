@@ -24,7 +24,9 @@ export class OpIndex extends CamOp {
         }
 
         this.degrees = await setAxisIndex(degrees, absolute);
-        state.lastAxisIndex = this.degrees;
+        // Track the un-negated logical angle so future absolute comparisons
+        // match op.degrees (setAxisIndex returns the negated A-axis command).
+        state.lastAxisIndex = state.axisIndex;
 
         // force recompute of topo
         widget.topo = undefined;
@@ -37,6 +39,9 @@ export class OpIndex extends CamOp {
     }
 
     prepare(ops, progress) {
+        if (this.degrees === undefined) {
+            return;
+        }
         let { camOut, printPoint, zSafe } = ops;
         // max point of stock corner radius when rotating (safe z when indexing)
         // move above rotating stock
