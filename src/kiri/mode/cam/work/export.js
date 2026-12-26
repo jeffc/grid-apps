@@ -210,8 +210,9 @@ export function cam_export(print, online) {
         // no point == dwell
         // out.speed = time to dwell in ms
         if (!newpos) {
-            time += out.speed / 60;
+            // out.speed is dwell duration in ms; accumulate total time in seconds.
             consts.time_sec = out.speed / 1000;
+            time += consts.time_sec;
             consts.time_ms = out.speed;
             consts.time = consts.time_sec;
             filterEmit(cmdDwell, consts);
@@ -362,7 +363,8 @@ export function cam_export(print, online) {
 
         // temp hack to support RML1 dialect from a file extensions trigger
         if (isRML) {
-            if (speed) {
+            // Check out.emit (0 = rapid, >0 = cut) rather than speed, since rapids carry feedRate and coastline cuts pass 0.
+            if (out.emit) {
                 if (newFeed) {
                     append(`VS${feed};`);
                 }
@@ -483,7 +485,8 @@ export function cam_export(print, online) {
             }
             if (out.tool && out.tool !== ctool) {
                 ctool = out.tool;
-                toolz[out.tool] = ctool;
+                // Key by unique scalar tool ID so Tool instances do not all coerce to "[object Object]".
+                toolz[out.tool.getID()] = ctool;
             }
             point = out.point;
             if (!point || point.mod) {
