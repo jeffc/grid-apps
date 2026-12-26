@@ -174,11 +174,11 @@ export function sla_slice(settings, widget, onupdate, ondone) {
                 slice.unioned = slice.topPolys();
             }, "solid");
         }
-        if (process.slaFillDensity && process.slaShell) {
+        if (process.slaFillDensity && process.slaShell && process.slaFillLine > 0) {
             fill_cache = [];
             forSlices(slices, 60, (slice) => {
                 if (slice.synth) return;
-                fillPolys(slice, settings);
+                fillPolys(slice, settings, bounds);
             }, "infill");
         }
         if (process.slaSupportEnable && process.slaSupportDensity) {
@@ -1477,25 +1477,41 @@ function lerp(a, b, t) {
     return a + (b - a) * t;
 }
 
-function fillPolys(slice, settings) {
+function fillPolys(slice, settings, widgetBounds) {
     let process = settings.process,
-        device = settings.device,
-        polys = slice.unioned,
-        bounds = settings.bounds,
-        width = bounds.max.x - bounds.min.x,
-        depth = bounds.max.y - bounds.min.y,
-        max = Math.max(width,depth),
-        seq = Math.round(process.slaFillLine / process.slaSlice),
-        linew = process.slaFillLine,
+        // Prefer widget-local bounds (matches slice.tops) and fall back to settings.bounds
+        bounds = widgetBounds || settings.bounds,
+        linew = process.slaFillLine;
+
+    if (!bounds || !(linew > 0) || !(process.slaFillDensity > 0)) {
+        return;
+    }
+
+    let width = bounds.max.x - bounds.min.x,
+        depth = bounds.max.y - bounds.min.y;
+
+    if (!(width > 0) || !(depth > 0)) {
+        return;
+    }
+
+    let center_x = (bounds.min.x + bounds.max.x) / 2,
+        center_y = (bounds.min.y + bounds.max.y) / 2,
+        sliceHeight = process.slaSlice > 0 ? process.slaSlice : linew,
+        // Clamp seq >= 1 so very small slaFillLine never divides by zero
+        seq = Math.max(1, Math.round(linew / sliceHeight)),
         units_w = (width / linew) * process.slaFillDensity,
         units_d = (depth / linew) * process.slaFillDensity,
         step_x = width / units_w,
         step_y = depth / units_d,
-        start_x = -(width / 2),
-        start_y = -(depth / 2),
-        end_x = width / 2,
-        end_y = depth / 2,
+        start_x = bounds.min.x,
+        start_y = bounds.min.y,
+        end_x = bounds.max.x,
+        end_y = bounds.max.y,
         fill = [];
+
+    if (!(step_x > 0) || !(step_y > 0) || !Number.isFinite(step_x) || !Number.isFinite(step_y)) {
+        return;
+    }
 
     let seq_i = Math.floor(slice.index / seq),
         seq_c = seq_i % 4,
@@ -1506,7 +1522,7 @@ function fillPolys(slice, settings) {
         fill.push(
             newPolygon().centerRectangle({
                 x: x + step_x/2,
-                y: 0,
+                y: center_y,
                 z: slice.z
             }, linew, depth)
         );
@@ -1516,7 +1532,7 @@ function fillPolys(slice, settings) {
     for (let y=start_y; y<end_y; y += step_y) {
         fill.push(
             newPolygon().centerRectangle({
-                x: 0,
+                x: center_x,
                 y: y + step_y/2,
                 z: slice.z
             }, width, linew)
