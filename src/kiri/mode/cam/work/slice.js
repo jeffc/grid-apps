@@ -105,22 +105,14 @@ export async function cam_slice(settings, widget, onupdate, ondone) {
         // Rotate Y/Z stock dimensions when indexed at a non-zero angle for both explicit
         // stock and workspace stock (which is computed at 0 degrees on the main thread).
         if ((useWorkspaceStock || !camStockOffset) && axisIndex && isIndexed) {
-            if (axisIndex === 0 || axisIndex === 180) {
-                // do nothing
-            } else if (axisIndex === 90 || axisIndex === 270) {
-                // swap YZ
-                let tmp = stock.y;
-                stock.y = stock.z;
-                stock.z = tmp;
-                stock.center = newPoint(localStockCenter.x, localStockCenter.z, localStockCenter.y);
-            } else {
-                // compute YZ hypotenuse
-                let p = new THREE.Vector2(stock.y, stock.z);
-                let center = new THREE.Vector2(0, 0);
-                p.rotateAround(center, axisRotation);
-                stock.y = p.y;
-                stock.z = p.z;
-            }
+            // Compute positive axis-aligned YZ bounding extents of the rotated stock
+            // rectangle while keeping stock.center aligned with the rotary axis.
+            const cosAngle = Math.abs(Math.cos(axisRotation));
+            const sinAngle = Math.abs(Math.sin(axisRotation));
+            const stockY = stock.y;
+            const stockZ = stock.z;
+            stock.y = stockY * cosAngle + stockZ * sinAngle;
+            stock.z = stockY * sinAngle + stockZ * cosAngle;
         }
         track = widget.track;
         wztop = track.top;
@@ -140,7 +132,7 @@ export async function cam_slice(settings, widget, onupdate, ondone) {
         top_stock = zTop;
         top_part = zMax;
         top_gap = ztOff;
-        top_z = camZTop ? bottom_stock + camZTop : top_stock;
+        top_z = camZTop ? (isIndexed ? camZTop : bottom_stock + camZTop) : top_stock;
         workarea = util.round({
             top_stock, top_part, top_gap, top_z,
             bottom_stock, bottom_part, bottom_gap, bottom_z,
