@@ -761,7 +761,8 @@ export class Topo {
             }
         }
 
-        if (!concurrent) resolver();
+        // Resolve immediately when no scanline intersected topo.box so concurrent runs cannot deadlock.
+        if (!concurrent || pcount === 0) resolver();
 
         await promise;
 
@@ -906,11 +907,15 @@ export class Trace {
                         const angle = Math.atan2(Math.abs(dz), dv) * RAD2DEG;
                         if (angle > maxangle) {
                             end_poly();
+                            trace.push(newP);
+                            lastPP = newP;
+                            return;
                         }
                     }
                     trace.push(newP);
+                    // Only update lastSlope on emitted vertices so gentle curves do not drift into chords.
+                    lastSlope = slope;
                 }
-                lastSlope = slope;
             } else {
                 trace.push(newP);
             }

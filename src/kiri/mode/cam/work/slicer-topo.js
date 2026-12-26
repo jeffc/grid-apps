@@ -20,8 +20,9 @@ export class Slicer {
     // position is a non-indexed 3js geometry position attribute array
     // create Point array from optionally filtered Z range
     setFromArray(position, options = {}) {
-        const min = options.min || -Infinity;
-        const max = options.max || Infinity;
+        // Use nullish coalescing so a shard boundary at 0 is honored as a real bound.
+        const min = options.min ?? -Infinity;
+        const max = options.max ?? Infinity;
         const len = position.length;
         const pts = this.points = [];
         for (let i = 0; i < len;) {
@@ -44,8 +45,8 @@ export class Slicer {
                 newPoint(x1, y1, z1),
                 newPoint(x2, y2, z2)
             );
-            this.min = options.min || Math.min(this.min, minz);
-            this.max = options.max || Math.max(this.max, maxz);
+            this.min = options.min ?? Math.min(this.min, minz);
+            this.max = options.max ?? Math.max(this.max, maxz);
         }
         return this;
     }
@@ -53,8 +54,8 @@ export class Slicer {
     setFromPoints(points, options = {}) {
         const pts = this.points = [];
         const len = points.length;
-        const min = options.min || -Infinity;
-        const max = options.max || Infinity;
+        const min = options.min ?? -Infinity;
+        const max = options.max ?? Infinity;
         for (let i = 0; i < len;) {
             const p0 = points[i++];
             const p1 = points[i++];
@@ -65,8 +66,8 @@ export class Slicer {
                 continue;
             }
             pts.push(p0, p1, p2);
-            this.min = options.min || Math.min(this.min, minz);
-            this.max = options.max || Math.max(this.max, maxz);
+            this.min = options.min ?? Math.min(this.min, minz);
+            this.max = options.max ?? Math.max(this.max, maxz);
         }
         return this;
     }
