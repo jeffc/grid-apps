@@ -751,14 +751,18 @@ export async function holes(settings, widget, individual, rec, onProgress) {
                 if (poly.points.length < 7) {
                     continue;
                 }
-                let center = poly.calcCircleCenter();
-                center.area = poly.area();
-                center.overlapping = [center];
-                center.depth = 0;
+                // Check circularity before fitting a circle center to reject non-circular slots early
                 if (poly.circularity() < 0.98) {
                     // if not circular, don't add to holes
                     continue;
                 }
+                let center = poly.calcCircleCenter();
+                if (!center) {
+                    continue;
+                }
+                center.area = poly.area();
+                center.overlapping = [center];
+                center.depth = 0;
                 if (center.isInPolygon(slice.shadow)) {
                     // if shadowed, don't add, and inform client
                     shadowedDrills = true;
