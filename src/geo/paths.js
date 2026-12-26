@@ -710,7 +710,8 @@ export function arcToPath(start, end, arcdivs = 24, opts) {
     let dd = Math.sqrt(dx * dx + dy * dy);
 
     let arr = [] // point accumulator
-    for (let i = 0; i <= steps - 2; i++) {
+    // Include i = steps - 1 so arcs do not drop their final intermediate vertex.
+    for (let i = 0; i <= steps - 1; i++) {
         if (isNaN(center.r) || isNaN(center.x) || isNaN(center.y)) {
             console.log({ malfomed_arc: { radius, clockwise, start, end } });
         }
