@@ -261,16 +261,14 @@ export function showTools() {
 function _showTools() {
     const { ui } = api;
 
-    editTools = settings().tools.slice().sort((a,b) => {
+    // Deep-copy tool records so edits (and selectTool side effects) never mutate settings().tools on cancel
+    editTools = settings().tools.map(tool => structuredClone(tool)).sort((a,b) => {
         return a.name > b.name ? 1 : -1;
     });
 
     setToolChanged(false);
 
-    ui.toolsClose.onclick = function() {
-        if (editTools.changed && !confirm("abandon changes?")) return;
-        api.dialog.hide();
-    };
+    ui.toolsClose.onclick = () => api.modal.hide();
     ui.toolAdd.onclick = function() {
         let metric = settings().controller.units === 'mm';
         editTools.push(Object.assign({
@@ -339,9 +337,11 @@ function _showTools() {
     };
     ui.toolsSave.onclick = function() {
         if (selectedTool) updateTool();
-        settings().tools = editTools.sort((a,b) => {
+        // Store cloned tool objects so editing again after Save stays isolated until Save is clicked again
+        editTools.sort((a,b) => {
             return a.name < b.name ? -1 : 1;
         });
+        settings().tools = editTools.map(tool => structuredClone(tool));
         setToolChanged(false);
         api.conf.save();
         api.conf.update_fields();
@@ -372,6 +372,26 @@ function _showTools() {
     }
 
     api.dialog.show('tools');
+    let confirmInFlight = false;
+    api.modal.setGuard(() => {
+        if (!editTools.changed) {
+            return true;
+        }
+        // Ignore repeated Close/Escape triggers while a confirmation dialog is still open
+        if (confirmInFlight) {
+            return false;
+        }
+        confirmInFlight = true;
+        api.uc.confirm("abandon changes?").then(yes => {
+            confirmInFlight = false;
+            if (yes) {
+                api.modal.hide(true);
+            }
+        }, () => {
+            confirmInFlight = false;
+        });
+        return false;
+    });
     ui.toolSelect.focus();
 }
 

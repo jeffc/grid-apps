@@ -117,12 +117,10 @@ class KeyboardControl {
             case 27:
                 // blur text input focus
                 this.#DOC.activeElement.blur();
-                // dismiss modals
+                // dismiss modals (dialogs share modal.hide(), so avoid calling it twice)
                 this.#api.modal.hide();
                 // deselect widgets
                 this.#platform.deselect();
-                // hide all dialogs
-                this.#api.dialog.hide();
                 // cancel slicing
                 this.#api.function.cancel();
                 // trigger escape handlers (used by FDM mode for support editing)
