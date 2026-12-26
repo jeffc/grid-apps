@@ -408,6 +408,15 @@ export const conf = {
                 slaBaseOn: 30,
                 slaBasePeelDist: 6,
                 slaBasePeelLiftRate: 1.5,
+                // Omit slaBasePeelDropRate, slaWaitBeforeCure, and slaBaseWaitBeforeCure
+                // (no UI controls) so meta.js ?? fallbacks track slaPeelDropRate, slaLayerOff, and slaBaseOff.
+                slaTransitionLayers: 0,
+                slaLightPWM: 255,
+                slaBaseLightPWM: 255,
+                slaWaitAfterCure: 0,
+                slaBaseWaitAfterCure: 0,
+                slaWaitAfterLift: 0,
+                slaBaseWaitAfterLift: 0,
                 slaFillDensity: 0,
                 slaFillLine: 0.5,
                 slaFirstOffset: 0,
