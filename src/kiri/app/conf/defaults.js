@@ -128,10 +128,21 @@ function device_from_code(code,mode) {
         gcodeFExt: valueOf(code['file-ext'], 'gcode'),
         gcodeSpace: valueOf(code['token-space'], true),
         gcodeStrip: valueOf(code['strip-comments'], false),
-        gcodeLaserOn: valueOf(code['laser-on'], []),
-        gcodeLaserOff: valueOf(code['laser-off'], []),
         extruders: []
     };
+
+    // Populate mode-appropriate 2D cut macros so empty laser arrays do not shadow drag/waterjet macros
+    let upperMode = (mode || code.mode || '').toUpperCase();
+    if (upperMode === 'DRAG') {
+        device.gcodeKnifeDn = valueOf(code['knife-dn'], clone(conf.defaults.drag.d.gcodeKnifeDn));
+        device.gcodeKnifeUp = valueOf(code['knife-up'], clone(conf.defaults.drag.d.gcodeKnifeUp));
+    } else if (upperMode === 'WJET') {
+        device.gcodeWaterOn = valueOf(code['water-on'], clone(conf.defaults.wjet.d.gcodeWaterOn));
+        device.gcodeWaterOff = valueOf(code['water-off'], clone(conf.defaults.wjet.d.gcodeWaterOff));
+    } else {
+        device.gcodeLaserOn = valueOf(code['laser-on'], []);
+        device.gcodeLaserOff = valueOf(code['laser-off'], []);
+    }
 
     if (ext) {
         // synthesize extruders from new style settings
