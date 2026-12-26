@@ -3,7 +3,8 @@
 // extend Array, String, Number, Math
 const AP = {};
 
-if (!AP.flat) {
+// Only polyfill flat() when the runtime lacks native ES2019 Array.prototype.flat(depth)
+if (!Array.prototype.flat) {
     AP.flat = function() {
         try {
             return [].concat.apply([], this);
