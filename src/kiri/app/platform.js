@@ -907,7 +907,7 @@ function layout() {
         }
         if (controller.spaceLayout === 0) {
             let sum = 0;
-            let sorted = WIDGETS.sort((a, b) => a.track.pos.y - b.track.pos.y);
+            let sorted = WIDGETS.filter(w => w.id === w.group.id).sort((a, b) => a.track.pos.y - b.track.pos.y);
             sorted.forEach(w => {
                 w.move(0, sum, 0);
                 sum += w.track.box.d + 1 + gap;
@@ -915,16 +915,21 @@ function layout() {
         }
         if (controller.spaceRandoX) {
             for (let w of WIDGETS) {
-                w.move(
-                    (0.5 - Math.random()) * (device.bedWidth - w.track.box.w - process.firstLayerBrim),
-                    0, 0);
+                if (w.id === w.group.id) {
+                    w.move(
+                        (0.5 - Math.random()) * (device.bedWidth - w.track.box.w - process.firstLayerBrim),
+                        0, 0);
+                }
             }
         }
     } else {
         let i, m, sz = space.platform.size(),
-            mp = [sz.x, sz.y],
+            // CylinderGeometry stores plate height on Y and depth on Z for round beds.
+            mp = [sz.x, device.bedRound ? sz.z : sz.y],
             ms = [mp[0] / 2, mp[1] / 2],
-            c = Widget.Groups.blocks().sort(),
+            c = Widget.Groups.blocks().sort((a, b) =>
+                Math.max(b.w, b.h) - Math.max(a.w, a.h) || (b.w * b.h) - (a.w * a.h)
+            ),
             p = new Packer(ms[0], ms[1], gap).fit(c);
 
         while (!p.packed) {

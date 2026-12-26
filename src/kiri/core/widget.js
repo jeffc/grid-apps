@@ -993,6 +993,9 @@ const Group = Widget.Groups = {
             if (group.length === 0) {
                 pos = groups.indexOf(group);
                 groups.splice(pos,1);
+            } else if (group.id === widget.id) {
+                // Reassign group.id when removing the root widget so layout loops still move the group.
+                group.id = group[0].id;
             }
         });
     },
