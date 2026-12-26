@@ -1582,11 +1582,12 @@ let Space = {
             requestRefresh()
         },
         load: (cam)  => {
-            viewControl.setPosition(cam);
+            // Treat loaded camera snapshots as absolute scale so legacy saves do not compound ortho zoom
+            viewControl.setPosition(cam && cam.scale !== undefined ? { ...cam, absoluteScale: cam.absoluteScale ?? true } : cam);
             requestRefresh();
         },
         save: () => {
-            return viewControl.getPosition(true);
+            return viewControl.getPosition({ scaled: true });
         },
         panTo: (x,y,z,l,u,t,upVec) => {
             tweenCamPan(x,y,z,l,u,t,upVec);
@@ -1783,7 +1784,7 @@ let Space = {
             controlMode = nextMode;
 
             if (viewControl && wantsTrackball !== hasTrackball) {
-                const position = viewControl.getPosition(true);
+                const position = viewControl.getPosition({ scaled: true });
                 const target = viewControl.getTarget().clone();
                 const minDistance = viewControl.minDistance;
                 const maxDistance = viewControl.maxDistance;
@@ -2002,7 +2003,7 @@ let Space = {
         }
 
         // Save current view state
-        const position = viewControl.getPosition(true);
+        const position = viewControl.getPosition({ scaled: true });
         const target = viewControl.getTarget().clone();
         const distance = camera.position.distanceTo(target);
 
@@ -2015,6 +2016,9 @@ let Space = {
             newCamera = new THREE.OrthographicCamera(
                 -size * asp, size * asp, size, -size, -10000, 100000
             );
+            // Ortho frustum size already encodes zoomed perspective distance; drop any perspective scale factor
+            delete position.scale;
+            delete position.absoluteScale;
         } else {
             newCamera = new THREE.PerspectiveCamera(
                 perspective, aspect(), 0.1, 100000

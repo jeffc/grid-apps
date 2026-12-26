@@ -237,18 +237,39 @@ class Orbit extends EventDispatcher {
             phiSet = firstValue([set.up, set.phi, phiSet]);
             let target = this.target;
             let position = this.object.position;
-            if (set.posX !== undefined) position.x = set.posX;
-            if (set.posY !== undefined) position.y = set.posY;
-            if (set.posZ !== undefined) position.z = set.posZ;
+            const posX = set.posX ?? set.camX;
+            const posY = set.posY ?? set.camY;
+            const posZ = set.posZ ?? set.camZ;
+            if (posX !== undefined) position.x = posX;
+            if (posY !== undefined) position.y = posY;
+            if (posZ !== undefined) position.z = posZ;
             if (set.panX !== undefined) target.x = set.panX;
             if (set.panY !== undefined) target.y = set.panY;
             if (set.panZ !== undefined) target.z = set.panZ;
-            if (set.scale !== undefined) scale = set.scale;
-            else scale = 1;
+            if (set.scale !== undefined) {
+                if (set.absoluteScale) {
+                    if (mode === MODE.ORTHOGRAPHIC) {
+                        // Apply absolute ortho snapshots directly so repeated loads do not compound zoom
+                        scaleSave = set.scale;
+                        scale = 1;
+                    } else {
+                        // Perspective camera distance already encodes zoom; ignore absoluteScale snapshots
+                        scale = 1;
+                    }
+                } else {
+                    scale = set.scale;
+                }
+            } else {
+                scale = 1;
+            }
             this.update();
         };
 
-        this.getPosition = function({ scaled } = { scaled: false }) {
+        this.getPosition = function(opts) {
+            // Accept both boolean true (legacy/Trackball signature) and { scaled }
+            const scaled = typeof opts === 'boolean' ? opts : Boolean(opts?.scaled);
+            // Emit scale only in orthographic mode; perspective zoom is already encoded in camera position
+            const includeScale = scaled && mode === MODE.ORTHOGRAPHIC;
             let t = this.target,
                 p = this.object.position,
                 pos = {
@@ -260,7 +281,8 @@ class Orbit extends EventDispatcher {
                     posX: p.x,
                     posY: p.y,
                     posZ: p.z,
-                    scale: scaled ? scaleSave : undefined
+                    scale: includeScale ? scaleSave : undefined,
+                    absoluteScale: includeScale ? true : undefined
                 };
             return pos;
         };
@@ -497,21 +519,14 @@ class Orbit extends EventDispatcher {
                 return;
             }
 
-            slider(null);
+            if (slider) {
+                slider(null);
+            }
 
-            // Normalize delta across browsers
-            // Goal: scroll up = negative delta = zoom in, scroll down = positive delta = zoom out
+            // Read standard WheelEvent.deltaY first so UIEvent.detail === 0 never shadows it
             let delta = 0;
-            if (event.wheelDelta !== undefined) {
-                // Chrome/Safari wheelDelta: scroll up = +120, scroll down = -120
-                // Negate to match deltaY convention
-                delta = event.wheelDelta;
-            } else if (event.detail !== undefined) {
-                // Old Firefox DOMMouseScroll detail: scroll up = -3, scroll down = +3
-                delta = -event.detail * 40; // Normalize to pixel values
-            } else if (event.deltaY !== undefined) {
+            if (event.deltaY !== undefined) {
                 // Modern browsers deltaY: scroll up = negative, scroll down = positive
-                // Already matches our convention
                 delta = -event.deltaY;
                 // Firefox's deltaMode indicates the unit of deltaY
                 // DOM_DELTA_PIXEL (0x00) - pixels
@@ -525,6 +540,12 @@ class Orbit extends EventDispatcher {
                     // PAGE mode: very large deltas
                     delta = delta * 120;
                 }
+            } else if (event.wheelDelta !== undefined) {
+                // Legacy Chrome/Safari wheelDelta: scroll up = +120, scroll down = -120
+                delta = event.wheelDelta;
+            } else if (event.detail) {
+                // Old Firefox DOMMouseScroll detail: scroll up = -3, scroll down = +3
+                delta = -event.detail * 40; // Normalize to pixel values
             }
 
             if (delta === 0) return;
@@ -611,6 +632,8 @@ class Orbit extends EventDispatcher {
                     touchSlide = false;
                     lastDY = 0;
 
+                    // Match touchmove's reverseZoom sign so the first pinch move does not invert
+                    if (scope.reverseZoom) distance = -distance;
                     dollyStart.set(0, distance);
                     break;
 
@@ -673,7 +696,7 @@ class Orbit extends EventDispatcher {
                     dollyEnd.set(0, distance);
                     dollyDelta.subVectors(dollyEnd, dollyStart);
 
-                    if (touchSlide || (Math.abs(dy/dx) < 1 && slider && dx < 200)) {
+                    if (touchSlide || (Math.abs(dy/dx) < 1 && slider && Math.abs(dx) < 200)) {
                         touchSlide = true;
                         slider(lastDY ? (lastDY - ddy) : ddy);
                         lastDY = ddy;
