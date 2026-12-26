@@ -18,16 +18,12 @@ function generatePhoton(print, conf, progress) {
         coded;
 
     if (SLA.legacy || subcount > 1) {
-        let d = 8 / subcount;
-        for (let i=0; i<subcount; i++) {
-            masks.push((1 << (8 - i * d)) - 1);
-        }
         let ccl = 0;
         let tcl = conf.lines.length * subcount;
         let converted = conf.lines.map((line, index) => {
-            let count = line.length;
-            let lineDV = new DataView(line.buffer);
-            let bits = new Uint8Array(line.length);
+            let count = line.byteLength;
+            let lineDV = new DataView(line.buffer, line.byteOffset, line.byteLength);
+            let bits = new Uint8Array(count);
             let bitsDV = new DataView(bits.buffer);
             let subs = [{ data: bits, view: bitsDV }];
             for (let sl=1; sl<subcount; sl++) {
@@ -38,18 +34,19 @@ function generatePhoton(print, conf, progress) {
             // use R from RGB since that was painted on the canvas
             for (let s=0; s<subcount; s++) {
                 let view = subs[s].view;
-                let mask = masks[s];
+                // Threshold monotonically across AA sublayers so brighter pixels always expose >= dimmer ones
+                let threshold = (s + 1) * (255 / subcount);
                 for (let i = 0; i < count; i++) {
                     let dv = lineDV.getUint8(i);
-                    view.setUint8(i, (dv / subcount) & mask ? 1 : 0);
+                    view.setUint8(i, dv >= threshold ? 1 : 0);
                 }
-                progress((ccl++/tcl) * 0.4, `layer_convert`);
+                if (progress) progress((ccl++/tcl) * 0.4, `layer_convert`);
             }
             return { subs };
         });
 
         coded = encodeLayers(converted, "photon", (pro => {
-            progress(pro * 0.4 + 0.4, "layer_encode");
+            if (progress) progress(pro * 0.4 + 0.4, "layer_encode");
         }));
     } else {
         let codedlen = slices.reduce((t,l) => {
@@ -64,11 +61,15 @@ function generatePhoton(print, conf, progress) {
     }
 
     let codelen = coded.layers.length;
-    let buflen = 3000 + coded.length + (codelen * subcount * 28) + small.byteLength + large.byteLength;
+    // Each sublayer header writes 36 bytes (3*F32 + skip 4 + U32 + skip 16), not 28
+    let previewBytes = (16 + Math.ceil(small.byteLength / 4) * 2) + (16 + Math.ceil(large.byteLength / 4) * 2);
+    let buflen = 160 + coded.length + (codelen * subcount * 36) + previewBytes;
     let filebuf = new ArrayBuffer(buflen);
     let filedat = new self.DataWriter(new DataView(filebuf));
-    let printtime = (process.slaBaseLayers * process.slaBaseOn) +
-            (coded.layers.length - process.slaBaseLayers) * process.slaLayerOn;
+    // Clamp base and normal layer counts so short prints never wrap uint32 printtime negative
+    let baseLayers = Math.min(coded.layers.length, Math.max(0, process.slaBaseLayers));
+    let normalLayers = Math.max(0, coded.layers.length - baseLayers);
+    let printtime = Math.max(0, (baseLayers * process.slaBaseOn) + (normalLayers * process.slaLayerOn));
 
     filedat.writeU32(0x1900fd12); // header
     filedat.writeU32(2,true); // version
@@ -106,8 +107,8 @@ function generatePhoton(print, conf, progress) {
     filedat.writeF32(0, true); // volume of used
     filedat.writeF32(0, true); // weight of used
     filedat.writeF32(0, true); // cost of used
-    filedat.writeF32(0, true); // bottom off delay time
-    filedat.writeF32(0, true); // light off delay time
+    filedat.writeF32(process.slaBaseOff, true); // bottom off delay time
+    filedat.writeF32(process.slaLayerOff, true); // light off delay time
     filedat.writeU32(process.slaBaseLayers, true);
     filedat.writeF32(0, true); // p1 ?
     filedat.writeF32(0, true); // p2 ?
@@ -141,7 +142,7 @@ function generatePhoton(print, conf, progress) {
         for (let j=0; j<layer.length; j++) {
             filedat.writeU8(layer[j], false);
         }
-        progress(((clo++/tlo) * 0.1) + 0.9, "layer_write");
+        if (progress) progress(((clo++/tlo) * 0.1) + 0.9, "layer_write");
     }
 
     filedat.view.setUint32(hirez, filedat.pos, true);
@@ -158,7 +159,7 @@ function generatePhoton(print, conf, progress) {
         data: conf.small
     }, filedat);
 
-    return filebuf;
+    return filebuf.slice(0, filedat.pos);
 }
 
 function generatePhotons(print, conf, progress) {
@@ -245,7 +246,7 @@ function generatePhotons(print, conf, progress) {
         progress((i / layerCount) / 2 + 0.5);
     }
 
-    return filebuf;
+    return filebuf.slice(0, filePos);
 }
 
 function encodeLayers(input, type, progress) {
@@ -361,9 +362,10 @@ function writePhotonImage(preview, writer) {
             g = data[pos++],
             b = data[pos++],
             a = data[pos++],
-            v = (((r/4)&0x1f) << 11) |
-                (((g/4)&0x1f) <<  6) |
-                (((b/4)&0x1f) <<  0) ;
+            // Shift 8-bit channels down to 5 bits (>> 3) so values >= 128 do not wrap
+            v = (((r >> 3) & 0x1f) << 11) |
+                (((g >> 3) & 0x1f) <<  6) |
+                (((b >> 3) & 0x1f) <<  0) ;
         writer.writeU16(v, true);
     }
 }
@@ -491,7 +493,8 @@ function renderLayer(params) {
     let layer = new OffscreenCanvas(height,width);
     let opt = { scaleX, scaleY, width, height, width2: width/2, height2: height/2 };
     let ctx = layer.getContext('2d');
-    ctx.fillStyle = 'rgb(200, 0, 0)';
+    // Match renderLayerWasm() full 255 cure intensity so AA thresholds never blank layers.
+    ctx.fillStyle = 'rgb(255, 0, 0)';
     let count = 0;
     let area = 0;
     widgets.forEach(widget => {
