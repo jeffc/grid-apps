@@ -59,21 +59,36 @@ export function sla_slice(settings, widget, onupdate, ondone) {
             break;
     }
 
-    let sws = self.kiri_worker.current.snap.url;
-    let b64 = atob(sws.substring(sws.indexOf(',') + 1));
-    let bin = Uint8Array.from(b64, c => c.charCodeAt(0));
-    let img = new PNG();
-    img.parse(bin, (err, data) => {
-        SLA.preview = img;
-        SLA.previewSmall = samplePNG(img, smallDims.x, smallDims.y);
-        SLA.previewLarge = samplePNG(img, largeDims.x, largeDims.y);
-    });
+    // Guard missing snapshots (e.g. Engine.slice()) and await async PNG decoding
+    let sws = self.kiri_worker.current.snap?.url;
+    let previewReady = Promise.resolve();
+    if (sws) {
+        let b64 = atob(sws.substring(sws.indexOf(',') + 1));
+        let bin = Uint8Array.from(b64, c => c.charCodeAt(0));
+        let img = new PNG();
+        previewReady = new Promise(resolve => {
+            img.parse(bin, (err, data) => {
+                if (!err && data) {
+                    SLA.preview = img;
+                    SLA.previewSmall = samplePNG(img, smallDims.x, smallDims.y);
+                    SLA.previewLarge = samplePNG(img, largeDims.x, largeDims.y);
+                }
+                resolve();
+            });
+        });
+    } else {
+        SLA.preview = undefined;
+        SLA.previewSmall = undefined;
+        SLA.previewLarge = undefined;
+    }
     let height = process.slaSlice || 0.05;
 
     async function onSliceDone(slices) {
+        await previewReady;
         // remove empty slices
         slices = widget.slices = slices.filter(slice => slice.tops.length);
-        if (!process.slaOpenTop && !process.xray) {
+        // Guard slices.length so empty slice lists do not dereference slices.last()
+        if (!process.slaOpenTop && !process.xray && slices.length) {
             // re-add last empty slice for closed top
             let cap = newSlice(bounds.max.z + height);
             cap.index = slices.last().index + 1;
@@ -282,7 +297,8 @@ function computeSupports(widget, process, progress) {
     let slices = widget.slices,
         baseIndex = widget.lastraft ? widget.lastraft.index : 0,
         spacing = supportSpacing(process),
-        points = Math.bound(process.slaSupportPoints || 8, 5, 16),
+        // Align clamp with defaults.js (4) and init-menu.js bound(3, 10)
+        points = Math.bound(process.slaSupportPoints || 4, 3, 10),
         tipRadius = Math.bound(process.slaSupportSize * 0.08, 0.025, 0.08),
         branchRadius = Math.bound(process.slaSupportSize * 0.24, tipRadius, 0.32),
         trunkRadius = Math.bound(process.slaSupportSize * 0.55, branchRadius, 1.20),
