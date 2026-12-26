@@ -2,7 +2,7 @@ import { api } from '../../../app/api.js';
 import { CAM } from "./dispatch.js";
 import { clearPops, env } from "./init-ui.js";
 
-let alert, lastWidget;
+let alert, lastWidget, activeCylinders;
 
 export let helicalOn = false;
 
@@ -12,7 +12,7 @@ export function selectHelical() {
     }
     clearPops();
     alert = api.show.alert("analyzing surfaces...", 1000);
-    let cylinders = env.poppedRec.cylinders;
+    let cylinders = activeCylinders = env.poppedRec.cylinders;
 
     CAM.surface_prep(false, () => {
         api.hide.alert(alert);
@@ -47,18 +47,25 @@ export function selectHelical() {
 };
 
 export function helicalDone() {
-    if (!(helicalOn && env.poppedRec && env.poppedRec.cylinders)) {
+    if (!helicalOn) {
         return;
     }
-    let { cylinders } = env.poppedRec;
-    for (let wid of Object.keys(cylinders)) {
-        let widget = api.widgets.forid(wid);
-        if (widget) {
-            CAM.cylinderClear(widget);
-        } else {
-            delete cylinders[wid];
+    // Always complete teardown even if env.poppedRec changed away from the helical op.
+    let cylinders = activeCylinders ?? env.poppedRec?.cylinders;
+    if (cylinders) {
+        for (let wid of Object.keys(cylinders)) {
+            let widget = api.widgets.forid(wid);
+            if (widget) {
+                CAM.cylinderClear(widget);
+            } else {
+                delete cylinders[wid];
+            }
         }
+    } else if (lastWidget) {
+        CAM.cylinderClear(lastWidget);
     }
+    activeCylinders = undefined;
+    lastWidget = undefined;
     api.hide.alert(alert);
     api.feature.on_mouse_up = undefined;
     helicalOn.classList.remove("editing");

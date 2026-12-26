@@ -396,12 +396,14 @@ export function opRender() {
             popped = false;
         };
         function onEnter(ev) {
-            if ((clock || surfaceOn || traceOn) && env.poppedRec != rec) {
+            if ((clock || surfaceOn || traceOn || helicalOn || holeSelOn) && env.poppedRec != rec) {
                 return;
             }
             if (popped && env.poppedRec != rec) {
                 surfaceDone();
                 traceDone();
+                helicalDone();
+                selectHolesDone();
             }
             if (unpop) unpop();
             env.func.unpop = unpop = el.unpop;
@@ -448,6 +450,8 @@ export function opRender() {
             let mobile = ev.touches;
             surfaceDone();
             traceDone();
+            helicalDone();
+            selectHolesDone();
             let target = ev.target, clist = target.classList;
             if (!clist.contains("draggable")) {
                 return;
