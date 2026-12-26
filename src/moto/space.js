@@ -1174,7 +1174,7 @@ function onMouseDown(event) {
                 if (mouseDown) mouseDown(event, int);
             }
         } else if (mouseDown) {
-            let int = intersect(selection.slice().append(platform), false);
+            let int = intersect((selection || []).slice().append(platform), false);
             if (int && int.length) mouseDown(event, int);
         }
         if (platformClick) {
@@ -1339,7 +1339,10 @@ function onViewControlMove(position, moved) {
     if (platform) {
         platform.visible = hidePlatformBelow ?
             initialized && position.y >= 0 && showPlatform : showPlatform;
-        volume.visible = volumeOn && platform.visible;
+        // setPlatformSize(..., 0) removes volume and leaves it null
+        if (volume) {
+            volume.visible = volumeOn && platform.visible;
+        }
     }
     if (grid.view) {
         grid.view.visible = hideGridBelow ? platform.visible : showGrid;
@@ -1982,11 +1985,11 @@ let Space = {
     },
 
     isOrtho() {
-        return type === 'orthographic';
+        return cameraType === 'orthographic';
     },
 
     isPerspective() {
-        return type === 'perspective';
+        return cameraType === 'perspective';
     },
 
     setProjection: (type) => {
