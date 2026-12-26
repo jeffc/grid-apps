@@ -2,7 +2,7 @@
 
 import { JSZip } from '../../../../ext/jszip-esm.js';
 import { PNG } from '../../../../ext/pngjs.esm.js';
-import { imageToRowMajor, renderRasterLayers, round } from './raster.js';
+import { imageToRowMajor, normalizePixel, renderRasterLayers, round } from './raster.js';
 import { ctbLayerCrypt } from './x_ctb_crypto.js';
 
 const CTB_V3_MAGIC = 0x12fd0086;
@@ -215,7 +215,8 @@ function writeHeader(writer, params) {
     writer.writeU32(1);
     writer.writeU32(printParamsOffset);
     writer.writeU32(PRINT_PARAMS_SIZE);
-    writer.writeU32(process.slaAntiAlias || 1);
+    // Binary WASM rasterizer emits 0/255 masks without edge AA; report 1x honestly in header
+    writer.writeU32(1);
     writer.writeU16(0x00ff);
     writer.writeU16(0x00ff);
     writer.writeU32(seed);
@@ -595,7 +596,8 @@ function writePreviewU16(output, value) {
 }
 
 function renderToCTBPixels(image, width, height) {
-    return imageToRowMajor(image, width, height);
+    // Rescale JS-fallback 200 intensity up to 255 so CTB does not under-expose layers
+    return imageToRowMajor(image, width, height, normalizePixel);
 }
 
 function encodeRLE(input) {

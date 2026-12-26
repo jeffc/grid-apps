@@ -1,6 +1,6 @@
 /** Copyright Stewart Allen <sa@grid.space> -- All Rights Reserved */
 
-import { imageToRowMajor, renderRasterLayers, round } from './raster.js';
+import { imageToRowMajor, normalizePixel, renderRasterLayers, round } from './raster.js';
 
 const FAMILY = "Photon Workshop";
 const MARK_SIZE = 12;
@@ -67,7 +67,8 @@ function encodeAnycubic(print, progress, photon, rec) {
     let { ctx, volume } = renderRasterLayers(print, photon, params => {
         let { index, rendered, bottom, z, ctx } = params;
         let { process, width, height } = ctx;
-        let raster = imageToRowMajor(rendered.image, width, height);
+        // Rescale JS-fallback 200 intensity up to 255 so PW0 packs solid white runs efficiently
+        let raster = imageToRowMajor(rendered.image, width, height, normalizePixel);
         let encoded = encodePW0(raster);
 
         accumulatePreview(preview, rendered.image, width, height);
@@ -273,7 +274,8 @@ function writeHeader(writer, params) {
     writer.writeF32(process.slaPeelLiftRate);
     writer.writeF32(process.slaPeelDropRate);
     writer.writeF32(volume);
-    writer.writeU32(process.slaAntiAlias || 1);
+    // Binary WASM rasterizer emits 0/255 masks without edge AA; report 1x honestly in header
+    writer.writeU32(1);
     writer.writeU32(width);
     writer.writeU32(height);
     writer.writeF32(0);
