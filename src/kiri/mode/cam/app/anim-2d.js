@@ -84,7 +84,8 @@ export function animate(api, delay) {
         space.platform.showGridBelow(false);
         toggleTrans(0,api.local.getBoolean('cam.anim.trans', true));
         toggleModel(0,api.local.getBoolean('cam.anim.model', false));
-        toggleStock(0,api.local.getBoolean('cam.anim.stock', false));
+        // Align 2D stock box initial visibility with the default-true cam.anim.stock preference
+        toggleStock(0,api.local.getBoolean('cam.anim.stock', true));
     });
 }
 
@@ -169,12 +170,16 @@ function deleteMesh(id) {
 }
 
 function toggleModel(ev,bool) {
-    api.local.toggle('cam.anim.model', bool);
+    // Capture toggled boolean so widget visibility stays synced with saved cam.anim.model state
+    bool = api.local.toggle('cam.anim.model', bool);
     api.widgets.all().forEach(w => w.toggleVisibility(bool));
 }
 
 function toggleStock(ev,bool,set) {
-    set !== false && api.local.toggle('cam.anim.stock', bool);
+    // Default true to match env.showStock and keep emitted event synced with saved state
+    if (set !== false) {
+        bool = api.local.toggle('cam.anim.stock', bool, true);
+    }
     return api.event.emit('cam.stock.toggle', bool ?? undefined);
 }
 
@@ -270,9 +275,9 @@ function checkMeshCommands(data) {
             mesh.position.z = pos.z;
             space.update();
         }
-        label.x.value = (pos.x - origin.x).toFixed(2);
-        label.y.value = (pos.y + origin.y).toFixed(2);
-        label.z.value = (pos.z - origin.z).toFixed(2);
+        label.x.value = ((pos.x - origin.x) * unitScale).toFixed(2);
+        label.y.value = ((pos.y + origin.y) * unitScale).toFixed(2);
+        label.z.value = ((pos.z - origin.z) * unitScale).toFixed(2);
     }
     if (data.mesh_update) {
         meshUpdates(data.id);
