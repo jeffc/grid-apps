@@ -6,6 +6,34 @@ const CDH = 'Content-Disposition';
 const { Vector3, computeFaceNormal } = THREE;
 
 /**
+ * Extract a filename from a Content-Disposition header value.
+ * Prefers RFC 5987 filename* (stripping charset'lang' and percent-decoding)
+ * and falls back to plain quoted or unquoted filename=.
+ */
+function parseContentDispositionFilename(header) {
+    if (typeof header !== 'string') {
+        return undefined;
+    }
+    const extMatch = /(?:^|;)\s*filename\*\s*=\s*([^;]+)/i.exec(header);
+    if (extMatch) {
+        const rawExtValue = extMatch[1].trim().replace(/^"(.*)"$/, '$1');
+        const rfc5987Match = /^[^']*'[^']*'(.*)$/.exec(rawExtValue);
+        if (rfc5987Match) {
+            try {
+                const decoded = decodeURIComponent(rfc5987Match[1].trim());
+                if (decoded) {
+                    return decoded;
+                }
+            } catch {
+                // Ignore malformed percent-encoding and try plain filename= below.
+            }
+        }
+    }
+    const plainMatch = /(?:^|;)\s*filename\s*=\s*(?:"([^"]+)"|([^;\s]+))/i.exec(header);
+    return plainMatch ? (plainMatch[1] || plainMatch[2]) : undefined;
+}
+
+/**
  * Encode vertex array(s) to binary STL format
  * Automatically computes normals from triangle vertices
  * @param {Array} recs - array of {file: string, varr: Float32Array} records
@@ -196,14 +224,7 @@ export class STL {
                 response.arrayBuffer().then(buffer => {
                     stl.parse(buffer, scale);
 
-                    let cdhVal = response.headers.get(CDH);
-                    if (typeof cdhVal === "string") {
-                        cdhVal = cdhVal.split(';').map(v => v.trim()).filter(v => {
-                            return v.indexOf('filename=') === 0;
-                        }).map(v => {
-                            return v.substring(10, v.length - 1);
-                        })[0];
-                    }
+                    let cdhVal = parseContentDispositionFilename(response.headers.get(CDH));
                     if (callback) callback(stl.vertices, cdhVal);
                 });
             } else {

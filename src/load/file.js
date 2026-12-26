@@ -18,18 +18,22 @@ const types = {
     },
 
     obj(data, file, resolve, reject, opt = {}) {
+        // Normalize File objects and string names before calling nameOf()
+        const fname = typeof file === 'string' ? file : (file?.name || '');
         resolve(OBJ.parse(data).map(m => {
-            return { mesh: m.toFloat32(), file: nameOf(file, m.name, 1) }
+            return { mesh: m.toFloat32(), file: nameOf(fname, m.name, 1) }
         }));
     },
 
     "3mf"(data, file, resolve, reject, opt = {}) {
+        // Normalize File objects and string names before calling nameOf()
+        const fname = typeof file === 'string' ? file : (file?.name || '');
         let i = 1;
         TMF.parseAsync(data).then((meshes) => {
             resolve(meshes.map(m => {
-                return { mesh: m.faces.toFloat32(), file: nameOf(file, m.name, i++) }
+                return { mesh: m.faces.toFloat32(), file: nameOf(fname, m.name, i++) }
             }));
-        });
+        }).catch(reject);
     },
 
     svg(data, file, resolve, reject, opt = {}) {
@@ -70,7 +74,8 @@ function nameOf(file, part, i) {
 }
 
 function load_data(data, file, ext, opt = {}) {
-    ext = ext || file.name.toLowerCase().split('.').pop();
+    const fname = typeof file === 'string' ? file : (file?.name || '');
+    ext = ext || fname.toLowerCase().split('.').pop();
     return new Promise((resolve, reject) => {
         let fn = types[ext];
         if (fn) {
@@ -101,7 +106,8 @@ function load_file(file, opt) {
         if (as_buffer.indexOf(ext) >= 0) {
             reader.readAsArrayBuffer(reader.file);
         } else {
-            reader.readAsBinaryString(reader.file);
+            // Decode text formats as UTF-8 (strips BOM cleanly in browsers)
+            reader.readAsText(reader.file);
         }
     });
 }
