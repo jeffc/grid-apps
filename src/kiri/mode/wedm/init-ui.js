@@ -22,12 +22,14 @@ export function init() {
     // api.event.on("view.set", (mode) => { });
 
     api.event.on("preview.view", view => {
+        if (!api.mode.is_wedm()) return;
         const process = api.conf.get().process;
         if (!process.ctOriginBounds) return;
         const bounds = new THREE.Box3().expandByObject(view);
+        // Invert WORLD.rotation.x (-PI/2): scene (x, z, -y) -> world (x, -z, y)
         api.platform.set_bounds(new THREE.Box3(
-            new THREE.Vector3(bounds.min.x, bounds.min.z, bounds.min.y),
-            new THREE.Vector3(bounds.max.x, bounds.max.z, bounds.max.y),
+            new THREE.Vector3(bounds.min.x, -bounds.max.z, bounds.min.y),
+            new THREE.Vector3(bounds.max.x, -bounds.min.z, bounds.max.y),
         ));
     });
 

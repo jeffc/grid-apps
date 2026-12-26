@@ -683,7 +683,10 @@ function exportGCode(settings, data) {
  */
 function exportSVG(settings, data, cut_color) {
     let { process } = settings;
-    let { ctOutInches, ctOutStack, ctOutShaper } = process;
+    let isLaser = settings.mode === 'LASER';
+    let { ctOutInches, ctOutShaper } = process;
+    // Match laser_prepare(): 3D stack output only applies in LASER mode
+    let ctOutStack = process.ctOutStack && isLaser;
     let swidth = "0.1mm";
     let zcolor = process.ctOutZColor ? 1 : 0;
     let lines = [], dx = 0, dy = 0, my, z = 0;

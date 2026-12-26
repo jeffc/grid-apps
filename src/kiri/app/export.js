@@ -135,7 +135,8 @@ function exportLaserDialog(data, names) {
     const settings = api.conf.get();
     const driver = laser_driver;
     const { process } = settings;
-    if (process.ctOutStack) {
+    const isLaser = api.mode.is_laser();
+    if (process.ctOutStack && isLaser) {
         $('print-obj').classList.remove('hide');
     } else {
         $('print-obj').classList.add('hide');
