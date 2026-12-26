@@ -959,11 +959,22 @@ const Group = Widget.Groups = {
                 for (let w of grp) {
                     let wpos = w.track.pos;
                     w.group = root;
+                    // Push before moveMesh so groupBounds includes w
+                    root.push(w);
                     w.moveMesh(rpos.x - wpos.x, rpos.y - wpos.y, rpos.z - wpos.z);
                     w._move(rpos.x, rpos.y, rpos.z, true);
-                    root.push(w);
                 }
                 groups.splice(groups.indexOf(grp),1);
+            }
+            // Recompute track.box across the finished merged group so packer gets full dimensions
+            const bb = root[0].groupBounds();
+            const box = {
+                w: bb.max.x - bb.min.x,
+                h: bb.max.y - bb.min.y,
+                d: bb.max.z - bb.min.z
+            };
+            for (let w of root) {
+                w.track.box = { ...box };
             }
         }
     },
@@ -975,6 +986,13 @@ const Group = Widget.Groups = {
                 let nugroup = Group.forid(widget.id);
                 nugroup.push(widget);
                 widget.group = nugroup;
+                // Refresh single-widget track.box after leaving the merged group
+                const bb = widget.groupBounds();
+                widget.track.box = {
+                    w: bb.max.x - bb.min.x,
+                    h: bb.max.y - bb.min.y,
+                    d: bb.max.z - bb.min.z
+                };
             }
         }
     },
