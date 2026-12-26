@@ -228,7 +228,8 @@ export function centers(poly, step, z, min, max, opt = {}) {
             for (let p of polyPoints) {
                 np.push(p);
             }
-            if (np.last().distTo2D(np.first()) <= max) {
+            // Compare against a small closure epsilon rather than max wall thickness so short open walls stay open.
+            if (np.length > 2 && np.last().distTo2D(np.first()) <= 0.01) {
                 np.setClosed();
             }
             np = np.clean();
