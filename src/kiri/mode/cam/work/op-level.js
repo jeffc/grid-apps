@@ -121,8 +121,8 @@ class OpLevel extends CamOp {
                     poly.reverse();
                 }
                 poly.forEachPoint((point, pidx) => {
-                    // Use rapid travel to move to the start of each ring/spiral rather than cutting through stock
-                    camOut(point.clone(), isRingPattern && pidx === 0 ? 0 : true, stepOver);
+                    // Rapid to the start of each scanline, ring, or spiral and pass stepOver as { shortCut }
+                    camOut(point.clone(), pidx > 0 ? 1 : 0, { shortCut: stepOver });
                 }, false);
             });
             newLayer();
