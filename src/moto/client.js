@@ -142,6 +142,13 @@ const client = {
             worker.postMessage(msg, direct);
         } catch (error) {
             console.trace('work send error', {data, error});
+            // Free the worker slot and reject the caller so postMessage failures never wedge the pool
+            const run = worker.run;
+            worker.run = null;
+            if (run && run.onerror) {
+                run.onerror(error);
+            }
+            client.kick();
         }
     },
 
@@ -175,12 +182,14 @@ const client = {
     },
 
     restart: function() {
+        // Snapshot in-flight runs before stop() terminates workers and clears the array
+        const active = workers.filter(w => w.run).map(w => w.run);
         client.stop();
 
         // send cancel/error notification to requestors
-        for (let w of workers.filter(w => w.run)) {
-            if (w.run.ondone) {
-                w.run.ondone({error: "cancelled operation"});
+        for (let run of active) {
+            if (run.onerror) {
+                run.onerror("cancelled operation");
             }
         }
 
@@ -224,13 +233,17 @@ const client = {
                 let handled = false;
 
                 if (error) {
-                    onerror(error);
                     worker.run = null;
                     handled = true;
+                    if (onerror) {
+                        onerror(error);
+                    }
                     client.kick();
+                    return;
                 }
 
-                if (ondata && data) {
+                // Compare against undefined so falsy values (0, false, "", null) are delivered
+                if (ondata && data !== undefined) {
                     ondata(data);
                     handled = true;
                 }
