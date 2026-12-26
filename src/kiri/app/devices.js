@@ -352,7 +352,7 @@ function renderDevices(devices, preserveDevice = false) {
         api.function.clear();
         setconf.save();
         settings.sync.put();
-        showDevices();
+        // Do not reopen devices dialog asynchronously right before hiding it
         api.modal.hide();
     };
     ui.devices.add.onclick = function() {

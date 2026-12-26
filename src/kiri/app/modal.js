@@ -11,6 +11,7 @@ class ModalControl {
     #onHide;
     #showing;
     #guard;
+    #tween;
     #initialized = false;
 
     /**
@@ -61,12 +62,24 @@ class ModalControl {
     }
 
     /**
+     * Cancel any active show/hide tween so callbacks cannot race state changes
+     * @private
+     */
+    #stopTween() {
+        if (modal.#tween) {
+            modal.#tween.stop();
+            modal.#tween = undefined;
+        }
+    }
+
+    /**
      * Show a specific modal with animation
      * @param {string} which - Name of the modal to show
      */
     show(which) {
         // Clear any guard left by a previously displayed modal
         modal.#guard = undefined;
+        modal.#stopTween();
         let mod = modal.#ui.modal,
             style = mod.style,
             visible = modal.visible(),
@@ -87,17 +100,23 @@ class ModalControl {
         };
 
         if (visible) {
+            // Ensure height/display stay open when cancelling an in-progress hide tween
+            style.height = '100%';
+            style.display = 'flex';
             return ondone();
         }
 
         style.height = '0';
         style.display = 'flex';
 
-        new TWEEN.Tween(info).
+        modal.#tween = new TWEEN.Tween(info).
             easing(TWEEN.Easing.Quadratic.InOut).
             to({ pct: 100 }, 100).
             onUpdate(() => { style.height = `${info.pct}%` }).
-            onComplete(ondone).
+            onComplete(() => {
+                modal.#tween = undefined;
+                ondone();
+            }).
             start();
     }
 
@@ -113,6 +132,7 @@ class ModalControl {
             return;
         }
 
+        modal.#stopTween();
         modal.#guard = undefined;
         modal.#showing = undefined;
 
@@ -120,11 +140,12 @@ class ModalControl {
             style = mod.style,
             info = { pct: 100 };
 
-        new TWEEN.Tween(info).
+        modal.#tween = new TWEEN.Tween(info).
             easing(TWEEN.Easing.Quadratic.InOut).
             to({ pct: 0 }, 100).
             onUpdate(() => { style.height = `${info.pct}%` }).
             onComplete(() => {
+                modal.#tween = undefined;
                 style.display = '';
                 modal.#onHide?.();
             }).
