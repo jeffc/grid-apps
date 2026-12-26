@@ -8,72 +8,105 @@ import { newPolygon } from '../../../../geo/polygon.js';
 import { newSlice } from '../../../core/slice.js';
 import { tip2tipEmit } from '../../../../geo/paths.js';
 
+function parseFilterObject(filterString) {
+    try {
+        return JSON.parse(filterString);
+    } catch {
+        // Allow simple unquoted object-literal keys and trailing commas without eval().
+        const normalized = filterString
+            .replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":')
+            .replace(/,\s*([}\]])/g, '$1');
+        return JSON.parse(normalized);
+    }
+}
+
+function normalizeRange(range) {
+    if (!Array.isArray(range)) {
+        return [ -Infinity, Infinity ];
+    }
+    const lo = typeof range[0] === 'number' && Number.isFinite(range[0]) ? range[0] : -Infinity;
+    const hi = typeof range[1] === 'number' && Number.isFinite(range[1]) ? range[1] : Infinity;
+    return [ lo, hi ];
+}
+
+function splitByPredicate(points, predicate) {
+    const segments = [];
+    let current = [];
+    for (let pt of points) {
+        if (predicate(pt)) {
+            current.push(pt);
+        } else if (current.length) {
+            if (current.length > 1) {
+                segments.push(newPolygon(current).setOpen(true));
+            }
+            current = [];
+        }
+    }
+    if (current.length > 1) {
+        segments.push(newPolygon(current).setOpen(true));
+    }
+    return segments;
+}
+
 function createFilter(op, origin, axis) {
-    // console.log({ origin, axis });
-    let ok = () => true;
+    const safeOrigin = {
+        x: origin?.x ?? 0,
+        y: origin?.y ?? 0,
+        z: origin?.z ?? 0,
+    };
     let filter = slices => slices;
     let filterString = op.filter?.map(l => l.trim()).join('\n');
     if (filterString) {
         try {
-            const obj = eval(`( ${filterString} )`);
+            const obj = parseFilterObject(filterString);
             let box = obj?.box;
-            let slice_fn = obj?.slices;
-            let index = 0;
+            if (!box || typeof box !== 'object') {
+                console.log('unsupported contour filter (legacy JS slice callbacks are disabled)', op.filter);
+                return filter;
+            }
+            let x = normalizeRange(box.x);
+            let y = normalizeRange(box.y);
+            let z = normalizeRange(box.z);
             const accept = [];
             filter = function (slices) {
                 for (let slice of slices.filter(s => s.camLines)) {
-                    if (slice_fn && slice_fn(slice, index++)) {
-                        accept.push(slice);
-                    } else if (box) {
-                        // slice.z = x when axis = y
-                        // slice.z = y when axis = x
-                        let { x, y, z } = box;
-                        x = x ?? [ -Infinity, Infinity ];
-                        y = y ?? [ -Infinity, Infinity ];
-                        z = z ?? [ -Infinity, Infinity ];
-                        let ok = false;
-                        if (axis === 'x') {
-                            let sy = slice.z + origin.y;
-                            if (sy >= y[0] && sy <= y[1]) {
-                                ok = true;
-                                for (let p of slice.camLines) {
-                                    p.points = p.points.filter(p =>
-                                        p.x - origin.x >= x[0] && p.x - origin.x <= x[1] &&
-                                        p.z - origin.z >= z[0] && p.z - origin.z <= z[1]
-                                    );
-                                }
-                            }
-                        } else if (axis === 'y') {
-                            let sx = slice.z - origin.x;
-                            if (sx >= x[0] && sx <= x[1]) {
-                                ok = true;
-                                for (let p of slice.camLines) {
-                                    p.points = p.points.filter(p =>
-                                        p.y + origin.y >= y[0] && p.y + origin.y <= y[1] &&
-                                        p.z - origin.z >= z[0] && p.z - origin.z <= z[1]
-                                    );
-                                }
-                            }
-                        } else if (axis === 'radial') {
-                            ok = true;
+                    let nextLines = [];
+                    // slice.z = x when axis = y
+                    // slice.z = y when axis = x
+                    if (axis === 'x') {
+                        let sy = slice.z + safeOrigin.y;
+                        if (sy >= y[0] && sy <= y[1]) {
                             for (let p of slice.camLines) {
-                                p.points = p.points.filter(p =>
-                                    p.x - origin.x >= x[0] && p.x - origin.x <= x[1] &&
-                                    p.y - origin.y >= y[0] && p.y - origin.y <= y[1] &&
-                                    p.z - origin.z >= z[0] && p.z - origin.z <= z[1]
-                                );
+                                // Split into contiguous runs so excluded gaps are never bridged.
+                                nextLines.push(...splitByPredicate(p.points, pt =>
+                                    pt.x - safeOrigin.x >= x[0] && pt.x - safeOrigin.x <= x[1] &&
+                                    pt.z - safeOrigin.z >= z[0] && pt.z - safeOrigin.z <= z[1]
+                                ));
                             }
                         }
-                        if (ok) {
-                            slice.camLines = slice.camLines.map(p => {
-                                if (p.points.length > 1) {
-                                    return newPolygon(p.points).setOpen(true);
-                                } else {
-                                    return undefined;
-                                }
-                            }).filter(p => p);
-                            accept.push(slice);
+                    } else if (axis === 'y') {
+                        let sx = slice.z - safeOrigin.x;
+                        if (sx >= x[0] && sx <= x[1]) {
+                            for (let p of slice.camLines) {
+                                nextLines.push(...splitByPredicate(p.points, pt =>
+                                    pt.y + safeOrigin.y >= y[0] && pt.y + safeOrigin.y <= y[1] &&
+                                    pt.z - safeOrigin.z >= z[0] && pt.z - safeOrigin.z <= z[1]
+                                ));
+                            }
                         }
+                    } else if (axis === 'radial') {
+                        // Radial contour slices filter in XY/Z directly against the box bounds.
+                        for (let p of slice.camLines) {
+                            nextLines.push(...splitByPredicate(p.points, pt =>
+                                pt.x - safeOrigin.x >= x[0] && pt.x - safeOrigin.x <= x[1] &&
+                                pt.y - safeOrigin.y >= y[0] && pt.y - safeOrigin.y <= y[1] &&
+                                pt.z - safeOrigin.z >= z[0] && pt.z - safeOrigin.z <= z[1]
+                            ));
+                        }
+                    }
+                    if (nextLines.length) {
+                        slice.camLines = nextLines;
+                        accept.push(slice);
                     }
                 }
                 return accept;
@@ -95,7 +128,8 @@ class OpContour extends CamOp {
         let { color, addSlices, settings, updateToolDiams } = state;
 
         let conTool = new Tool(settings, op.tool);
-        let filter = createFilter(op, settings.origin, op.axis.toLowerCase());
+        const origin = settings.origin ?? { x: 0, y: 0, z: 0 };
+        let filter = createFilter(op, origin, op.axis.toLowerCase());
         let toolDiam = this.toolDiam = conTool.fluteDiameter();
         this.toolStep = conTool.getStepSize(op.step);
 
