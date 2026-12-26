@@ -510,6 +510,7 @@ function load_url(url, options = {}) {
             widgets
         });
     }).catch(error => {
+        platform.group_done();
         api.show.alert(error);
     });
 }
@@ -959,8 +960,9 @@ function layout() {
  * @param {string} [filename] - Optional filename for metadata and catalog
  * @returns {Widget} Created widget
  */
-function load_verts(group, vertices, filename) {
-    const widget = newWidget(undefined, group).loadVertices(vertices.toFloat32(), true);
+function load_verts(group, vertices, filename, autoscale = false) {
+    // Only opt-in callers (e.g. OBJ meter heuristic) should scale <1 mm geometry by 1000x
+    const widget = newWidget(undefined, group).loadVertices(vertices.toFloat32(), autoscale);
     widget.meta.file = filename;
     if (filename) widget.saveToCatalog(filename);
     add(widget);
@@ -977,6 +979,7 @@ function load_verts(group, vertices, filename) {
  * @param {Array} [group] - Optional group array for grouping loaded widgets
  */
 function load_files(files, group) {
+    if (!files || !files.length) return;
     platform.group();
     let loading = files.length;
     for (let file of files) {
@@ -999,13 +1002,15 @@ function load_files(files, group) {
         reader.file = file;
         reader.onloadend = function(e) {
             const data = e.target.result;
+            // Keep per-file group state local so one file cannot leak grouping into siblings
+            let fileGroup = group;
             function load_dec() {
                 if (--loading === 0) {
                     platform.group_done(isgcode);
                 }
             }
             if (israw) {
-                load_verts(group, JSON.parse(data));
+                load_verts(fileGroup, JSON.parse(data));
                 load_dec();
             } else if (api.feature.on_load && (isstl || isobj || is3mf)) {
                 api.feature.on_load(data, file);
@@ -1015,19 +1020,19 @@ function load_files(files, group) {
                 load_dec();
             } else if (isstl) {
                 const stl = new file_load.STL().parse(data, api.view.unit_scale());
-                load_verts(group, stl, name);
+                load_verts(fileGroup, stl, name);
                 load_dec();
             } else if (isobj) {
                 const objs = file_load.OBJ.parse(data.textDecode('utf-8'));
                 const ondn = function() {
                     for (let obj of objs) {
-                        load_verts(group, obj, obj.name ? `${obj.name}-${name}` : name);
+                        load_verts(fileGroup, obj, obj.name ? `${obj.name}-${name}` : name, true);
                     }
                     load_dec();
                 };
-                if (objs.length > 1 && !group) {
+                if (objs.length > 1 && !fileGroup) {
                     api.uc.confirm('group objects?').then(ok => {
-                        group = ok ? [] : group;
+                        fileGroup = ok ? [] : fileGroup;
                         ondn();
                     });
                 } else {
@@ -1037,23 +1042,25 @@ function load_files(files, group) {
                 let text = data.textDecode('utf-8');
                 if (api.conf.get().controller.devel) {
                     api.event.emit('cam.parse.gerber', { data: text });
+                    load_dec();
                 } else {
                     api.client.gerber2mesh(text, progress => {
                         api.show.progress(progress, "converting");
                     }, vertices => {
                         api.show.progress(0);
-                        let wid = load_verts(group, vertices, name);
+                        let wid = load_verts(fileGroup, vertices, name);
                         if (api.mode.is_cam()) {
                             // attach raw illustration
                             // api.event.emit('cam.parse.gerber', { data: text, mesh: wid.mesh });
                         }
+                        load_dec();
                     });
-            }
+                }
             } else if (is3mf) {
                 let odon = function(models) {
                     let msg = api.show.alert('Adding Objects');
                     for (let model of models) {
-                        load_verts(group, model.faces, model.name ? `${model.name}-${name}` : name);
+                        load_verts(fileGroup, model.faces, model.name ? `${model.name}-${name}` : name);
                     }
                     load_dec();
                     api.hide.alert(msg);
@@ -1061,23 +1068,27 @@ function load_files(files, group) {
                 let msg = api.show.alert('Decoding 3MF');
                 file_load.TMF.parseAsync(data).then(models => {
                     api.hide.alert(msg);
-                    if (models.length > 1 && !group) {
+                    if (models.length > 1 && !fileGroup) {
                         api.uc.confirm(`group ${models.length} objects?`).then(ok => {
                             if (ok) {
-                                group = [];
+                                fileGroup = [];
                             }
                             odon(models);
                         });
                     } else {
                         odon(models);
                     }
+                }).catch(err => {
+                    api.hide.alert(msg);
+                    api.show.alert(err);
+                    load_dec();
                 });
             } else if (isgcode) {
                 api.function.parse(data.textDecode('utf-8'), 'gcode');
                 load_dec();
             } else if (issvg) {
                 loadSVGDialog(opt => {
-                    group = group || [];
+                    fileGroup = fileGroup || [];
                     let svg = file_load.SVG.parse(data.textDecode('utf-8'), opt);
                     let ind = 0;
                     if (svg.length === 0) {
@@ -1085,30 +1096,30 @@ function load_files(files, group) {
                         api.show.alert(`Fonts must be converted to paths`, 10);
                     }
                     for (let v of svg) {
-                        load_verts(group, svg[ind++], ind ? `${name}-${ind}` : name);
+                        load_verts(fileGroup, svg[ind++], ind ? `${name}-${ind}` : name);
                     }
                     load_dec();
-                });
+                }, load_dec);
             } else if (isdxf) {
                 loadDXFDialog(opt => {
-                    group = group || [];
+                    fileGroup = fileGroup || [];
                     let dxf = file_load.DXF.parse(data.textDecode('utf-8'), opt);
                     let ind = 0;
                     if (dxf.length === 0) {
                         api.show.alert(`DXF contains no supported entities`, 10);
                     }
                     for (let v of dxf) {
-                        load_verts(group, dxf[ind++], ind ? `${name}-${ind}` : name);
+                        load_verts(fileGroup, dxf[ind++], ind ? `${name}-${ind}` : name);
                     }
                     load_dec();
-                });
+                }, load_dec);
             }
-            else if (iskmz) api.settings.import_zip(data, true);
-            else if (isset) api.settings.import(data.textDecode('utf-8'), true);
-            else if (ispng) api.image.dialog(data, name);
-            else if (isjpg) api.image.convert(data, name);
-            else if (isini) api.settings.import_prusa(data.textDecode('utf-8'));
-            else api.show.alert(`Unsupported file: ${reader.file.name}`);
+            else if (iskmz) { api.settings.import_zip(data, true); load_dec(); }
+            else if (isset) { api.settings.import(data.textDecode('utf-8'), true); load_dec(); }
+            else if (ispng) { api.image.dialog(data, name); load_dec(); }
+            else if (isjpg) { api.image.convert(data, name); load_dec(); }
+            else if (isini) { api.settings.import_prusa(data.textDecode('utf-8')); load_dec(); }
+            else { api.show.alert(`Unsupported file: ${reader.file.name}`); load_dec(); }
         };
         reader.readAsArrayBuffer(reader.file);
     }
@@ -1118,9 +1129,10 @@ function load_files(files, group) {
  * Show dialog to configure SVG import settings.
  * Prompts for extrusion depth, arc resolution, DPI, and nesting.
  * @param {Function} doit - Callback with options: {soup, resolution, segmin, depth, dpi}
+ * @param {Function} [oncancel] - Optional callback invoked if the dialog is cancelled
  * @private
  */
-function loadSVGDialog(doit) {
+function loadSVGDialog(doit, oncancel) {
     const opt = {pre: [
         "<div class='f-col a-center'>",
         "  <h3>Import SVG</h3>",
@@ -1143,7 +1155,11 @@ function loadSVGDialog(doit) {
         let marc = Math.max(1, parseInt($('svg-marc').value));
         let sdpi = Math.max(0, parseInt($('svg-dpi').value));
         let soup = $('svg-nest').checked;
-        ok && doit({ soup, resolution: arcs, segmin: marc, depth, dpi: sdpi });
+        if (ok) {
+            doit({ soup, resolution: arcs, segmin: marc, depth, dpi: sdpi });
+        } else if (oncancel) {
+            oncancel();
+        }
     });
 }
 
@@ -1151,9 +1167,10 @@ function loadSVGDialog(doit) {
  * Show dialog to configure DXF import settings.
  * Prompts for extrusion depth, arc segment size, and nesting.
  * @param {Function} doit - Callback with options: {soup, depth, segmentSize, minSegments}
+ * @param {Function} [oncancel] - Optional callback invoked if the dialog is cancelled
  * @private
  */
-function loadDXFDialog(doit) {
+function loadDXFDialog(doit, oncancel) {
     const rnd = Date.now().toString(36);
     const host = $('mod-any');
     host.innerHTML = [
@@ -1197,7 +1214,10 @@ function loadDXFDialog(doit) {
             });
         }, 50);
     };
-    cancelBtn.onclick = () => api.modal.hide();
+    cancelBtn.onclick = () => {
+        api.modal.hide();
+        if (oncancel) oncancel();
+    };
     depth.onkeypress = (ev) => {
         if (ev.key === 'Enter' || ev.charCode === 13) okBtn.click();
     };
