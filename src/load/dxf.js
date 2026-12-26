@@ -32,7 +32,11 @@ export function parse(text, opt = { }) {
     const inputUnits = (!opt.units || opt.units === 'auto') ? fileUnits : opt.units;
     const scale = getScaleToMM(inputUnits); // convert to mm (Kiri:Moto's internal unit)
 
-    const entities = extractEntities(lines);
+    const blocks = extractBlocks(lines);
+    // Express the requested mm segment size in input units so expandInsert()
+    // tessellates sampled arcs and ellipses at mm resolution before scaleEntities() runs.
+    const localSegmentSize = scale > 0 ? segmentSize / scale : segmentSize;
+    const entities = extractEntities(lines, blocks, localSegmentSize, minSegments);
 
     // Scale all entities to mm BEFORE stitching
     scaleEntities(entities, scale);
@@ -153,6 +157,22 @@ export function parse(text, opt = { }) {
             let poly = newPolygon().addPoints(points);
             poly.setOpen(true);
             polys.push(poly);
+        } else if (entity.type === 'ELLIPSE') {
+            // Sample ellipse (closed if full 2*PI span, open elliptical arc otherwise)
+            const points = sampleEllipse(entity, segmentSize, minSegments);
+            if (points.length < 2) {
+                continue;
+            }
+            const isClosed = isFullEllipse(entity);
+            let poly = newPolygon().addPoints(
+                points.map(p => newPoint(p.x, p.y, p.z || 0))
+            );
+            if (isClosed) {
+                poly = poly.clean();
+            } else {
+                poly.setOpen(true);
+            }
+            polys.push(poly);
         } else if (entity.type === 'SPLINE') {
             // Convert NURBS spline to polyline by sampling (already in mm)
             if (entity.controlPoints.length < 2) {
@@ -202,7 +222,92 @@ export function parse(text, opt = { }) {
     return objs;
 }
 
-function extractEntities(lines) {
+function parseEntityAt(lines, index) {
+    const value = lines[index + 1];
+    if (value === 'POLYLINE') {
+        return parsePolyline(lines, index);
+    } else if (value === 'LWPOLYLINE') {
+        return parseLWPolyline(lines, index);
+    } else if (value === 'LINE') {
+        return parseLine(lines, index);
+    } else if (value === 'CIRCLE') {
+        return parseCircle(lines, index);
+    } else if (value === 'ARC') {
+        return parseArc(lines, index);
+    } else if (value === 'ELLIPSE') {
+        return parseEllipse(lines, index);
+    } else if (value === 'SPLINE') {
+        return parseSpline(lines, index);
+    } else if (value === 'INSERT') {
+        return parseInsert(lines, index);
+    }
+    return null;
+}
+
+function extractBlocks(lines) {
+    const blocks = {};
+    let inBlocks = false;
+    let currentBlock = null;
+    let i = 0;
+
+    while (i < lines.length - 1) {
+        const code = lines[i];
+        const value = lines[i + 1];
+
+        if (code === '0' && value === 'SECTION') {
+            if (i + 3 < lines.length && lines[i + 2] === '2' && lines[i + 3] === 'BLOCKS') {
+                inBlocks = true;
+                i += 4;
+                continue;
+            }
+        }
+
+        if (code === '0' && value === 'ENDSEC' && inBlocks) {
+            break;
+        }
+
+        if (inBlocks && code === '0') {
+            if (value === 'BLOCK') {
+                // Parse block header up to the first child entity or ENDBLK.
+                const block = { name: '', base: { x: 0, y: 0, z: 0 }, entities: [] };
+                let j = i + 2;
+                while (j < lines.length - 1 && lines[j] !== '0') {
+                    const hc = lines[j];
+                    const hv = lines[j + 1];
+                    if (hc === '2' && !block.name) block.name = hv;
+                    if (hc === '3' && !block.name) block.name = hv;
+                    if (hc === '10') block.base.x = parseFloat(hv);
+                    if (hc === '20') block.base.y = parseFloat(hv);
+                    if (hc === '30') block.base.z = parseFloat(hv);
+                    j += 2;
+                }
+                currentBlock = block;
+                if (block.name) {
+                    blocks[block.name] = block;
+                }
+                i = j;
+                continue;
+            } else if (value === 'ENDBLK') {
+                currentBlock = null;
+                i += 2;
+                continue;
+            } else if (currentBlock) {
+                const entity = parseEntityAt(lines, i);
+                if (entity) {
+                    currentBlock.entities.push(entity);
+                    i = entity.endIndex;
+                    continue;
+                }
+            }
+        }
+
+        i += 2;
+    }
+
+    return blocks;
+}
+
+function extractEntities(lines, blocks = {}, segmentSize = 1, minSegments = 4) {
     const entities = [];
     let inEntities = false;
     let i = 0;
@@ -225,48 +330,15 @@ function extractEntities(lines) {
         }
 
         if (inEntities && code === '0') {
-            if (value === 'POLYLINE') {
-                const entity = parsePolyline(lines, i);
-                if (entity) {
+            const entity = parseEntityAt(lines, i);
+            if (entity) {
+                if (entity.type === 'INSERT') {
+                    entities.push(...expandInsert(entity, blocks, new Set(), 0, segmentSize, minSegments));
+                } else {
                     entities.push(entity);
-                    i = entity.endIndex;
-                    continue;
                 }
-            } else if (value === 'LWPOLYLINE') {
-                const entity = parseLWPolyline(lines, i);
-                if (entity) {
-                    entities.push(entity);
-                    i = entity.endIndex;
-                    continue;
-                }
-            } else if (value === 'LINE') {
-                const entity = parseLine(lines, i);
-                if (entity) {
-                    entities.push(entity);
-                    i = entity.endIndex;
-                    continue;
-                }
-            } else if (value === 'CIRCLE') {
-                const entity = parseCircle(lines, i);
-                if (entity) {
-                    entities.push(entity);
-                    i = entity.endIndex;
-                    continue;
-                }
-            } else if (value === 'ARC') {
-                const entity = parseArc(lines, i);
-                if (entity) {
-                    entities.push(entity);
-                    i = entity.endIndex;
-                    continue;
-                }
-            } else if (value === 'SPLINE') {
-                const entity = parseSpline(lines, i);
-                if (entity) {
-                    entities.push(entity);
-                    i = entity.endIndex;
-                    continue;
-                }
+                i = entity.endIndex;
+                continue;
             }
         }
 
@@ -452,6 +524,277 @@ function parseArc(lines, start) {
     return { type: 'ARC', center, radius, startAngle, endAngle, endIndex: i };
 }
 
+function parseEllipse(lines, start) {
+    let i = start + 2;
+    const center = { x: 0, y: 0, z: 0 };
+    const majorAxis = { x: 1, y: 0, z: 0 };
+    let ratio = 1;
+    let startParam = 0;
+    let endParam = Math.PI * 2;
+
+    while (i < lines.length - 1) {
+        const code = lines[i];
+        const value = lines[i + 1];
+
+        if (code === '10') center.x = parseFloat(value);
+        if (code === '20') center.y = parseFloat(value);
+        if (code === '30') center.z = parseFloat(value);
+        if (code === '11') majorAxis.x = parseFloat(value);
+        if (code === '21') majorAxis.y = parseFloat(value);
+        if (code === '31') majorAxis.z = parseFloat(value);
+        if (code === '40') ratio = parseFloat(value);
+        if (code === '41') startParam = parseFloat(value);
+        if (code === '42') endParam = parseFloat(value);
+
+        if (code === '0') {
+            return { type: 'ELLIPSE', center, majorAxis, ratio, startParam, endParam, endIndex: i };
+        }
+
+        i += 2;
+    }
+
+    return { type: 'ELLIPSE', center, majorAxis, ratio, startParam, endParam, endIndex: i };
+}
+
+function parseInsert(lines, start) {
+    let i = start + 2;
+    let name = '';
+    const position = { x: 0, y: 0, z: 0 };
+    const scale = { x: 1, y: 1, z: 1 };
+    let rotation = 0;
+
+    while (i < lines.length - 1) {
+        const code = lines[i];
+        const value = lines[i + 1];
+
+        if (code === '2') name = value;
+        if (code === '10') position.x = parseFloat(value);
+        if (code === '20') position.y = parseFloat(value);
+        if (code === '30') position.z = parseFloat(value);
+        if (code === '41') scale.x = parseFloat(value);
+        if (code === '42') scale.y = parseFloat(value);
+        if (code === '43') scale.z = parseFloat(value);
+        if (code === '50') rotation = parseFloat(value) * Math.PI / 180;
+
+        if (code === '0') {
+            return { type: 'INSERT', name, position, scale, rotation, endIndex: i };
+        }
+
+        i += 2;
+    }
+
+    return { type: 'INSERT', name, position, scale, rotation, endIndex: i };
+}
+
+function getEllipseSpan(entity) {
+    let diff = entity.endParam - entity.startParam;
+    if (diff <= 0) {
+        diff += Math.PI * 2;
+    }
+    return Math.min(diff, Math.PI * 2);
+}
+
+function isFullEllipse(entity) {
+    return getEllipseSpan(entity) >= Math.PI * 2 - 1e-4;
+}
+
+function sampleEllipse(entity, segmentSize = 1, minSegments = 4) {
+    const { center, majorAxis, ratio, startParam, reversed } = entity;
+    const majorLen = Math.hypot(majorAxis.x, majorAxis.y);
+    if (majorLen === 0 || !isFinite(ratio) || ratio < 0) {
+        return [];
+    }
+    const minorLen = majorLen * ratio;
+    const rot = Math.atan2(majorAxis.y, majorAxis.x);
+    const cosR = Math.cos(rot);
+    const sinR = Math.sin(rot);
+    const angleDiff = getEllipseSpan(entity);
+    const full = isFullEllipse(entity);
+
+    // Ramanujan circumference approximation scaled by the active parameter span.
+    const fullCircumference = Math.PI * (
+        3 * (majorLen + minorLen) - Math.sqrt((3 * majorLen + minorLen) * (majorLen + 3 * minorLen))
+    );
+    const arcLength = fullCircumference * (angleDiff / (Math.PI * 2));
+    const segments = Math.max(minSegments, Math.ceil(arcLength / segmentSize));
+    const count = full ? segments : segments + 1;
+    const points = [];
+
+    for (let i = 0; i < count; i++) {
+        const param = reversed
+            ? entity.endParam - (i / segments) * angleDiff
+            : startParam + (i / segments) * angleDiff;
+        const lx = majorLen * Math.cos(param);
+        const ly = minorLen * Math.sin(param);
+        points.push({
+            x: center.x + lx * cosR - ly * sinR,
+            y: center.y + lx * sinR + ly * cosR,
+            z: center.z || 0,
+        });
+    }
+
+    return points;
+}
+
+// Recursively expand an INSERT reference into transformed copies of its block entities.
+function expandInsert(insert, blocks, visited, depth, segmentSize, minSegments) {
+    const block = blocks[insert.name];
+    // Guard against missing blocks and recursive INSERT cycles.
+    if (!block || visited.has(insert.name) || depth > 16) {
+        return [];
+    }
+
+    const nextVisited = new Set(visited);
+    nextVisited.add(insert.name);
+
+    const cos = Math.cos(insert.rotation);
+    const sin = Math.sin(insert.rotation);
+    const { base } = block;
+    const { position, scale } = insert;
+
+    const transformPoint = (pt) => {
+        const sx = (pt.x - base.x) * scale.x;
+        const sy = (pt.y - base.y) * scale.y;
+        const sz = ((pt.z || 0) - base.z) * scale.z;
+        return {
+            x: position.x + sx * cos - sy * sin,
+            y: position.y + sx * sin + sy * cos,
+            z: position.z + sz,
+        };
+    };
+
+    const transformVector = (vec) => {
+        const sx = vec.x * scale.x;
+        const sy = vec.y * scale.y;
+        const sz = (vec.z || 0) * scale.z;
+        return {
+            x: sx * cos - sy * sin,
+            y: sx * sin + sy * cos,
+            z: sz,
+        };
+    };
+
+    const uniformScale = Math.abs(Math.abs(scale.x) - Math.abs(scale.y)) < 1e-9;
+    const mirrored = (scale.x * scale.y) < 0;
+
+    const transformEntity = (entity) => {
+        if (entity.type === 'LINE') {
+            return {
+                type: 'LINE',
+                start: transformPoint(entity.start),
+                end: transformPoint(entity.end),
+            };
+        } else if (entity.type === 'POLYLINE' || entity.type === 'LWPOLYLINE') {
+            // Preserve DXF vertex bulge (group code 42) across INSERT transforms,
+            // negating the sign when mirrored so arc curvature stays on the right side.
+            const transformedPoints = entity.points.map((vertex) => {
+                const transformedVertex = transformPoint(vertex);
+                if (vertex.bulge) {
+                    transformedVertex.bulge = mirrored ? -vertex.bulge : vertex.bulge;
+                }
+                return transformedVertex;
+            });
+            return {
+                type: entity.type,
+                closed: entity.closed,
+                points: transformedPoints,
+            };
+        } else if (entity.type === 'SPLINE') {
+            // Preserve rational weights (code 41) and transform fit points (codes 11/21/31)
+            // alongside control points so SPLINE entities inside blocks keep exact geometry.
+            const transformedSpline = {
+                ...entity,
+                knots: [...entity.knots],
+                controlPoints: entity.controlPoints.map(transformPoint),
+            };
+            if (entity.weights) {
+                transformedSpline.weights = [...entity.weights];
+            }
+            if (entity.fitPoints) {
+                transformedSpline.fitPoints = entity.fitPoints.map(transformPoint);
+            }
+            return transformedSpline;
+        } else if (entity.type === 'CIRCLE') {
+            if (uniformScale) {
+                return {
+                    type: 'CIRCLE',
+                    center: transformPoint(entity.center),
+                    radius: entity.radius * Math.abs(scale.x),
+                };
+            }
+            // Non-uniform scaling turns a circle into an axis-aligned-then-rotated ellipse.
+            const absX = Math.abs(scale.x);
+            const absY = Math.abs(scale.y);
+            const major = absX >= absY
+                ? transformVector({ x: entity.radius, y: 0, z: 0 })
+                : transformVector({ x: 0, y: entity.radius, z: 0 });
+            const ratio = Math.min(absX, absY) / Math.max(absX, absY);
+            return {
+                type: 'ELLIPSE',
+                center: transformPoint(entity.center),
+                majorAxis: major,
+                ratio,
+                startParam: 0,
+                endParam: Math.PI * 2,
+            };
+        } else if (entity.type === 'ARC') {
+            if (uniformScale && !mirrored) {
+                // Uniform negative scaling (-s, -s) rotates geometry by 180 degrees while
+                // keeping CCW winding, so shift both arc angles by Math.PI.
+                const negativeScaleRotation = (scale.x < 0 && scale.y < 0) ? Math.PI : 0;
+                return {
+                    type: 'ARC',
+                    center: transformPoint(entity.center),
+                    radius: entity.radius * Math.abs(scale.x),
+                    startAngle: entity.startAngle + insert.rotation + negativeScaleRotation,
+                    endAngle: entity.endAngle + insert.rotation + negativeScaleRotation,
+                };
+            }
+            // Sample mirrored or non-uniformly scaled arcs so winding and curvature stay exact.
+            const sampled = convertEntityToPoints(entity, segmentSize, minSegments);
+            return {
+                type: 'LWPOLYLINE',
+                closed: false,
+                points: sampled.map(transformPoint),
+            };
+        } else if (entity.type === 'ELLIPSE') {
+            if (uniformScale && !mirrored) {
+                return {
+                    type: 'ELLIPSE',
+                    center: transformPoint(entity.center),
+                    majorAxis: transformVector(entity.majorAxis),
+                    ratio: entity.ratio,
+                    startParam: entity.startParam,
+                    endParam: entity.endParam,
+                };
+            }
+            // Non-uniform or mirrored transforms can skew major/minor axes, so sample into points.
+            const sampled = sampleEllipse(entity, segmentSize, minSegments);
+            return {
+                type: 'LWPOLYLINE',
+                closed: isFullEllipse(entity),
+                points: sampled.map(transformPoint),
+            };
+        }
+        return null;
+    };
+
+    const result = [];
+    for (const child of block.entities) {
+        if (child.type === 'INSERT') {
+            const nested = expandInsert(child, blocks, nextVisited, depth + 1, segmentSize, minSegments);
+            for (const nestedEntity of nested) {
+                const transformed = transformEntity(nestedEntity);
+                if (transformed) result.push(transformed);
+            }
+        } else {
+            const transformed = transformEntity(child);
+            if (transformed) result.push(transformed);
+        }
+    }
+    return result;
+}
+
 function parseSpline(lines, start) {
     let i = start + 2;
     let degree = 3; // default cubic
@@ -627,6 +970,13 @@ function scaleEntities(entities, scale) {
             entity.center.y *= scale;
             entity.center.z = (entity.center.z || 0) * scale;
             entity.radius *= scale;
+        } else if (entity.type === 'ELLIPSE') {
+            entity.center.x *= scale;
+            entity.center.y *= scale;
+            entity.center.z = (entity.center.z || 0) * scale;
+            entity.majorAxis.x *= scale;
+            entity.majorAxis.y *= scale;
+            entity.majorAxis.z = (entity.majorAxis.z || 0) * scale;
         } else if (entity.type === 'POLYLINE' || entity.type === 'LWPOLYLINE') {
             for (let point of entity.points) {
                 point.x *= scale;
@@ -730,6 +1080,11 @@ function stitchPaths(entities, tolerance = 0.01) {
                 return { start: end, end: start };
             }
             return { start, end };
+        } else if (entity.type === 'ELLIPSE') {
+            if (isFullEllipse(entity)) return null;
+            const pts = sampleEllipse(entity, 1, 4);
+            if (pts.length < 2) return null;
+            return { start: pts[0], end: pts[pts.length - 1] };
         } else if (entity.type === 'POLYLINE' || entity.type === 'LWPOLYLINE') {
             if (entity.closed || entity.points.length < 2) return null;
             return {
@@ -751,11 +1106,12 @@ function stitchPaths(entities, tolerance = 0.01) {
         return null;
     };
 
-    // First, identify stitchable entities (LINE, ARC, open POLYLINE)
+    // First, identify stitchable entities (LINE, ARC, open ELLIPSE, open POLYLINE)
     const stitchable = [];
     for (let i = 0; i < entities.length; i++) {
         const entity = entities[i];
         if (entity.type === 'LINE' || entity.type === 'ARC' ||
+            (entity.type === 'ELLIPSE' && !isFullEllipse(entity)) ||
             ((entity.type === 'POLYLINE' || entity.type === 'LWPOLYLINE') && !entity.closed)) {
             stitchable.push({ entity, index: i });
         }
@@ -843,10 +1199,11 @@ function stitchPaths(entities, tolerance = 0.01) {
         }
     }
 
-    // Add non-stitchable entities (CIRCLE, SPLINE, closed POLYLINE)
+    // Add non-stitchable entities (CIRCLE, full ELLIPSE, SPLINE, closed POLYLINE)
     for (let i = 0; i < entities.length; i++) {
         const entity = entities[i];
         if (entity.type === 'CIRCLE' || entity.type === 'SPLINE' ||
+            (entity.type === 'ELLIPSE' && isFullEllipse(entity)) ||
             ((entity.type === 'POLYLINE' || entity.type === 'LWPOLYLINE') && entity.closed)) {
             stitched.push(entity);
         }
@@ -872,6 +1229,11 @@ function reverseEntity(entity) {
             startAngle: entity.startAngle,
             endAngle: entity.endAngle,
             reversed: true
+        };
+    } else if (entity.type === 'ELLIPSE') {
+        return {
+            ...entity,
+            reversed: !entity.reversed
         };
     } else if (entity.type === 'POLYLINE' || entity.type === 'LWPOLYLINE') {
         return {
@@ -927,6 +1289,8 @@ function convertEntityToPoints(entity, segmentSize, minSegments) {
         }
 
         return points;
+    } else if (entity.type === 'ELLIPSE') {
+        return sampleEllipse(entity, segmentSize, minSegments);
     }
     return [];
 }
