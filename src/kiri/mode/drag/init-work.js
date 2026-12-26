@@ -34,7 +34,10 @@ function generateDragKnifePath(polygon, knifeOffset, options = {}) {
         return polygon.clone();
     }
 
-    polygon.setClockwise();
+    // Only normalize winding on closed polygons so open paths keep their travel direction
+    if (!polygon.open) {
+        polygon.setClockwise();
+    }
     const points = polygon.points;
     const len = points.length;
 
@@ -106,8 +109,8 @@ function generateDragKnifePath(polygon, knifeOffset, options = {}) {
                 // Number of arc segments based on angle change
                 const arcSteps = Math.max(2, Math.ceil(Math.abs(angleDiff) / arcSegRad));
 
-                // Generate arc from current angle to next angle
-                for (let step = 1; step <= arcSteps; step++) {
+                // Start at step = 0 to include the tangent corner overcut point before swiveling
+                for (let step = 0; step <= arcSteps; step++) {
                     const t = step / arcSteps;
                     const angle = seg.angle + angleDiff * t;
                     const arcX = vertex.x + Math.cos(angle) * knifeOffset;
