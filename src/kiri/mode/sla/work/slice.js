@@ -81,7 +81,8 @@ export function sla_slice(settings, widget, onupdate, ondone) {
                 polys = [],
                 gap = process.slaSupportGap, // gap layers above raft
                 grow = height, // union per layer expand
-                off = 1 - (layers * grow); // starting union offset from part
+                // Clamp starting offset >= 0 so tall rafts do not erode narrow geometry to empty
+                off = Math.max(0, 1 - (layers * grow)); // starting union offset from part
             let outer = slices.forEach(slice => {
                 // poly.clone prevents inner voids from forming
                 polys.appendAll(slice.tops.map(t => t.poly.clone()));
@@ -587,8 +588,24 @@ function supportSelfDistance(process) {
     );
 }
 
+function collectSolidBridgePolygons(poly, out) {
+    out.push(poly);
+    if (poly.inner) {
+        for (let hole of poly.inner) {
+            // Skip hole rings; recurse only into solid islands nested inside holes
+            if (hole.inner) {
+                for (let island of hole.inner) {
+                    collectSolidBridgePolygons(island, out);
+                }
+            }
+        }
+    }
+    return out;
+}
+
 function sampleBridgePolygon(poly, z, spacing, points) {
-    let flats = poly.clone(true).flattenTo([]),
+    // Keep inner hole rings attached to their owning solid polygon instead of flattening them as solids
+    let flats = collectSolidBridgePolygons(poly.clone(true), []),
         emitted = 0;
 
     flats.forEach(flat => {
@@ -619,9 +636,11 @@ function sampleBridgePolygon(poly, z, spacing, points) {
 
     if (!emitted && poly.length) {
         let center = poly.center();
-        center.z = z;
-        center.supportArea = poly.areaDeep();
-        points.push(center);
+        if (center && center.isInPolygon(poly)) {
+            center.z = z;
+            center.supportArea = poly.areaDeep();
+            points.push(center);
+        }
     }
 }
 
