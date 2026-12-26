@@ -36,7 +36,7 @@ export function sla_export(print, online, ondone) {
 
     // find max layer count
     widgets.forEach(widget => {
-        layermax = Math.max(widget.slices.length);
+        layermax = Math.max(layermax, widget.slices.length);
     });
 
     let format = getSLAFormat(device);

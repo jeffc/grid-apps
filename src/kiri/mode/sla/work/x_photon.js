@@ -440,8 +440,8 @@ function renderLayerWasm(params) {
         let slice = widget.slices[index];
         if (slice) {
             if (slice.synth) count++;
-            let polys = slice.unioned;
-            if (!polys) polys = slice.tops.map(t => t.poly);
+            // Clone array before appending supports so slice.unioned is not mutated across exports
+            let polys = slice.unioned ? slice.unioned.slice() : slice.tops.map(t => t.poly);
             if (slice.supports) polys.appendAll(slice.supports);
             array.appendAll(polys.map(poly => {
                 return poly.clone(true).move(widget.track.pos);
@@ -505,10 +505,11 @@ function renderLayer(params) {
         if (slice) {
             // prevent premature exit on empty synth slice
             if (slice.synth) count++;
-            let polys = slice.unioned;
-            if (!polys) polys = slice.tops.map(t => t.poly);
+            // Clone array and polygons before mutating with supports, move(), or winding flips
+            let polys = slice.unioned ? slice.unioned.slice() : slice.tops.map(t => t.poly);
             if (slice.supports) polys.appendAll(slice.supports);
             polys.forEach(poly => {
+                poly = poly.clone(true);
                 area += poly.areaDeep();
                 poly.move(widget.track.pos);
                 ctx.beginPath();
