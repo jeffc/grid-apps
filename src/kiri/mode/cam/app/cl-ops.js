@@ -693,7 +693,8 @@ export function createPopOps() {
         axis: 'camFlipAxis',
         invert: 'camFlipInvert'
     }).inputs = {
-        axis: UC.newSelect(LANG.cd_axis, {}, "regaxis"),
+        // Bind to flipaxis so only X and Y part-flip axes are exposed.
+        axis: UC.newSelect(LANG.cd_axis, {}, "flipaxis"),
         sep: UC.newBlank({ class: "pop-sep", modes: MODES.CAM, show: zBottom }),
         invert: UC.newBoolean(LANG.cf_nvrt_s, undefined, { title: LANG.cf_nvrt_l, show: zBottom }),
         sep: UC.newBlank({ class: "pop-sep" }),
