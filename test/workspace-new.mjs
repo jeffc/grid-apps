@@ -587,7 +587,10 @@ async function testNewWorkspaceSettingsReset() {
  */
 async function testCamPoppedRecCleanup() {
     const eventBus = createEventBus();
-    const opListElement = { innerHTML: '<div>stale rough op</div>' };
+    const opListElement = {
+        innerHTML: '<div>stale rough op</div>',
+        querySelectorAll: () => [],
+    };
     const elementCache = {
         oplist: opListElement,
         'cam-index': { style: {} },
@@ -658,7 +661,13 @@ async function testCamPoppedRecCleanup() {
         '../../../app/api.js': { api },
         './anim-2d.js': { animate() {}, animate_clear() {} },
         './anim-3d.js': { animate2() {}, animate_clear2() {} },
-        './cl-ops.js': { createPopOps() {} },
+        './cl-ops.js': { createPopOps() {}, refreshActivePopOp() {} },
+        './cl-vars.js': { initVars() {}, refreshVarStates() {}, varsRender() {} },
+        '../core/vars.js': {
+            evalOpNumeric: (op, field, _settings, fallback = 0) => Number(op?.[field] ?? fallback) || fallback,
+            getPrecedingToolId: () => null,
+            validateOp: () => ({ errors: [], warnings: [] }),
+        },
         './cl-helical.js': { helicalOn: false, helicalDone() {} },
         './cl-thread.js': { threadOn: false, threadDone() {}, clearThreadRec() {} },
         './cl-hole.js': { holeSelOn: false, selectHolesDone() {}, clearHolesRec() {} },
