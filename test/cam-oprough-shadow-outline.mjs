@@ -296,7 +296,16 @@ for (const omitthru of [true, false]) {
     const clOpsMod = await loadModule('../src/kiri/mode/cam/app/cl-ops.js', {
         '../../../../moto/webui.js': { $: () => null, h: {} },
         '../../../app/api.js': { api },
-        './init-ui.js': { env, opRender: noop },
+        './init-ui.js': { env, opRender: noop, refreshOpStatuses: noop },
+        '../core/vars.js': {
+            analyzeGCodeLines: () => ({ valid: true, usedVars: new Set() }),
+            evalOpNumeric: (op, field, _settings, fallback = 0) => Number(op?.[field] ?? fallback) || fallback,
+            evaluateFilter: () => ({ valid: true, empty: true, usedVars: new Set() }),
+            evaluateOpField: () => ({ isExpr: false, valid: true, usedVars: new Set() }),
+            formatNumber: value => String(value),
+            getPrecedingToolId: () => null,
+            isExpression: () => false,
+        },
         '../core/tool.js': { Tool: class { constructor() { this.tool = { type: 'endmill' }; } } },
         './cl-flip.js': { opFlip: noop },
         './cl-hole.js': { selectHoles: noop },

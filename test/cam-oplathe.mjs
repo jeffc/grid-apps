@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import '../src/add/array.js';
+import { evaluateFilter } from '../src/kiri/mode/cam/core/vars.js';
 
 function makePoint(x = 0, y = 0, z = 0, a = undefined) {
     return {
@@ -21,6 +22,8 @@ const mocks = {
     '../core/op.js': { CamOp: class { constructor(state, op) { this.state = state; this.op = op; } } },
     './topo4.js': { generate: async () => ({}) },
     '../../../../geo/point.js': { newPoint: makePoint },
+    // Link real evaluateFilter so lathe filter handling uses merged vars.js semantics.
+    '../core/vars.js': { evaluateFilter },
 };
 await mod.link(specifier => {
     const values = mocks[specifier];

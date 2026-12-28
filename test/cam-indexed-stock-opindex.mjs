@@ -112,6 +112,14 @@ async function runSlice(process, widget) {
         '../../../core/slice.js': { setSliceTracker: (value) => value || {} },
         './slicer-cam.js': { Slicer: class {} },
         '../core/tool.js': { Tool: class {} },
+        '../core/vars.js': {
+            resolveOpsForRun: settings => ({
+                ok: true,
+                resolvedOps: (settings?.process?.ops || []).filter(op => op && !op.disabled),
+                errors: [],
+                warnings: [],
+            }),
+        },
         '../../../../geo/base.js': {
             util: {
                 round(obj, digits) {

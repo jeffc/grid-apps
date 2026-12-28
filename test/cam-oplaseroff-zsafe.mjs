@@ -66,6 +66,7 @@ const { OpLaserOff } = await loadModule('../src/kiri/mode/cam/work/op-laser-off.
         '../core/tool.js': { Tool: class {} },
         './topo3.js': { generate: async () => ({}) },
         './contour-holes.js': { cleanupContourSlices: s => s },
+        '../core/vars.js': { evaluateFilter: () => ({ obj: null }) },
         '../../../../geo/point.js': { newPoint: (x, y, z) => new Point(x, y, z) },
         '../../../../geo/polygon.js': { newPolygon: () => ({}) },
         '../../../core/slice.js': { newSlice: () => ({}) },

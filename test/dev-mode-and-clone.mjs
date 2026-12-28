@@ -24,7 +24,7 @@ const domMap = {
 
 // Explicit map of real UI controls from src/kiri/app/init/input.js and bind.js (no Proxy so typos fail loudly)
 const editableFieldNames = [
-    'gcodePre', 'gcodePost', 'bedDepth', 'bedWidth', 'maxHeight',
+    'gcodePre', 'gcodeOp', 'gcodePost', 'bedDepth', 'bedWidth', 'maxHeight',
     'useLaser', 'useIndexed', 'resolutionX', 'resolutionY',
     'deviceOrigin', 'deviceRound', 'deviceBelt', 'fwRetract',
     'deviceZMax', 'gcodeTime', 'gcodeFan', 'gcodeFeature',

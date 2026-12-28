@@ -175,6 +175,9 @@ async function runSliceScenario(reply, { triggerPrepareOnPrintProbe = false } = 
             },
         },
         './export.js': { exportFile() {} },
+        '../mode/cam/core/vars.js': {
+            resolveOpsForRun: () => ({ ok: true, resolvedOps: [], errors: [], warnings: [] }),
+        },
     }));
     await mod.evaluate();
 

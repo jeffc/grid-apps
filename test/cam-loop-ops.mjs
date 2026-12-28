@@ -51,6 +51,14 @@ await sliceModule.link(specifier => {
         '../../../core/slice.js': { setSliceTracker: (value) => value || {} },
         './slicer-cam.js': { Slicer: class {} },
         '../core/tool.js': { Tool: class {} },
+        '../core/vars.js': {
+            resolveOpsForRun: settings => ({
+                ok: true,
+                resolvedOps: (settings?.process?.ops || []).filter(op => op && !op.disabled),
+                errors: [],
+                warnings: [],
+            }),
+        },
         '../../../../geo/base.js': { util: { round: (value) => value } },
     };
     const exportsByName = mocks[specifier];
@@ -129,6 +137,7 @@ function createMockElement() {
     return {
         innerHTML: '',
         childNodes: [],
+        querySelectorAll: () => [],
         onmousedown: null,
         onmouseenter: null,
         onmouseleave: null,
@@ -163,7 +172,13 @@ const initUiMocks = {
     '../../../app/api.js': { api: mockApi },
     './anim-2d.js': { animate: noop, animate_clear: noop },
     './anim-3d.js': { animate2: noop, animate_clear2: noop },
-    './cl-ops.js': { createPopOps: noop },
+    './cl-ops.js': { createPopOps: noop, refreshActivePopOp: noop },
+    './cl-vars.js': { initVars: noop, refreshVarStates: noop, varsRender: noop },
+    '../core/vars.js': {
+        evalOpNumeric: (op, field, _settings, fallback = 0) => Number(op?.[field] ?? fallback) || fallback,
+        getPrecedingToolId: () => null,
+        validateOp: () => ({ errors: [], warnings: [] }),
+    },
     './cl-helical.js': { helicalOn: noop, helicalDone: noop },
     './cl-thread.js': { threadOn: false, threadDone: noop },
     './cl-hole.js': { holeSelOn: noop, selectHolesDone: noop, clearHolesRec: noop },

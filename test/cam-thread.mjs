@@ -108,7 +108,14 @@ const exportMod = await loadVmModule('src/kiri/mode/cam/work/export.js', {
             util: { round: (n, digits) => Number(n.toFixed(digits)) }
         }
     },
-    '../../../../moto/license.js': { version: 'test' }
+    '../../../../moto/license.js': { version: 'test' },
+    '../core/vars.js': {
+        evalExportVarsForOp: () => ({}),
+        formatGlobalVarsComment: () => '',
+        formatOpVarsComment: () => '',
+        getToolProps: () => null,
+        getUnitScale: () => 1,
+    }
 });
 const { cam_export } = exportMod;
 

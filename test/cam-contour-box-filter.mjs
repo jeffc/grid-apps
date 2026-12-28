@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
+import { evaluateFilter } from '../src/kiri/mode/cam/core/vars.js';
 
 class Poly {
     constructor(points = []) {
@@ -52,6 +53,8 @@ await contourMod.link(spec => {
     if (spec === '../../../core/slice.js') return synthetic({ newSlice: z => makeSlice(z) });
     if (spec === '../../../../geo/paths.js') return synthetic({ tip2tipEmit() {} });
     if (spec === './contour-holes.js') return synthetic({ cleanupContourSlices: slices => slices });
+    // Link the real evaluateFilter so JS slices() callbacks and box filters run through merged vars.js logic.
+    if (spec === '../core/vars.js') return synthetic({ evaluateFilter });
     throw new Error(`Unexpected import: ${spec}`);
 });
 await contourMod.evaluate();

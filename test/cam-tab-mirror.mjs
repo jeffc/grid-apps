@@ -121,7 +121,13 @@ const initUi = await loadWithMocks('../src/kiri/mode/cam/app/init-ui.js', {
     '../../../app/api.js': { api: mockApi },
     './anim-2d.js': { animate() {}, animate_clear() {} },
     './anim-3d.js': { animate2() {}, animate_clear2() {} },
-    './cl-ops.js': { createPopOps() {} },
+    './cl-ops.js': { createPopOps() {}, refreshActivePopOp() {} },
+    './cl-vars.js': { initVars() {}, refreshVarStates() {}, varsRender() {} },
+    '../core/vars.js': {
+        evalOpNumeric: (op, field, _settings, fallback = 0) => Number(op?.[field] ?? fallback) || fallback,
+        getPrecedingToolId: () => null,
+        validateOp: () => ({ errors: [], warnings: [] }),
+    },
     './cl-helical.js': { helicalOn: false, helicalDone() {} },
     './cl-thread.js': { threadOn: false, threadDone() {} },
     './cl-hole.js': {

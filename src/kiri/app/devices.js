@@ -156,6 +156,7 @@ function syncDeviceUI(dev, devicename, mode = api.mode.get()) {
     [
         // ui.deviceName,
         ui.gcodePre,
+        ui.gcodeOp,
         ui.gcodePost,
         ui.bedDepth,
         ui.bedWidth,

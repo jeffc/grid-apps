@@ -142,6 +142,7 @@ async function loadModule(relPath, mocks) {
         style: {},
         childNodes: [],
         innerHTML: '',
+        querySelectorAll: () => [],
         appendChild(child) {
             if (!this.childNodes.includes(child)) {
                 this.childNodes.push(child);
@@ -201,7 +202,13 @@ async function loadModule(relPath, mocks) {
         '../../../app/api.js': { api },
         './anim-2d.js': { animate: noop, animate_clear: noop },
         './anim-3d.js': { animate2: noop, animate_clear2: noop },
-        './cl-ops.js': { createPopOps: noop },
+        './cl-ops.js': { createPopOps: noop, refreshActivePopOp: noop },
+        './cl-vars.js': { initVars: noop, refreshVarStates: noop, varsRender: noop },
+        '../core/vars.js': {
+            evalOpNumeric: (op, field, _settings, fallback = 0) => Number(op?.[field] ?? fallback) || fallback,
+            getPrecedingToolId: () => null,
+            validateOp: () => ({ errors: [], warnings: [] }),
+        },
         './cl-helical.js': clHelicalMock,
         './cl-thread.js': { threadOn: false, threadDone: noop },
         './cl-hole.js': clHoleMock,

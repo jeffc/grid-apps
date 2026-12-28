@@ -170,6 +170,14 @@ for (const [anchor, topStock, trackTop, wmz] of [
             '../../../core/slice.js': { setSliceTracker() {} },
             './slicer-cam.js': { Slicer: MockSlicer },
             '../core/tool.js': { Tool: class { fluteDiameter() { return 3; } } },
+            '../core/vars.js': {
+                resolveOpsForRun: settings => ({
+                    ok: true,
+                    resolvedOps: (settings?.process?.ops || []).filter(op => op && !op.disabled),
+                    errors: [],
+                    warnings: [],
+                }),
+            },
             '../../../../geo/base.js': { util: {} },
         });
         const widget = {

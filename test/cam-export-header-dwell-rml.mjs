@@ -22,6 +22,13 @@ const mocks = {
         },
     },
     '../../../../moto/license.js': { version: 'test' },
+    '../core/vars.js': {
+        evalExportVarsForOp: () => ({}),
+        formatGlobalVarsComment: () => '',
+        formatOpVarsComment: () => '',
+        getToolProps: () => null,
+        getUnitScale: () => 1,
+    },
 };
 await mod.link(specifier => {
     const values = mocks[specifier];

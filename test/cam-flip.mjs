@@ -307,7 +307,16 @@ for (const badAxis of ['-', '=', 'Radial', 'Z']) {
     const { createPopOps } = await loadModule('../src/kiri/mode/cam/app/cl-ops.js', {
         '../../../../moto/webui.js': { $: () => makeElement(), h: {} },
         '../../../app/api.js': { api: mockApi },
-        './init-ui.js': { env, opRender: () => {} },
+        './init-ui.js': { env, opRender: () => {}, refreshOpStatuses: () => {} },
+        '../core/vars.js': {
+            analyzeGCodeLines: () => ({ valid: true, usedVars: new Set() }),
+            evalOpNumeric: (op, field, _settings, fallback = 0) => Number(op?.[field] ?? fallback) || fallback,
+            evaluateFilter: () => ({ valid: true, empty: true, usedVars: new Set() }),
+            evaluateOpField: () => ({ isExpr: false, valid: true, usedVars: new Set() }),
+            formatNumber: value => String(value),
+            getPrecedingToolId: () => null,
+            isExpression: () => false,
+        },
         '../core/tool.js': { Tool: class {} },
         './cl-flip.js': { opFlip: () => {} },
         './cl-hole.js': { selectHoles: () => {} },
