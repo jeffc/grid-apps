@@ -112,9 +112,22 @@ const iframeWindow = {
 };
 const modeCalls = [];
 const exportCallbacks = [];
+const iframeEventHandlers = new Map();
 const mockApi = {
     conf: { save() {} },
-    event: { on() {}, emit() {} },
+    event: {
+        on(topic, handler) {
+            if (!iframeEventHandlers.has(topic)) {
+                iframeEventHandlers.set(topic, []);
+            }
+            iframeEventHandlers.get(topic).push(handler);
+        },
+        emit(topic, payload) {
+            for (const handler of iframeEventHandlers.get(topic) || []) {
+                handler(payload);
+            }
+        }
+    },
     feature: { frame: true, controls: true },
     platform: { add() {}, load() {}, clear() {} },
     settings: { mode: () => 'FDM', dev: () => ({}), proc: () => ({}), ctrl: () => ({}) },
@@ -135,7 +148,8 @@ const iframeMocks = {
 const iframeCtx = vm.createContext({
     window: iframeWindow,
     Object,
-    Float32Array
+    Float32Array,
+    queueMicrotask
 });
 const iframeMod = new vm.SourceTextModule(iframeSource, { context: iframeCtx, identifier: 'src/kiri/app/frame.js' });
 await iframeMod.link(specifier => {
@@ -148,6 +162,8 @@ await iframeMod.link(specifier => {
     }, { context: iframeCtx });
 });
 await iframeMod.evaluate();
+// Mark startup complete so iframe commands execute synchronously in tests 8-12.
+mockApi.event.emit('load-done');
 assert.equal(iframeListeners.length, 1);
 const iframeOnMessage = iframeListeners[0];
 

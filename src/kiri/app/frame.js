@@ -37,8 +37,18 @@ import { widgets } from './widgets.js';
 
 let kiriMotoTargetOrigin = null
 
+// commands received during startup wait here until the app has loaded
+let loaded = false;
+const held = [];
+
+api.event.on('load-done', () => {
+    loaded = true;
+    // one microtask each so that a failing command does not drop the rest
+    held.splice(0).forEach(queueMicrotask);
+});
+
 window.addEventListener('message', msg => {
-    const { conf, event, feature, platform, settings, show } = api;
+    const { event, feature } = api;
 
     if (!feature.frame) return;
 
@@ -46,11 +56,17 @@ window.addEventListener('message', msg => {
 
     // Avoid reading source.window (throws on null or cross-origin frames) and ignore invalid payloads
     if (!source || source === target || !data || typeof data !== 'object') return;
-    if (kiriMotoTargetOrigin && kiriMotoTargetOrigin !== '*' && origin !== kiriMotoTargetOrigin) return;
+    if (kiriMotoTargetOrigin && kiriMotoTargetOrigin !== '*' && origin !== undefined && origin !== kiriMotoTargetOrigin) return;
 
     const send = (message) => {
-        if (kiriMotoTargetOrigin) {
+        if (!kiriMotoTargetOrigin) return;
+        try {
             source.postMessage(message, kiriMotoTargetOrigin);
+        } catch (error) {
+            if (error.name !== 'DataCloneError') throw error;
+            // Some message data can't be sent via postMessage; for instance `init-done` carries a Stats object with it.
+            // In that case, just send the event name with no data
+            source.postMessage({event: message.event}, kiriMotoTargetOrigin);
         }
     };
 
@@ -58,6 +74,28 @@ window.addEventListener('message', msg => {
         kiriMotoTargetOrigin = data.connect;
         send({event: 'connected', data: 'OK'});
     }
+
+    // subscribe right away so a parent can listen for startup events
+    if (data.event) {
+        event.on(data.event, (evd) => {
+            send({event: data.event, data: evd});
+        });
+    }
+
+    // set flags right away because startup reads some of them (e.g. seed)
+    if (data.features) {
+        Object.assign(feature, data.features);
+    }
+
+    if (loaded) {
+        handleCommands(data, send);
+    } else {
+        held.push(() => handleCommands(data, send));
+    }
+});
+
+function handleCommands(data, send) {
+    const { conf, event, platform, settings, show } = api;
 
     if (data.mode) {
         api.mode.set(data.mode.toUpperCase());
@@ -72,12 +110,6 @@ window.addEventListener('message', msg => {
             send({event:`${data.function}.done`, data: output});
         } : undefined;
         api.function[data.function.toLowerCase()](cb);
-    }
-
-    if (data.event) {
-        event.on(data.event, (evd) => {
-            send({event: data.event, data: evd});
-        });
     }
 
     if (data.emit) {
@@ -105,7 +137,6 @@ window.addEventListener('message', msg => {
     }
 
     if (data.features) {
-        Object.assign(feature, data.features);
         api.show.controls(api.feature.controls);
     }
 
@@ -175,4 +206,4 @@ window.addEventListener('message', msg => {
     if (data.progress >= 0) {
         show.progress(data.progress, data.message);
     }
-});
+}
