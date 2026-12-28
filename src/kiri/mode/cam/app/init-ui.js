@@ -8,7 +8,7 @@ import { createPopOps, refreshActivePopOp } from './cl-ops.js';
 import { initVars, refreshVarStates, varsRender } from './cl-vars.js';
 import { evalOpNumeric, getPrecedingToolId, validateOp } from '../core/vars.js';
 import { helicalOn, helicalDone } from './cl-helical.js';
-import { threadOn, threadDone } from './cl-thread.js';
+import { threadOn, threadDone, clearThreadRec } from './cl-thread.js';
 import { holeSelOn, selectHolesDone, clearHolesRec } from './cl-hole.js';
 import { load } from '../../../../load/file.js';
 import { Layers } from '../../../app/layers.js';
@@ -1036,9 +1036,8 @@ export function init() {
         if(helicalOn){
             helicalDone();
         }
-        if (threadOn) {
-            threadDone();
-        }
+        // Clear match-only highlights too even when select mode was never entered.
+        threadDone();
         unselectTraces(widget);
         if (env.flipping) {
             return;
@@ -1066,10 +1065,10 @@ export function init() {
         if(helicalOn){
             helicalDone();
         }
-        if (threadOn) {
-            threadDone();
-        }
+        // Clear match-only highlights too even when select mode was never entered.
+        threadDone();
         clearHolesRec(widget)
+        clearThreadRec(widget);
         unselectTraces(widget);
         if (env.flipping) {
             return;
@@ -1092,13 +1091,13 @@ export function init() {
         if(helicalOn){
             helicalDone();
         }
-        if (threadOn) {
-            threadDone();
-        }
+        // Clear match-only highlights too even when select mode was never entered.
+        threadDone();
         if (env.flipping) {
             return;
         }
         clearHolesRec(widget)
+        clearThreadRec(widget);
         if (x || y) {
             clearTabs(widget);
         } else {

@@ -1242,6 +1242,7 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
         setTool,
         setTravelBoundary,
         tip2tipEmit,
+        toWidgetCoords,
         widget,
         zSafe,
     };
@@ -1277,7 +1278,20 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
         isIndex = cop.type === 'index';
         isLathe = cop.type === 'lathe';
         let weight = op.weight();
+        // Snapshot active tool/feed/spindle state so zero-output ops (e.g., blocked
+        // thread ops with no valid cylinders) can revert cleanly without emitting a
+        // spurious M6 tool change or trailing retract.
+        const prevTool = tool;
+        const prevLastTool = lastTool;
+        const prevToolType = toolType;
+        const prevToolDiam = toolDiam;
+        const prevToolDiamMove = toolDiamMove;
+        const prevToolDiamEpsilon = toolDiamEpsilon;
+        const prevFeedRate = feedRate;
+        const prevPlungeRate = plungeRate;
+        const prevSpindle = spindle;
         newLayer(cop);
+        const opStartLayerCount = newOutput.length;
         setTolerance(0);
         setNextIsMove();
         if (cop.tool) setTool(cop.tool, cop.rate || feedRate, cop.plunge || plungeRate);
@@ -1288,6 +1302,21 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
             update((opSum + (progress * weight)) / opTot, message || op.type(), message);
         });
         opSum += weight;
+        // Skip trailing retract and restore prior tool state when an op produced no output records.
+        const opEmittedOutput = newOutput.length > opStartLayerCount || layerOut.length > 0;
+        if (!opEmittedOutput) {
+            tool = prevTool;
+            lastTool = prevLastTool;
+            toolType = prevToolType;
+            toolDiam = prevToolDiam;
+            toolDiamMove = prevToolDiamMove;
+            toolDiamEpsilon = prevToolDiamEpsilon;
+            feedRate = prevFeedRate;
+            plungeRate = prevPlungeRate;
+            spindle = prevSpindle;
+            layerOut.mode = undefined;
+            continue;
+        }
         const endsWithGcode = cop.type === 'gcode' ||
             Boolean(newOutput.filter(layer => Array.isArray(layer)).peek()?.some(rec => rec.gcode));
         if (tool && printPoint && cop.type !== 'shadow' && !endsWithGcode) {

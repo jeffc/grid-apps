@@ -70,7 +70,7 @@ function ensureThreadToolDefaults(tool) {
     if (!Number.isFinite(tool.neck_diam) || tool.neck_diam <= 0) {
         tool.neck_diam = Number(((tool.flute_diam || 4) * 0.6).toFixed(4));
     }
-    if (!Number.isFinite(tool.thread_angle) || tool.thread_angle <= 0) {
+    if (!Number.isFinite(tool.thread_angle) || tool.thread_angle <= 0 || tool.thread_angle >= 180) {
         tool.thread_angle = 60;
     }
     if (!Number.isFinite(tool.thread_teeth) || tool.thread_teeth < 1) {
@@ -186,7 +186,17 @@ export function updateTool(ev) {
     selectedTool.taper_angle = changed.toolTaperAngle;
     selectedTool.taper_tip = changed.toolTaperTip;
     selectedTool.neck_diam = changed.toolNeckDiam;
-    selectedTool.thread_angle = changed.toolThreadAngle;
+    // Keep included thread angle strictly inside (0, 180) degrees so tan(angle/2) stays positive.
+    if (selectedTool.type === 'threadmill') {
+        const parsedAngle = Number(changed.toolThreadAngle);
+        const clampedAngle = Number.isFinite(parsedAngle)
+            ? Math.min(179, Math.max(1, parsedAngle))
+            : 60;
+        selectedTool.thread_angle = clampedAngle;
+        ui.toolThreadAngle.value = clampedAngle;
+    } else {
+        selectedTool.thread_angle = changed.toolThreadAngle;
+    }
     selectedTool.thread_teeth = Math.max(1, Math.round(changed.toolThreadTeeth || 1));
     selectedTool.thread_pitch = Math.max(0, changed.toolThreadPitch || 0);
 
@@ -386,7 +396,7 @@ export function showTools() {
 function _showTools() {
     const { ui } = api;
 
-    // Deep-copy tool records so edits (and selectTool side effects) never mutate settings().tools on cancel
+    // Deep-copy tool records so edits (and selectTool side effects) never mutate settings().tools on cancel.
     editTools = settings().tools.map(tool => structuredClone(tool)).sort((a,b) => {
         return a.name > b.name ? 1 : -1;
     });

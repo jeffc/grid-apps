@@ -129,7 +129,7 @@ const initUi = await loadWithMocks('../src/kiri/mode/cam/app/init-ui.js', {
         validateOp: () => ({ errors: [], warnings: [] }),
     },
     './cl-helical.js': { helicalOn: false, helicalDone() {} },
-    './cl-thread.js': { threadOn: false, threadDone() {} },
+    './cl-thread.js': { threadOn: false, threadDone() {}, clearThreadRec() {} },
     './cl-hole.js': {
         holeSelOn: false,
         selectHolesDone() {},

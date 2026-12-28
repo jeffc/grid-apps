@@ -210,7 +210,7 @@ async function loadModule(relPath, mocks) {
             validateOp: () => ({ errors: [], warnings: [] }),
         },
         './cl-helical.js': clHelicalMock,
-        './cl-thread.js': { threadOn: false, threadDone: noop },
+        './cl-thread.js': { threadOn: false, threadDone: noop, clearThreadRec: noop },
         './cl-hole.js': clHoleMock,
         '../../../../load/file.js': { load: noop },
         '../../../app/layers.js': { Layers: class {} },

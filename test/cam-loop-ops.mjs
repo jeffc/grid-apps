@@ -180,7 +180,7 @@ const initUiMocks = {
         validateOp: () => ({ errors: [], warnings: [] }),
     },
     './cl-helical.js': { helicalOn: noop, helicalDone: noop },
-    './cl-thread.js': { threadOn: false, threadDone: noop },
+    './cl-thread.js': { threadOn: false, threadDone: noop, clearThreadRec: noop },
     './cl-hole.js': { holeSelOn: noop, selectHolesDone: noop, clearHolesRec: noop },
     '../../../../load/file.js': { load: noop },
     '../../../app/layers.js': { Layers: class {} },

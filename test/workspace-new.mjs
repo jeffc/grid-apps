@@ -660,7 +660,7 @@ async function testCamPoppedRecCleanup() {
         './anim-3d.js': { animate2() {}, animate_clear2() {} },
         './cl-ops.js': { createPopOps() {} },
         './cl-helical.js': { helicalOn: false, helicalDone() {} },
-        './cl-thread.js': { threadOn: false, threadDone() {} },
+        './cl-thread.js': { threadOn: false, threadDone() {}, clearThreadRec() {} },
         './cl-hole.js': { holeSelOn: false, selectHolesDone() {}, clearHolesRec() {} },
         '../../../../load/file.js': { load: {} },
         '../../../app/layers.js': { Layers: class {} },
