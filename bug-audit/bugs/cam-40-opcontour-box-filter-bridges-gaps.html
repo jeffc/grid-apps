@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-40-opcontour-box-filter-bridges-gaps - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 302 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (140 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">OpContour box filter bridges excluded gaps and crashes on missing settings.origin</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-40-opcontour-box-filter-bridges-gaps</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-High">High</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-22">Plan: PR-CAM-22</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-contour-box-filter-gaps-and-origin.html"><code>mass-fix-cam-contour-box-filter-gaps-and-origin</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-contour-box-filter-gaps-and-origin" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/8570c39929fc54a92cecbb49582c3246a872c66d" target="_blank" rel="noopener noreferrer"><code>8570c399</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-contour-box-filter-gaps-and-origin.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-contour-box-filter-gaps-and-origin" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-contour-box-filter-gaps-and-origin">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-40-opcontour-box-filter-bridges-gaps.kmz" download>Download cam-40-opcontour-box-filter-bridges-gaps.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p><code>OpContour</code>'s <code>box</code> filter strips out-of-box points in place without splitting the polyline, drawing straight cutting moves across excluded gaps. It also reads <code>settings.origin</code> without a default, yielding <code>NaN</code> comparisons when <code>settings.origin</code> is <code>{}</code> (or throwing an uncaught <code>TypeError</code> in headless <code>Engine</code> before <code>setOrigin()</code> is called). Note that <code>op.filter</code> intentionally uses <code>eval()</code> in both <code>OpContour</code> and <code>OpLathe</code> so users can pass JavaScript filter callback functions (such as <code>{ slices: (slice, index) =&gt; index % 2 === 0 }</code>), and that behavior is preserved.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-40-opcontour-box-filter-bridges-gaps.png" alt="Screenshot comparing OpContour box filter bridging an excluded Z=0 gap into one polyline on rel-next against splitting into two open segments with safe origin defaults" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>Applying <code>{ box: { z: [5, 10] } }</code> to a U-shaped profile drops the <code>Z = 0</code> points in place and bridges straight from <code>X = 2</code> to <code>X = 18</code>, while missing <code>settings.origin</code> crashes or drops all slices.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-40-opcontour-box-filter-bridges-gaps.kmz">cam-40-opcontour-box-filter-bridges-gaps.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Set a CAM Contour op filter to <code>[&quot;{ box: { z: [5, 10] } }&quot;]</code> on a U-shaped X-axis profile (<code>X = [0, 2, 10, 18, 20]</code>, <code>Z = [10, 10, 0, 10, 10]</code>): in-place <code>.filter()</code> drops <code>(10, 0)</code> while keeping both <code>Z = 10</code> sides in a single polyline, bridging straight across the excluded gap.</li>
+<li>Repeat on a Y-axis Contour op (<code>Y = [0, 2, 10, 18, 20]</code>, <code>Z = [10, 10, 0, 10, 10]</code>): the same in-place <code>.filter()</code> bridges the gap.</li>
+<li>Run <code>OpContour</code> via headless <code>Engine</code> without <code>setOrigin()</code> (<code>settings.origin</code> is <code>undefined</code>, throwing an uncaught <code>TypeError</code> inside <code>ondone</code>), or with <code>settings.origin = {}</code> (making <code>slice.z + origin.y</code> evaluate to <code>NaN</code> and rejecting every slice).</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>In <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-contour.js#L11-L77" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-contour.js:11-77</code></a>, <code>createFilter</code> keeps <code>eval()</code> for user-supplied filter functions, while the <code>box</code> branch mutates <code>p.points</code> directly:</p>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">axis</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">'x'</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="nx">sy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">origin</span><span class="p">.</span><span class="nx">y</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">sy</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="nx">y</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">sy</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="nx">y</span><span class="p">[</span><span class="mf">1</span><span class="p">])</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">ok</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">p</span><span class="w"> </span><span class="k">of</span><span class="w"> </span><span class="nx">slice</span><span class="p">.</span><span class="nx">camLines</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">p</span><span class="p">.</span><span class="nx">points</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">points</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="p">=&gt;</span>
+<span class="w">                </span><span class="nx">p</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">origin</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="nx">x</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">origin</span><span class="p">.</span><span class="nx">x</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="nx">x</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">                </span><span class="nx">p</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">origin</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="nx">z</span><span class="p">[</span><span class="mf">0</span><span class="p">]</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">origin</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="nx">z</span><span class="p">[</span><span class="mf">1</span><span class="p">]</span>
+<span class="w">            </span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Three defects sit in <code>createFilter</code> and its caller:</p>
+<ul>
+<li><strong>Bridged gaps:</strong> Lines 39-44 (<code>axis === 'x'</code>) and 50-55 (<code>else</code>) mutate <code>p.points</code> in place with <code>.filter(...)</code>, and lines 59-65 wrap all remaining points into a single open polygon instead of splitting into separate open polylines wherever points fail the box predicate.</li>
+<li><strong>Missing <code>origin</code> default:</strong> <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-contour.js#L89" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-contour.js:89</code></a> passes <code>settings.origin</code> with no default. If <code>settings.origin</code> is <code>{}</code>, numeric comparisons become <code>NaN</code> and drop every slice. If <code>settings.origin</code> is <code>undefined</code>, <code>filter(slices)</code> throws an uncaught <code>TypeError</code> in <code>ondone</code>.</li>
+<li><strong>Partial box bounds:</strong> Lines 31-33 use <code>x ?? [ -Infinity, Infinity ]</code>, leaving <code>null</code> or non-finite endpoints inside an array unnormalized.</li>
+</ul>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>gapSegCount</code>: <code>1</code> (<code>[0, 2, 18, 20]</code> bridged across <code>Z = 0</code>)</li>
+<li><code>missingOrigin</code>: <code>TypeError</code> on <code>undefined</code>, <code>NaN</code> on <code>{}</code></li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026).</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug. (PR #546 adds a radial branch to <code>createFilter</code> using the same in-place point filtering. PR #547 only adds <code>omitthru</code> cleanup in <code>OpContour.slice</code>.)</p>
+<ol>
+<li>Keep <code>eval()</code> and <code>obj?.slices</code> callback support intact in both <code>op-contour.js</code> and <code>op-lathe.js</code> so user-supplied filter functions continue to work.</li>
+<li>In <code>OpContour</code>'s <code>box</code> filter, normalize partial/non-finite range bounds to <code>+/-Infinity</code> and split each polyline into contiguous open segments (<code>length &gt; 1</code>) wherever points fail the predicate instead of calling <code>.filter()</code> in place.</li>
+<li>Default <code>const origin = settings.origin ?? { x: 0, y: 0, z: 0 }</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-contour.js#L89" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-contour.js:89</code></a> and default each axis with <code>?? 0</code> inside <code>createFilter</code>.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Verify <code>{ slices: (slice, index) =&gt; index % 2 === 0 }</code> works in both <code>OpContour</code> and <code>OpLathe</code> via <code>eval()</code>.</li>
+<li>Apply <code>{ box: { z: [5, 10] } }</code> to U-shaped X and Y profiles and confirm two separate open polylines are emitted with no cut bridging the excluded <code>Z = 0</code> gap.</li>
+<li>Run <code>OpContour</code> with <code>settings.origin = undefined</code> and <code>settings.origin = {}</code> and confirm in-box slices are accepted cleanly with zero <code>TypeError</code> or <code>NaN</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-39-opdrill-mutates-drill-depth.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-39-opdrill-mutates-drill-depth</span></a>
+  <a class="pager-card right" href="cam-44-webgpu-contour-path-silently.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-44-webgpu-contour-path-silently</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>
