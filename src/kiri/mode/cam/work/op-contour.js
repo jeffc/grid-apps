@@ -8,13 +8,50 @@ import { newPolygon } from '../../../../geo/polygon.js';
 import { newSlice } from '../../../core/slice.js';
 import { tip2tipEmit } from '../../../../geo/paths.js';
 
+// Fill missing or non-finite box range endpoints with +/-Infinity so partial bounds work safely.
+function normalizeRange(range) {
+    if (!Array.isArray(range)) {
+        return [ -Infinity, Infinity ];
+    }
+    const lowerBound = typeof range[0] === 'number' && Number.isFinite(range[0]) ? range[0] : -Infinity;
+    const upperBound = typeof range[1] === 'number' && Number.isFinite(range[1]) ? range[1] : Infinity;
+    return [ lowerBound, upperBound ];
+}
+
+// Split a polyline into separate open segments wherever points fail the box predicate
+// so excluded gaps are never bridged by a straight connecting cut.
+function splitByPredicate(points, predicate) {
+    const segments = [];
+    let currentRun = [];
+    for (let point of points) {
+        if (predicate(point)) {
+            currentRun.push(point);
+        } else if (currentRun.length) {
+            if (currentRun.length > 1) {
+                segments.push(newPolygon(currentRun).setOpen(true));
+            }
+            currentRun = [];
+        }
+    }
+    if (currentRun.length > 1) {
+        segments.push(newPolygon(currentRun).setOpen(true));
+    }
+    return segments;
+}
+
 function createFilter(op, origin, axis) {
-    // console.log({ origin, axis });
+    // Default missing or partial origin axes to 0 to avoid TypeError and NaN comparisons.
+    const safeOrigin = {
+        x: origin?.x ?? 0,
+        y: origin?.y ?? 0,
+        z: origin?.z ?? 0,
+    };
     let ok = () => true;
     let filter = slices => slices;
     let filterString = op.filter?.map(l => l.trim()).join('\n');
     if (filterString) {
         try {
+            // Intentionally use eval() so the filter box supports JavaScript slice callback functions.
             const obj = eval(`( ${filterString} )`);
             let box = obj?.box;
             let slice_fn = obj?.slices;
@@ -27,42 +64,34 @@ function createFilter(op, origin, axis) {
                     } else if (box) {
                         // slice.z = x when axis = y
                         // slice.z = y when axis = x
-                        let { x, y, z } = box;
-                        x = x ?? [ -Infinity, Infinity ];
-                        y = y ?? [ -Infinity, Infinity ];
-                        z = z ?? [ -Infinity, Infinity ];
-                        let ok = false;
+                        let x = normalizeRange(box.x);
+                        let y = normalizeRange(box.y);
+                        let z = normalizeRange(box.z);
+                        let nextLines = [];
                         if (axis === 'x') {
-                            let sy = slice.z + origin.y;
+                            let sy = slice.z + safeOrigin.y;
                             if (sy >= y[0] && sy <= y[1]) {
-                                ok = true;
                                 for (let p of slice.camLines) {
-                                    p.points = p.points.filter(p =>
-                                        p.x - origin.x >= x[0] && p.x - origin.x <= x[1] &&
-                                        p.z - origin.z >= z[0] && p.z - origin.z <= z[1]
-                                    );
+                                    // Split into contiguous runs so excluded gaps are never bridged.
+                                    nextLines.push(...splitByPredicate(p.points, pt =>
+                                        pt.x - safeOrigin.x >= x[0] && pt.x - safeOrigin.x <= x[1] &&
+                                        pt.z - safeOrigin.z >= z[0] && pt.z - safeOrigin.z <= z[1]
+                                    ));
                                 }
                             }
                         } else {
-                            let sx = slice.z - origin.x;
+                            let sx = slice.z - safeOrigin.x;
                             if (sx >= x[0] && sx <= x[1]) {
-                                ok = true;
                                 for (let p of slice.camLines) {
-                                    p.points = p.points.filter(p =>
-                                        p.y + origin.y >= y[0] && p.y + origin.y <= y[1] &&
-                                        p.z - origin.z >= z[0] && p.z - origin.z <= z[1]
-                                    );
+                                    nextLines.push(...splitByPredicate(p.points, pt =>
+                                        pt.y + safeOrigin.y >= y[0] && pt.y + safeOrigin.y <= y[1] &&
+                                        pt.z - safeOrigin.z >= z[0] && pt.z - safeOrigin.z <= z[1]
+                                    ));
                                 }
                             }
                         }
-                        if (ok) {
-                            slice.camLines = slice.camLines.map(p => {
-                                if (p.points.length > 1) {
-                                    return newPolygon(p.points).setOpen(true);
-                                } else {
-                                    return undefined;
-                                }
-                            }).filter(p => p);
+                        if (nextLines.length) {
+                            slice.camLines = nextLines;
                             accept.push(slice);
                         }
                     }
@@ -86,7 +115,8 @@ class OpContour extends CamOp {
         let { color, addSlices, settings, updateToolDiams } = state;
 
         let conTool = new Tool(settings, op.tool);
-        let filter = createFilter(op, settings.origin, op.axis.toLowerCase());
+        const origin = settings.origin ?? { x: 0, y: 0, z: 0 };
+        let filter = createFilter(op, origin, op.axis.toLowerCase());
         let toolDiam = this.toolDiam = conTool.fluteDiameter();
         this.toolStep = conTool.getStepSize(op.step);
 
