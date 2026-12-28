@@ -9,105 +9,101 @@ import { newSlice } from '../../../core/slice.js';
 import { tip2tipEmit } from '../../../../geo/paths.js';
 import { cleanupContourSlices } from './contour-holes.js';
 
-function parseFilterObject(filterString) {
-    try {
-        return JSON.parse(filterString);
-    } catch {
-        // Allow simple unquoted object-literal keys and trailing commas without eval().
-        const normalized = filterString
-            .replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":')
-            .replace(/,\s*([}\]])/g, '$1');
-        return JSON.parse(normalized);
-    }
-}
-
+// Fill missing or non-finite box range endpoints with +/-Infinity so partial bounds work safely.
 function normalizeRange(range) {
     if (!Array.isArray(range)) {
         return [ -Infinity, Infinity ];
     }
-    const lo = typeof range[0] === 'number' && Number.isFinite(range[0]) ? range[0] : -Infinity;
-    const hi = typeof range[1] === 'number' && Number.isFinite(range[1]) ? range[1] : Infinity;
-    return [ lo, hi ];
+    const lowerBound = typeof range[0] === 'number' && Number.isFinite(range[0]) ? range[0] : -Infinity;
+    const upperBound = typeof range[1] === 'number' && Number.isFinite(range[1]) ? range[1] : Infinity;
+    return [ lowerBound, upperBound ];
 }
 
+// Split a polyline into separate open segments wherever points fail the box predicate
+// so excluded gaps are never bridged by a straight connecting cut.
 function splitByPredicate(points, predicate) {
     const segments = [];
-    let current = [];
-    for (let pt of points) {
-        if (predicate(pt)) {
-            current.push(pt);
-        } else if (current.length) {
-            if (current.length > 1) {
-                segments.push(newPolygon(current).setOpen(true));
+    let currentRun = [];
+    for (let point of points) {
+        if (predicate(point)) {
+            currentRun.push(point);
+        } else if (currentRun.length) {
+            if (currentRun.length > 1) {
+                segments.push(newPolygon(currentRun).setOpen(true));
             }
-            current = [];
+            currentRun = [];
         }
     }
-    if (current.length > 1) {
-        segments.push(newPolygon(current).setOpen(true));
+    if (currentRun.length > 1) {
+        segments.push(newPolygon(currentRun).setOpen(true));
     }
     return segments;
 }
 
 function createFilter(op, origin, axis) {
+    // Default missing or partial origin axes to 0 to avoid TypeError and NaN comparisons.
     const safeOrigin = {
         x: origin?.x ?? 0,
         y: origin?.y ?? 0,
         z: origin?.z ?? 0,
     };
+    let ok = () => true;
     let filter = slices => slices;
     let filterString = op.filter?.map(l => l.trim()).join('\n');
     if (filterString) {
         try {
-            const obj = parseFilterObject(filterString);
+            // Intentionally use eval() so the filter box supports JavaScript slice callback functions.
+            const obj = eval(`( ${filterString} )`);
             let box = obj?.box;
-            if (!box || typeof box !== 'object') {
-                console.log('unsupported contour filter (legacy JS slice callbacks are disabled)', op.filter);
-                return filter;
-            }
-            let x = normalizeRange(box.x);
-            let y = normalizeRange(box.y);
-            let z = normalizeRange(box.z);
+            let slice_fn = obj?.slices;
+            let index = 0;
             const accept = [];
             filter = function (slices) {
                 for (let slice of slices.filter(s => s.camLines)) {
-                    let nextLines = [];
-                    // slice.z = x when axis = y
-                    // slice.z = y when axis = x
-                    if (axis === 'x') {
-                        let sy = slice.z + safeOrigin.y;
-                        if (sy >= y[0] && sy <= y[1]) {
+                    if (slice_fn && slice_fn(slice, index++)) {
+                        accept.push(slice);
+                    } else if (box) {
+                        // slice.z = x when axis = y
+                        // slice.z = y when axis = x
+                        let x = normalizeRange(box.x);
+                        let y = normalizeRange(box.y);
+                        let z = normalizeRange(box.z);
+                        let nextLines = [];
+                        if (axis === 'x') {
+                            let sy = slice.z + safeOrigin.y;
+                            if (sy >= y[0] && sy <= y[1]) {
+                                for (let p of slice.camLines) {
+                                    // Split into contiguous runs so excluded gaps are never bridged.
+                                    nextLines.push(...splitByPredicate(p.points, pt =>
+                                        pt.x - safeOrigin.x >= x[0] && pt.x - safeOrigin.x <= x[1] &&
+                                        pt.z - safeOrigin.z >= z[0] && pt.z - safeOrigin.z <= z[1]
+                                    ));
+                                }
+                            }
+                        } else if (axis === 'y') {
+                            let sx = slice.z - safeOrigin.x;
+                            if (sx >= x[0] && sx <= x[1]) {
+                                for (let p of slice.camLines) {
+                                    nextLines.push(...splitByPredicate(p.points, pt =>
+                                        pt.y + safeOrigin.y >= y[0] && pt.y + safeOrigin.y <= y[1] &&
+                                        pt.z - safeOrigin.z >= z[0] && pt.z - safeOrigin.z <= z[1]
+                                    ));
+                                }
+                            }
+                        } else if (axis === 'radial') {
+                            // Radial contour slices filter in XY/Z directly against the box bounds.
                             for (let p of slice.camLines) {
-                                // Split into contiguous runs so excluded gaps are never bridged.
                                 nextLines.push(...splitByPredicate(p.points, pt =>
                                     pt.x - safeOrigin.x >= x[0] && pt.x - safeOrigin.x <= x[1] &&
+                                    pt.y - safeOrigin.y >= y[0] && pt.y - safeOrigin.y <= y[1] &&
                                     pt.z - safeOrigin.z >= z[0] && pt.z - safeOrigin.z <= z[1]
                                 ));
                             }
                         }
-                    } else if (axis === 'y') {
-                        let sx = slice.z - safeOrigin.x;
-                        if (sx >= x[0] && sx <= x[1]) {
-                            for (let p of slice.camLines) {
-                                nextLines.push(...splitByPredicate(p.points, pt =>
-                                    pt.y + safeOrigin.y >= y[0] && pt.y + safeOrigin.y <= y[1] &&
-                                    pt.z - safeOrigin.z >= z[0] && pt.z - safeOrigin.z <= z[1]
-                                ));
-                            }
+                        if (nextLines.length) {
+                            slice.camLines = nextLines;
+                            accept.push(slice);
                         }
-                    } else if (axis === 'radial') {
-                        // Radial contour slices filter in XY/Z directly against the box bounds.
-                        for (let p of slice.camLines) {
-                            nextLines.push(...splitByPredicate(p.points, pt =>
-                                pt.x - safeOrigin.x >= x[0] && pt.x - safeOrigin.x <= x[1] &&
-                                pt.y - safeOrigin.y >= y[0] && pt.y - safeOrigin.y <= y[1] &&
-                                pt.z - safeOrigin.z >= z[0] && pt.z - safeOrigin.z <= z[1]
-                            ));
-                        }
-                    }
-                    if (nextLines.length) {
-                        slice.camLines = nextLines;
-                        accept.push(slice);
                     }
                 }
                 return accept;
