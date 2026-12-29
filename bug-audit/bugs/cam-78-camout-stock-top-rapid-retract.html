@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cam-78-camout-stock-top-rapid-retract - Kiri:Moto Bug Audit</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>(function(){try{var s=localStorage.getItem('km_audit_theme');var t=(s==='dark'||s==='light')?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+</head>
+<body>
+  <header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-left">
+      <a class="brand" href="../index.html">
+        Kiri:Moto Bug Audit <span class="brand-pill">rel-next @ b5858e7e</span>
+      </a>
+      <a class="nav-link active" href="../index.html">All 303 Issues</a>
+      <a class="nav-link" href="../branches.html">Fix Branches (136)</a>
+      <a class="nav-link" href="../pr-plan.html">PR Plan (141 PRs)</a>
+    </div>
+    <div class="topbar-right">
+      <button id="theme-toggle" class="icon-btn" type="button">Dark mode</button>
+    </div>
+  </div>
+</header>
+  <main class="container container-narrow">
+    
+<article class="article-card">
+  <h1 style="margin:0; font-size:26px; line-height:1.25;">CAM camOut skips safe-Z retract on stock-top (Z = 0) and below-clearance rapid moves</h1>
+  <div class="detail-meta">
+    <span class="badge badge-neutral"><code>cam-78-camout-stock-top-rapid-retract</code></span>
+    <span class="badge badge-neutral">CAM</span>
+    <span class="badge sev-Critical">Critical</span>
+    <span class="badge badge-neutral">Effort: Small</span>
+    <span class="badge badge-neutral">Mode: CAM</span>
+    <span class="badge badge-neutral">No Open PR</span>
+    <span class="badge badge-neutral">No Prior Report</span>
+    <a class="badge badge-plan" href="../pr-plan.html#PR-CAM-39">Plan: PR-CAM-39</a> <span class="badge badge-impl">Implemented</span>
+  </div>
+  <div class="pr-branch-row"><span><strong>Fix Branch:</strong> <a href="../branches/mass-fix-cam-stock-top-rapid-retract.html"><code>mass-fix-cam-stock-top-rapid-retract</code></a> <span class="rg-ref-note"><a href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-stock-top-rapid-retract" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a> @ <a href="https://github.com/jeffc/grid-apps/commit/73e1994121d8cb5bf34547c7b50ca2608d738efc" target="_blank" rel="noopener noreferrer"><code>73e19941</code></a></span></span><span style="display:flex;gap:6px;flex-wrap:wrap;"><a class="branch-btn" href="../branches/mass-fix-cam-stock-top-rapid-retract.html">Before/After &amp; Walkthrough -&gt;</a><a class="branch-btn branch-btn-secondary" href="https://github.com/jeffc/grid-apps/tree/mass-fix-cam-stock-top-rapid-retract" target="_blank" rel="noopener noreferrer">GitHub</a><button class="branch-copy-btn" type="button" data-copy="mass-fix-cam-stock-top-rapid-retract">Copy branch</button></span></div>
+  <div class="download-row"><a class="dl-btn" href="../workspaces/cam-78-camout-stock-top-rapid-retract.kmz" download>Download cam-78-camout-stock-top-rapid-retract.kmz</a></div>
+  <h2 id="summary">Summary</h2>
+<p>When a CAM pocket cuts at stock top (which exports as <code>Z = 0.0</code> when the origin Z sits at stock top), rapid moves between disconnected clearable regions skim straight across the part at <code>Z = 0.0</code> instead of retracting to the safe clearance plane (<code>zSafe</code>, <code>Z = +10.0</code>). Even below <code>zSafe</code>, long rapid moves above <code>stockZ</code> or inside a <code>travelBounds</code> polygon that do not cross a boundary edge skip retracting, and <code>OpArea.prepare()</code> transitions between separate selected pockets without requesting a safe retract.</p>
+<h2 id="in-action">In Action</h2>
+<p><figure class="media-figure"><img class="zoomable" src="../screenshots/cam-78-camout-stock-top-rapid-retract.png" alt="Screenshot comparing a pocket op rapiding flat across the dog-bone waist at Z=0 on rel-next against retracting vertically to Z=+10 clearance before traversing" loading="eager"><figcaption class="zoom-hint">Click image to zoom</figcaption></figure></p>
+<p><em>A pocket op on a dog-bone top face at <code>Z = 12.7 mm</code> (<code>stockZ</code>, exported as <code>Z = 0.0</code>) rapids <code>85.86 mm</code> and <code>74.59 mm</code> straight across the waist at <code>Z = 0.0</code> instead of retracting to <code>Z = +10.0</code>.</em></p>
+<ul>
+<li><strong>Workspace download(s):</strong> <a href="../workspaces/cam-78-camout-stock-top-rapid-retract.kmz">cam-78-camout-stock-top-rapid-retract.kmz</a></li>
+</ul>
+<h3 id="how-to-reproduce">How to reproduce</h3>
+<ol>
+<li>Load a stepped part whose flat top surface sits at <code>Z = 12.7 mm</code> with two <code>30 x 30 mm</code> pads joined by a <code>14 mm</code> wide waist (<code>cam-78-camout-stock-top-rapid-retract.kmz</code>).</li>
+<li>Configure CAM with <code>camStockOffset: true</code>, <code>camStockZ: 0</code>, <code>origin.z: 12.7</code>, <code>camZClearance: 10</code>, <code>camDepthFirst: true</code>, and <code>camForceZMax: false</code>.</li>
+<li>Add a Pocket op selecting the top surface (<code>3.175 mm</code> endmill, <code>step: 0.35</code>, <code>down: 0</code>, <code>outline: true</code>), slice, preview, and export G-code.</li>
+<li>Observe the two blue rapid moves (<code>G0 X96.4183 Y20.0</code>, <code>85.86 mm</code>, and <code>G0 X33.5817</code>, <code>74.59 mm</code>) skimming across the part at <code>Z = 0.0</code> instead of retracting to <code>Z = +10.0</code>.</li>
+</ol>
+<h2 id="technical-details">Technical Details</h2>
+<p>Four interacting bugs in <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L590-L735" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/prepare.js</code></a> and <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L563-L602" target="_blank" rel="noopener noreferrer"><code>src/kiri/mode/cam/work/op-area.js</code></a> allow stock-top and below-clearance rapids to bypass <code>upAndOver</code>:</p>
+<ol>
+<li><strong>Strict <code>&lt; stockZ</code> checks fail at stock top and under Float32 drift:</strong> STL vertices are stored as Float32 (<code>Math.fround(12.7) = 12.699999809265137</code>), so <code>stockZ</code> can fall slightly below <code>OpArea</code>'s <code>.round(4)</code> vertex height (<code>12.7</code>). Even with exact equality, strict <code>printPoint.z &lt; stockZ || point.z &lt; stockZ</code> evaluates <code>false</code> at stock top (<code>Z = 0</code> in top-origin G-code) and anywhere between <code>stockZ</code> and <code>zSafe</code>. That disables:
+<ul>
+<li>the long-move retract check at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L682" target="_blank" rel="noopener noreferrer"><code>prepare.js:682</code></a>,</li>
+<li>the rapid-plunge-into-stock guard at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L619" target="_blank" rel="noopener noreferrer"><code>prepare.js:619</code></a> (which also lacks a vertical lift to <code>zSafe</code> if <code>printPoint.z</code> starts below clearance), and</li>
+<li>the post-<code>upAndOver</code> rapid approach stop at <code>stockZ + 0.1</code> at <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L697" target="_blank" rel="noopener noreferrer"><code>prepare.js:697</code></a>.</li>
+</ul>
+</li>
+<li><strong>Missing long-move fallback inside <code>if (isMove &amp;&amp; hasBounds)</code>:</strong> At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L650-L675" target="_blank" rel="noopener noreferrer"><code>prepare.js:650-675</code></a>, once <code>hasBounds</code> is truthy, a rapid between two disconnected loops whose straight chord stays inside <code>travelBounds</code> without crossing an edge never triggers <code>upAndOver</code>. The <code>else if (isMove)</code> long-move check is skipped completely.</li>
+<li><strong>Truthy empty <code>travelBounds</code> array:</strong> At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L730-L733" target="_blank" rel="noopener noreferrer"><code>prepare.js:730-733</code></a>, <code>setTravelBoundary([])</code> stores <code>[]</code> from <code>POLY.flatten([])</code>, making <code>hasBounds = (travelBounds || lastTravelBounds)</code> truthy even when <code>slice.tool_shadow</code> is empty.</li>
+<li><strong>No safe-retract request between separate selected areas:</strong> At <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/op-area.js#L564-L600" target="_blank" rel="noopener noreferrer"><code>op-area.js:564-600</code></a>, <code>OpArea.prepare()</code> loops over distinct areas without calling <code>setNextIsMove(true)</code>. Even if it did, <a href="https://github.com/GridSpace/grid-apps/blob/b5858e7efe1bec6d3c85b9ed77ed81656d95addf/src/kiri/mode/cam/work/prepare.js#L901" target="_blank" rel="noopener noreferrer"><code>prepare.js:901</code></a> downgrades <code>nextIsMove === &quot;safe&quot;</code> back to <code>true</code> in <code>polyEmit()</code>, and <code>camOut()</code> does not check <code>if (upAndOver)</code> before contouring and short-move shortcuts.</li>
+</ol>
+<div class="code-block"><button class="copy-btn" type="button" aria-label="Copy code">Copy</button><pre><code class="language-js"><span class="c1">// prepare.js (rel-next @ b5858e7e)</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isMove</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">deltaZ</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">printPoint</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="nx">stockZ</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">stockZ</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">layerPush</span><span class="p">(</span><span class="nx">point</span><span class="p">.</span><span class="nx">clone</span><span class="p">().</span><span class="nx">setZ</span><span class="p">(</span><span class="nx">zSafe</span><span class="p">),</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="nx">tool</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">newLayer</span><span class="p">();</span>
+<span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">...</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isMove</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">hasBounds</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="p">...</span>
+<span class="w">    </span><span class="nx">lastTravelBounds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">undefined</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">// No fallback when deltaXY &gt; shortCut and no boundary edge is crossed.</span>
+<span class="p">}</span><span class="w"> </span><span class="k">else</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">isMove</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">inStock</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">printPoint</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">stockZ</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">point</span><span class="p">.</span><span class="nx">z</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">stockZ</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">bigXY</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">bigZ</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">midZ</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">camForceZMax</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">inStock</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nx">upAndOver</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<h3 id="what-we-saw-on-rel-next">What we saw on <code>rel-next</code></h3>
+<ul>
+<li><code>lowZLongG0Count</code>: <code>2</code> (two rapid moves below clearance across the stock top)</li>
+<li><code>maxLowZDxyMm</code>: <code>85.86</code> (<code>G0 X96.4183 Y20.0</code> from <code>[11.0325, 11.0325, 0]</code> at <code>Z = 0.0</code>)</li>
+<li><code>secondLowZRapid</code>: <code>G0 X33.5817</code> (<code>74.59 mm</code> from <code>[108.1766, 20, 0]</code> at <code>Z = 0.0</code>)</li>
+<li><code>safeClearanceZ</code>: <code>10.0</code> (<code>22.7 mm</code> in work coordinates with <code>origin.z = 12.7</code>)</li>
+</ul>
+<h2 id="prior-reports">Prior Reports</h2>
+<p>No matching report was found on <code>GridSpace/grid-apps</code> GitHub Issues or <code>forum.grid.space</code> (checked Dec 2026). Issue #4 (<code>First Rapid Move from z=0</code>, closed) and issue #458 (<code>selective ease down, Zsafe vs Zclear</code>, open) cover different behavior.</p>
+<h2 id="proposed-fix-existing-pr">Proposed Fix / Existing PR</h2>
+<p>No open PR fixes this bug.</p>
+<ol>
+<li>In <code>prepare.js</code> (<code>camOut</code>), add a <code>1e-3</code> mm Z tolerance covering Float32 STL rounding drift (<code>stockZTop = stockZ + zEps</code>, <code>belowSafeZ = printPoint.z &lt; zSafe - zEps || point.z &lt; zSafe - zEps</code>).</li>
+<li>Short-circuit <code>if (upAndOver) { lastTravelBounds = undefined; } else</code> before contouring and short-move shortcuts so explicit <code>setNextIsMove(true)</code> retracts always lift straight to <code>zSafe</code>.</li>
+<li>In the rapid-plunge guard, test <code>printPoint.z &gt; stockZTop &amp;&amp; point.z &lt;= stockZTop</code>, lift vertically to <code>zSafe</code> first if <code>printPoint.z &lt; zSafe - zEps</code>, and clear <code>lastTravelBounds</code>.</li>
+<li>Inside <code>if (isMove &amp;&amp; hasBounds)</code>, trigger <code>upAndOver = &quot;in-stock&quot;</code> when <code>!upAndOver &amp;&amp; !lasering &amp;&amp; deltaXY &gt; shortCut &amp;&amp; (camForceZMax || belowSafeZ)</code>.</li>
+<li>Replace <code>inStock</code> with <code>belowSafeZ</code> in the <code>!hasBounds</code> long-move check and change the post-<code>upAndOver</code> approach test to <code>point.z &lt;= stockZTop</code>.</li>
+<li>Normalize empty arrays returned by <code>POLY.flatten(polys)</code> to <code>undefined</code> in <code>setTravelBoundary()</code>, guard <code>nextIsMove !== &quot;safe&quot;</code> in <code>polyEmit()</code>, and call <code>setNextIsMove?.(true)</code> in <code>OpArea.prepare()</code> between separate selected areas.</li>
+</ol>
+<p>Quick checks to run after fixing:</p>
+<ol>
+<li>Run <code>cam-78-camout-stock-top-rapid-retract.kmz</code> and confirm <code>0</code> rapid moves with <code>dxy &gt; 5</code> below <code>Z = 9.9</code>, with both inter-core transitions emitting <code>G0 Z10.0</code> -&gt; <code>G0 X... Y...</code> -&gt; <code>G1 Z0.1000 F500</code> -&gt; <code>G1 Z0.0 F150</code>.</li>
+<li>Run <code>node --experimental-vm-modules test/cam-stock-top-rapid-retract.mjs</code> covering Float32 <code>stockZ</code>, empty <code>setTravelBoundary([])</code>, non-crossing <code>hasBounds</code>, mid-clearance rapid plunge, <code>zSafe -&gt; zSafe</code> non-retract, and multi-area <code>OpArea.prepare()</code>.</li>
+</ol>
+
+  
+</article>
+<nav class="pager" aria-label="Adjacent bug reports">
+  <a class="pager-card" href="cam-17-shadow-stack-empty-pool-hang.html"><span class="pager-dir">&lt;- Previous</span><span class="pager-title">cam-17-shadow-stack-empty-pool-hang</span></a>
+  <a class="pager-card right" href="cam-04-export-arc-invert-scale.html"><span class="pager-dir">Next -&gt;</span><span class="pager-title">cam-04-export-arc-invert-scale</span></a>
+</nav>
+
+  </main>
+  <footer class="footer">
+  <span>Target commit: <a href="https://github.com/GridSpace/grid-apps/commit/b5858e7efe1bec6d3c85b9ed77ed81656d95addf" target="_blank" rel="noopener noreferrer">GridSpace/grid-apps@b5858e7e</a></span>
+  <span>Fix branches: <a href="https://github.com/jeffc/grid-apps/branches/all?query=mass-fix-" target="_blank" rel="noopener noreferrer">jeffc/grid-apps</a></span>
+  <span>Cross-checked against GridSpace/grid-apps issues, PRs, and forum.grid.space</span>
+</footer>
+  
+  <script src="../assets/app.js"></script>
+</body>
+</html>
