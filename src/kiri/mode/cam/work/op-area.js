@@ -1125,6 +1125,7 @@ class OpArea extends CamOp {
         }
 
         // process areas as pockets
+        let areaIndex = 0;
         while (areas?.length) {
             let min = {
                 dist: Infinity,
@@ -1153,6 +1154,10 @@ class OpArea extends CamOp {
                 min.area.used = true;
                 printPoint = min.point;
                 let areaSlices = min.area.filter(slice => slice.camLines);
+                // Force a clearance retract whenever transitioning between separate selected areas/pockets.
+                if (areaIndex++ > 0) {
+                    setNextIsMove?.(true);
+                }
                 if (op.clearing === 'spiral') {
                     // Emit spiral clearing slices directly with explicit widget-space safe retracts
                     // between Z passes and disconnected spirals without modifying prepare.js.
