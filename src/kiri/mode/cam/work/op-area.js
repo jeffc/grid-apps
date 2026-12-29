@@ -561,6 +561,7 @@ class OpArea extends CamOp {
         }
 
         // process areas as pockets
+        let areaIndex = 0;
         while (areas?.length) {
             let min = {
                 dist: Infinity,
@@ -588,6 +589,10 @@ class OpArea extends CamOp {
             if (min.area) {
                 min.area.used = true;
                 printPoint = min.point;
+                // Force a clearance retract whenever transitioning between separate selected areas/pockets.
+                if (areaIndex++ > 0) {
+                    setNextIsMove?.(true);
+                }
                 pocket({
                     cutdir: op.ov_conv,
                     depthFirst: process.camDepthFirst,

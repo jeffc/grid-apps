@@ -597,6 +597,16 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
             hasBounds = (travelBounds || lastTravelBounds),
             upAndOver = forceUpAndOver;
 
+        // Tolerance covering Float32 STL rounding drift (~2e-7 at 12.7 mm) while staying
+        // well below the minimum camZClearance UI bound (0.01 mm).
+        const zEps = 1e-3,
+            stockZTop = stockZ + zEps,
+            belowSafeZ = printPoint.z < zSafe - zEps || point.z < zSafe - zEps;
+
+        // Honor explicit safe-retract requests (setNextIsMove(true)) before contouring or other move shortcuts
+        if (upAndOver) {
+            lastTravelBounds = undefined;
+        } else
         // contouring logic
         if (isMove && contouring) {
             if (coastline && coastlineMove(point)) {
@@ -616,9 +626,14 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
         // when rapid pluge could cut thru stock:
         //  * rapid to just above stock
         //  * continue plunge as cut
-        if (isMove && deltaZ < 0 && printPoint.z > stockZ && point.z < stockZ) {
+        if (isMove && deltaZ < 0 && printPoint.z > stockZTop && point.z <= stockZTop) {
             if (debug) console.log('detected plunge cut as rapid move', printPoint.z, point.z);
+            // Lift straight to zSafe first if currently below clearance so we never ramp diagonally across stock.
+            if (printPoint.z < zSafe - zEps) {
+                layerPush(printPoint.clone().setZ(zSafe), 0, 0, tool);
+            }
             layerPush(point.clone().setZ(zSafe), 0, 0, tool);
+            lastTravelBounds = undefined;
             // change to cutting move for remainder of plunge
             newLayer();
         } else
@@ -672,17 +687,20 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
                 }
             }
             lastTravelBounds = undefined;
+            // Retract long moves below safe clearance even when the straight path does not cross a boundary edge.
+            if (!upAndOver && !lasering && deltaXY > shortCut && (camForceZMax || belowSafeZ)) {
+                upAndOver = "in-stock";
+            }
         } else
         // for longer moves
         if (isMove) {
             const bigXY = (deltaXY > shortCut && !lasering);
             const bigZ  = (absDeltaZ > toolDiam / 2 && deltaXY > tolerance);
             const midZ  = (tolerance && absDeltaZ >= tolerance);
-            const inStock = printPoint.z < stockZ || point.z < stockZ;
             if (bigXY || bigZ || midZ) {
                 if (debug) console.log({ fromz: printPoint.z, toz: point.z });
-                // for big moves intersecting stock...
-                if (camForceZMax || inStock) {
+                // Retract moves at or below stock top (including Float32 drift) and below zSafe clearance.
+                if (camForceZMax || belowSafeZ) {
                     upAndOver = true;
                 }
             }
@@ -693,9 +711,9 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
             layerPush(printPoint.clone().setZ(zSafe), 0, 0, tool);
             layerPush(point.clone().setZ(zSafe), 0, 0, tool);
             newLayer();
-            // when plunge goes below stock, convert to cut
-            if (point.z < stockZ) {
-                if (debug) console.log('point.z < stockZ');
+            // when plunge goes to or below stock top, rapid-approach just above stock then plunge at cut rate
+            if (point.z <= stockZTop) {
+                if (debug) console.log('point.z <= stockZTop');
                 layerPush(point.clone().setZ(stockZ + 0.1), 0, 0, tool);
                 newLayer();
                 emit = 1;
@@ -729,7 +747,9 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
 
     function setTravelBoundary(polys) {
         lastTravelBounds = travelBounds;
-        travelBounds = polys ? POLY.flatten(polys) : undefined;
+        let flat = polys ? POLY.flatten(polys) : undefined;
+        // Normalize empty boundary arrays to undefined so empty tool_shadow does not force hasBounds truthy.
+        travelBounds = flat?.length ? flat : undefined;
     }
 
     /**
@@ -898,7 +918,7 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
         let linearClearRoute = poly.linearClearRoute;
         let perimeterMove = linearClearRoute && linearClearMove(points[0], linearClearRoute);
         lastLinearClearRoute = linearClearRoute;
-        if (perimeterMove !== 1) {
+        if (perimeterMove !== 1 && nextIsMove !== "safe") {
             setNextIsMove(perimeterMove === -1);
         }
 
