@@ -309,6 +309,7 @@ for (const badAxis of ['-', '=', 'Radial', 'Z']) {
         '../../../app/api.js': { api: mockApi },
         './init-ui.js': { env, opRender: () => {}, refreshOpStatuses: () => {} },
         '../core/vars.js': {
+            OP_FIELD_META: {},
             analyzeGCodeLines: () => ({ valid: true, usedVars: new Set() }),
             evalOpNumeric: (op, field, _settings, fallback = 0) => Number(op?.[field] ?? fallback) || fallback,
             evaluateFilter: () => ({ valid: true, empty: true, usedVars: new Set() }),
@@ -316,6 +317,7 @@ for (const badAxis of ['-', '=', 'Radial', 'Z']) {
             formatNumber: value => String(value),
             getPrecedingToolId: () => null,
             isExpression: () => false,
+            parsePlainOpInput: () => undefined,
         },
         '../core/tool.js': { Tool: class {} },
         './cl-flip.js': { opFlip: () => {} },
