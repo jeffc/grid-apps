@@ -562,6 +562,8 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
             moveOnly = false,
             helical = false,
             thread,
+            // Allows caller-verified in-cavity rapid moves to bypass upAndOver when camForceZMax is off.
+            direct = false,
         } = opts ?? {};
         let pointA = point.a;
         let rate = feed * factor;
@@ -652,6 +654,11 @@ export async function prepare_one(widget, settings, print, firstPoint, update) {
 
         // Honor explicit safe-retract requests (setNextIsMove(true)) before contouring or other move shortcuts
         if (upAndOver) {
+            lastTravelBounds = undefined;
+        } else
+        // Allow verified in-cavity rapid moves (e.g., spiral clearing Z-hop across already-cleared floor)
+        // when force Z max is not enabled.
+        if (direct && isMove && !camForceZMax) {
             lastTravelBounds = undefined;
         } else
         // enforce moves to safeZ when camForceZMax is enabled
