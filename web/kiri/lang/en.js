@@ -120,6 +120,8 @@ self.lang['en-us'] = {
     td_tang:        "angle",
     td_tcnt:        "teeth",
     td_tpit:        "pitch",
+    td_zoff_s:      "z home offset",
+    td_zoff_l:      ["Z offset added to exported gcode", "for this tool (in tool units).", "positive shifts Z up, negative down"],
 
     // DEVICE dialog groups
     dv_gr_dev:      "device",

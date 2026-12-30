@@ -22,6 +22,14 @@ Kiri:Moto currently supports six types of tools:
 - Drills (`drill bit`)
 - Thread Mills (`thread mill`)
 
+## Z Home Offset
+
+Each tool has a `z home offset` field that shifts all exported G-code `Z` coordinates for operations using that tool:
+
+- **Sign convention**: Positive values shift exported `Z` **up** (`Z_out = Z + offset`); negative values shift exported `Z` **down** (`Z_out = Z - |offset|`).
+- **Units**: Entered in the tool's own units (millimeters when `metric` is checked, inches when unchecked) and automatically converted to the active G20/G21 G-code export units.
+- **Default**: `0` for new tools and any existing or imported tool where the field is unset.
+
 ## Thread Mills
 
 Thread mills are dedicated cutters for the [Thread](./ops#thread) operation. They support both single-point (`teeth = 1`) and multi-form (`teeth > 1`) profiles, and the Tool Editor renders a live V-tooth silhouette preview showing the teeth, reduced relief neck, and shank as you edit values.

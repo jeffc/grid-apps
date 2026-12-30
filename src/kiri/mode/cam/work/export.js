@@ -13,6 +13,29 @@ import {
 const { util } = base;
 
 /**
+ * Resolve a tool's Z home offset in internal millimeters (defaults to 0 when unset).
+ * Uses Tool.zHomeOffset() when available, with a fallback for plain tool wrapper objects.
+ */
+function getToolZHomeOffset(tool) {
+    if (!tool) {
+        return 0;
+    }
+    if (typeof tool.zHomeOffset === 'function') {
+        const offsetMm = tool.zHomeOffset();
+        return Number.isFinite(offsetMm) ? offsetMm : 0;
+    }
+    const rawTool = tool.tool;
+    if (!rawTool) {
+        return 0;
+    }
+    const rawOffset = Number(rawTool.z_home_offset);
+    if (!Number.isFinite(rawOffset) || rawOffset === 0) {
+        return 0;
+    }
+    return (rawTool.metric ? 1 : 25.4) * rawOffset;
+}
+
+/**
  * @returns {Array} gcode lines
  */
 export function cam_export(print, online) {
@@ -534,6 +557,7 @@ export function cam_export(print, online) {
     const isOffset = offset && (offset.x || offset.y || offset.z);
     const flipArc = (Boolean(spro.outputInvertX) !== Boolean(spro.outputInvertY)) !== ((scale.x * scale.y) < 0);
     const nonUniformXY = Math.abs(scale.x) !== Math.abs(scale.y);
+    const rawPoints = new WeakMap();
     // remap points as necessary for origins, offsets, inversions
     print.output.forEach(layer => {
         // console.log(layer);
@@ -547,18 +571,39 @@ export function cam_export(print, online) {
             if (out.tool && out.tool !== ctool) {
                 ctool = out.tool;
                 // Key by unique scalar tool ID so Tool instances do not all coerce to "[object Object]".
-                toolz[out.tool.getID()] = ctool;
+                toolz[out.tool.getID ? out.tool.getID() : out.tool] = ctool;
             }
             point = out.point;
-            if (!point || point.mod) {
+            if (!point) {
                 return;
             }
-            // ensure not point is modified twice
+            // Mechanical tool Z home offsets must not shift laser passes.
+            const toolZHomeOffset = out.type === 'laser' ? 0 : getToolZHomeOffset(out.tool);
+            if (point.mod) {
+                // If two records in the same export pass share a point object but use tools
+                // with different Z home offsets, clone from the saved pre-transform coordinates.
+                const savedRaw = rawPoints.get(point);
+                if (!savedRaw || savedRaw.zHomeOffset === toolZHomeOffset) {
+                    return;
+                }
+                point = out.point = Object.assign({}, savedRaw.point);
+            } else {
+                rawPoints.set(point, {
+                    point: { x: point.x, y: point.y, z: point.z, a: point.a },
+                    zHomeOffset: toolZHomeOffset,
+                });
+            }
+            // ensure no point is modified twice
             point.mod = 1;
             if (isOffset) {
                 point.x += offset.x ?? 0;
                 point.y += offset.y ?? 0;
                 point.z -= offset.z ?? 0;
+            }
+            // Shift Z up (positive) or down (negative) by the tool's Z home offset in mm
+            // before applying device axis scaling so ;; SCALE Z directives scale uniformly.
+            if (toolZHomeOffset) {
+                point.z += toolZHomeOffset;
             }
             if (scale) {
                 point.x *= scale.x;
@@ -598,8 +643,12 @@ export function cam_export(print, online) {
         // emit tools used in comments
         append("; --- tools ---");
         Object.keys(toolz).sort().forEach(tn => {
-            let { number, flute_diam, flute_len, metric } = toolz[tn].tool;
-            append(`; tool#=${number} flute=${flute_diam} len=${flute_len} unit=${metric ? 'metric' : 'imperial'}`);
+            let { number, flute_diam, flute_len, metric, z_home_offset } = toolz[tn].tool;
+            const numericOffset = Number(z_home_offset);
+            const offsetComment = Number.isFinite(numericOffset) && numericOffset !== 0
+                ? ` z_home_offset=${numericOffset}`
+                : '';
+            append(`; tool#=${number} flute=${flute_diam} len=${flute_len} unit=${metric ? 'metric' : 'imperial'}${offsetComment}`);
         });
     }
     // emit gcode preamble

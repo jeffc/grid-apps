@@ -90,6 +90,21 @@ class Tool {
     }
 
     /**
+     * Return the tool's Z home offset in internal millimeters.
+     * Stored on the tool record in tool units (mm when metric, inches when imperial),
+     * defaulting to 0 when unset, non-finite, or negative zero.
+     *
+     * @return {number} Z home offset in millimeters
+     */
+    zHomeOffset() {
+        const rawOffset = Number(this.tool?.z_home_offset);
+        if (!Number.isFinite(rawOffset) || rawOffset === 0) {
+            return 0;
+        }
+        return this.unitScale() * rawOffset;
+    }
+
+    /**
      * returns the length of the drill tip as a function of the flute diameter,
      * given a 118 deg point angle. the result is in workspace units.
      *

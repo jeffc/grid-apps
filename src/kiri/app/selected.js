@@ -612,6 +612,7 @@ function input_binding(ui) {
     space.event.onEnterKey([
         ui.toolName,        updateTool,
         ui.toolNum,         updateTool,
+        ui.toolZHomeOffset, updateTool,
         ui.toolFluteDiam,   updateTool,
         ui.toolFluteLen,    updateTool,
         ui.toolShaftDiam,   updateTool,

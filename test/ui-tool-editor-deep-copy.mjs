@@ -64,6 +64,7 @@ const ui = {
     toolSelect: { innerHTML: '', appendChild() {}, focus() {}, selectedIndex: 0 },
     toolsSave: {}, toolsClose: {}, toolAdd: {}, toolCopy: {}, toolDelete: {}, toolsImport: {}, toolsExport: {},
     toolName: { value: '' }, toolType: { value: '' }, toolNum: { value: '' }, toolMetric: { checked: false },
+    toolZHomeOffset: { value: '' },
     toolShaftDiam: { value: '' }, toolShaftLen: { value: '' }, toolFluteDiam: { value: '' },
     toolFluteLen: { value: '' }, toolTaperAngle: { value: '' }, toolTaperTip: { value: '' },
     toolNeckDiam: { value: '' }, toolThreadAngle: { value: '' }, toolThreadTeeth: { value: '' }, toolThreadPitch: { value: '' },

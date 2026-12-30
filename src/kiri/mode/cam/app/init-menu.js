@@ -69,6 +69,7 @@ export function menu() {
     toolType:            newSelect('type', { title: 'tool type', id: 'tool-type', action:updateTool }, "camtool"),
     toolNum:             newInput('tool #', { title:'tool number', id: 'tool-num', convert: toInt }),
     toolMetric:          newBoolean('metric', updateTool, { title: 'metric', id: 'tool-metric' }),
+    toolZHomeOffset:     newInput(LANG.td_zoff_s || 'z home offset', { title: LANG.td_zoff_l || 'Z offset added to exported gcode for this tool (in tool units)', id: 'tool-z-home-offset', convert: toFloat }),
     _____:               newGroup(LANG.td_shft),
     toolShaftDiam:       newInput('diameter', { convert: toFloat }),
     toolShaftLen:        newInput('length', { convert: toFloat }),
