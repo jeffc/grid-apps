@@ -19,3 +19,11 @@ Kiri:Moto currently supports four types of tools:
 - Ball Mills
 - Taper Mills
 - Drills
+
+## Z Home Offset
+
+Each tool has a `z home offset` field that shifts all exported G-code `Z` coordinates for operations using that tool:
+
+- **Sign convention**: Positive values shift exported `Z` **up** (`Z_out = Z + offset`); negative values shift exported `Z` **down** (`Z_out = Z - |offset|`).
+- **Units**: Entered in the tool's own units (millimeters when `metric` is checked, inches when unchecked) and automatically converted to the active G20/G21 G-code export units.
+- **Default**: `0` for new tools and any existing or imported tool where the field is unset.

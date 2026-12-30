@@ -31,6 +31,18 @@ function renderTools() {
     });
 }
 
+/**
+ * Normalize a tool's Z home offset value to a finite number in tool units,
+ * defaulting unset, blank, non-finite, or negative-zero inputs to 0.
+ */
+function normalizeZHomeOffset(value) {
+    if (value === '' || value === null || value === undefined) {
+        return 0;
+    }
+    const parsedOffset = Number(value);
+    return Number.isFinite(parsedOffset) && parsedOffset !== 0 ? parsedOffset : 0;
+}
+
 function selectTool(tool) {
     const { ui } = api;
     selectedTool = tool;
@@ -40,6 +52,7 @@ function selectTool(tool) {
         toolType: selectedTool.type,
         toolNum: selectedTool.number,
         toolMetric: selectedTool.metric,
+        toolZHomeOffset: normalizeZHomeOffset(selectedTool.z_home_offset),
         toolShaftDiam: selectedTool.shaft_diam,
         toolShaftLen: selectedTool.shaft_len,
         toolFluteDiam: selectedTool.flute_diam,
@@ -51,6 +64,7 @@ function selectTool(tool) {
         toolType: ui.toolType,
         toolNum: ui.toolNum,
         toolMetric: ui.toolMetric,
+        toolZHomeOffset: ui.toolZHomeOffset,
         toolShaftDiam: ui.toolShaftDiam,
         toolShaftLen: ui.toolShaftLen,
         toolFluteDiam: ui.toolFluteDiam,
@@ -81,6 +95,7 @@ export function updateTool(ev) {
         toolType: selectedTool.type,
         toolNum: selectedTool.number,
         toolMetric: selectedTool.metric,
+        toolZHomeOffset: normalizeZHomeOffset(selectedTool.z_home_offset),
         toolShaftDiam: selectedTool.shaft_diam,
         toolShaftLen: selectedTool.shaft_len,
         toolFluteDiam: selectedTool.flute_diam,
@@ -94,6 +109,7 @@ export function updateTool(ev) {
         toolType: ui.toolType,
         toolNum: ui.toolNum,
         toolMetric: ui.toolMetric,
+        toolZHomeOffset: ui.toolZHomeOffset,
         toolShaftDiam: ui.toolShaftDiam,
         toolShaftLen: ui.toolShaftLen,
         toolFluteDiam: ui.toolFluteDiam,
@@ -106,6 +122,12 @@ export function updateTool(ev) {
     selectedTool.type = changed.toolType;
     selectedTool.number = changed.toolNum;
     selectedTool.metric = changed.toolMetric;
+    // Coerce cleared or invalid entries (toFloat returns null/NaN) back to 0.
+    const normalizedZHomeOffset = normalizeZHomeOffset(changed.toolZHomeOffset);
+    selectedTool.z_home_offset = normalizedZHomeOffset;
+    if (ui.toolZHomeOffset) {
+        ui.toolZHomeOffset.value = normalizedZHomeOffset;
+    }
     selectedTool.shaft_diam = changed.toolShaftDiam;
     selectedTool.shaft_len = changed.toolShaftLen;
     selectedTool.flute_diam = changed.toolFluteDiam;
@@ -273,6 +295,7 @@ function _showTools() {
             name: "new tool",
             type: "endmill",
             taper_tip: 0,
+            z_home_offset: 0,
             metric
         }, metric ? {
             shaft_diam: 2,
@@ -303,6 +326,7 @@ function _showTools() {
         clone.id = Date.now();
         clone.number = maxTool + 1;
         clone.name = name;
+        clone.z_home_offset = normalizeZHomeOffset(selectedTool.z_home_offset);
         editTools.push(clone);
         setToolChanged(true);
         renderTools();
@@ -321,6 +345,8 @@ function _showTools() {
         });
         setToolChanged(false);
         api.conf.save();
+        // Invalidate cached preview/export output so subsequent exports re-prepare with updated tool offsets.
+        api.function?.clear_progress?.();
         api.conf.update_fields();
         api.event.settings();
         setconf.sync.put();

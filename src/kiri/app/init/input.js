@@ -495,6 +495,7 @@ export function init_input() {
     uc.onBlur([
         ui.toolName,
         ui.toolNum,
+        ui.toolZHomeOffset,
         ui.toolFluteDiam,
         ui.toolFluteLen,
         ui.toolShaftDiam,

@@ -115,6 +115,8 @@ self.lang['en-us'] = {
     td_shft:        "shaft",        // endmill shaft specs
     td_flut:        "flute",        // endmill flute specs
     td_tapr:        "taper",        // endmill taper specs
+    td_zoff_s:      "z home offset",
+    td_zoff_l:      ["Z offset added to exported gcode", "for this tool (in tool units).", "positive shifts Z up, negative down"],
 
     // DEVICE dialog groups
     dv_gr_dev:      "device",

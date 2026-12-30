@@ -843,6 +843,7 @@ export const conf = {
                 flute_diam: 0.25,
                 flute_len:  2,
                 taper_tip: 0,
+                z_home_offset: 0,
             },
             {
                 id: 1001,
@@ -855,6 +856,7 @@ export const conf = {
                 flute_diam: 0.125,
                 flute_len:  1.5,
                 taper_tip: 0,
+                z_home_offset: 0,
             },
             {
                 id: 1002,
@@ -867,6 +869,7 @@ export const conf = {
                 flute_diam: 0.0625,
                 flute_len:  1.5,
                 taper_tip: 0,
+                z_home_offset: 0,
             },
             {
                 id: 1003,
@@ -880,6 +883,7 @@ export const conf = {
                 flute_len:  1.5,
                 taper_angle: 5.3,
                 taper_tip: 0,
+                z_home_offset: 0,
             },
             {
                 id: 1004,
@@ -892,6 +896,7 @@ export const conf = {
                 flute_diam: 0.125,
                 flute_len:  1.5,
                 taper_tip: 0,
+                z_home_offset: 0,
             },
             {
                 id: 1005,
@@ -904,6 +909,7 @@ export const conf = {
                 flute_diam: 0.125,
                 flute_len:  1.5,
                 taper_tip: 0,
+                z_home_offset: 0,
             },
             {
                 id: 1006,
@@ -916,6 +922,7 @@ export const conf = {
                 flute_diam: 0.25,
                 flute_len:  2,
                 taper_tip: 0,
+                z_home_offset: 0,
             }
         ],
         // currently selected device (current mode)
