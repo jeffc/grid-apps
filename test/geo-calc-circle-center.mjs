@@ -154,6 +154,7 @@ const sliceMod = await loadWithMocks('../src/kiri/mode/cam/work/slice.js', {
             }
         },
     },
+    '../core/vars.js': { resolveOpsForRun: ops => ops },
     '../../../../geo/base.js': { util: {} },
 });
 
